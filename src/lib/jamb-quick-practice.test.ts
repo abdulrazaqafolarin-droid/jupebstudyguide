@@ -18,6 +18,7 @@ describe("JAMB dashboard quick practice", () => {
         question_count: 10,
         attempt_kind: "subject_practice",
         idempotency_key: "quick-practice-test-key",
+        require_gradable_questions: true,
       });
       expect(request).not.toHaveProperty("questions");
       expect(request).not.toHaveProperty("correct_answer");

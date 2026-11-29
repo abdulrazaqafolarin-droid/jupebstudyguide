@@ -14,6 +14,7 @@ export interface JambQuickPracticeRequest {
   question_count: typeof JAMB_QUICK_PRACTICE_QUESTION_COUNT;
   attempt_kind: "subject_practice";
   idempotency_key: string;
+  require_gradable_questions: true;
 }
 
 export function buildJambQuickPracticeRequest(
@@ -30,5 +31,6 @@ export function buildJambQuickPracticeRequest(
     question_count: JAMB_QUICK_PRACTICE_QUESTION_COUNT,
     attempt_kind: "subject_practice",
     idempotency_key: key,
+    require_gradable_questions: true,
   };
 }

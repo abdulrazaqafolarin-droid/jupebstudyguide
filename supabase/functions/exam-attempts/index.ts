@@ -302,36 +302,39 @@ Deno.serve(async (request: Request) => {
         }, 409);
       }
 
-      // A published question is not automatically a gradable question. Keep all
-      // answer keys server-side and only start scored attempts with an approved
-      // key whose option label exists in the published question snapshot.
-      const candidateIds = validCandidates.map((candidate) => String(candidate.id));
-      const { data: approvedAnswerKeys, error: answerKeyError } = await supabase
-        .from("study_question_answer_keys")
-        .select("question_id,correct_answer,review_status")
-        .in("question_id", candidateIds)
-        .eq("review_status", "approved");
-      if (answerKeyError) return reply({ error: answerKeyError.message }, 500);
+      let selectionPool = validCandidates;
+      if (body.require_gradable_questions === true) {
+        // Quick Actions explicitly require scoreable items. Existing standard
+        // CBT setup keeps its previous behavior and may still include published
+        // questions whose answers remain ungraded pending review.
+        const candidateIds = validCandidates.map((candidate) => String(candidate.id));
+        const { data: approvedAnswerKeys, error: answerKeyError } = await supabase
+          .from("study_question_answer_keys")
+          .select("question_id,correct_answer,review_status")
+          .in("question_id", candidateIds)
+          .eq("review_status", "approved");
+        if (answerKeyError) return reply({ error: answerKeyError.message }, 500);
 
-      const optionsByQuestionId = new Map(
-        validCandidates.map((candidate) => [String(candidate.id), optionsOf(candidate.options)] as const),
-      );
-      const gradableQuestionIds = getGradableJambPracticeQuestionIds(
-        optionsByQuestionId,
-        approvedAnswerKeys ?? [],
-      );
-      const gradableCandidates = validCandidates.filter((candidate) =>
-        gradableQuestionIds.has(String(candidate.id))
-      );
-      if (gradableCandidates.length < questionCount) {
-        return reply({
-          error: "Quick practice is unavailable until enough reviewed JAMB " + subject + " answer keys are approved.",
-          available: gradableCandidates.length,
-          required: questionCount,
-          reason: "approved_answer_keys_required",
-        }, 409);
+        const optionsByQuestionId = new Map(
+          validCandidates.map((candidate) => [String(candidate.id), optionsOf(candidate.options)] as const),
+        );
+        const gradableQuestionIds = getGradableJambPracticeQuestionIds(
+          optionsByQuestionId,
+          approvedAnswerKeys ?? [],
+        );
+        selectionPool = validCandidates.filter((candidate) =>
+          gradableQuestionIds.has(String(candidate.id))
+        );
+        if (selectionPool.length < questionCount) {
+          return reply({
+            error: "Quick practice is unavailable until enough reviewed JAMB " + subject + " answer keys are approved.",
+            available: selectionPool.length,
+            required: questionCount,
+            reason: "approved_answer_keys_required",
+          }, 409);
+        }
       }
-      const selected = shuffle(gradableCandidates).slice(0, questionCount);
+      const selected = shuffle(selectionPool).slice(0, questionCount);
       const now = new Date();
       const expiresAt = new Date(now.getTime() + durationMinutes * 60_000);
       const { data: attempt, error: insertError } = await supabase

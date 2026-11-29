@@ -141,9 +141,52 @@ function JambMilestonesPanel({ metrics, ready }: { metrics: JambAchievementMetri
 export default function JambHomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [quickPracticeAvailableCounts, setQuickPracticeAvailableCounts] = useState<Partial<Record<JambSubject, number>>>({});
+  const [quickPracticeAvailabilityLoading, setQuickPracticeAvailabilityLoading] = useState(true);
+  const [quickPracticeAvailabilityError, setQuickPracticeAvailabilityError] = useState(false);
   const [programmeOnboarding, setProgrammeOnboarding] = useState<{ completedAt: string | null; finalized: boolean } | null>(null);
   const [nudgeDismissed, setNudgeDismissed] = useUserStorage<boolean>("onboarding-nudge-dismissed:jamb", false);
   const showSetupNudge = !nudgeDismissed && Boolean(programmeOnboarding?.completedAt) && !programmeOnboarding?.finalized;
+
+  useEffect(() => {
+    let cancelled = false;
+    setQuickPracticeAvailabilityLoading(true);
+    setQuickPracticeAvailabilityError(false);
+    if (!user?.id) {
+      setQuickPracticeAvailableCounts({});
+      setQuickPracticeAvailabilityLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    void supabase.functions.invoke("exam-attempts", {
+      body: { action: "quick-practice-availability", exam_program_id: "jamb" },
+    }).then(({ data, error: invokeError }) => {
+      if (invokeError) throw invokeError;
+      const counts = data?.available_counts as Record<string, unknown> | undefined;
+      if (!counts || typeof counts !== "object") {
+        throw new Error("Quick-practice availability response is invalid.");
+      }
+
+      const nextCounts: Partial<Record<JambSubject, number>> = {};
+      for (const subject of JAMB_QUESTION_BANK_SUBJECTS) {
+        const count = counts[subject];
+        if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+          throw new Error("Quick-practice availability count is invalid.");
+        }
+        nextCounts[subject] = count;
+      }
+      if (!cancelled) setQuickPracticeAvailableCounts(nextCounts);
+    }).catch((reason) => {
+      if (!cancelled) {
+        setQuickPracticeAvailabilityError(true);
+        console.error("[JAMB quick practice] availability check failed:", reason);
+      }
+    }).finally(() => {
+      if (!cancelled) setQuickPracticeAvailabilityLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) { setProgrammeOnboarding(null); return; }
@@ -690,15 +733,17 @@ export default function JambHomePage() {
           >
             {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
               const info = JAMB_SUBJECT_INFO[subject];
-              const subjectSummary = summaries.find((row) => row.subject === subject);
-              const objectiveCount = subjectSummary ? subjectSummary.count : 0;
+              const availableCount = quickPracticeAvailableCounts[subject] ?? 0;
+              const canStartQuickPractice = !quickPracticeAvailabilityLoading &&
+                !quickPracticeAvailabilityError &&
+                availableCount >= JAMB_QUICK_PRACTICE_QUESTION_COUNT;
               return (
                 <motion.button
                   key={subject}
                   type="button"
                   onClick={() => void handleStartQuiz(subject)}
-                  disabled={startingQuizSubject !== null}
-                  aria-busy={startingQuizSubject === subject}
+                  disabled={startingQuizSubject !== null || !canStartQuickPractice}
+                  aria-busy={startingQuizSubject === subject || quickPracticeAvailabilityLoading}
                   className={cn(
                     'p-4 rounded-xl border transition-all duration-300',
                     'hover:-translate-y-1 hover:shadow-lg',
@@ -718,8 +763,14 @@ export default function JambHomePage() {
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {startingQuizSubject === subject
-                      ? "Selecting reviewed questions securely"
-                      : `${objectiveCount} published objective questions · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT}-question practice`}
+                      ? "Preparing a secure, scored practice session"
+                      : quickPracticeAvailabilityLoading
+                        ? "Checking approved answer keys…"
+                        : quickPracticeAvailabilityError
+                          ? "Could not verify reviewed answer keys"
+                          : availableCount < JAMB_QUICK_PRACTICE_QUESTION_COUNT
+                            ? `${availableCount} gradable questions · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT} needed to unlock`
+                            : `${availableCount} gradable questions available · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT}-question practice`}
                   </p>
                 </motion.button>
               );

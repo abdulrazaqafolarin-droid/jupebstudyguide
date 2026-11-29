@@ -28,6 +28,13 @@ function optionsOf(value: unknown): Option[] {
     return /^[A-E]$/.test(label) && text.trim() ? [{ label, text }] : [];
   });
 }
+function isJambPracticeQuestionCandidate(candidate: { question: unknown; options: unknown }): boolean {
+  const options = optionsOf(candidate.options);
+  return String(candidate.question ?? "").trim().length >= 8 &&
+    ((options.length === 4 && options.map((option) => option.label).join(",") === "A,B,C,D") ||
+      (options.length === 5 && options.map((option) => option.label).join(",") === "A,B,C,D,E"));
+}
+
 function shuffle<T>(values: T[]): T[] {
   const output = [...values];
   const random = new Uint32Array(1);
@@ -160,6 +167,75 @@ Deno.serve(async (request: Request) => {
     }
     const action = String(body.action ?? "");
 
+    if (action === "quick-practice-availability") {
+      const subjects = ["physics", "chemistry", "biology", "use_of_english"] as const;
+      const { data: config, error: configError } = await supabase
+        .from("exam_configurations")
+        .select("settings,full_mock_enabled")
+        .eq("exam_program_id", "jamb")
+        .eq("status", "published")
+        .order("exam_year", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (configError || !config) return reply({ error: "No published JAMB practice configuration is available." }, 503);
+
+      const settings = (config.settings ?? {}) as Record<string, unknown>;
+      const allowedSubjects = Array.isArray(settings.allowed_subjects) ? settings.allowed_subjects.map(String) : [];
+      const allowedCounts = Array.isArray(settings.allowed_question_counts) ? settings.allowed_question_counts.map(Number) : [];
+      const durationMap = settings.duration_by_question_count && typeof settings.duration_by_question_count === "object"
+        ? settings.duration_by_question_count as Record<string, unknown>
+        : {};
+      const quickPracticeEnabled = !config.full_mock_enabled &&
+        allowedCounts.includes(10) &&
+        Number.isInteger(Number(durationMap["10"])) &&
+        Number(durationMap["10"]) >= 1 &&
+        Number(durationMap["10"]) <= 240;
+
+      const availableCounts: Record<string, number> = {};
+      for (const subject of subjects) {
+        if (!quickPracticeEnabled || !allowedSubjects.includes(subject)) {
+          availableCounts[subject] = 0;
+          continue;
+        }
+
+        const { data: candidates, error: candidateError } = await supabase
+          .from("study_questions")
+          .select("id,question,options")
+          .eq("exam_program_id", "jamb")
+          .eq("review_status", "published")
+          .eq("hidden", false)
+          .eq("subject", subject)
+          .eq("category", "objective")
+          .limit(500);
+        if (candidateError) return reply({ error: candidateError.message }, 500);
+
+        const validCandidates = (candidates ?? []).filter(isJambPracticeQuestionCandidate);
+        if (validCandidates.length === 0) {
+          availableCounts[subject] = 0;
+          continue;
+        }
+
+        const candidateIds = validCandidates.map((candidate) => String(candidate.id));
+        const { data: approvedAnswerKeys, error: answerKeyError } = await supabase
+          .from("study_question_answer_keys")
+          .select("question_id,correct_answer,review_status")
+          .in("question_id", candidateIds)
+          .eq("review_status", "approved");
+        if (answerKeyError) return reply({ error: answerKeyError.message }, 500);
+
+        const optionsByQuestionId = new Map(
+          validCandidates.map((candidate) => [String(candidate.id), optionsOf(candidate.options)] as const),
+        );
+        const gradableQuestionIds = getGradableJambPracticeQuestionIds(
+          optionsByQuestionId,
+          approvedAnswerKeys ?? [],
+        );
+        availableCounts[subject] = gradableQuestionIds.size;
+      }
+
+      return reply({ available_counts: availableCounts, required_count: 10 });
+    }
+
     if (action === "create") {
       const subject = String(body.subject ?? "");
       const questionCount = Number(body.question_count);
@@ -217,12 +293,7 @@ Deno.serve(async (request: Request) => {
         .eq("category", "objective")
         .limit(500);
       if (candidateError) return reply({ error: candidateError.message }, 500);
-      const validCandidates = (candidates ?? []).filter((candidate) => {
-        const options = optionsOf(candidate.options);
-        return String(candidate.question ?? "").trim().length >= 8 &&
-          ((options.length === 4 && options.map((option) => option.label).join(",") === "A,B,C,D") ||
-            (options.length === 5 && options.map((option) => option.label).join(",") === "A,B,C,D,E"));
-      });
+      const validCandidates = (candidates ?? []).filter(isJambPracticeQuestionCandidate);
       if (validCandidates.length < questionCount) {
         return reply({
           error: "Not enough published JAMB " + subject + " objective questions are available yet.",

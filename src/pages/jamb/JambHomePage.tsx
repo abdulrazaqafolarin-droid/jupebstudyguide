@@ -175,6 +175,7 @@ export default function JambHomePage() {
   const [showAllPreviousMissions, setShowAllPreviousMissions] = useState(false);
   const [startingQuizSubject, setStartingQuizSubject] = useState<JambSubject | null>(null);
   const startingQuizSubjectRef = useRef<JambSubject | null>(null);
+  const quickPracticeRequestRef = useRef<{ subject: JambSubject; idempotencyKey: string } | null>(null);
   const { history: dailyMissionHistory, ready: missionHistoryReady } = useJambDailyMissions();
 
   /**
@@ -186,9 +187,14 @@ export default function JambHomePage() {
     if (startingQuizSubjectRef.current) return;
     startingQuizSubjectRef.current = subject;
     setStartingQuizSubject(subject);
+    const previousRequest = quickPracticeRequestRef.current;
+    const idempotencyKey = previousRequest?.subject === subject
+      ? previousRequest.idempotencyKey
+      : crypto.randomUUID();
+    quickPracticeRequestRef.current = { subject, idempotencyKey };
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("exam-attempts", {
-        body: buildJambQuickPracticeRequest(subject, crypto.randomUUID()),
+        body: buildJambQuickPracticeRequest(subject, idempotencyKey),
       });
       if (invokeError) throw invokeError;
       if (typeof data?.attempt_id !== "string" || !data.attempt_id) {
@@ -196,6 +202,7 @@ export default function JambHomePage() {
           ? data.error
           : "The JAMB quick-practice session could not be created.");
       }
+      quickPracticeRequestRef.current = null;
       navigate(`/jamb/cbt/${data.attempt_id}`);
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "Unable to start JAMB quick practice.");

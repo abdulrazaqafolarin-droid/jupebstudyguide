@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 // of the unit test so the privacy contract is tested without backend access.
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { compareJambQuestionOrder, isJambCbtQuestionCandidate, toSafeJambQuestionPayload, type JambQuestion } from "./jamb-question-service";
+import { compareJambQuestionOrder, isJambCbtQuestionCandidate, selectJambQuickQuizQuestions, toSafeJambQuestionPayload, type JambQuestion } from "./jamb-question-service";
 
 describe("compareJambQuestionOrder", () => {
   const question = (
@@ -164,5 +164,63 @@ describe("isJambCbtQuestionCandidate", () => {
       options: [...options.slice(0, 3), { label: "D", text: " " }],
     })).toBe(false);
     expect(isJambCbtQuestionCandidate({ question: "Short?", options })).toBe(false);
+  });
+});
+
+
+describe("selectJambQuickQuizQuestions", () => {
+  const question = (id: string, options = [
+    { label: "A", text: "First option" },
+    { label: "B", text: "Second option" },
+    { label: "C", text: "Third option" },
+    { label: "D", text: "Fourth option" },
+  ]): JambQuestion => ({
+    id,
+    subject: "physics",
+    year: 2024,
+    category: "objective",
+    question: "Which quantity is measured in amperes?",
+    options,
+    sortOrder: 1,
+    imageUrls: [],
+  });
+
+  it("keeps only readable published-style A-D/A-E objective questions", () => {
+    const invalid = question("invalid", [
+      { label: "A", text: "First option" },
+      { label: "B", text: "Second option" },
+      { label: "C", text: "" },
+      { label: "D", text: "Fourth option" },
+    ]);
+    const selected = selectJambQuickQuizQuestions([
+      question("valid-1"),
+      invalid,
+      question("valid-2", [
+        { label: "A", text: "First option" },
+        { label: "B", text: "Second option" },
+        { label: "C", text: "Third option" },
+        { label: "D", text: "Fourth option" },
+        { label: "E", text: "Fifth option" },
+      ]),
+    ]);
+
+    expect(selected.map((item) => item.id)).toEqual(["valid-1", "valid-2"]);
+  });
+
+  it("caps Quick Quiz at ten questions and honors a smaller requested count", () => {
+    const pool = Array.from({ length: 14 }, (_, index) => question("q-" + index));
+
+    expect(selectJambQuickQuizQuestions(pool, 4)).toHaveLength(4);
+    expect(selectJambQuickQuizQuestions(pool, 40)).toHaveLength(10);
+    expect(selectJambQuickQuizQuestions(pool, 0)).toHaveLength(0);
+  });
+
+  it("preserves original published question records instead of manufacturing prompts or answer keys", () => {
+    const published = question("published-1");
+    const [selected] = selectJambQuickQuizQuestions([published]);
+
+    expect(selected).toBe(published);
+    expect(selected.question).toBe(published.question);
+    expect(selected.options).toBe(published.options);
   });
 });

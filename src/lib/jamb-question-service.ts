@@ -227,6 +227,25 @@ export function isJambCbtQuestionCandidate(candidate: { question: unknown; optio
       (options.length === 5 && options.map((option) => option.label).join(",") === "A,B,C,D,E"));
 }
 
+/**
+ * Select real published JAMB objective questions that meet the same readable
+ * A-D/A-E option requirements as server-created CBT attempts. The caller
+ * receives only the public question projection; answer keys remain server-only.
+ */
+export function selectJambQuickQuizQuestions(
+  questions: JambQuestion[],
+  requestedCount = 10,
+): JambQuestion[] {
+  const limit = Math.max(0, Math.min(10, Number.isFinite(requestedCount) ? Math.floor(requestedCount) : 10));
+  if (limit === 0) return [];
+  return questions
+    .filter((question) => isJambCbtQuestionCandidate({
+      question: question.question,
+      options: question.options,
+    }))
+    .slice(0, limit);
+}
+
 /** Count the same first 500 published candidates the server can draw from. */
 export async function getJambCbtAvailableQuestionCount(
   subject: JambSubject,
@@ -422,6 +441,31 @@ export async function searchJambQuestions(args: {
     questions: entry.questions.slice(safeOffset, safeOffset + safeLimit),
     count: entry.questions.length,
   };
+}
+
+/**
+ * Fetch up to ten actual published questions for a subject Quick Quiz.
+ * Pages through the cached public bank until enough eligible A-D/A-E items
+ * are found. No answer-key fields are requested or exposed to the browser.
+ */
+export async function getJambQuickQuizQuestions(
+  subject: JambSubject,
+  requestedCount = 10,
+  search = "",
+): Promise<JambQuestion[]> {
+  const target = Math.max(0, Math.min(10, Number.isFinite(requestedCount) ? Math.floor(requestedCount) : 10));
+  if (target === 0) return [];
+
+  const selected: JambQuestion[] = [];
+  let offset = 0;
+  while (selected.length < target) {
+    const page = await searchJambQuestions({ subject, search, offset, limit: 500 });
+    if (page.questions.length === 0) break;
+    selected.push(...selectJambQuickQuizQuestions(page.questions, target - selected.length));
+    offset += page.questions.length;
+    if (offset >= page.count) break;
+  }
+  return selected;
 }
 
 export async function getJambPublishedQuestionById(questionId: string): Promise<JambQuestion | null> {

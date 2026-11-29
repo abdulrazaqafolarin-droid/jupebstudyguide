@@ -8,6 +8,7 @@ import {
   CheckCircle2, Flame, GraduationCap, Library, ShieldAlert, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
 import StreakDisplay from "@/components/StreakDisplay";
 import { SubjectCard } from "@/components/SubjectCard";
@@ -22,6 +23,7 @@ import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { useJambDailyMissions } from "@/hooks/useJambDailyMissions";
 import {
   JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR,
+  type JambSubject,
 } from "@/lib/jamb-config";
 import { getJambMissionSummary, jambLocalDateKey } from "@/lib/jamb-daily-mission";
 import {
@@ -33,8 +35,8 @@ import {
 import { getJambReviewStats } from "@/lib/jamb-review";
 import { DashboardPanelShell } from "@/components/DashboardPanelShell";
 import { fetchOnboardingStatus, getCachedOnboardingStatus } from "@/lib/onboardingStatus";
+import { cn } from "@/lib/utils";
 import rutexLogo from "@/assets/rutex-logo.jpg";
-import { SUBJECT_INFO, type Subject, getQuizQuestionsBySubject } from "@/lib/quiz-question-filter";
 
 const springBounce: Transition = { type: "spring", stiffness: 300, damping: 12, mass: 0.8 };
 const fastSpring: Transition = { type: "spring", stiffness: 400, damping: 15, mass: 0.6 };
@@ -168,43 +170,7 @@ export default function JambHomePage() {
   const [showAllPreviousMissions, setShowAllPreviousMissions] = useState(false);
   const { history: dailyMissionHistory, ready: missionHistoryReady } = useJambDailyMissions();
   const handleStartQuiz = (subject: JambSubject) => {
-    const pool = JAMB_QUESTION_BANK_SUBJECTS.includes(subject)
-      ? // simple count-based approach: use the available summaries count
-        (summaries.find((row) => row.subject === subject)?.count ?? 0)
-        : 0;
-    if (pool === 0) {
-      toast.error('No objective multiple-choice questions are available for this subject yet.');
-      return;
-    }
-    const count = Math.min(10, pool);
-    setSelectedSubject(subject);
-    setQuizPlan({ perSubject: { [subject]: count }, uniform: false });
-    setCurrentQuizQuestions([...Array(count).keys()].map((_, i) => ({
-      id: `q-${subject}-${i}`,
-      subject,
-      year: new Date().getFullYear(),
-      category: "objective",
-      question: `Sample question ${i + 1} for ${subject}`,
-      options: [
-        { label: "A", text: "Option A" },
-        { label: "B", text: "Option B" },
-        { label: "C", text: "Option C" },
-        { label: "D", text: "Option D" },
-        { label: "E", text: "Option E" },
-      ],
-      correctAnswer: "A",
-      explanation: "This is a sample question placeholder.",
-      topic: "",
-      sortOrder: i,
-      imageUrl: undefined,
-      imageUrls: [],
-      imagePosition: undefined,
-      sourceReference: "",
-      sourcePage: null,
-      sourceQuestionNumber: "",
-      difficulty: "medium",
-    })));
-    setCurrentView('quiz');
+    navigate(`/jamb/practice/${subject}?quick=10`);
   };
 
   const achievementMetrics = useMemo<JambAchievementMetrics>(() => ({

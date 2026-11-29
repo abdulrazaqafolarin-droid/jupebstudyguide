@@ -14,7 +14,7 @@ import {
   JAMB_QUESTION_BANK_SUBJECTS, JAMB_SUBJECT_INFO, JAMB_INITIAL_QUESTION_PAGE_SIZE, JAMB_TARGET_EXAM_YEAR,
 } from "@/lib/jamb-config";
 import {
-  compareJambQuestionOrder, getJambQuestionYearSummaries, getJambPublishedQuestionById, getJambSubjectSummaries,
+  compareJambQuestionOrder, getJambQuestionYearSummaries, getJambPublishedQuestionById, getJambQuickQuizQuestions, getJambSubjectSummaries,
   invalidateJambQuestionSearchCache, JambSchemaUnavailableError, searchJambQuestions,
   type JambQuestion, type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
@@ -59,9 +59,10 @@ export default function JambPastQuestionsPage() {
   const routeParams = useParams();
   const requestedSubject = routeParams.subject?.toLowerCase() ?? searchParams.get("subject")?.toLowerCase();
   const requestedYear = Number(searchParams.get("year")) || null;
+  const isQuickQuiz = searchParams.get("quick") === "10";
   const [subject, setSubject] = useState<JambSubject>(isJambSubject(requestedSubject) ? requestedSubject : "physics");
   const [view, setView] = useState<View>(
-    isJambSubject(requestedSubject) ? (requestedYear ? "questions" : "years") : "subjects",
+    isJambSubject(requestedSubject) ? (isQuickQuiz || requestedYear ? "questions" : "years") : "subjects",
   );
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [years, setYears] = useState<number[]>([]);
@@ -185,13 +186,16 @@ export default function JambPastQuestionsPage() {
     let active = true;
     setLoading(true);
     setError(null);
-    searchJambQuestions({
-      subject,
-      year,
-      search,
-      offset,
-      limit: JAMB_INITIAL_QUESTION_PAGE_SIZE,
-    })
+    const questionRequest = isQuickQuiz
+      ? getJambQuickQuizQuestions(subject, 10, search).then((questions) => ({ questions, count: questions.length }))
+      : searchJambQuestions({
+          subject,
+          year,
+          search,
+          offset,
+          limit: JAMB_INITIAL_QUESTION_PAGE_SIZE,
+        });
+    questionRequest
       .then((result) => {
         if (!active) return;
         setQuestions(result.questions);
@@ -211,7 +215,7 @@ export default function JambPastQuestionsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [subject, year, search, offset, view]);
+  }, [subject, year, search, offset, view, isQuickQuiz]);
 
   useEffect(() => {
     if (view !== "bookmarks" || !bookmarksReady) return;
@@ -319,6 +323,11 @@ export default function JambPastQuestionsPage() {
         setOffset(0);
         setActiveQuestionIndex(0);
         return;
+      }
+      if (isQuickQuiz) {
+        const next = new URLSearchParams(searchParams);
+        next.delete("quick");
+        setSearchParams(next, { replace: true });
       }
       setView("years");
       setYear(null);
@@ -659,7 +668,7 @@ export default function JambPastQuestionsPage() {
                 <ArrowLeft className="w-5 h-5" />
                 <span className="text-sm font-medium">Back</span>
               </button>
-              <h1 className="flex-1 text-center text-sm font-bold truncate">{subjectInfo.label} · {year ?? "All Years"}</h1>
+              <h1 className="flex-1 text-center text-sm font-bold truncate">{subjectInfo.label} · {isQuickQuiz ? "Quick Quiz" : year ?? "All Years"}</h1>
               {isAdmin ? (
                 <button
                   type="button"
@@ -905,10 +914,10 @@ export default function JambPastQuestionsPage() {
                     <span className="text-2xl">{subjectInfo.icon}</span>
                     <div className="min-w-0">
                       <h2 className="font-semibold">{subjectInfo.label}</h2>
-                      <p className="text-xs text-muted-foreground">{year ?? "All available years"}</p>
+                      <p className="text-xs text-muted-foreground">{isQuickQuiz ? "Up to 10 published questions · server-checked answers" : year ?? "All available years"}</p>
                     </div>
                   </div>
-                  <button type="button" onClick={() => setView("years")} className="text-xs font-semibold text-primary hover:underline">Change year</button>
+                  {!isQuickQuiz && <button type="button" onClick={() => setView("years")} className="text-xs font-semibold text-primary hover:underline">Change year</button>}
                 </div>
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -944,9 +953,9 @@ export default function JambPastQuestionsPage() {
               ) : empty ? (
                 <div className="rounded-2xl border border-dashed border-border p-10 text-center">
                   <BookOpen className="mx-auto mb-3 h-9 w-9 text-muted-foreground/50" />
-                  <h3 className="font-semibold">No published {subjectInfo.label} questions yet</h3>
+                  <h3 className="font-semibold">{isQuickQuiz ? `No eligible published ${subjectInfo.label} questions are available for a Quick Quiz yet` : `No published ${subjectInfo.label} questions yet`}</h3>
                   
-                  <Button variant="outline" className="mt-4" onClick={() => setView("years")}>Back to years</Button>
+                  <Button variant="outline" className="mt-4" onClick={() => isQuickQuiz ? handleBack() : setView("years")}>Back {isQuickQuiz ? "to subject practice" : "to years"}</Button>
                 </div>
               ) : activeQuestion ? (
                 <>

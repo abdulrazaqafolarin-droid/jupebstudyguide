@@ -186,7 +186,7 @@ describe("AppUpdatePrompt", () => {
     expect(mocks.installDownloadedApk).not.toHaveBeenCalled();
   });
 
-  it("retries the update check when the device comes back online", async () => {
+  it("performs a best-effort startup check even when Android WebView reports offline", async () => {
     Object.defineProperty(window.navigator, "onLine", {
       configurable: true,
       value: false,
@@ -194,13 +194,6 @@ describe("AppUpdatePrompt", () => {
     mocks.fetchLatestRelease.mockResolvedValue(newerRelease);
 
     render(<AppUpdatePrompt />);
-    expect(mocks.fetchLatestRelease).not.toHaveBeenCalled();
-
-    Object.defineProperty(window.navigator, "onLine", {
-      configurable: true,
-      value: true,
-    });
-    window.dispatchEvent(new Event("online"));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Update available · v2.0.20.1");
     expect(mocks.fetchLatestRelease).toHaveBeenCalledOnce();

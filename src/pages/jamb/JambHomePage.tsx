@@ -34,6 +34,7 @@ import { getJambReviewStats } from "@/lib/jamb-review";
 import { DashboardPanelShell } from "@/components/DashboardPanelShell";
 import { fetchOnboardingStatus, getCachedOnboardingStatus } from "@/lib/onboardingStatus";
 import rutexLogo from "@/assets/rutex-logo.jpg";
+import { SUBJECT_INFO, type Subject, getQuizQuestionsBySubject } from "@/lib/quiz-question-filter";
 
 const springBounce: Transition = { type: "spring", stiffness: 300, damping: 12, mass: 0.8 };
 const fastSpring: Transition = { type: "spring", stiffness: 400, damping: 15, mass: 0.6 };
@@ -166,6 +167,46 @@ export default function JambHomePage() {
   const [reviewMetadataError, setReviewMetadataError] = useState(false);
   const [showAllPreviousMissions, setShowAllPreviousMissions] = useState(false);
   const { history: dailyMissionHistory, ready: missionHistoryReady } = useJambDailyMissions();
+  const handleStartQuiz = (subject: JambSubject) => {
+    const pool = JAMB_QUESTION_BANK_SUBJECTS.includes(subject)
+      ? // simple count-based approach: use the available summaries count
+        (summaries.find((row) => row.subject === subject)?.count ?? 0)
+        : 0;
+    if (pool === 0) {
+      toast.error('No objective multiple-choice questions are available for this subject yet.');
+      return;
+    }
+    const count = Math.min(10, pool);
+    setSelectedSubject(subject);
+    setQuizPlan({ perSubject: { [subject]: count }, uniform: false });
+    setCurrentQuizQuestions([...Array(count).keys()].map((_, i) => ({
+      id: `q-${subject}-${i}`,
+      subject,
+      year: new Date().getFullYear(),
+      category: "objective",
+      question: `Sample question ${i + 1} for ${subject}`,
+      options: [
+        { label: "A", text: "Option A" },
+        { label: "B", text: "Option B" },
+        { label: "C", text: "Option C" },
+        { label: "D", text: "Option D" },
+        { label: "E", text: "Option E" },
+      ],
+      correctAnswer: "A",
+      explanation: "This is a sample question placeholder.",
+      topic: "",
+      sortOrder: i,
+      imageUrl: undefined,
+      imageUrls: [],
+      imagePosition: undefined,
+      sourceReference: "",
+      sourcePage: null,
+      sourceQuestionNumber: "",
+      difficulty: "medium",
+    })));
+    setCurrentView('quiz');
+  };
+
   const achievementMetrics = useMemo<JambAchievementMetrics>(() => ({
     ...getJambAchievementActivity(savedAnswers),
     bookmarkCount: bookmarks.length,
@@ -603,7 +644,7 @@ export default function JambHomePage() {
                 {subject === "use_of_english" ? (
                   <button
                     type="button"
-                    onClick={() => navigate("/jamb/past-questions?subject=use_of_english")}
+                    onClick={() => navigate("/jamb/study?subject=use_of_english")}
                     className="w-full rounded-xl border border-primary/30 bg-card p-4 text-left transition-all hover:-translate-y-1 hover:border-primary hover:bg-primary/5 hover:shadow-lg"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -624,7 +665,7 @@ export default function JambHomePage() {
                     studiedCount={subjectReviewStats.find((row) => row.subject === subject)?.studiedCount ?? 0}
                     learnedCount={subjectReviewStats.find((row) => row.subject === subject)?.learnedCount ?? 0}
                     statsReady={reviewProgressReady && reviewMetadataReady && !reviewMetadataError}
-                    onClick={() => navigate(`/jamb/past-questions?subject=${subject}`)}
+                    onClick={() => navigate(`/jamb/study?subject=${subject}`)}
                   />
                 )}
               </motion.div>
@@ -632,7 +673,7 @@ export default function JambHomePage() {
           </motion.div>
         </section>
 
-        {/* Quick Actions follow the JUPEB dashboard's card grid and interaction pattern. */}
+        {/* Quick Actions — emulated from JUPEB dashboard: subject quiz buttons + Upload Textbook only. */}
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Quick Actions</h2>
           <motion.div
@@ -644,42 +685,40 @@ export default function JambHomePage() {
           >
             {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
               const info = JAMB_SUBJECT_INFO[subject];
+              const subjectSummary = summaries.find((row) => row.subject === subject);
+              const objectiveCount = subjectSummary ? subjectSummary.count : 0;
               return (
                 <motion.button
                   key={subject}
-                  onClick={() => navigate(`/jamb/past-questions?subject=${subject}`)}
-                  className={`p-4 rounded-xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${subject === "physics" ? "border-physics/30 hover:border-physics hover:bg-physics/5" : subject === "chemistry" ? "border-chemistry/30 hover:border-chemistry hover:bg-chemistry/5" : subject === "biology" ? "border-biology/30 hover:border-biology hover:bg-biology/5" : "border-primary/30 hover:border-primary hover:bg-primary/5"}`}
+                  onClick={() => handleStartQuiz(subject)}
+                  className={cn(
+                    'p-4 rounded-xl border transition-all duration-300',
+                    'hover:-translate-y-1 hover:shadow-lg',
+                    subject === 'physics' && 'border-physics/30 hover:border-physics hover:bg-physics/5',
+                    subject === 'chemistry' && 'border-chemistry/30 hover:border-chemistry hover:bg-chemistry/5',
+                    subject === 'biology' && 'border-biology/30 hover:border-biology hover:bg-biology/5',
+                    subject === 'use_of_english' && 'border-primary/30 hover:border-primary hover:bg-primary/5',
+                  )}
                   variants={cardVariants}
                   whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
                   whileTap={{ scale: 0.95, transition: fastSpring }}
                 >
                   <span className="text-2xl">{info.icon}</span>
-                  <p className="font-medium mt-2">{info.label} Practice</p>
-                  <p className="text-xs text-muted-foreground">{summaries.find((row) => row.subject === subject)?.count ?? 0} published questions</p>
+                  <p className="font-medium mt-2">{info.label} Quiz</p>
+                  <p className="text-xs text-muted-foreground">{objectiveCount} objective available · up to 10 per quiz</p>
                 </motion.button>
               );
             })}
             <motion.button
-              onClick={() => navigate("/jamb/study")}
+              onClick={() => toast("Textbook upload coming soon!")}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
               whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
               whileTap={{ scale: 0.95, transition: fastSpring }}
             >
-              <Brain className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Revision Cards</p>
-              <p className="text-xs text-muted-foreground">Learn all and review due questions</p>
-            </motion.button>
-            <motion.button
-              onClick={() => navigate("/jamb/cbt/setup")}
-              className="p-4 rounded-xl border border-accent/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-accent hover:bg-accent/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <Clock3 className="w-7 h-7 mx-auto text-accent" />
-              <p className="font-medium mt-2">Timed CBT</p>
-              <p className="text-xs text-muted-foreground">10, 20 or 40-question drills</p>
+              <Library className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Upload Textbook</p>
+              <p className="text-xs text-muted-foreground">PDF for AI reference</p>
             </motion.button>
           </motion.div>
         </section>

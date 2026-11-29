@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UserAvatar } from '@/components/UserAvatar';
+import { AppUpdateSettings } from '@/components/profile/AppUpdateSettings';
 import AchievementBadge from '@/components/AchievementBadge';
 import EliteBadge from '@/components/EliteBadge';
 import {
@@ -235,6 +236,8 @@ export default function ProfilePage() {
             )}
           </div>
         </section>
+
+        <AppUpdateSettings />
 
         {/* Display name */}
         <section className="animate-in-up stagger-2">

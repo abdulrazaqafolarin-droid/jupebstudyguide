@@ -60,7 +60,7 @@ export function AppUpdatePrompt() {
   }, []);
 
   const checkForUpdate = useCallback(async (force = false) => {
-    if (!isAndroidApp() || !navigator.onLine || phaseRef.current.kind !== "idle") return;
+    if (!isAndroidApp() || phaseRef.current.kind !== "idle") return;
     if (!force && Date.now() - lastCheckAtRef.current < UPDATE_CHECK_INTERVAL_MS) return;
     if (checkInFlightRef.current) return checkInFlightRef.current;
 

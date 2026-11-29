@@ -71,6 +71,23 @@ describe('AppUpdateSettings', () => {
     expect(screen.getByRole('button', { name: /check for updates/i })).toBeInTheDocument();
   });
 
+  it('checks the release on mount and shows an available version without auto-installing', async () => {
+    mocks.fetchLatestRelease.mockResolvedValue({
+      versionCode: 320101,
+      versionName: '2.0.1201.1',
+      commit: 'profile-updater-fix',
+      builtAt: '2026-11-29T00:00:00Z',
+      url: 'https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/rutex-master-next/rutex-master-next-320101.apk',
+      sha256: 'd'.repeat(64),
+    });
+
+    render(<AppUpdateSettings />);
+
+    expect(await screen.findByText('Version 2.0.1201.1 is available.')).toBeInTheDocument();
+    expect(mocks.downloadApk).not.toHaveBeenCalled();
+    expect(mocks.installDownloadedApk).not.toHaveBeenCalled();
+  });
+
   it('reports when the installed app is already current', async () => {
     mocks.fetchLatestRelease.mockResolvedValue({
       versionCode: 201901,

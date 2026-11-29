@@ -103,7 +103,15 @@ export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
-    const res = await fetch(VERSION_URL, {
+    // Supabase's Basic CDN can keep a previously published manifest cached
+    // for up to an hour. A unique cacheNonce makes every check resolve the
+    // current manifest rather than treating that stale copy as the latest.
+    const manifestUrl = new URL(VERSION_URL);
+    manifestUrl.searchParams.set(
+      "cacheNonce",
+      `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    );
+    const res = await fetch(manifestUrl.toString(), {
       cache: "no-store",
       signal: controller.signal,
     });

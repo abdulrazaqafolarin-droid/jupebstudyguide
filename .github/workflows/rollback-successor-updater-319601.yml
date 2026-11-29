@@ -1,0 +1,119 @@
+name: Roll back successor updater release 319601
+
+on:
+  push:
+    branches:
+      - ops/rollback-successor-updater-319601
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Restore successor updater to the exact prior release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://gzyczowqqywesqhqqpdi.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install production Supabase client
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Remove only release 319601 and restore original updater manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || {
+            echo "::error::The release rollback credential is unavailable."
+            exit 1
+          }
+          node --input-type=module <<'NODE'
+          import { createClient } from "@supabase/supabase-js";
+          import { createHash } from "node:crypto";
+
+          const projectUrl = process.env.SUPABASE_URL;
+          const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          const bucketName = "app-releases";
+          const base = projectUrl + "/storage/v1/object/public/app-releases/rutex-master-next";
+          const newApkPath = "rutex-master-next/rutex-master-next-319601.apk";
+          const newApkUrl = base + "/rutex-master-next-319601.apk";
+          const oldApkUrl = base + "/rutex-master-next-301701.apk";
+          const oldHash = "3b6aa9b6ee7cc704273caa9890a8c8e428d6ce22424a967b903f89caded517af";
+
+          const previousManifest = {
+            packageName: "com.rutex.jupebmaster",
+            versionCode: 301701,
+            versionName: "2.0.1017.1",
+            commit: "4286f27bc89e94a67de01347327fa22023921878",
+            builtAt: "2026-11-28T09:24:24.914363+00:00",
+            url: oldApkUrl,
+            sha256: oldHash,
+            signingCertificateSha256: "c11d65608db32d24429ee03a597fa07fea42d0dafe2e81443fbf540dabb7de06",
+            requiresReinstall: false
+          };
+          const previousManifestText = JSON.stringify(previousManifest);
+          if (Buffer.byteLength(previousManifestText, "utf8") !== 514) {
+            throw new Error("The archived manifest did not match its expected exact size.");
+          }
+
+          const supabase = createClient(projectUrl, serviceKey, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+
+          // Do not touch anything unless the current public manifest is our exact release.
+          const currentResponse = await fetch(base + "/version.json?rollback-precheck=" + process.env.GITHUB_RUN_ID);
+          if (!currentResponse.ok) throw new Error("Cannot read current updater manifest: " + currentResponse.status);
+          const current = await currentResponse.json();
+          if (
+            current.versionCode !== 319601 ||
+            current.commit !== "f29fe1d0a21fb37108c6639e78c7cb1f85640254" ||
+            current.url !== newApkUrl
+          ) {
+            throw new Error("Updater changed since release 319601. No rollback was made.");
+          }
+
+          // Validate the previous APK before switching the manifest back to it.
+          const oldResponse = await fetch(oldApkUrl + "?rollback-precheck=" + process.env.GITHUB_RUN_ID);
+          if (!oldResponse.ok) throw new Error("Previous APK is not available: " + oldResponse.status);
+          const oldBytes = Buffer.from(await oldResponse.arrayBuffer());
+          const actualOldHash = createHash("sha256").update(oldBytes).digest("hex");
+          if (actualOldHash !== oldHash) throw new Error("Previous APK checksum mismatch.");
+
+          // Delete only the just-published successor APK through the Supabase Storage API.
+          const removal = await supabase.storage.from(bucketName).remove([newApkPath]);
+          if (removal.error) throw removal.error;
+
+          // Restore the original manifest bytes. Older APK objects remain untouched.
+          const restore = await fetch(
+            projectUrl + "/storage/v1/object/" + bucketName + "/rutex-master-next/version.json",
+            {
+              method: "POST",
+              headers: {
+                apikey: serviceKey,
+                Authorization: "Bearer " + serviceKey,
+                "Content-Type": "application/json",
+                "Cache-Control": "no-cache, no-store, max-age=0, must-revalidate",
+                "x-upsert": "true"
+              },
+              body: previousManifestText
+            }
+          );
+          if (!restore.ok) throw new Error("Manifest restore failed: " + restore.status + " " + (await restore.text()).slice(0, 400));
+
+          // Verify the exact manifest and public object state after the rollback.
+          const verifyManifest = await fetch(base + "/version.json?rollback-verify=" + process.env.GITHUB_RUN_ID);
+          if (!verifyManifest.ok) throw new Error("Restored manifest is not public: " + verifyManifest.status);
+          const actualManifestText = await verifyManifest.text();
+          if (actualManifestText !== previousManifestText) throw new Error("Restored manifest differs from the original archived manifest.");
+
+          const deletedApk = await fetch(newApkUrl + "?rollback-verify=" + process.env.GITHUB_RUN_ID, { method: "HEAD" });
+          if (deletedApk.status !== 404) throw new Error("New APK still responds publicly with HTTP " + deletedApk.status);
+
+          console.log("Verified rollback: version 319601 removed; version 301701 restored.");
+          console.log("Restored manifest: exact 514-byte archived file.");
+          console.log("Previous APK SHA-256: " + actualOldHash);
+          NODE

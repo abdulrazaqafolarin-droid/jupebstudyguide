@@ -321,30 +321,11 @@ Deno.serve(async (request: Request) => {
         return reply({ attempt_id: existingAttempt.id, exam_year: existingAttempt.exam_year, config_version: existingAttempt.config_version, question_count: count ?? 0, idempotent_replay: true });
       }
 
-      const { data: candidates, error: candidateError } = await supabase
-        .from("study_questions")
-        .select("id,subject,year,question,options,course,image_url,image_urls")
-        .eq("exam_program_id", "jamb")
-        .eq("review_status", "published")
-        .eq("hidden", false)
-        .eq("subject", subject)
-        .eq("category", "objective")
-        .limit(500);
-      if (candidateError) return reply({ error: candidateError.message }, 500);
-      const validCandidates = (candidates ?? []).filter(isJambPracticeQuestionCandidate);
-      if (validCandidates.length < questionCount) {
-        return reply({
-          error: "Not enough published JAMB " + subject + " objective questions are available yet.",
-          available: validCandidates.length,
-          required: questionCount,
-        }, 409);
-      }
-
-      let selectionPool = validCandidates;
+      let selectionPool: JambPracticeQuestionRow[];
       if (body.require_gradable_questions === true) {
-        // Quick Actions explicitly require scoreable items. Existing standard
-        // CBT setup keeps its previous behavior and may still include published
-        // questions whose answers remain ungraded pending review.
+        // Quick Actions explicitly require scoreable items. Resolve all matching
+        // approved keys across the full question bank; never rely on a truncated
+        // first page or permit ungradable questions into this attempt.
         selectionPool = await fetchApprovedGradableJambQuestions(supabase, subject);
         if (selectionPool.length < questionCount) {
           return reply({
@@ -352,6 +333,26 @@ Deno.serve(async (request: Request) => {
             available: selectionPool.length,
             required: questionCount,
             reason: "approved_answer_keys_required",
+          }, 409);
+        }
+      } else {
+        // Preserve the established selection behavior for standard CBT setup.
+        const { data: candidates, error: candidateError } = await supabase
+          .from("study_questions")
+          .select("id,subject,year,question,options,course,image_url,image_urls")
+          .eq("exam_program_id", "jamb")
+          .eq("review_status", "published")
+          .eq("hidden", false)
+          .eq("subject", subject)
+          .eq("category", "objective")
+          .limit(500);
+        if (candidateError) return reply({ error: candidateError.message }, 500);
+        selectionPool = (candidates ?? []).filter(isJambPracticeQuestionCandidate);
+        if (selectionPool.length < questionCount) {
+          return reply({
+            error: "Not enough published JAMB " + subject + " objective questions are available yet.",
+            available: selectionPool.length,
+            required: questionCount,
           }, 409);
         }
       }

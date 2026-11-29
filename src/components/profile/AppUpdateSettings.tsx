@@ -24,8 +24,12 @@ export function AppUpdateSettings() {
   useEffect(() => {
     if (!isAndroidApp()) return;
     let active = true;
-    getInstalledVersion().then((version) => {
-      if (active) setInstalled(version);
+    // Resolve the installed version and current release together so the profile
+    // immediately shows whether an update is available on entry.
+    void Promise.all([getInstalledVersion(), fetchLatestRelease()]).then(([version, release]) => {
+      if (!active) return;
+      setInstalled(version);
+      setLatest(release);
     });
     return () => {
       active = false;

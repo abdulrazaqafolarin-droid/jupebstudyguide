@@ -8,8 +8,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { QuestionImage } from "@/components/QuestionImage";
 import { QuestionMath } from "@/components/QuestionMath";
+import { QuestionPrompt } from "@/components/QuestionPrompt";
+import { StudyFlashcardOption } from "@/components/StudyFlashcardOption";
 import { StudyFlashcardSurface } from "@/components/StudyFlashcardSurface";
 import { SelectableSubjectCard } from "@/components/SelectableSubjectCard";
 import { getJambActivityStats } from "@/lib/jamb-analytics";
@@ -38,11 +39,11 @@ type AnswerFeedback = {
 };
 
 const PAGE_SIZE = 30;
-const RATINGS: Array<{ value: JambReviewQuality; label: string; detail: string; className: string }> = [
-  { value: 1, label: "Again", detail: "I did not recall it", className: "px-4 py-2.5 rounded-xl bg-destructive/15 hover:bg-destructive/25 text-destructive border border-destructive/20 hover:border-destructive/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
-  { value: 3, label: "Hard", detail: "Needed effort", className: "px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary border border-primary/20 hover:border-primary/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
-  { value: 4, label: "Good", detail: "Recalled it", className: "px-4 py-2.5 rounded-xl bg-accent/15 hover:bg-accent/25 text-accent border border-accent/20 hover:border-accent/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
-  { value: 5, label: "Easy", detail: "Knew it well", className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent/80 text-accent-foreground font-bold shadow-md shadow-accent/30 hover:shadow-lg hover:shadow-accent/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
+const RATINGS: Array<{ value: JambReviewQuality; label: string; className: string }> = [
+  { value: 1, label: "Didn't know", className: "px-4 py-2.5 rounded-xl bg-destructive/15 hover:bg-destructive/25 text-destructive transition-all duration-200 text-sm font-medium border border-destructive/20 hover:border-destructive/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
+  { value: 3, label: "Hard", className: "px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary transition-all duration-200 text-sm font-medium border border-primary/20 hover:border-primary/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
+  { value: 4, label: "Good", className: "px-4 py-2.5 rounded-xl bg-accent/15 hover:bg-accent/25 text-accent transition-all duration-200 text-sm font-medium border border-accent/20 hover:border-accent/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
+  { value: 5, label: "Easy!", className: "px-5 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent/80 text-accent-foreground transition-all duration-200 text-sm font-bold shadow-md shadow-accent/30 hover:shadow-lg hover:shadow-accent/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
 ];
 
 function isJambSubject(value: string | null): value is JambSubject {
@@ -288,17 +289,6 @@ export default function JambStudyPage() {
       <main className="max-w-4xl mx-auto px-4 py-8 pb-24 space-y-6">
         {!selectedSubject ? (
           <>
-            <section className="rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Brain className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="font-bold text-lg">Build long-term recall</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Study objective JAMB questions, rate how well you recalled each answer, and revisit cards when they are due.</p>
-                </div>
-              </div>
-            </section>
             <section className="space-y-3">
               <h2 className="font-semibold">Choose a subject</h2>
               <div className="grid grid-cols-2 gap-3">
@@ -396,12 +386,22 @@ export default function JambStudyPage() {
                   >
                     <StudyFlashcardSurface
                       ariaLabel="JAMB revision question"
-                      className="min-h-[520px]"
-                      contentClassName="p-4 sm:p-6 space-y-4"
+                      className="min-h-[320px]"
+                      contentClassName="flex min-h-[320px] flex-col space-y-4 p-6"
                     >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{subjectInfo?.label} · {question.year}</span>
+                    <span className={cn(
+                      "rounded-full px-3 py-1.5 text-sm font-medium",
+                      selectedSubject === "use_of_english"
+                        ? "bg-primary/10 text-primary"
+                        : "subject-" + selectedSubject,
+                    )}>
+                      {subjectInfo?.icon} {subjectInfo?.label}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {question.year}{question.topic ? " · " + question.topic : ""}
+                    </span>
                     <span className="text-xs text-muted-foreground">{currentIndex + 1} / {queue.length}</span>
                   </div>
                   <button type="button" onClick={() => toggleBookmark(question.id)} disabled={!bookmarksReady} aria-label={currentBookmark ? "Remove bookmark" : "Bookmark question"} aria-pressed={currentBookmark} className="rounded-lg p-2 hover:bg-accent disabled:opacity-50">
@@ -409,12 +409,13 @@ export default function JambStudyPage() {
                   </button>
                 </div>
 
-                <div className="space-y-3">
-                  <QuestionMath content={question.question} className="text-lg font-medium leading-relaxed" />
-                  {question.imageUrls.map((imageUrl) => <QuestionImage key={imageUrl} imageUrl={imageUrl} />)}
-                </div>
+                <QuestionPrompt
+                  question={question}
+                  alt="Illustration for JAMB revision question"
+                  textClassName="text-lg font-medium leading-relaxed"
+                />
 
-                <div className="space-y-2.5 flex-1 overflow-y-auto max-h-[280px] pr-1 scrollbar-thin">
+                <div className="flashcard-scroll-region max-h-[min(32dvh,280px)] flex-1 space-y-2.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 scrollbar-thin">
                   {question.options.map((option, optionIndex) => {
                     const isSelected = selectedOption === option.label;
                     const hasApprovedResult = feedback?.gradable === true;
@@ -422,49 +423,29 @@ export default function JambStudyPage() {
                     const isWrongSelection = feedback?.gradable === true && isSelected && feedback.isCorrect === false;
                     const isUngradableResult = feedback !== null && feedback.gradable === false;
                     const isPendingSelection = isSelected && feedback === null;
+                    const state = isCorrectOption
+                      ? "correct"
+                      : isWrongSelection
+                        ? "incorrect"
+                        : isPendingSelection || (isUngradableResult && isSelected)
+                          ? "selected"
+                          : hasApprovedResult || isUngradableResult
+                            ? "muted"
+                            : "default";
 
                     return (
-                      <button
+                      <StudyFlashcardOption
                         key={option.label}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => !feedback && !checking && setSelectedOption(option.label)}
+                        label={option.label}
+                        state={state}
+                        selected={isSelected}
                         disabled={Boolean(feedback) || checking}
-                        style={{ animationDelay: shouldReduceMotion ? "0ms" : `${optionIndex * 0.06}s` }}
-                        className={cn(
-                          "w-full p-3.5 rounded-xl text-left transition-all duration-300 flex items-start gap-3 border-2 active:scale-[0.99]",
-                          !feedback && !isSelected && "border-border/60 bg-background/60 hover:border-primary/60 hover:bg-primary/5 hover:shadow-md hover:shadow-primary/5 hover:-translate-y-0.5 active:translate-y-0",
-                          isPendingSelection && "border-primary bg-primary/10 shadow-md shadow-primary/5",
-                          hasApprovedResult && isCorrectOption && "border-accent bg-accent/15 shadow-lg shadow-accent/20",
-                          hasApprovedResult && isWrongSelection && "border-destructive bg-destructive/15 shadow-lg shadow-destructive/10",
-                          hasApprovedResult && !isSelected && !isCorrectOption && "border-border/30 opacity-50 scale-[0.98]",
-                          isUngradableResult && isSelected && "border-primary bg-primary/10 shadow-md shadow-primary/5",
-                          isUngradableResult && !isSelected && "border-border/30 opacity-50 scale-[0.98]",
-                          !shouldReduceMotion && "animate-in-up",
-                          shouldReduceMotion && "motion-reduce:animate-none",
-                        )}
+                        reduceMotion={Boolean(shouldReduceMotion)}
+                        animationDelayMs={optionIndex * 60}
+                        onClick={() => !feedback && !checking && setSelectedOption(option.label)}
                       >
-                        <span className={cn(
-                          "flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-sm transition-all duration-200",
-                          !feedback && !isSelected && "bg-secondary/80 text-foreground",
-                          isPendingSelection && "bg-primary text-primary-foreground",
-                          hasApprovedResult && isCorrectOption && "bg-accent text-accent-foreground scale-110",
-                          hasApprovedResult && isWrongSelection && "bg-destructive text-destructive-foreground scale-110",
-                          hasApprovedResult && !isSelected && !isCorrectOption && "bg-secondary/50 text-muted-foreground",
-                          isUngradableResult && isSelected && "bg-primary text-primary-foreground",
-                          isUngradableResult && !isSelected && "bg-secondary/50 text-muted-foreground",
-                        )}>
-                          {isCorrectOption ? <Check className="h-4 w-4" />
-                            : isWrongSelection ? <X className="h-4 w-4" />
-                              : option.label}
-                        </span>
-                        <span className={cn(
-                          "text-sm leading-relaxed pt-1 flex-1 min-w-0 transition-opacity duration-200",
-                          (hasApprovedResult || isUngradableResult) && !isSelected && "opacity-60",
-                        )}>
-                          <QuestionMath content={option.text} inline />
-                        </span>
-                      </button>
+                        <QuestionMath content={option.text} inline />
+                      </StudyFlashcardOption>
                     );
                   })}
                 </div>
@@ -501,14 +482,21 @@ export default function JambStudyPage() {
                             <QuestionMath content={feedback.explanation} />
                           </div>
                         )}
+                        <Link
+                          to={"/jamb/ai?subject=" + question.subject + "&questionId=" + encodeURIComponent(question.id)}
+                          className="inline-flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10 hover:text-primary/80"
+                        >
+                          <Bot className="h-4 w-4" />
+                          <span>Need a deeper explanation?</span>
+                          <Sparkles className="h-3 w-3 text-accent" />
+                        </Link>
                       </div>
                     </div>
                     <p className="text-sm font-medium mb-3">How well did you know this?</p>
                     <div className="flex gap-2 justify-center flex-wrap">
                       {RATINGS.map((rating) => (
                         <button key={rating.value} type="button" onClick={() => rateCard(rating.value)} className={rating.className}>
-                          <span className="block text-sm font-medium">{rating.label}</span>
-                          <span className="mt-0.5 block text-[10px] opacity-80">{rating.detail}</span>
+                          {rating.label}
                         </button>
                       ))}
                     </div>

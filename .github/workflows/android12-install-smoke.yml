@@ -1,4 +1,4 @@
-name: Android 12 install smoke test (published APK)
+name: Android 12 install smoke test (published update)
 on:
   push:
     branches:
@@ -6,21 +6,46 @@ on:
 permissions:
   contents: read
 jobs:
-  install-on-api-31:
-    name: Install published APK on Android 12 emulator
+  install-update-on-api-31:
+    name: Update installed 2.0.994.1 to 2.0.1217.1 on Android 12
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Download exact published APK
+      - name: Download the exact installed-version build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rutex-master-next-994
+          path: old-release
+          repository: ${{ github.repository }}
+          run-id: 45905947012
+          github-token: ${{ github.token }}
+      - name: Download exact published update APK
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 --retry-all-errors \
             "https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/rutex-master-next/rutex-master-next-321701.apk" \
             --output rutex-master-next-321701.apk
+          echo "b114061c61a4031250ad7368c699837828ff583c4feaa649059beead28653be1  old-release/rutex-master-next-299401.apk" | sha256sum --check
           echo "7eb989f4587d523bae5c18430d1f12436bafbded54a11b174e348a4f9b1ef72c  rutex-master-next-321701.apk" | sha256sum --check
-          stat --format="APK bytes: %s" rutex-master-next-321701.apk
-      - name: Install on Android 12 (API 31)
+          stat --format="%n %s bytes" old-release/rutex-master-next-299401.apk rutex-master-next-321701.apk
+      - name: Verify both APK identities and signing certificates
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          OLD="old-release/rutex-master-next-299401.apk"
+          NEW="rutex-master-next-321701.apk"
+          "$AAPT" dump badging "$OLD" | head -n 2
+          "$AAPT" dump badging "$NEW" | head -n 2
+          OLD_CERT="$("$APKSIGNER" verify --print-certs "$OLD" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+          NEW_CERT="$("$APKSIGNER" verify --print-certs "$NEW" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+          echo "Installed release signer: $OLD_CERT"
+          echo "Update release signer:    $NEW_CERT"
+          test "$OLD_CERT" = "$NEW_CERT"
+          echo "Package and signer transition is compatible."
+      - name: Install old version then update it on Android 12 (API 31)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
@@ -31,7 +56,13 @@ jobs:
           emulator-boot-timeout: 600
           script: |
             set -euo pipefail
+            OLD="old-release/rutex-master-next-299401.apk"
+            NEW="rutex-master-next-321701.apk"
             echo "Emulator API: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            adb install -r rutex-master-next-321701.apk
+            echo "Installing installed-version baseline 2.0.994.1..."
+            adb install "$OLD"
+            adb shell dumpsys package com.rutex.jupebmaster | grep -E "versionCode=|versionName="
+            echo "Updating to 2.0.1217.1..."
+            adb install -r "$NEW"
             adb shell pm path com.rutex.jupebmaster
             adb shell dumpsys package com.rutex.jupebmaster | grep -E "versionCode=|versionName="

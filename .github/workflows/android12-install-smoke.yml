@@ -70,9 +70,14 @@ jobs:
           disable-linux-hw-accel: auto
           script: |
             set -euo pipefail
-            OLD="old-release/rutex-master-next-299401.apk"
-            NEW="rutex-master-next-321701.apk"
+            OLD="$GITHUB_WORKSPACE/old-release/rutex-master-next-299401.apk"
+            NEW="$GITHUB_WORKSPACE/rutex-master-next-321701.apk"
             echo "Emulator API: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            echo "APK paths:"
+            printf 'OLD=%s\nNEW=%s\n' "$OLD" "$NEW"
+            test -s "$OLD"
+            test -s "$NEW"
+            ls -lh "$OLD" "$NEW"
             echo "Installing installed-version baseline 2.0.994.1..."
             adb install "$OLD"
             adb shell dumpsys package com.rutex.jupebmaster | grep -E "versionCode=|versionName="

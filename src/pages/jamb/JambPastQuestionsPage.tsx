@@ -127,7 +127,13 @@ export default function JambPastQuestionsPage() {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => [...previous, added].sort(compareJambQuestionOrder));
     setCount((previous) => previous + 1);
-    setActiveQuestionIndex(Math.min(questions.length, JAMB_INITIAL_QUESTION_PAGE_SIZE - 1));
+    setSubject(added.subject);
+    setYear(added.year);
+    setExpandedYear(added.year);
+    setSearch("");
+    setOffset(0);
+    setActiveQuestionIndex(0);
+    setView("questions");
     setSelectedAdminQuestion(added);
   };
 

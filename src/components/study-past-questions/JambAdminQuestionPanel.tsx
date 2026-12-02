@@ -18,12 +18,11 @@ interface JambAdminQuestionPanelProps {
   subject: JambQuestion["subject"];
   year: number;
   category: "objective";
-  onQuestionUpdated: (question: JambQuestion, wasPreviouslyPublished?: boolean) => void;
-  onQuestionDeleted: (id: string, wasPublished?: boolean) => void;
+  onQuestionUpdated: (question: JambQuestion) => void;
+  onQuestionDeleted: (id: string) => void;
   onQuestionAdded: (question: JambQuestion) => void;
   onQuestionsReordered?: (questions: JambQuestion[]) => void;
   isOpen: boolean;
-  allowReviewQueueToggle?: boolean;
   onClose: () => void;
 }
 
@@ -51,7 +50,6 @@ export function JambAdminQuestionPanel({
   onQuestionAdded,
   onQuestionsReordered,
   isOpen,
-  allowReviewQueueToggle = false,
   onClose,
 }: JambAdminQuestionPanelProps) {
   const [mode, setMode] = useState<Mode>(null);
@@ -73,8 +71,6 @@ export function JambAdminQuestionPanel({
   const [cropFileName, setCropFileName] = useState<string>("");
   const [editingQuestion, setEditingQuestion] = useState<JambQuestion | null>(null);
   const [managerQuestions, setManagerQuestions] = useState<JambQuestion[]>(questions ?? []);
-  const [reviewQueueMode, setReviewQueueMode] = useState(false);
-  const [managerYear, setManagerYear] = useState(year);
   const managerQuestionsRef = useRef<JambQuestion[]>(questions ?? []);
   managerQuestionsRef.current = managerQuestions;
   const [sourceReference, setSourceReference] = useState("");
@@ -83,11 +79,6 @@ export function JambAdminQuestionPanel({
   const [rightsNote, setRightsNote] = useState("");
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [answerKeyVerified, setAnswerKeyVerified] = useState(false);
-  const [answerConfidence, setAnswerConfidence] = useState<"unrated" | "low" | "medium" | "high">("unrated");
-  const [confidenceNote, setConfidenceNote] = useState("");
-  const [evidenceReference, setEvidenceReference] = useState("");
-  const [draftVersion, setDraftVersion] = useState(0);
-  const [savedDraftMessage, setSavedDraftMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const pendingFilesRef = useRef<File[]>([]);
@@ -111,15 +102,8 @@ export function JambAdminQuestionPanel({
       setMode(null);
       setConfirmDelete(false);
       setError(null);
-      setReviewQueueMode(false);
-      setManagerYear(year);
     }
-  }, [isOpen, year]);
-
-  useEffect(() => {
-    setManagerYear(year);
-    setReviewQueueMode(false);
-  }, [subject, year]);
+  }, [isOpen]);
 
   const refreshManagerQuestions = useCallback(async () => {
     if (!isOpen) return;
@@ -131,8 +115,8 @@ export function JambAdminQuestionPanel({
           action: "manage-question",
           operation: "list",
           subject,
-          year: managerYear,
-          include_review_queue: reviewQueueMode,
+          year,
+          include_review_queue: false,
         },
       });
       if (invokeError) throw invokeError;
@@ -144,7 +128,7 @@ export function JambAdminQuestionPanel({
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load the full JAMB question list.");
     }
-  }, [isOpen, managerYear, reviewQueueMode, subject]);
+  }, [isOpen, subject, year]);
 
   useEffect(() => {
     if (isOpen) void refreshManagerQuestions();
@@ -168,7 +152,6 @@ export function JambAdminQuestionPanel({
     setCropImageUrl(null);
     setCropFileName("");
     setEditingQuestion(q);
-    setManagerYear(q.year);
     setQuestionText(q.question || "");
     const questionImageUrls = q.imageUrls?.length ? q.imageUrls : q.imageUrl ? [q.imageUrl] : [];
     setImages(questionImageUrls.map((url, index) => ({ id: q.id + "-image-" + index, url })));
@@ -186,11 +169,6 @@ export function JambAdminQuestionPanel({
     setRightsNote("");
     setRightsConfirmed(false);
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
-    setDraftVersion(q.draftVersion ?? 0);
-    setSavedDraftMessage(null);
     setError(null);
 
     try {
@@ -205,13 +183,6 @@ export function JambAdminQuestionPanel({
           setCorrectAnswer(String(detail.correctAnswer || ""));
           setExplanation(String(detail.explanation || ""));
           setAnswerKeyVerified(detail.answerKeyVerified === true);
-          const confidence = String(detail.answerConfidence || "unrated");
-          setAnswerConfidence(["unrated", "low", "medium", "high"].includes(confidence)
-            ? confidence as "unrated" | "low" | "medium" | "high"
-            : "unrated");
-          setConfidenceNote(String(detail.confidenceNote || ""));
-          setEvidenceReference(String(detail.evidenceReference || ""));
-          setDraftVersion(Number.isInteger(detail.draftVersion) ? Number(detail.draftVersion) : q.draftVersion ?? 0);
         }
         setSourceReference(String(detail.sourceReference || ""));
         setSourceDocument(String(detail.sourceDocument || ""));
@@ -229,67 +200,6 @@ export function JambAdminQuestionPanel({
       }
     }
   }, []);
-
-  const handleSaveAnswerDraft = async () => {
-    if (!reviewQueueMode || mode !== "edit" || !editingQuestion) {
-      setError("Open a pending JAMB question before saving an answer draft.");
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    setSavedDraftMessage(null);
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke("question-import", {
-        body: {
-          exam_program_id: "jamb",
-          action: "manage-question",
-          operation: "save-answer-draft",
-          question_id: editingQuestion.id,
-          expected_draft_version: draftVersion,
-          correct_answer: correctAnswer.trim().toUpperCase(),
-          explanation: explanation.trim(),
-          confidence_level: answerConfidence,
-          confidence_note: confidenceNote.trim(),
-          evidence_reference: evidenceReference.trim(),
-        },
-      });
-      if (invokeError) throw invokeError;
-      if (data?.error) throw new Error(String(data.error));
-      const saved = data?.answerDraft;
-      if (!saved || saved.questionId !== editingQuestion.id || data?.visibility?.hidden !== true || data?.visibility?.reviewStatus !== "needs_review") {
-        if (!saved) throw new Error("The server did not return the saved answer draft.");
-        throw new Error("The server returned an unexpected visibility state. Reload before continuing.");
-      }
-      const nextVersion = Number(saved.draftVersion);
-      setDraftVersion(Number.isInteger(nextVersion) ? nextVersion : draftVersion + 1);
-      setAnswerConfidence(saved.answerConfidence === "low" || saved.answerConfidence === "medium" || saved.answerConfidence === "high"
-        ? saved.answerConfidence
-        : "unrated");
-      setConfidenceNote(String(saved.confidenceNote ?? confidenceNote));
-      setEvidenceReference(String(saved.evidenceReference ?? evidenceReference));
-      setManagerQuestions((previous) => previous.map((item) => item.id === editingQuestion.id
-        ? {
-            ...item,
-            correctAnswer: String(saved.correctAnswer ?? correctAnswer),
-            explanation: String(saved.explanation ?? explanation),
-            answerKeyStatus: "needs_review",
-            answerKeyVerified: false,
-            answerConfidence: saved.answerConfidence,
-            confidenceNote: String(saved.confidenceNote ?? confidenceNote),
-            evidenceReference: String(saved.evidenceReference ?? evidenceReference),
-            draftVersion: Number.isInteger(nextVersion) ? nextVersion : draftVersion + 1,
-          }
-        : item));
-      setCorrectAnswer(String(saved.correctAnswer ?? correctAnswer));
-      setExplanation(String(saved.explanation ?? explanation));
-      setAnswerKeyVerified(false);
-      setSavedDraftMessage("Answer draft saved. It remains hidden from learners and is still awaiting independent review.");
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save this answer draft.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const resetForm = useCallback(() => {
     loadQuestionRequestRef.current += 1;
@@ -321,11 +231,6 @@ export function JambAdminQuestionPanel({
     setRightsNote("");
     setRightsConfirmed(false);
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
-    setDraftVersion(0);
-    setSavedDraftMessage(null);
     setError(null);
   }, []);
 
@@ -400,9 +305,6 @@ export function JambAdminQuestionPanel({
     ]);
     answerKeyEditRevisionRef.current += 1;
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
     setShowPreview(true);
   }, []);
 
@@ -451,9 +353,6 @@ export function JambAdminQuestionPanel({
       if (remaining.length === 0) setImagePosition("image-above");
       answerKeyEditRevisionRef.current += 1;
       setAnswerKeyVerified(false);
-      setAnswerConfidence("unrated");
-      setConfidenceNote("");
-      setEvidenceReference("");
       return remaining;
     });
   };
@@ -543,7 +442,7 @@ export function JambAdminQuestionPanel({
       const payload = {
         id: qId,
         subject: mode === "edit" && editingQuestion ? editingQuestion.subject : subject,
-        year: mode === "edit" && editingQuestion ? editingQuestion.year : managerYear,
+        year: mode === "edit" && editingQuestion ? editingQuestion.year : year,
         question: questionText.trim() || resolvedImageUrl || "",
         options: validOptions,
         correct_answer: correctAnswer.trim().toUpperCase(),
@@ -583,10 +482,7 @@ export function JambAdminQuestionPanel({
 
       if (mode === "edit" && editingQuestion) {
         setManagerQuestions((previous) => previous.map((item) => item.id === saved.id ? saved : item));
-        const wasPreviouslyPublished = editingQuestion.reviewStatus
-          ? editingQuestion.reviewStatus === "published"
-          : editingQuestion.hidden !== true;
-        onQuestionUpdated(saved, wasPreviouslyPublished);
+        onQuestionUpdated(saved);
         // Older CBT snapshots and admin audit records may still reference these files.
         // Keep prior image objects; only newly uploaded, unsaved files are cleaned up on failure.
       } else {
@@ -633,10 +529,7 @@ export function JambAdminQuestionPanel({
       // Keep image assets for historical CBT attempts and review records.
       setSaving(false);
       setManagerQuestions((previous) => previous.filter((item) => item.id !== editingQuestion.id));
-      const wasPublished = editingQuestion.reviewStatus
-        ? editingQuestion.reviewStatus === "published"
-        : editingQuestion.hidden !== true;
-      onQuestionDeleted(editingQuestion.id, wasPublished);
+      onQuestionDeleted(editingQuestion.id);
       setMode(null);
       onClose();
     } catch (deleteError) {
@@ -648,9 +541,6 @@ export function JambAdminQuestionPanel({
   const updateOption = (idx: number, text: string) => {
     answerKeyEditRevisionRef.current += 1;
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
     setOptions(prev => prev.map((o, i) => i === idx ? { ...o, text } : o));
   };
 
@@ -659,14 +549,10 @@ export function JambAdminQuestionPanel({
     if (options.length >= 5) return;
     answerKeyEditRevisionRef.current += 1;
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
     setOptions(prev => [...prev, { label: nextLabel, text: "" }]);
   };
 
   const handleDragSort = async () => {
-    if (reviewQueueMode) return;
     if (dragItem.current === null || dragOverItem.current === null || managerQuestions.length === 0) return;
     if (dragItem.current === dragOverItem.current) return;
     const reordered = [...managerQuestions];
@@ -684,7 +570,7 @@ export function JambAdminQuestionPanel({
         action: "manage-question",
         operation: "reorder",
         subject,
-        year: managerYear,
+        year,
         updates,
       },
     });
@@ -707,9 +593,6 @@ export function JambAdminQuestionPanel({
     });
     answerKeyEditRevisionRef.current += 1;
     setAnswerKeyVerified(false);
-    setAnswerConfidence("unrated");
-    setConfidenceNote("");
-    setEvidenceReference("");
     if (correctAnswer === options[idx]?.label) {
       setCorrectAnswer("");
     }
@@ -791,24 +674,6 @@ export function JambAdminQuestionPanel({
                       {error}
                     </div>
                   )}
-                  {savedDraftMessage && (
-                    <div role="status" className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 text-sm text-emerald-800 dark:text-emerald-300">
-                      {savedDraftMessage}
-                    </div>
-                  )}
-
-                  {reviewQueueMode && (
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs leading-relaxed">
-                      <p className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
-                        <AlertTriangle className="h-4 w-4" />
-                        Unverified draft answer key
-                      </p>
-                      <p className="mt-1 text-muted-foreground">
-                        The saved answer and explanation are review drafts and may include assistant-generated content. Check the question, every option, the source reference and the answer against a reliable permitted source. Do not approve by relying on the saved suggestion alone. This question stays hidden from learners until all required checks are completed.
-                      </p>
-                    </div>
-                  )}
-
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1.5 block flex items-center gap-1.5">
                       <ImageIcon className="h-3.5 w-3.5" />
@@ -971,9 +836,6 @@ export function JambAdminQuestionPanel({
                         answerKeyEditRevisionRef.current += 1;
                         setQuestionText(e.target.value);
                         setAnswerKeyVerified(false);
-                        setAnswerConfidence("unrated");
-                        setConfidenceNote("");
-                        setEvidenceReference("");
                       }}
                       rows={3}
                       className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
@@ -1032,9 +894,6 @@ export function JambAdminQuestionPanel({
                           answerKeyEditRevisionRef.current += 1;
                           setCorrectAnswer(e.target.value.toUpperCase());
                           setAnswerKeyVerified(false);
-                          setAnswerConfidence("unrated");
-                          setConfidenceNote("");
-                          setEvidenceReference("");
                         }}
                         className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         placeholder={isObjective ? "e.g. A, B, C, D" : "e.g. A"}
@@ -1089,9 +948,6 @@ export function JambAdminQuestionPanel({
                           setSourceDocument(event.target.value);
                           setRightsConfirmed(false);
                           setAnswerKeyVerified(false);
-                          setAnswerConfidence("unrated");
-                          setConfidenceNote("");
-                          setEvidenceReference("");
                         }}
                         className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         placeholder="Document title or original file name"
@@ -1106,9 +962,6 @@ export function JambAdminQuestionPanel({
                           setSourceReference(event.target.value);
                           setRightsConfirmed(false);
                           setAnswerKeyVerified(false);
-                          setAnswerConfidence("unrated");
-                          setConfidenceNote("");
-                          setEvidenceReference("");
                         }}
                         className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         placeholder="e.g. 2024:Q12"
@@ -1125,9 +978,6 @@ export function JambAdminQuestionPanel({
                           setSourcePage(event.target.value);
                           setRightsConfirmed(false);
                           setAnswerKeyVerified(false);
-                          setAnswerConfidence("unrated");
-                          setConfidenceNote("");
-                          setEvidenceReference("");
                         }}
                         className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         placeholder="e.g. 24"
@@ -1153,55 +1003,6 @@ export function JambAdminQuestionPanel({
                     <span>I independently checked the selected correct option and explanation against a reliable answer source. This answer key may be used for student feedback and scored CBT only after approval.</span>
                   </label>
 
-                  {reviewQueueMode && mode === "edit" && (
-                    <div className="rounded-xl border border-border/70 bg-card/50 p-3 space-y-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold">Answer draft confidence</p>
-                        <span className="text-[11px] text-muted-foreground">Draft v{draftVersion}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        These fields are saved without changing the question text, options, source record, publication state or learner visibility.
-                      </p>
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground mb-1 block">Confidence level</label>
-                        <select
-                          value={answerConfidence}
-                          onChange={(event) => setAnswerConfidence(event.target.value as "unrated" | "low" | "medium" | "high")}
-                          className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                        >
-                          <option value="unrated">Choose confidence</option>
-                          <option value="low">Low — tentative or incomplete evidence</option>
-                          <option value="medium">Medium — supported, but source context is incomplete</option>
-                          <option value="high">High — directly supported or independently calculated</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground mb-1 block">Why this confidence level?</label>
-                        <textarea
-                          value={confidenceNote}
-                          onChange={(event) => setConfidenceNote(event.target.value)}
-                          rows={2}
-                          className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
-                          placeholder="State what evidence supports or limits this answer..."
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground mb-1 block">Evidence / calculation reference (optional)</label>
-                        <input
-                          type="text"
-                          value={evidenceReference}
-                          onChange={(event) => setEvidenceReference(event.target.value)}
-                          maxLength={2000}
-                          className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          placeholder="e.g. Physics.txt · 2012:Q15 · k = F/x"
-                        />
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Saving this draft does not certify source-use rights or approve the answer. The question remains hidden and the key remains needs_review.
-                      </p>
-                    </div>
-                  )}
-
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Explanation</label>
                     <textarea
@@ -1210,9 +1011,6 @@ export function JambAdminQuestionPanel({
                         answerKeyEditRevisionRef.current += 1;
                         setExplanation(e.target.value);
                         setAnswerKeyVerified(false);
-                        setAnswerConfidence("unrated");
-                        setConfidenceNote("");
-                        setEvidenceReference("");
                       }}
                       rows={3}
                       className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
@@ -1233,7 +1031,7 @@ export function JambAdminQuestionPanel({
                         <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-background p-4 space-y-4">
                           <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                             <span className="font-semibold uppercase tracking-wide">Student view</span>
-                            <span className="capitalize">{category} · {managerYear}</span>
+                            <span className="capitalize">{category} · {year}</span>
                           </div>
 
                           <div className="space-y-2">
@@ -1310,74 +1108,32 @@ export function JambAdminQuestionPanel({
                 </>
               ) : (
                 <div className="space-y-3">
-                  {allowReviewQueueToggle && (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
-                      <label className="flex items-start gap-2 text-xs leading-relaxed">
-                        <input
-                          type="checkbox"
-                          checked={reviewQueueMode}
-                          onChange={(event) => setReviewQueueMode(event.target.checked)}
-                          className="mt-0.5 accent-primary"
-                        />
-                        <span>
-                          <strong className="font-semibold">Include hidden questions needing review</strong>
-                          <span className="mt-0.5 block text-muted-foreground">
-                            Review-only questions stay hidden from students until their source, answer and explanation checks are complete.
-                          </span>
-                        </span>
-                      </label>
-                      {reviewQueueMode && (
-                        <label className="block space-y-1.5 text-xs">
-                          <span className="font-medium">Review year</span>
-                          <input
-                            type="number"
-                            min={1970}
-                            max={2100}
-                            step={1}
-                            value={managerYear}
-                            onChange={(event) => setManagerYear(event.target.value === "" ? year : Number(event.target.value))}
-                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                          />
-                          <span className="block text-muted-foreground">The queue is filtered to the current subject and this year. Change the year to find imported questions with no published counterpart yet.</span>
-                        </label>
-                      )}
-                    </div>
-                  )}
                   <p className="text-sm text-muted-foreground">
-                    {reviewQueueMode
-                      ? "Select a pending question to inspect its saved draft answer and explanation. It remains hidden from students until all review checks pass."
-                      : "Select a published question to edit, or add a new one."}
+                    Select a question to edit, or add a new one.
                   </p>
-                  {reviewQueueMode && (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-muted-foreground">
-                      Pending questions are visible here to administrators only. Saving one publishes it only after a fresh source-rights attestation, a verified answer and a meaningful explanation.
-                    </div>
-                  )}
 
                   {managerQuestions.length > 0 && (
                     <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
                       {managerQuestions.map((q, idx) => (
                         <div
                           key={q.id}
-                          draggable={!reviewQueueMode && q.reviewStatus === "published"}
+                          draggable
                           onDragStart={() => {
-                            if (!reviewQueueMode && q.reviewStatus === "published") dragItem.current = idx;
+                            dragItem.current = idx;
                           }}
                           onDragEnter={() => {
-                            if (!reviewQueueMode && q.reviewStatus === "published") dragOverItem.current = idx;
+                            dragOverItem.current = idx;
                           }}
                           onDragEnd={handleDragSort}
                           onDragOver={(e) => e.preventDefault()}
                           className="flex items-center gap-1 group"
                         >
-                          {!reviewQueueMode && (
-                            <button
-                              className="p-1 cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground transition-colors opacity-0 group-hover:opacity-100 shrink-0"
-                              title="Drag to reorder"
-                            >
-                              <GripVertical className="h-4 w-4" />
-                            </button>
-                          )}
+                          <button
+                            className="p-1 cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground transition-colors opacity-0 group-hover:opacity-100 shrink-0"
+                            title="Drag to reorder"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
                           <button
                             onClick={() => {
                               loadQuestion(q);
@@ -1399,20 +1155,10 @@ export function JambAdminQuestionPanel({
                               )}
                               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                 <span className="capitalize">{q.category}</span>
-                                {q.reviewStatus && q.reviewStatus !== "published" && (
-                                  <>
-                                    <span className="text-muted-foreground/40">&middot;</span>
-                                    <span className="rounded-md border border-amber-500/30 px-1.5 py-0.5 text-amber-700 dark:text-amber-400">
-                                      {q.reviewStatus} · hidden
-                                    </span>
-                                  </>
-                                )}
                                 {q.correctAnswer && (
                                   <>
                                     <span className="text-muted-foreground/40">&middot;</span>
-                                    <span className={q.answerKeyVerified ? "font-mono text-green-600 dark:text-green-400" : "font-mono text-amber-700 dark:text-amber-400"}>
-                                      {q.answerKeyVerified ? "Ans:" : "Draft answer:"} {q.correctAnswer}
-                                    </span>
+                                    <span className="font-mono text-green-600 dark:text-green-400">Ans: {q.correctAnswer}</span>
                                   </>
                                 )}
                                 {q.difficulty && (
@@ -1445,18 +1191,6 @@ export function JambAdminQuestionPanel({
 
             {mode && !confirmDelete && (
               <div className="flex items-center justify-end gap-2 p-4 border-t shrink-0">
-                {reviewQueueMode && mode === "edit" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleSaveAnswerDraft()}
-                    disabled={saving || uploadingImage}
-                    className="flex items-center gap-1"
-                  >
-                    <Save className="h-4 w-4" />
-                    {saving ? "Saving..." : "Save answer draft only"}
-                  </Button>
-                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -1468,11 +1202,11 @@ export function JambAdminQuestionPanel({
                 <Button
                   size="sm"
                   onClick={handleSave}
-                  disabled={saving || uploadingImage || (reviewQueueMode && mode === "edit" && !answerKeyVerified)}
+                  disabled={saving || uploadingImage}
                   className="flex items-center gap-1"
                 >
                   {uploadingImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {uploadingImage ? "Uploading image..." : saving ? "Saving..." : reviewQueueMode && mode === "edit" ? "Save & publish verified" : "Save"}
+                  {uploadingImage ? "Uploading image..." : saving ? "Saving..." : "Save"}
                 </Button>
               </div>
             )}

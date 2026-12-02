@@ -273,8 +273,8 @@ export default function JambPastQuestionsPage() {
   const pageNumber = Math.floor(offset / JAMB_INITIAL_QUESTION_PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(count / JAMB_INITIAL_QUESTION_PAGE_SIZE));
   const totalPublished = summaries.reduce((sum, row) => sum + row.count, 0);
-  const subjectCounts = summaries.reduce<Partial<Record<JambSubject, number>>>((counts, row) => {
-    counts[row.subject] = row.count;
+  const subjectCounts = JAMB_QUESTION_BANK_SUBJECTS.reduce<Partial<Record<JambSubject, number>>>((counts, item) => {
+    counts[item] = summaries.find((row) => row.subject === item)?.count ?? 0;
     return counts;
   }, {});
   const visibleQuestions = view === "bookmarks" ? bookmarkQuestions : questions;

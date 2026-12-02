@@ -49,12 +49,13 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
   countsReady = true,
   items,
 }: SubjectCardGridProps<TSubject>) {
-  const cards: SubjectCardGridItem<TSubject>[] = items ?? (Object.keys(STUDY_SUBJECT_INFO) as TSubject[]).map((subject) => ({
-    subject,
+  const defaultCards: SubjectCardGridItem<TSubject>[] = (Object.keys(STUDY_SUBJECT_INFO) as Subject[]).map((subject) => ({
+    subject: subject as TSubject,
     label: subject.charAt(0).toUpperCase() + subject.slice(1),
     icon: STUDY_SUBJECT_INFO[subject].icon,
     description: STUDY_SUBJECT_INFO[subject].description,
   }));
+  const cards = items ?? defaultCards;
 
   return (
     <motion.div

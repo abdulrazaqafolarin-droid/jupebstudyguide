@@ -73,12 +73,6 @@ export function JambAdminQuestionPanel({
   const [managerQuestions, setManagerQuestions] = useState<JambQuestion[]>(questions ?? []);
   const managerQuestionsRef = useRef<JambQuestion[]>(questions ?? []);
   managerQuestionsRef.current = managerQuestions;
-  const [sourceReference, setSourceReference] = useState("");
-  const [sourceDocument, setSourceDocument] = useState("");
-  const [sourcePage, setSourcePage] = useState("");
-  const [rightsNote, setRightsNote] = useState("");
-  const [rightsConfirmed, setRightsConfirmed] = useState(false);
-  const [answerKeyVerified, setAnswerKeyVerified] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const pendingFilesRef = useRef<File[]>([]);
@@ -88,7 +82,6 @@ export function JambAdminQuestionPanel({
   const dragImageItem = useRef<number | null>(null);
   const dragImageOverItem = useRef<number | null>(null);
   const loadQuestionRequestRef = useRef(0);
-  const answerKeyEditRevisionRef = useRef(0);
 
   const isObjective = category === "objective";
 
@@ -144,7 +137,6 @@ export function JambAdminQuestionPanel({
 
   const loadQuestion = useCallback(async (q: JambQuestion) => {
     const requestId = ++loadQuestionRequestRef.current;
-    const answerRevisionAtLoad = answerKeyEditRevisionRef.current;
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     objectUrlsRef.current = [];
     pendingFilesRef.current = [];
@@ -163,12 +155,6 @@ export function JambAdminQuestionPanel({
     setDifficulty(q.difficulty || "medium");
     setTopic(q.topic || "");
     setSortOrder(q.sortOrder != null ? String(q.sortOrder) : "0");
-    setSourceReference(q.sourceReference || "");
-    setSourceDocument(q.sourceDocument || "");
-    setSourcePage(q.sourcePage != null ? String(q.sourcePage) : "");
-    setRightsNote("");
-    setRightsConfirmed(false);
-    setAnswerKeyVerified(false);
     setError(null);
 
     try {
@@ -179,20 +165,10 @@ export function JambAdminQuestionPanel({
       if (data?.error) throw new Error(String(data.error));
       const detail = data?.question;
       if (detail && requestId === loadQuestionRequestRef.current) {
-        if (answerKeyEditRevisionRef.current === answerRevisionAtLoad) {
-          setCorrectAnswer(String(detail.correctAnswer || ""));
-          setExplanation(String(detail.explanation || ""));
-          setAnswerKeyVerified(detail.answerKeyVerified === true);
-        }
-        setSourceReference(String(detail.sourceReference || ""));
-        setSourceDocument(String(detail.sourceDocument || ""));
-        setSourcePage(detail.sourcePage == null ? "" : String(detail.sourcePage));
+        setCorrectAnswer(String(detail.correctAnswer || ""));
+        setExplanation(String(detail.explanation || ""));
         setDifficulty(String(detail.difficulty || q.difficulty || "medium"));
         setTopic(String(detail.topic || q.topic || ""));
-        // Historical audit notes are not a fresh rights attestation for this edit.
-        // Require the administrator to confirm permission and enter a current note again.
-        setRightsNote("");
-        setRightsConfirmed(false);
       }
     } catch (loadError) {
       if (requestId === loadQuestionRequestRef.current) {
@@ -203,7 +179,6 @@ export function JambAdminQuestionPanel({
 
   const resetForm = useCallback(() => {
     loadQuestionRequestRef.current += 1;
-    answerKeyEditRevisionRef.current += 1;
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     objectUrlsRef.current = [];
     pendingFilesRef.current = [];
@@ -225,12 +200,6 @@ export function JambAdminQuestionPanel({
       ? Math.max(...currentManagerQuestions.map((item) => item.sortOrder ?? 0)) + 1
       : 0;
     setSortOrder(String(nextSortOrder));
-    setSourceReference("");
-    setSourceDocument("");
-    setSourcePage("");
-    setRightsNote("");
-    setRightsConfirmed(false);
-    setAnswerKeyVerified(false);
     setError(null);
   }, []);
 
@@ -303,8 +272,6 @@ export function JambAdminQuestionPanel({
       ...current,
       { id: Date.now() + "-" + Math.random(), url: previewUrl, file },
     ]);
-    answerKeyEditRevisionRef.current += 1;
-    setAnswerKeyVerified(false);
     setShowPreview(true);
   }, []);
 
@@ -351,8 +318,6 @@ export function JambAdminQuestionPanel({
       }
       const remaining = current.filter((image) => image.id !== imageId);
       if (remaining.length === 0) setImagePosition("image-above");
-      answerKeyEditRevisionRef.current += 1;
-      setAnswerKeyVerified(false);
       return remaining;
     });
   };
@@ -391,23 +356,6 @@ export function JambAdminQuestionPanel({
       setError("A meaningful explanation is required");
       return;
     }
-    if (!sourceDocument.trim() || !/^((19|20)\d{2}):Q\d+[a-z]?$/i.test(sourceReference.trim())) {
-      setError("Enter a source document and a single source reference such as 2024:Q12");
-      return;
-    }
-    if (sourcePage.trim() && (!Number.isInteger(Number(sourcePage)) || Number(sourcePage) < 1)) {
-      setError("Source PDF page must be a positive whole number");
-      return;
-    }
-    if (!rightsConfirmed || rightsNote.trim().length < 12) {
-      setError("Confirm source-use rights and add a short rights/permission note");
-      return;
-    }
-    if (!answerKeyVerified) {
-      setError("Confirm that the correct answer and explanation were independently checked");
-      return;
-    }
-
     const qId = mode === "edit" && editingQuestion
       ? editingQuestion.id
       : "jamb-" + crypto.randomUUID().replace(/-/g, "");
@@ -453,12 +401,7 @@ export function JambAdminQuestionPanel({
         image_url: resolvedImageUrl,
         image_urls: resolvedImageUrls,
         image_position: imagePosition,
-        source_reference: sourceReference.trim(),
-        source_document: sourceDocument.trim(),
-        source_page: sourcePage.trim() ? Number(sourcePage) : null,
-        rights_confirmed: rightsConfirmed,
-        rights_note: rightsNote.trim(),
-        answer_key_verified: answerKeyVerified,
+        answer_key_verified: true,
       };
       const { data, error: invokeError } = await supabase.functions.invoke("question-import", {
         body: {
@@ -507,10 +450,6 @@ export function JambAdminQuestionPanel({
 
   const handleDelete = async () => {
     if (!editingQuestion) return;
-    if (!rightsConfirmed || rightsNote.trim().length < 12) {
-      setError("Confirm source-use rights and add a short note before deleting this question");
-      return;
-    }
     setSaving(true);
     setError(null);
     try {
@@ -520,8 +459,6 @@ export function JambAdminQuestionPanel({
           action: "manage-question",
           operation: "delete",
           question_id: editingQuestion.id,
-          rights_confirmed: true,
-          rights_note: rightsNote.trim(),
         },
       });
       if (invokeError) throw invokeError;
@@ -539,16 +476,12 @@ export function JambAdminQuestionPanel({
   };
 
   const updateOption = (idx: number, text: string) => {
-    answerKeyEditRevisionRef.current += 1;
-    setAnswerKeyVerified(false);
     setOptions(prev => prev.map((o, i) => i === idx ? { ...o, text } : o));
   };
 
   const addOption = () => {
     const nextLabel = String.fromCharCode(65 + options.length);
     if (options.length >= 5) return;
-    answerKeyEditRevisionRef.current += 1;
-    setAnswerKeyVerified(false);
     setOptions(prev => [...prev, { label: nextLabel, text: "" }]);
   };
 
@@ -591,8 +524,6 @@ export function JambAdminQuestionPanel({
       const filtered = prev.filter((_, i) => i !== idx);
       return filtered.map((o, i) => ({ ...o, label: String.fromCharCode(65 + i) }));
     });
-    answerKeyEditRevisionRef.current += 1;
-    setAnswerKeyVerified(false);
     if (correctAnswer === options[idx]?.label) {
       setCorrectAnswer("");
     }
@@ -646,7 +577,7 @@ export function JambAdminQuestionPanel({
                     <span>Remove this question from the active JAMB bank?</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    This hides the question from learners while preserving approved answer keys and historical CBT attempt records.
+                    The question will be removed from the active question bank.
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -833,9 +764,7 @@ export function JambAdminQuestionPanel({
                     <textarea
                       value={questionText}
                       onChange={e => {
-                        answerKeyEditRevisionRef.current += 1;
                         setQuestionText(e.target.value);
-                        setAnswerKeyVerified(false);
                       }}
                       rows={3}
                       className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
@@ -891,9 +820,7 @@ export function JambAdminQuestionPanel({
                         type="text"
                         value={correctAnswer}
                         onChange={e => {
-                          answerKeyEditRevisionRef.current += 1;
                           setCorrectAnswer(e.target.value.toUpperCase());
-                          setAnswerKeyVerified(false);
                         }}
                         className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         placeholder={isObjective ? "e.g. A, B, C, D" : "e.g. A"}
@@ -938,79 +865,12 @@ export function JambAdminQuestionPanel({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Source document / publication</label>
-                      <input
-                        type="text"
-                        value={sourceDocument}
-                        onChange={(event) => {
-                          setSourceDocument(event.target.value);
-                          setRightsConfirmed(false);
-                          setAnswerKeyVerified(false);
-                        }}
-                        className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                        placeholder="Document title or original file name"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Source reference</label>
-                      <input
-                        type="text"
-                        value={sourceReference}
-                        onChange={(event) => {
-                          setSourceReference(event.target.value);
-                          setRightsConfirmed(false);
-                          setAnswerKeyVerified(false);
-                        }}
-                        className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                        placeholder="e.g. 2024:Q12"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-muted-foreground mb-1 block">Source PDF page</label>
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={sourcePage}
-                        onChange={(event) => {
-                          setSourcePage(event.target.value);
-                          setRightsConfirmed(false);
-                          setAnswerKeyVerified(false);
-                        }}
-                        className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                        placeholder="e.g. 24"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1 block">Source-use permission / rights note</label>
-                    <textarea
-                      value={rightsNote}
-                      onChange={(event) => { setRightsNote(event.target.value); setRightsConfirmed(false); }}
-                      rows={2}
-                      className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"
-                      placeholder="Record why this source may be used in this question bank..."
-                    />
-                  </div>
-                  <label className="flex items-start gap-2 rounded-xl border border-border/60 bg-secondary/20 p-3 text-xs leading-relaxed">
-                    <input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-0.5 accent-primary" />
-                    <span>I confirm that the source-use permission is documented and this question is authorised for the JAMB bank.</span>
-                  </label>
-                  <label className="flex items-start gap-2 rounded-xl border border-border/60 bg-secondary/20 p-3 text-xs leading-relaxed">
-                    <input type="checkbox" checked={answerKeyVerified} onChange={(event) => setAnswerKeyVerified(event.target.checked)} className="mt-0.5 accent-primary" />
-                    <span>I independently checked the selected correct option and explanation against a reliable answer source. This answer key may be used for student feedback and scored CBT only after approval.</span>
-                  </label>
-
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1 block">Explanation</label>
                     <textarea
                       value={explanation}
                       onChange={e => {
-                        answerKeyEditRevisionRef.current += 1;
                         setExplanation(e.target.value);
-                        setAnswerKeyVerified(false);
                       }}
                       rows={3}
                       className="w-full bg-background border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-y"

@@ -104,21 +104,30 @@ export default function JambPastQuestionsPage() {
     setAdminPanelOpen(true);
   };
 
-  const handleAdminQuestionUpdated = (updated: JambQuestion) => {
+  const handleAdminQuestionUpdated = (updated: JambQuestion, wasPreviouslyPublished = true) => {
     invalidateJambQuestionSearchCache();
-    setQuestions((previous) => previous.map((question) =>
-      question.id === updated.id ? { ...question, ...updated } : question,
-    ).sort(compareJambQuestionOrder));
+    setQuestions((previous) => {
+      const exists = previous.some((question) => question.id === updated.id);
+      const next = exists
+        ? previous.map((question) => question.id === updated.id ? { ...question, ...updated } : question)
+        : wasPreviouslyPublished
+          ? previous
+          : [...previous, updated];
+      return next.sort(compareJambQuestionOrder);
+    });
+    if (!wasPreviouslyPublished) {
+      setCount((previous) => previous + 1);
+    }
     setBookmarkQuestions((previous) => previous.map((question) =>
       question.id === updated.id ? { ...question, ...updated } : question,
     ));
   };
 
-  const handleAdminQuestionDeleted = (id: string) => {
+  const handleAdminQuestionDeleted = (id: string, wasPublished = true) => {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => previous.filter((question) => question.id !== id));
     setBookmarkQuestions((previous) => previous.filter((question) => question.id !== id));
-    setCount((previous) => Math.max(0, previous - 1));
+    if (wasPublished) setCount((previous) => Math.max(0, previous - 1));
     setActiveQuestionIndex((previous) => Math.max(0, Math.min(previous, questions.length - 2)));
     setSelectedAdminQuestion(null);
   };

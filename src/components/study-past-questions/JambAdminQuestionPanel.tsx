@@ -570,12 +570,22 @@ export function JambAdminQuestionPanel({
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(String(data.error));
-      const saved = data?.question as JambQuestion | undefined;
-      if (!saved) throw new Error("The server did not return the saved JAMB question.");
+      const responseQuestion = data?.question as JambQuestion | undefined;
+      if (!responseQuestion) throw new Error("The server did not return the saved JAMB question.");
+      const saved: JambQuestion = {
+        ...responseQuestion,
+        reviewStatus: "published",
+        hidden: false,
+        answerKeyStatus: "approved",
+        answerKeyVerified: true,
+      };
 
       if (mode === "edit" && editingQuestion) {
         setManagerQuestions((previous) => previous.map((item) => item.id === saved.id ? saved : item));
-        onQuestionUpdated(saved, editingQuestion.reviewStatus === "published");
+        const wasPreviouslyPublished = editingQuestion.reviewStatus
+          ? editingQuestion.reviewStatus === "published"
+          : editingQuestion.hidden !== true;
+        onQuestionUpdated(saved, wasPreviouslyPublished);
         // Older CBT snapshots and admin audit records may still reference these files.
         // Keep prior image objects; only newly uploaded, unsaved files are cleaned up on failure.
       } else {
@@ -622,7 +632,10 @@ export function JambAdminQuestionPanel({
       // Keep image assets for historical CBT attempts and review records.
       setSaving(false);
       setManagerQuestions((previous) => previous.filter((item) => item.id !== editingQuestion.id));
-      onQuestionDeleted(editingQuestion.id, editingQuestion.reviewStatus === "published");
+      const wasPublished = editingQuestion.reviewStatus
+        ? editingQuestion.reviewStatus === "published"
+        : editingQuestion.hidden !== true;
+      onQuestionDeleted(editingQuestion.id, wasPublished);
       setMode(null);
       onClose();
     } catch (deleteError) {

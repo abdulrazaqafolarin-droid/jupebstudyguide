@@ -23,7 +23,7 @@ interface JambAdminQuestionPanelProps {
   onQuestionAdded: (question: JambQuestion) => void;
   onQuestionsReordered?: (questions: JambQuestion[]) => void;
   isOpen: boolean;
-  includeReviewQueue?: boolean;
+  allowReviewQueueToggle?: boolean;
   onClose: () => void;
 }
 
@@ -51,7 +51,7 @@ export function JambAdminQuestionPanel({
   onQuestionAdded,
   onQuestionsReordered,
   isOpen,
-  includeReviewQueue = false,
+  allowReviewQueueToggle = false,
   onClose,
 }: JambAdminQuestionPanelProps) {
   const [mode, setMode] = useState<Mode>(null);
@@ -73,6 +73,8 @@ export function JambAdminQuestionPanel({
   const [cropFileName, setCropFileName] = useState<string>("");
   const [editingQuestion, setEditingQuestion] = useState<JambQuestion | null>(null);
   const [managerQuestions, setManagerQuestions] = useState<JambQuestion[]>(questions ?? []);
+  const [reviewQueueMode, setReviewQueueMode] = useState(false);
+  const [managerYear, setManagerYear] = useState(year);
   const managerQuestionsRef = useRef<JambQuestion[]>(questions ?? []);
   managerQuestionsRef.current = managerQuestions;
   const [sourceReference, setSourceReference] = useState("");
@@ -109,8 +111,14 @@ export function JambAdminQuestionPanel({
       setMode(null);
       setConfirmDelete(false);
       setError(null);
+      setReviewQueueMode(false);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    setManagerYear(year);
+    setReviewQueueMode(false);
+  }, [subject, year]);
 
   const refreshManagerQuestions = useCallback(async () => {
     if (!isOpen) return;
@@ -122,8 +130,8 @@ export function JambAdminQuestionPanel({
           action: "manage-question",
           operation: "list",
           subject,
-          year,
-          include_review_queue: includeReviewQueue,
+          year: managerYear,
+          include_review_queue: reviewQueueMode,
         },
       });
       if (invokeError) throw invokeError;
@@ -135,16 +143,19 @@ export function JambAdminQuestionPanel({
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load the full JAMB question list.");
     }
-  }, [includeReviewQueue, isOpen, subject, year]);
+  }, [isOpen, managerYear, reviewQueueMode, subject]);
+
+  useEffect(() => {
+    if (isOpen) void refreshManagerQuestions();
+  }, [isOpen, refreshManagerQuestions]);
 
   useEffect(() => {
     if (isOpen) {
-      void refreshManagerQuestions();
       void processPendingQuestionEmbeddings().catch((indexError) => {
         console.warn("[JAMB Question RAG] Could not resume indexing:", indexError);
       });
     }
-  }, [isOpen, refreshManagerQuestions]);
+  }, [isOpen]);
 
   const loadQuestion = useCallback(async (q: JambQuestion) => {
     const requestId = ++loadQuestionRequestRef.current;
@@ -156,6 +167,7 @@ export function JambAdminQuestionPanel({
     setCropImageUrl(null);
     setCropFileName("");
     setEditingQuestion(q);
+    setManagerYear(q.year);
     setQuestionText(q.question || "");
     const questionImageUrls = q.imageUrls?.length ? q.imageUrls : q.imageUrl ? [q.imageUrl] : [];
     setImages(questionImageUrls.map((url, index) => ({ id: q.id + "-image-" + index, url })));
@@ -218,7 +230,7 @@ export function JambAdminQuestionPanel({
   }, []);
 
   const handleSaveAnswerDraft = async () => {
-    if (!includeReviewQueue || mode !== "edit" || !editingQuestion) {
+    if (!reviewQueueMode || mode !== "edit" || !editingQuestion) {
       setError("Open a pending JAMB question before saving an answer draft.");
       return;
     }
@@ -530,7 +542,7 @@ export function JambAdminQuestionPanel({
       const payload = {
         id: qId,
         subject: mode === "edit" && editingQuestion ? editingQuestion.subject : subject,
-        year: mode === "edit" && editingQuestion ? editingQuestion.year : year,
+        year: mode === "edit" && editingQuestion ? editingQuestion.year : managerYear,
         question: questionText.trim() || resolvedImageUrl || "",
         options: validOptions,
         correct_answer: correctAnswer.trim().toUpperCase(),
@@ -640,7 +652,7 @@ export function JambAdminQuestionPanel({
   };
 
   const handleDragSort = async () => {
-    if (includeReviewQueue) return;
+    if (reviewQueueMode) return;
     if (dragItem.current === null || dragOverItem.current === null || managerQuestions.length === 0) return;
     if (dragItem.current === dragOverItem.current) return;
     const reordered = [...managerQuestions];
@@ -658,7 +670,7 @@ export function JambAdminQuestionPanel({
         action: "manage-question",
         operation: "reorder",
         subject,
-        year,
+        year: managerYear,
         updates,
       },
     });
@@ -771,7 +783,7 @@ export function JambAdminQuestionPanel({
                     </div>
                   )}
 
-                  {includeReviewQueue && (
+                  {reviewQueueMode && (
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs leading-relaxed">
                       <p className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
                         <AlertTriangle className="h-4 w-4" />
@@ -1127,7 +1139,7 @@ export function JambAdminQuestionPanel({
                     <span>I independently checked the selected correct option and explanation against a reliable answer source. This answer key may be used for student feedback and scored CBT only after approval.</span>
                   </label>
 
-                  {includeReviewQueue && mode === "edit" && (
+                  {reviewQueueMode && mode === "edit" && (
                     <div className="rounded-xl border border-border/70 bg-card/50 p-3 space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-semibold">Answer draft confidence</p>
@@ -1207,7 +1219,7 @@ export function JambAdminQuestionPanel({
                         <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-background p-4 space-y-4">
                           <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
                             <span className="font-semibold uppercase tracking-wide">Student view</span>
-                            <span className="capitalize">{category} · {year}</span>
+                            <span className="capitalize">{category} · {managerYear}</span>
                           </div>
 
                           <div className="space-y-2">
@@ -1284,12 +1296,45 @@ export function JambAdminQuestionPanel({
                 </>
               ) : (
                 <div className="space-y-3">
+                  {allowReviewQueueToggle && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
+                      <label className="flex items-start gap-2 text-xs leading-relaxed">
+                        <input
+                          type="checkbox"
+                          checked={reviewQueueMode}
+                          onChange={(event) => setReviewQueueMode(event.target.checked)}
+                          className="mt-0.5 accent-primary"
+                        />
+                        <span>
+                          <strong className="font-semibold">Include hidden questions needing review</strong>
+                          <span className="mt-0.5 block text-muted-foreground">
+                            Review-only questions stay hidden from students until their source, answer and explanation checks are complete.
+                          </span>
+                        </span>
+                      </label>
+                      {reviewQueueMode && (
+                        <label className="block space-y-1.5 text-xs">
+                          <span className="font-medium">Review year</span>
+                          <input
+                            type="number"
+                            min={1970}
+                            max={2100}
+                            step={1}
+                            value={managerYear}
+                            onChange={(event) => setManagerYear(event.target.value === "" ? year : Number(event.target.value))}
+                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                          />
+                          <span className="block text-muted-foreground">The queue is filtered to the current subject and this year. Change the year to find imported questions with no published counterpart yet.</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
                   <p className="text-sm text-muted-foreground">
-                    {includeReviewQueue
+                    {reviewQueueMode
                       ? "Select a pending question to inspect its saved draft answer and explanation. It remains hidden from students until all review checks pass."
                       : "Select a published question to edit, or add a new one."}
                   </p>
-                  {includeReviewQueue && (
+                  {reviewQueueMode && (
                     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-muted-foreground">
                       Pending questions are visible here to administrators only. Saving one publishes it only after a fresh source-rights attestation, a verified answer and a meaningful explanation.
                     </div>
@@ -1300,18 +1345,18 @@ export function JambAdminQuestionPanel({
                       {managerQuestions.map((q, idx) => (
                         <div
                           key={q.id}
-                          draggable={!includeReviewQueue && q.reviewStatus === "published"}
+                          draggable={!reviewQueueMode && q.reviewStatus === "published"}
                           onDragStart={() => {
-                            if (!includeReviewQueue && q.reviewStatus === "published") dragItem.current = idx;
+                            if (!reviewQueueMode && q.reviewStatus === "published") dragItem.current = idx;
                           }}
                           onDragEnter={() => {
-                            if (!includeReviewQueue && q.reviewStatus === "published") dragOverItem.current = idx;
+                            if (!reviewQueueMode && q.reviewStatus === "published") dragOverItem.current = idx;
                           }}
                           onDragEnd={handleDragSort}
                           onDragOver={(e) => e.preventDefault()}
                           className="flex items-center gap-1 group"
                         >
-                          {!includeReviewQueue && (
+                          {!reviewQueueMode && (
                             <button
                               className="p-1 cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground transition-colors opacity-0 group-hover:opacity-100 shrink-0"
                               title="Drag to reorder"
@@ -1386,7 +1431,7 @@ export function JambAdminQuestionPanel({
 
             {mode && !confirmDelete && (
               <div className="flex items-center justify-end gap-2 p-4 border-t shrink-0">
-                {includeReviewQueue && mode === "edit" && (
+                {reviewQueueMode && mode === "edit" && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -1409,11 +1454,11 @@ export function JambAdminQuestionPanel({
                 <Button
                   size="sm"
                   onClick={handleSave}
-                  disabled={saving || uploadingImage || (includeReviewQueue && mode === "edit" && !answerKeyVerified)}
+                  disabled={saving || uploadingImage || (reviewQueueMode && mode === "edit" && !answerKeyVerified)}
                   className="flex items-center gap-1"
                 >
                   {uploadingImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  {uploadingImage ? "Uploading image..." : saving ? "Saving..." : includeReviewQueue && mode === "edit" ? "Save & publish verified" : "Save"}
+                  {uploadingImage ? "Uploading image..." : saving ? "Saving..." : reviewQueueMode && mode === "edit" ? "Save & publish verified" : "Save"}
                 </Button>
               </div>
             )}

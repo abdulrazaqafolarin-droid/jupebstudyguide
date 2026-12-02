@@ -116,6 +116,13 @@ export default function JambPastQuestionsPage() {
       return next.sort(compareJambQuestionOrder);
     });
     if (!wasPreviouslyPublished) {
+      setSubject(updated.subject);
+      setYear(updated.year);
+      setExpandedYear(updated.year);
+      setSearch("");
+      setOffset(0);
+      setActiveQuestionIndex(0);
+      setView("questions");
       setCount((previous) => previous + 1);
     }
     setBookmarkQuestions((previous) => previous.map((question) =>
@@ -127,8 +134,10 @@ export default function JambPastQuestionsPage() {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => previous.filter((question) => question.id !== id));
     setBookmarkQuestions((previous) => previous.filter((question) => question.id !== id));
-    if (wasPublished) setCount((previous) => Math.max(0, previous - 1));
-    setActiveQuestionIndex((previous) => Math.max(0, Math.min(previous, questions.length - 2)));
+    if (wasPublished) {
+      setCount((previous) => Math.max(0, previous - 1));
+      setActiveQuestionIndex((previous) => Math.max(0, Math.min(previous, questions.length - 2)));
+    }
     setSelectedAdminQuestion(null);
   };
 
@@ -136,7 +145,13 @@ export default function JambPastQuestionsPage() {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => [...previous, added].sort(compareJambQuestionOrder));
     setCount((previous) => previous + 1);
-    setActiveQuestionIndex(Math.min(questions.length, JAMB_INITIAL_QUESTION_PAGE_SIZE - 1));
+    setSubject(added.subject);
+    setYear(added.year);
+    setExpandedYear(added.year);
+    setSearch("");
+    setOffset(0);
+    setActiveQuestionIndex(0);
+    setView("questions");
     setSelectedAdminQuestion(added);
   };
 

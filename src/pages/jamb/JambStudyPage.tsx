@@ -57,6 +57,7 @@ export default function JambStudyPage() {
   const requestedSubject = searchParams.get("subject")?.toLowerCase() ?? null;
   const initialSubject = isJambSubject(requestedSubject) ? requestedSubject : null;
   const [selectedSubject, setSelectedSubject] = useState<JambSubject | null>(initialSubject);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [questions, setQuestions] = useState<JambQuestion[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -90,7 +91,11 @@ export default function JambStudyPage() {
     return () => { active = false; };
   }, []);
 
-  const loadQuestions = useCallback(async (subject: JambSubject, append = false): Promise<JambQuestion[]> => {
+  const loadQuestions = useCallback(async (
+    subject: JambSubject,
+    year: number | null,
+    append = false,
+  ): Promise<JambQuestion[]> => {
     const sequence = ++requestSequence.current;
     const offset = append ? questions.length : 0;
     setLoadingQuestions(true);
@@ -106,7 +111,7 @@ export default function JambStudyPage() {
       setFeedback(null);
     }
     try {
-      const result = await searchJambQuestions({ subject, offset, limit: PAGE_SIZE });
+      const result = await searchJambQuestions({ subject, year, offset, limit: PAGE_SIZE });
       if (requestSequence.current !== sequence) return [];
       setQuestions((previous) => {
         if (!append) return result.questions;
@@ -129,7 +134,7 @@ export default function JambStudyPage() {
   useEffect(() => {
     if (!initialSubject || initialLoadStarted.current) return;
     initialLoadStarted.current = true;
-    void loadQuestions(initialSubject);
+    void loadQuestions(initialSubject, null);
   }, [initialSubject, loadQuestions]);
 
   const queue = useMemo(() => {
@@ -138,6 +143,10 @@ export default function JambStudyPage() {
     return reviewQueueIds.map((id) => byId.get(id)).filter((question): question is JambQuestion => Boolean(question));
   }, [mode, questions, reviewQueueIds]);
   const question = queue[currentIndex] ?? null;
+  const subjectYears = useMemo(() => {
+    if (!selectedSubject) return [] as number[];
+    return summaries.find((row) => row.subject === selectedSubject)?.years ?? [];
+  }, [selectedSubject, summaries]);
   const questionIds = useMemo(() => questions.map((item) => item.id), [questions]);
   const stats = getStats(questionIds);
   const dueCount = dueQuestionIds(questionIds).length;
@@ -152,9 +161,19 @@ export default function JambStudyPage() {
 
   const selectSubject = (subject: JambSubject) => {
     setSelectedSubject(subject);
+    setSelectedYear(null);
     setMode("learn");
     initialLoadStarted.current = true;
-    void loadQuestions(subject);
+    void loadQuestions(subject, null);
+  };
+
+  const selectYear = (year: number | null) => {
+    if (!selectedSubject || year === selectedYear) return;
+    setSelectedYear(year);
+    setMode("learn");
+    setReviewQueueIds([]);
+    initialLoadStarted.current = true;
+    void loadQuestions(selectedSubject, year);
   };
 
   const startReview = () => {
@@ -224,7 +243,7 @@ export default function JambStudyPage() {
 
   const loadMore = async () => {
     if (!selectedSubject || loadingQuestions || questions.length >= totalCount) return;
-    const newlyLoaded = await loadQuestions(selectedSubject, true);
+    const newlyLoaded = await loadQuestions(selectedSubject, selectedYear, true);
     if (mode === "review" && newlyLoaded.length > 0) {
       const newlyDue = dueQuestionIds(newlyLoaded.map((item) => item.id));
       setReviewQueueIds((previous) => [...previous, ...newlyDue.filter((id) => !previous.includes(id))]);
@@ -249,6 +268,7 @@ export default function JambStudyPage() {
                 type="button"
                 onClick={() => {
                   setSelectedSubject(null);
+                  setSelectedYear(null);
                   setQuestions([]);
                   setMode("learn");
                   setCurrentIndex(0);
@@ -330,6 +350,46 @@ export default function JambStudyPage() {
             <p className="text-center text-xs text-muted-foreground">
               {questions.length.toLocaleString()} of {totalCount.toLocaleString()} published questions loaded
             </p>
+
+            {subjectYears.length > 1 && (
+              <section className="rounded-2xl border border-border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">Questions by year</h2>
+                  <span className="text-xs text-muted-foreground">
+                    {selectedYear ?? "All years"}
+                  </span>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+                  <button
+                    type="button"
+                    onClick={() => selectYear(null)}
+                    className={cn(
+                      "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
+                      selectedYear === null
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                    )}
+                  >
+                    All years
+                  </button>
+                  {subjectYears.map((availableYear) => (
+                    <button
+                      key={availableYear}
+                      type="button"
+                      onClick={() => selectYear(availableYear)}
+                      className={cn(
+                        "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold tabular-nums transition-colors active:scale-95",
+                        selectedYear === availableYear
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                      )}
+                    >
+                      {availableYear}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             <div className="mb-8 flex justify-center gap-2">
               <Button

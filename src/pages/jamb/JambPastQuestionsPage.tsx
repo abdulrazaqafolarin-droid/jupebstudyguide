@@ -104,40 +104,22 @@ export default function JambPastQuestionsPage() {
     setAdminPanelOpen(true);
   };
 
-  const handleAdminQuestionUpdated = (updated: JambQuestion, wasPreviouslyPublished = true) => {
+  const handleAdminQuestionUpdated = (updated: JambQuestion) => {
     invalidateJambQuestionSearchCache();
-    setQuestions((previous) => {
-      const exists = previous.some((question) => question.id === updated.id);
-      const next = exists
-        ? previous.map((question) => question.id === updated.id ? { ...question, ...updated } : question)
-        : wasPreviouslyPublished
-          ? previous
-          : [...previous, updated];
-      return next.sort(compareJambQuestionOrder);
-    });
-    if (!wasPreviouslyPublished) {
-      setSubject(updated.subject);
-      setYear(updated.year);
-      setExpandedYear(updated.year);
-      setSearch("");
-      setOffset(0);
-      setActiveQuestionIndex(0);
-      setView("questions");
-      setCount((previous) => previous + 1);
-    }
+    setQuestions((previous) => previous.map((question) =>
+      question.id === updated.id ? { ...question, ...updated } : question,
+    ).sort(compareJambQuestionOrder));
     setBookmarkQuestions((previous) => previous.map((question) =>
       question.id === updated.id ? { ...question, ...updated } : question,
     ));
   };
 
-  const handleAdminQuestionDeleted = (id: string, wasPublished = true) => {
+  const handleAdminQuestionDeleted = (id: string) => {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => previous.filter((question) => question.id !== id));
     setBookmarkQuestions((previous) => previous.filter((question) => question.id !== id));
-    if (wasPublished) {
-      setCount((previous) => Math.max(0, previous - 1));
-      setActiveQuestionIndex((previous) => Math.max(0, Math.min(previous, questions.length - 2)));
-    }
+    setCount((previous) => Math.max(0, previous - 1));
+    setActiveQuestionIndex((previous) => Math.max(0, Math.min(previous, questions.length - 2)));
     setSelectedAdminQuestion(null);
   };
 
@@ -995,7 +977,6 @@ export default function JambPastQuestionsPage() {
           onQuestionAdded={handleAdminQuestionAdded}
           onQuestionsReordered={handleAdminQuestionsReordered}
           isOpen={adminPanelOpen}
-          allowReviewQueueToggle
           onClose={() => setAdminPanelOpen(false)}
         />
       )}

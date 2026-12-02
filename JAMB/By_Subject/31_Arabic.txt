@@ -1,0 +1,919 @@
+================================================================================================
+  Arabic - 80 JAMB questions
+================================================================================================
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2025
+------------------------------------------------------------------------------------------------
+Q1. [ID 75170] من هو مؤلف كتاب "الأغاني"؟
+    A. ابن خلدون
+    B. أبو الفرج الأصفهاني
+    C. سيبويه
+    D. الأصمعي
+    Answer: B - أبو الفرج الأصفهاني
+    Type: obj
+    Explanation:
+      "ile yl" is a famous encyclopaedia of Arabic songs and biographies authored by Abu al-Faraj al-Isfahani.
+
+Q2. [ID 75172] أي الجمل التالية تحتوي على فعل مضارع؟
+    A. ذهب أحمدُ إلى المدرسةِ
+    B. يكتبُ الولدُ الدرس
+    C. قرأ محمدٌّ كتابًا
+    D. أكلتُ التفاحةٌ
+    Answer: B - يكتبُ الولدُ الدرس
+    Type: obj
+    Explanation:
+      "ćKy" (yaktubu) is a present tense verb in Arabic.
+      It means "he writes".
+
+Q3. [ID 75174] رحيمٌ"، ما نوع "إنَّ"؟في الجملة: "إنّ اللهَ غفورٌ
+    A. حرف نفي
+    B. حرف عطف
+    C. اسم شرط
+    D. حرف توكيد ونصب
+    Answer: D - حرف توكيد ونصب
+    Type: obj
+    Explanation:
+      "o!" emphasizes and governs accusative case on the subject.
+
+Q4. [ID 75176] في الإسلام، ما هو ركن الصيام؟
+    A. الحج
+    B. الصيام
+    C. الذكر
+    D. الزكاة
+    Answer: B - الصيام
+    Type: obj
+    Explanation:
+      Fasting in Ramadan is among the five pillars of Islam.
+
+Q5. [ID 75177] ما معنى كلمة "قلم"؟
+    A. Pen
+    B. Book
+    C. Paper
+    D. Ink
+    Answer: A - Pen
+    Type: obj
+    Explanation:
+      "als" is the Arabic noun used to refer to a writing pen.
+
+Q6. [ID 75178] مصدر "قاتل" هو؟
+    A. قتلٌ
+    B. قتال
+    C. مقتل
+    D. قئل
+    Answer: B - قتال
+    Type: obj
+    Explanation:
+      ."قتال" to fight) gives the verbal noun ) "قاتل" The
+
+Q7. [ID 75179] من هو أول خليفة في الإسلام؟
+    A. أبو بكر الصديق
+    B. علي بن أبي طالب
+    C. عتمان بن عفان
+    D. عمر بن الخطاب
+    Answer: A - أبو بكر الصديق
+    Type: obj
+    Explanation:
+      Abū Bakr al-Siddiq was the first caliph after the Prophet Muhammad.
+
+Q8. [ID 75182] من خصائص الشعر الجاهلي؟
+    A. استخدام الأوزان والقوافي
+    B. النتر الخالص
+    C. الاعتماد على الحكاية فقط
+    D. خلوه من البلاغة
+    Answer: A - استخدام الأوزان والقوافي
+    Type: obj
+    Explanation:
+      Pre-Islamic (ahili) poetry used meter (وزن) and rhyme (قافية) strictly.
+
+Q9. [ID 75184] ما نوع "لن" في الجملة: "لن أسافرَ غدًّا"؟
+    A. استفهام
+    B. نصب
+    C. نفي
+    D. جزم
+    Answer: B - نصب
+    Type: obj
+    Explanation:
+      "ol" negates the future and causes the verb to be in the accusative.
+
+Q10. [ID 75185] أين وُلد الشاعر أحمد شوقي؟
+    A. مصر
+    B. المغرب
+    C. سوریا
+    D. العراق
+    Answer: A - مصر
+    Type: obj
+    Explanation:
+      Ahmed Shawqi, known as أمير الشعراء (Prince of Poets), was born in Egypt.
+
+Q11. [ID 75187] Answer question below using the passage below.
+
+الوقت كالسيف إن لم تقطعه قطعك"، هذا المثل يعكس أهمية استغلال الوقت وعدم تضييع اللحظات التمينة في الكسل أو الإهمال. كما أن "العلم نور والجهل ظلام" يوضح أن العلم ينير العقول ويوجه
+
+الإنسان إلى الصواب، في حين أن الجهل يقوده إلى الضياع. كذلك، "الصديق وقت الضيق" مثل يؤكد أن الصديق الحقيقي هو من يبقى إلى جانبك في الأوقات الصعبة، لا من يختفي عند الشدائد. ومن
+
+الأقوال المأتورة في الإسلام: "النظافة من الإيمان"، فهي تدل على أن النظافة ليست مجرد عادة، بل جزء أساسي من الإيمان والتقوى. وأخيرًا، يقول أحد الشعراء: "إذا غامرت في شرف مروم فلا تقنع بما
+
+.دون النجوم"، دعوة للتمسك بالطموح العالي وعدم الرضا بالقليل إذا أردنا المجد والكرامة
+
+ماذا يُفهم من الجملة: "الوقت كالسيف إن لم تقطعه قطعك"؟
+    A. الوقت تمين ويجب استغلاله
+    B. الوقت بطيء جدًا
+    C. الوقت لا قيمة له
+    D. الوقت سهل السيطرة عليه
+    Answer: A - الوقت تمين ويجب استغلاله
+    Type: obj
+    Explanation:
+      The proverb likens time to a sword-if you don't manage it, it harms you. So, time is valuable and must be used wisely.
+
+Q12. [ID 75188] Answer question below using the passage below.
+
+الوقت كالسيف إن لم تقطعه قطعك"، هذا المثل يعكس أهمية استغلال الوقت وعدم تضييع اللحظات التمينة في الكسل أو الإهمال كما أن "العلم نور والجهل ظلام" يوضح أن العلم ينير العقول ويوجه
+
+الإنسان إلى الصواب، في حين أن الجهل يقوده إلى الضياع. كذلك، "الصديق وقت الضيق" مثل يؤكد أن الصديق الحقيقي هو من يبقى إلى جانبك في الأوقات الصعبة، لا من يختفي عند الشدائد. ومن
+
+الأقوال المأتورة في الإسلام: "النظافة من الإيمان"، فهي تدل على أن النظافة ليست مجرد عادة، بل جزء أساسي من الإيمان والتقوى. وأخيرًا، يقول أحد الشعراء: "إذا غامرت في شرف مروم فلا تقنع بما
+
+.دون النجوم"، دعوة للتمسك بالطموح العالي وعدم الرضا بالقليل إذا أردنا المجد والكرامة
+
+في عبارة: "العلم نور والجهل ظلام"، ما المقصود بالعلم؟
+    A. وسيلة للهداية والفهم
+    B. مصدر للضوء الحقيقي
+    C. ظاهرة طبيعية
+    D. أداة للزينة
+    Answer: A - وسيلة للهداية والفهم
+    Type: obj
+    Explanation:
+      The metaphor shows that knowledge guides and enlightens the mind, while ignorance causes misguidance.
+
+Q13. [ID 75190] Answer question below using the passage below.
+
+الوقت كالسيف إن لم تقطعه قطعك"، هذا المثل يعكس أهمية استغلال الوقت وعدم تضييع اللحظات التمينة في الكسل أو الإهمال، كما أن "العلم نور والجهل ظلام" يوضح أن العلم ينير العقول ويوجه
+
+الإنسان إلى الصواب، في حين أن الجهل يقوده إلى الضياع. كذلك، "الصديق وقت الضيق" مثل يؤكد أن الصديق الحقيقي هو من يبقى إلى جانبك في الأوقات الصعبة، لا من يختفي عند الشدائد. ومن
+
+الأقوال المأتورة في الإسلام: "النظافة من الإيمان"، فهي تدل على أن النظافة ليست مجرد عادة، بل جزء أساسي من الإيمان والتقوى. وأخيرًا، يقول أحد الشعراء: "إذا غامرت في شرف مروم فلا تقنع بما
+
+.دون النجوم"، دعوة للتمسك بالطموح العالي وعدم الرضا بالقليل إذا أردنا المجد والكرامة
+
+ماذا يُفهم من المثل: "الصديق وقت الضيق"؟
+    A. الصداقة لا قيمة لها
+    B. الأصدقاء لا يساعدون في الأزمات
+    C. الصديق الحقيقي يظهر عند الشدة
+    D. الأصدقاء دائمًا مزعجون
+    Answer: C - الصديق الحقيقي يظهر عند الشدة
+    Type: obj
+    Explanation:
+      A true friend stands by you in hard times, not just during ease.
+
+Q14. [ID 75193] Answer question below using the passage below.
+
+الوقت كالسيف إن لم تقطعه قطعك"، هذا المثل يعكس أهمية استغلال الوقت وعدم تضييع اللحظات التمينة في الكسل أو الإهمال. كما أن "العلم نور والجهل ظلام" يوضح أن العلم ينير العقول ويوجه
+
+الإنسان إلى الصواب، في حين أن الجهل يقوده إلى الضياع. كذلك، "الصديق وقت الضيق" مثل يؤكد أن الصديق الحقيقي هو من يبقى إلى جانبك في الأوقات الصعبة، لا من يختفي عند الشدائد. ومن
+
+الأقوال المأتورة في الإسلام: "النظافة من الإيمان"، فهي تدل على أن النظافة ليست مجرد عادة، بل جزء أساسي من الإيمان والتقوى. وأخيرًا، يقول أحد الشعراء: "إذا غامرت في شرف مروم فلا تقنع بما
+
+.دون النجوم"، دعوة للتمسك بالطموح العالي وعدم الرضا بالقليل إذا أردنا المجد والكرامة
+
+في الجملة: "النظافة من الإيمان"، ما علاقة النظافة بالإيمان؟
+    A. تخص غير المسلمين
+    B. جزء من السلوك الإسلامي
+    C. غير مهمة للمؤمن
+    D. عادة اجتماعية
+    Answer: B - جزء من السلوك الإسلامي
+    Type: obj
+    Explanation:
+      Islam treats cleanliness as part of religious and moral conduct, not just a social habit.
+
+Q15. [ID 75194] Answer question below using the passage below.
+
+الوقت كالسيف إن لم تقطعه قطعك"، هذا المثل يعكس أهمية استغلال الوقت وعدم تضييع اللحظات التمينة في الكسل أو الإهمال، كما أن "العلم نور والجهل ظلام" يوضح أن العلم ينير العقول ويوجه
+
+الإنسان إلى الصواب، في حين أن الجهل يقوده إلى الضياع. كذلك، "الصديق وقت الضيق" مثل يؤكد أن الصديق الحقيقي هو من يبقى إلى جانبك في الأوقات الصعبة، لا من يختفي عند الشدائد. ومن
+
+الأقوال المأتورة في الإسلام: "النظافة من الإيمان"، فهي تدل على أن النظافة ليست مجرد عادة، بل جزء أساسي من الإيمان والتقوى. وأخيرًا، يقول أحد الشعراء: "إذا غامرت في شرف مروم فلا تقنع بما
+
+.دون النجوم"، دعوة للتمسك بالطموح العالي وعدم الرضا بالقليل إذا أردنا المجد والكرامة
+
+ماذا يقصد الشاعر بقوله: "إذا غامرت في شرفٍ مرومٍ فلا تقنعُ بما دونّ النجومِ"؟
+    A. عدم السعي نحو المجد
+    B. النجوم قريبة المنال
+    C. الطموح العالي مطلوب
+    D. الرضا بالقليل أفضل
+    Answer: C - الطموح العالي مطلوب
+    Type: obj
+    Explanation:
+      The poet encourages striving for the highest goals. You shouldn't settle.
+
+Q16. [ID 75196] أي الكلمات التالية اسم إشارة؟
+    A. هذ
+    B. علم
+    C. فوق
+    D. كتب
+    Answer: A - هذ
+    Type: obj
+    Explanation:
+      "lis" means "this," which is a demonstrative pronoun in Arabic.
+
+Q17. [ID 75197] الكاتب العربي المعروف بمؤلف "حي بن يقظان" هو؟
+    A. الجاحظ
+    B. ابن المتفع
+    C. الكندي
+    D. ابن طفيل
+    Answer: D - ابن طفيل
+    Type: obj
+    Explanation:
+      "Hayy ibn Yaqzan" is a philosophical novel by Ibn Tufail exploring self-taught knowledge.
+
+Q18. [ID 75198] العبارة "على قدم وساق" تعني؟
+    A. ببطء
+    B. بدون اهتمام
+    C. بسرعة
+    D. بحذر
+    Answer: C - بسرعة
+    Type: obj
+    Explanation:
+      The idiom literally means "with full speed and effort."
+
+Q19. [ID 75199] Translate: "She is a hardworking girl."
+    A. هي فتاة كسولة
+    B. هي فتاة مجتهدة
+    C. هي فتاة نشيطة
+    D. هي فتاة جميلة
+    Answer: B - هي فتاة مجتهدة
+    Type: obj
+    Explanation:
+      "Hardworking" in Arabic is s0. for feminine form.
+
+Q20. [ID 75200] Translate: "Cleanliness is part of faith."
+    A. الإسلام يحب النظافة
+    B. الطهارة واجبة
+    C. الإیمان نظیف
+    D. النظافة من الإيمان
+    Answer: D - النظافة من الإيمان
+    Type: obj
+    Explanation:
+      This is a common saying in Islam and its accurate translation.
+
+Q21. [ID 75202] "حدد نوع الجملة: "يذاكرُ الطالبُ كلَّ يومٍ
+    A. فعلية
+    B. استفهامية
+    C. شرطية
+    D. اسمية
+    Answer: A - فعلية
+    Type: obj
+    Explanation:
+      It starts with a verb, so it's a verbal sentence (jumla fi'liyya).
+
+Q22. [ID 75203] المدرسة الأدبية التي ظهرت في المهجر تُعرف ب؟
+    A. المدرسة الرومانسية
+    B. الرابطة القلمية
+    C. المدرسة الواقعية
+    D. مدرسة الدیوان
+    Answer: B - الرابطة القلمية
+    Type: obj
+    Explanation:
+      . was a literary movement by Arab emigres like Gibran and Rihani in the U.S "الرابطة القلمية"
+
+Q23. [ID 75204] :"اختر مرادف كلمة "جميل
+    A. قصیر
+    B. طويل
+    C. يشع
+    D. وسيم
+    Answer: D - وسيم
+    Type: obj
+    Explanation:
+      . in context of good appearance "جميل" is a synonym of "وسيم"
+
+Q24. [ID 75205] أين تقع مكة المكرمة؟
+    A. مصر
+    B. الیمن
+    C. السعودية
+    D. العراق
+    Answer: C - السعودية
+    Type: obj
+    Explanation:
+      Mecca is located in present-day Saudi Arabia, a holy city.
+
+Q25. [ID 75206] كلمة "استغفر" على وزن؟
+    A. أُفعل
+    B. انفعل
+    C. تفعل
+    D. استفعل
+    Answer: D - استفعل
+    Type: obj
+    Explanation:
+      . a derived verb -"استفعل" follows the pattern of "استغفر"
+
+Q26. [ID 75207] في أي عام هاجر النبي محمد إلى المدينة؟
+    A. 632
+    B. 570
+    C. 610
+    D. 622
+    Answer: D - 622
+    Type: obj
+    Explanation:
+      The Hijrah (migration) occurred in 622 AD, marking the start of the Islamic calendar.
+
+Q27. [ID 75208] ما وظيفة "الذي" في: "الطالب الذي فاز بالجائزة مجتهدٌ"؟
+    A. اسم استفهام
+    B. اسم موصول
+    C. ظرف مكان
+    D. اسم إشارة
+    Answer: B - اسم موصول
+    Type: obj
+    Explanation:
+      " gill" is a relative pronoun (ism mawsūl) meaning "that" or "who."
+
+Q28. [ID 75209] Translate: "The students are in the classroom."
+    A. الطلابُ في البيت
+    B. الطلابُ خارج الفصل
+    C. الطلابُ في المدرسة
+    D. الطلابُ في الفصل
+    Answer: D - الطلابُ في الفصل
+    Type: obj
+    Explanation:
+      "Classroom" translates to "الفصل". "الطلاب" = the students.
+
+Q29. [ID 75210] ما العنصر الأساسي في كتابة الرسالة الشخصية؟
+    A. الفعل المضارع
+    B. التشریع
+    C. القصة
+    D. العنوان والتوقيع
+    Answer: D - العنوان والتوقيع
+    Type: obj
+    Explanation:
+      A personal letter typically includes a greeting, body, closing, and signature.
+
+Q30. [ID 75211] ".ترجم إلى الإنجليزية: "ذهب خالد إلى السوق
+    A. Khalid went home
+    B. Khalid went to the market
+    C. Khalid goes to school
+    D. Khalid went to the mosque
+    Answer: B - Khalid went to the market
+    Type: obj
+    Explanation:
+      . means he went in Arabic "ذهب" means the market, and "السوق"
+
+Q31. [ID 75212] ما هي اللغة الرسمية للقرآن الكريم؟
+    A. السريانية
+    B. العبرية
+    C. الفارسية
+    D. العربية
+    Answer: D - العربية
+    Type: obj
+    Explanation:
+      .(بلسان عربي مبين) The
+
+Q32. [ID 75213] ما الوزن الصرفي لكلمة "مكتبة"؟
+    A. مَفْعلَة
+    B. فَعلة
+    C. مفْعل
+    D. فاعل
+    Answer: A - مَفْعلَة
+    Type: obj
+    Explanation:
+      . indicating a place "مفْلة" and has the pattern "كتب" comes from the root "مكتبة"
+
+Q33. [ID 75214] أي الجمل تحتوي على مبتدأ وخبر؟
+    A. المعلم يشرح الدرس
+    B. جلس أحمد على الكرسي
+    C. ذهب الطالب إلى الفصل
+    D. السماءُ صافيةٌ
+    Answer: D - السماءُ صافيةٌ
+    Type: obj
+    Explanation:
+      .( is the predicate (khabar "صافية" ,(' is the subject (mubtada "السماء"
+
+Q34. [ID 75215] ما نوع "المجتهد" في: "الولدُ المجتهدُ ناجحٌ"؟
+    A. نعت
+    B. حال
+    C. فعل
+    D. اسم إشارة
+    Answer: A - نعت
+    Type: obj
+    Explanation:
+      It describes "l,ll", so it's an adjective (na't).
+
+Q35. [ID 75216] الجمع السالم من "معلم" هو؟
+    A. معلمون
+    B. أعلام
+    C. مُعلِّمین
+    D. معلمون
+    Answer: A - معلمون
+    Type: obj
+    Explanation:
+      It's a sound masculine plural (jam' mudhakkar sālim).
+
+Q36. [ID 75217] ما نوع الفعل "تدرُسُ"؟
+    A. مزيد بحرف
+    B. رباعي
+    C. جامد
+    D. تلاتي مجرد
+    Answer: A - مزيد بحرف
+    Type: obj
+    Explanation:
+      The verb "تدرس" has additional letters beyond the triliteral root.
+
+Q37. [ID 75218] ما نوع الكلمة "في"؟
+    A. ظرف زمان
+    B. اسم
+    C. حرف جر
+    D. فعل
+    Answer: C - حرف جر
+    Type: obj
+    Explanation:
+      "" is a preposition (harf jarr) meaning "in" or "inside."
+
+Q38. [ID 75219] عند كتابة موضوع إنشائي عن "العلم"، من الأفضل أن تبدأ ب؟
+    A. بيت شعر عن الجهل
+    B. تعريف للعلم و أهميته
+    C. قصة خيالية
+    D. موقف سياسي
+    Answer: B - تعريف للعلم و أهميته
+    Type: obj
+    Explanation:
+      Essays should begin with a definition or general introduction to the topic.
+
+Q39. [ID 75220] ". I will travel tomorrow ":ترجم إلى العربية
+    A. سافرتُ غدًا
+    B. سأسافر غدًا
+    C. لن أسافر غدًّا
+    D. أنا مسافرٌ اليوم
+    Answer: B - سأسافر غدًا
+    Type: obj
+    Explanation:
+      "I will travel" = سأسافر and "tomorrow" = غدًا in Arabic language.
+
+Q40. [ID 75222] أين الفاعل في الجملة: "أكلّ محمد التفاحةُ"؟
+    A. أکل
+    B. التفاحۀُ
+    C. لا يوجد فاعل
+    D. محمدٌ
+    Answer: D - محمدٌ
+    Type: obj
+    Explanation:
+      "2ass" is the doer of the action (subject). It performs the action.
+
+Q41. [ID 75248] كالنار في الهشيم" تعني؟"
+    A. ببطء
+    B. لا تؤتر
+    C. محرقة
+    D. تنتشر بسرعة
+    Answer: D - تنتشر بسرعة
+    Type: obj
+    Explanation:
+      It's an idiom meaning something that spreads very rapidly.
+
+Q42. [ID 75249] متى نزلت أول آية؟
+    A. بعد الهجرة
+    B. ربيع الأول 12
+    C. لیلة القدر
+    D. رمضان 13
+    Answer: C - لیلة القدر
+    Type: obj
+    Explanation:
+      First revelation occurred on Laylat al-Qadr in Ramadan.
+
+Q43. [ID 75253] في الجملة: "الولدُ الذكيُّ محبوبٌ"، ما نوع "الذكيُّ"؟
+    A. نعت
+    B. حال
+    C. اسم موصول
+    D. مفعول به
+    Answer: A - نعت
+    Type: obj
+    Explanation:
+      It describes "11,ll", so it's an adjective (na't).
+
+Q44. [ID 75255] ما مصدر الفعل "عاد"؟
+    A. عود
+    B. عيادة
+    C. عودة
+    D. عادة
+    Answer: C - عودة
+    Type: obj
+    Explanation:
+      "susc" is the verbal noun (masdar) of the verb "alc" meaning "return".
+
+Q45. [ID 75258] ما الكلمة التي تُعدّ ظرف زمان؟
+    A. تحت
+    B. اليوم
+    C. أمام
+    D. کتاب
+    Answer: B - اليوم
+    Type: obj
+    Explanation:
+      . indicates time, so it is a temporal adverb "اليوم"
+
+Q46. [ID 75259] كم عدد سور القرآن الكريم؟
+    A. 120
+    B. 100
+    C. 90
+    D. 114
+    Answer: D - 114
+    Type: obj
+    Explanation:
+      The Qur'an contains 114 chapters (suras), each with a purpose.
+
+Q47. [ID 75263] Read the passage below to answer questions below.
+
+.العقل زينة"؛ هذا القول يوضح أن التفكير السليم والتعقل يجمل شخصية الإنسان ويجعله محط احترام
+
+.أما "العلم في الصغر كالنقش في الحجر"، فهو يشير إلى أن التعلم في سن مبكرة يبقى راسخًا في الذاكرة ولا يُنسى بسهولة
+
+.ويقال أيضًا: "الكتاب خير جليس"، تعبيرًا عن أهمية القراءة وأن الكتاب رفيق صامت ومفيد لا يُمل منه
+
+.ومن الحكم المعروفة: "الصحة أغلى من الذهب"، إشارة إلى أن الصحة لا تقدر بتمن وهي أفضل من أي مال أو تروة
+
+.ويختم المثل "من جدّ وجد" بحكمة تحت على المتابرة والاجتهاد لتحقيق الأهداف
+
+ماذا يُفهم من المثل: "العقل زينة"؟
+    A. العقل شيء تانوي
+    B. الزينة للنساء فقط
+    C. الزينة لا تنفع
+    D. العقل يُحسن الإنسان
+    Answer: D - العقل يُحسن الإنسان
+    Type: obj
+    Explanation:
+      The phrase highlights that reason and intelligence are virtues that enhance a person's dignity and character.
+
+Q48. [ID 75264] Read the passage below to answer questions below.
+
+.العقل زينة"؛ هذا القول يوضح أن التفكير السليم والتعقل يجمل شخصية الإنسان ويجعله محط احترام
+
+.أما "العلم في الصغر كالنقش في الحجر"، فهو يشير إلى أن التعلم في سن مبكرة يبقى راسخًا في الذاكرة ولا يُنسى بسهولة
+
+.ويقال أيضًا: "الكتاب خير جليس"، تعبيرًا عن أهمية القراءة وأن الكتاب رفيق صامت ومفيد لا يُمل منه
+
+ومن الحكم المعروفة: "الصحة أغلى من الذهب"، إشارة إلى أن الصحة لا تقدر بتمن وهي أفضل من أي مال أو تروة
+
+.ويختم المثل "من جدّ وجد" بحكمة تحت على المتابرة والاجتهاد لتحقيق الأهداف
+
+ما المقصود في العبارة: "العلم في الصغر كالنقش في الحجر"؟
+    A. التعليم صعب دائمًا
+    B. التعلم في الطفولة تابت ودائم
+    C. التعلم في الكبر أفضل
+    D. الحفظ في الكبر أسهل
+    Answer: B - التعلم في الطفولة تابت ودائم
+    Type: obj
+    Explanation:
+      The metaphor means that learning at a young age stays permanently, like an engraving in stone.
+
+Q49. [ID 75266] Read the passage below to answer questions below.
+
+.العقل زينة"؛ هذا القول يوضح أن التفكير السليم والتعقل يجمل شخصية الإنسان ويجعله محط احترام
+
+.أما "العلم في الصغر كالنقش في الحجر"، فهو يشير إلى أن التعلم في سن مبكرة يبقى راسخًا في الذاكرة ولا يُنسى بسهولة
+
+.ويقال أيضًا: "الكتاب خير جليس"، تعبيرًا عن أهمية القراءة وأن الكتاب رفيق صامت ومفيد لا يُمل منه
+
+.ومن الحكم المعروفة: "الصحة أغلى من الذهب"، إشارة إلى أن الصحة لا تقدر بتمن وهي أفضل من أي مال أو تروة
+
+.ويختم المثل "من جدّ وجد" بحكمة تحت على المتابرة والاجتهاد لتحقيق الأهداف
+
+ما معنى قولهم: "الكتاب خير جليس"؟
+    A. الكتاب رفيق مفيد وهادئ
+    B. الكتاب أفضل من الأصدقاء
+    C. لا فائدة من الكتب
+    D. الكتب مملة
+    Answer: A - الكتاب رفيق مفيد وهادئ
+    Type: obj
+    Explanation:
+      This promotes reading by describing the book as a peaceful, beneficial companion-more consistent than people.
+
+Q50. [ID 75269] Read the passage below to answer questions below.
+
+.العقل زينة"؛ هذا القول يوضح أن التفكير السليم والتعقل يجمل شخصية الإنسان ويجعله محط احترام
+
+.أما "العلم في الصغر كالنقش في الحجر"، فهو يشير إلى أن التعلم في سن مبكرة يبقى راسخًا في الذاكرة ولا يُنسى بسهولة
+
+.ويقال أيضًا: "الكتاب خير جليس"، تعبيرًا عن أهمية القراءة وأن الكتاب رفيق صامت ومفيد لا يُمل منه
+
+.ومن الحكم المعروفة: "الصحة أغلى من الذهب"، إشارة إلى أن الصحة لا تقدر بتمن وهي أفضل من أي مال أو تروة
+
+.ويختم المثل "من جد وجد" بحكمة تحت على المتابرة والاجتهاد لتحقيق الأهداف
+
+ما الفكرة الرئيسية في الجملة: "الصحة أغلى من الذهب"؟
+    A. الذهب لا فائدة منه
+    B. الصحة لا قيمة لها
+    C. الصحة كنز تمين
+    D. الذهب أغلى من الصحة
+    Answer: C - الصحة كنز تمين
+    Type: obj
+    Explanation:
+      The statement underscores that health is more precious than gold, as wealth is meaningless without well-being.
+
+Q51. [ID 75271] Read the passage below to answer questions below.
+
+.العقل زينة"، هذا القول يوضح أن التفكير السليم والتعقل يجمل شخصية الإنسان ويجعله محط احترام
+
+.أما "العلم في الصغر كالنقش في الحجر"، فهو يشير إلى أن التعلم في سن مبكرة يبقى راسخًا في الذاكرة ولا يُنسى بسهولة
+
+.ويقال أيضًا: "الكتاب خير جليس"، تعبيرًا عن أهمية القراءة وأن الكتاب رفيق صامت ومفيد لا يُمل منه
+
+.ومن الحكم المعروفة: "الصحة أغلى من الذهب"، إشارة إلى أن الصحة لا تقدر بتمن وهي أفضل من أي مال أو تروة
+
+.ويختم المثل "من جدّ وجد" بحكمة تحت على المتابرة والاجتهاد لتحقيق الأهداف
+
+في الجملة: "من جدّ وجد"، ما الذي يسجّع عليه القول؟
+    A. الكسل
+    B. العمل الجاد
+    C. النوم
+    D. الانتظار
+    Answer: B - العمل الجاد
+    Type: obj
+    Explanation:
+      The proverb encourages diligence-those who work hard are the ones who achieve success.
+
+Q52. [ID 75273] ".ترجم إلى الإنجليزية: "أنا أحب مدرستي
+    A. I love my teacher
+    B. I love my school
+    C. I am going to school
+    D. I read in my class
+    Answer: B - I love my school
+    Type: obj
+    Explanation:
+      . means "I love my school" and it expresses affection "أحب مدرستي"
+
+Q53. [ID 75275] ".ترجم: "ذهب أبي إلى المستشفى
+    A. My brother went to the hospital
+    B. My uncle went to the market
+    C. My father went to the hospital
+    D. My father stayed at home
+    Answer: C - My father went to the hospital
+    Type: obj
+    Explanation:
+      "Îwi"means "my father went" and it is a verbal sentence.
+
+Q54. [ID 75276] ما نوع النص الأدبي "رسالة الغفران"؟
+    A. مقالة علمية
+    B. شعر ملحمي
+    C. رسالة خيالية
+    D. سيرة
+    Answer: C - رسالة خيالية
+    Type: obj
+    Explanation:
+      A literary, imaginative work by al-Ma'arri considered a precursor to modern fiction.
+
+Q55. [ID 75279] ما المصدر من الفعل "استمع"؟
+    A. استماع
+    B. سماع
+    C. سمّاع
+    D. مستمع
+    Answer: A - استماع
+    Type: obj
+    Explanation:
+      ". istama'a), which means "to listen ) "استمع" istima) is indeed the verbal noun (masdar) derived from the verb ) "استماع"
+
+Q56. [ID 75280] ما اسم الشاعر المعروف بـ"أبو الطيب"؟
+    A. المتنبي
+    B. عنترة
+    C. الفرزدق
+    D. بشار بن برد
+    Answer: A - المتنبي
+    Type: obj
+    Explanation:
+      .( Abu al-Tayyib ) أبو الطيب al-Mutanabbi) is indeed a renowned Arab poet, and his real name/title is ) "المتنبي"
+
+Q57. [ID 75283] عند وصف رحلة مدرسية، من الأفضل استخدام؟
+    A. أسلوب السؤال
+    B. الأسلوب القصصي
+    C. الأسلوب الخطابي
+    D. السجع الديني
+    Answer: B - الأسلوب القصصي
+    Type: obj
+    Explanation:
+      Narrative style suits travel or personal experience writing.
+
+Q58. [ID 75284] من أول من آمن من الصبيان؟
+    A. عبد الله بن عمر
+    B. عمر بن الخطاب
+    C. علي بن أبي طالب
+    D. الحسن
+    Answer: C - علي بن أبي طالب
+    Type: obj
+    Explanation:
+      'Ali was the first young person to embrace the Islamic religion.
+
+Q59. [ID 75287] ما نوع الكلمة "ذلك"؟
+    A. اسم استفهام
+    B. اسم موصول
+    C. ظرف مكان
+    D. اسم إشارة
+    Answer: D - اسم إشارة
+    Type: obj
+    Explanation:
+      "áls" means "that" and is a demonstrative pronoun.
+
+Q60. [ID 75291] كلمة "منزل" على وزن؟
+    A. مفعلة
+    B. مقعل
+    C. فعال
+    D. مفعول
+    Answer: B - مقعل
+    Type: obj
+    Explanation:
+      "Jjis" (manzil - house/home) is indeed derived from the root Jj and follows the morphological pattern "Jaks" (maf il), which is commonly used for
+      nouns of place or instrument.
+
+Q61. [ID 75294] ما معنى "عين" في الجملة: "عين الماء صافية"؟
+    A. ينبوع
+    B. عضو في الجسم
+    C. جاسوس
+    D. مكان
+    Answer: A - ينبوع
+    Type: obj
+    Explanation:
+      In this context, "o" refers to a natural spring or water source.
+
+Q62. [ID 75296] لن يفسل المجتهد" - ما أتر "لن" على الفعل؟"
+    A. تنصبه
+    B. ترفعه
+    C. تجزمه
+    D. تحذفه
+    Answer: A - تنصبه
+    Type: obj
+    Explanation:
+      .(نصب) causes the verb to be in the accusative "لن"
+
+Q63. [ID 75298] أي من هذه أدوات شرط؟
+    A. إذا
+    B. إن
+    C. جميع ما سبق
+    D. متى
+    Answer: C - جميع ما سبق
+    Type: obj
+    Explanation:
+      All are conditional particles used in conditional sentences.
+
+Q64. [ID 75302] ما العنصر غير الأساسي في المقال؟
+    A. المقدمة
+    B. الدعاء
+    C. العنوان
+    D. الخاتمة
+    Answer: B - الدعاء
+    Type: obj
+    Explanation:
+      "elos" is not typically a formal part of academic essay writing.
+
+Q65. [ID 75305] ما نوع الكلمة "لم"؟
+    A. حرف نفي وجزم
+    B. ظرف
+    C. اسم
+    D. فعل
+    Answer: A - حرف نفي وجزم
+    Type: obj
+    Explanation:
+      "al" is a negative particle that also makes the verb jussive.
+
+Q66. [ID 75307] :اختر الجملة الفعلية
+    A. السماء صافية
+    B. ذهب التلميذُ إلى الفصل
+    C. المدرسة جميلة
+    D. الطالبُ متفوق
+    Answer: B - ذهب التلميذُ إلى الفصل
+    Type: obj
+    Explanation:
+      It begins with a verb, hence it's a verbal sentence.
+
+Q67. [ID 75309] ما الجملة التي تحتوي على خبر مرفوع؟
+    A. المعلمُ نقيطٌ
+    B. سافر محمد أمس
+    C. قرأ الطالبُ الدرسّ
+    D. اشترى الرجلُ کتابًا
+    Answer: A - المعلمُ نقيطٌ
+    Type: obj
+    Explanation:
+      "Luai" is the predicate () in a nominal sentence and takes the nominative case.
+
+Q68. [ID 75327] من مؤلف كتاب "أدب الكاتب"؟
+    A. ابن المقفح
+    B. أحمد أمین
+    C. ابن قتيبة
+    D. الجاحظ
+    Answer: C - ابن قتيبة
+    Type: obj
+    Explanation:
+      ."أدب الكاتب" is a classical grammar and literary text by Ibn Qutayba
+
+Q69. [ID 75329] في الإسلام، متى يبدأ الصوم؟
+    A. عند غروب الشمس
+    B. بعد العصر
+    C. من الفجر إلى المغرب
+    D. بعد العشاء
+    Answer: C - من الفجر إلى المغرب
+    Type: obj
+    Explanation:
+      Fasting in Islam is from dawn (fajr) to sunset (maghrib).
+
+Q70. [ID 75333] جمع كلمة "طالب" هو؟
+    A. طالبون
+    B. طلاب
+    C. طلبة
+    D. طالبات
+    Answer: B - طلاب
+    Type: obj
+    Explanation:
+      .طالب for (جمع تكسير) is the irregular plural "طلاب"
+
+Q71. [ID 75335] Translate: "They are reading the Qur'an."
+    A. هم يدرسون الحديث
+    B. هم يقرأون القرآن
+    C. هم يصلّون الفجر
+    D. هم يكتبون الدرس
+    Answer: B - هم يقرأون القرآن
+    Type: obj
+    Explanation:
+      "They are reading" = يقرأون, and "القرآن" = Qur'an.
+
+Q72. [ID 75337] إنَّ الصدقَ منجاةً" - ما موقع "الصدق"؟"
+    A. خبر
+    B. مبتدأ
+    C. اسم إن
+    D. اسم
+    Answer: C - اسم إن
+    Type: obj
+    Explanation:
+      .منصوب ismu inna) and thus ) "إنَّ" is the noun of "الصدق"
+
+Q73. [ID 75339] ما وزن كلمة "مستشفى"؟
+    A. مفعل
+    B. مُستفعل
+    C. مُفتعل
+    D. مفعول
+    Answer: B - مُستفعل
+    Type: obj
+    Explanation:
+      It follows the pattern "مستفعل" (mustafil) from the root verb "شفى" (to heal).
+
+Q74. [ID 75340] Translate: "The weather is cold today."
+    A. الجوّ بارد اليوم
+    B. الطقس جميل هذا الصباح
+    C. اليوم مشمس
+    D. الجوّ حار اليوم
+    Answer: A - الجوّ بارد اليوم
+    Type: obj
+    Explanation:
+      ."اليوم" and "today" translates as "بارد" Cold" in Arabic is "
+
+Q75. [ID 75342] ما الفاعل في الجملة: "شرح المعلمُ الدرس"؟
+    A. لا يوجد فاعل
+    B. شرح
+    C. المعلم
+    D. الدرم
+    Answer: C - المعلم
+    Type: obj
+    Explanation:
+      v"alall" means "the teacher" and serves as the subject (Jcl) in a sentence.
+
+Q76. [ID 75346] من خصائص أدب المهجر؟
+    A. الدفاع عن السلطة
+    B. التغني بالقوة
+    C. الجفاف العاطفي
+    D. الحنين إلى الوطن
+    Answer: D - الحنين إلى الوطن
+    Type: obj
+    Explanation:
+      One feature is nostalgia and emotional expression among émigré poets.
+
+Q77. [ID 75347] :"مرادف كلمة "سريع
+    A. سريح
+    B. نشيط
+    C. عاجل
+    D. بطئ
+    Answer: A - سريح
+    Type: obj
+    Explanation:
+      "y"" is the word itself-contextually used as a synonym.
+
+Q78. [ID 75348] من هو خامس الخلفاء الراشدين؟
+    A. عمر بن عبد العزيز
+    B. لا يوجد
+    C. أبو عبيدة
+    D. الحسن بن علي
+    Answer: A - عمر بن عبد العزيز
+    Type: obj
+    Explanation:
+      Though not officially among the four caliphs, Umar ibn Abd al-Aziz is sometimes called the fifth rightly guided caliph.
+
+Q79. [ID 75349] Translate: "The girl is smart and polite."
+    A. الفتاة متأخرة وقوية
+    B. الفتاة ذکية ومهنبة
+    C. الفتاة سريعة وجميلة
+    D. الفتاة ضعيفة
+    Answer: B - الفتاة ذکية ومهنبة
+    Type: obj
+    Explanation:
+      . means "My father went" and it begins with a verb "ذهب أبي"
+
+Q80. [ID 75350] ما المدرسة التي ينتمي إليها طه حسين؟
+    A. الرومانسية
+    B. الحداتية
+    C. الواقعية
+    D. الكلاسيكية
+    Answer: C - الواقعية
+    Type: obj
+    Explanation:
+      Taha Hussein's work often reflects realist tendencies.

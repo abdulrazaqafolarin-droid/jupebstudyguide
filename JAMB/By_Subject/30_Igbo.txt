@@ -1,0 +1,4472 @@
+================================================================================================
+  Igbo - 365 JAMB questions
+================================================================================================
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2019
+------------------------------------------------------------------------------------------------
+Q1. [ID 73994] Zaa ajụjụ a
+
+Ụmụ ọle ka Adiele mụtara? Ụmụ
+    A. atọ
+    B. anọ
+    C. isii
+    D. abụọ
+    Answer: C - isii
+    Type: obj
+    Explanation:
+      How many children did Adiele have? isii. Adiele had six children in total, four with Nneamaka and two with Akuọma.
+
+Q2. [ID 73995] Gịnị bụ akaọrụ Adiele?
+    A. Ọrụụgbọ
+    B. Nkụzi
+    C. Ikpụ ụzụ
+    D. Ịzụ ahịa
+    Answer: A - Ọrụụgbọ
+    Type: obj
+    Explanation:
+      What is Adiele's occupation? Adiele is a farmer.
+
+Q3. [ID 73996] Aha ọbọdọ ha bụ
+    A. Imo
+    B. Awka
+    C. Akaeze
+    D. Abia
+    Answer: C - Akaeze
+    Type: obj
+    Explanation:
+      What is the name of Adiele's town? Adiele is from Akaeze
+
+Q4. [ID 73997] Ọlee aha steeti Adiele na ezinaụlọ ya?
+    A. Imo
+    B. Abia
+    C. Akaeze
+    D. Anambra
+    Answer: B - Abia
+    Type: obj
+    Explanation:
+      Which state is Adiele from? Adiele is from Abia State
+
+Q5. [ID 73998] Adiele ọ lụrụ nwạanyị ọle?
+    A. Atọ
+    B. Ise
+    C. Anọ
+    D. Abụọ
+    Type: obj
+    Explanation:
+      How many wives does Adiele have? Abụọ. Adiele has two wives, Nneamaka and Akuọma.
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2020
+------------------------------------------------------------------------------------------------
+Q1. [ID 73954] Zaa ajụjụ a
+
+Kedụ ụgbọ Tunde ji eme njem ya?
+    A. Ụgbọelu
+    B. Ụgbọala
+    C. Anyịnyịagwẹ
+    D. Ụgbọmmiri
+    Answer: A - Ụgbọelu
+    Type: obj
+    Explanation:
+      The question asks about Tunde's mode of transportation. Ụgbọelu means "on foot" or "by foot", implying that Tunde walks. This answer is confirmed in the conversation where Tunde says "Agam ejị ụgbọelu" meaning "I'm going on foot".
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q2. [ID 73955] Zaa ajụjụ a
+
+Kedu ụgbọ Aminu ji eme njem ya?
+    A. Ụgbọamara
+    B. Ụgbọelu
+    C. Ụgbọọlọkọ
+    D. Ụgbọala
+    Answer: C - Ụgbọọlọkọ
+    Type: obj
+    Explanation:
+      The question asks about Aminu's mode of transportation. The correct option is Ụgbọọlọkọ (meaning "by bicycle"). This answer is confirmed in the conversation where Aminu says: "Aga m ejị ụgbọọlọkọ" meaning "I'm going by bicycle".
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q3. [ID 73956] Zaa ajụjụ a
+
+Ego ọle ka Tunde kwụrụ?
+    A. Narị naira abụọ
+    B. Narị naira anọ
+    C. Narị naira atọ
+    D. Ọtụ narị naira
+    Answer: A - Narị naira abụọ
+    Type: obj
+    Explanation:
+      The question asks about Tunde's earnings or salary. Narị naira abụọ means "Two thousand naira". In the conversation, Tunde says "Akwụrụ m narị naira abụọ" meaning "I bought one for two thousand naira", indicating that he spent two thousand naira on a ticket.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q4. [ID 73957] Zaa ajụjụ a
+
+Ego ọle ka Aminu kwụrụ. Narị naira
+    A. ise
+    B. abụọ
+    C. atọ
+    D. anọ
+    Answer: B - abụọ
+    Type: obj
+    Explanation:
+      The question asks about Aminu's earnings or salary in Naira. Based on the conversation, Aminu says "Akwụrụ m ọtụ narị naira" meaning "I bought one for one thousand naira", indicating that he spent one thousand naira on a ticket.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q5. [ID 73958] Zaa ajụjụ a
+
+Họpụta ọbọdọ a kpọghị aha na mkparịtaụka a
+    A. Minna
+    B. Kaduna
+    C. Lagos
+    D. Enugu
+    Answer: C - Lagos
+    Type: obj
+    Explanation:
+      The question asks about the name of the city or state where the story takes place.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q6. [ID 73959] Zaa ajụjụ ndị a
+
+Họpụta ọbọdọ a kpọrọ aha na mkparịtaụka a
+    A. Abuja
+    B. Kafanchan
+    C. Lagos
+    D. Ibadan
+    Answer: B - Kafanchan
+    Type: obj
+    Explanation:
+      The question asks about the city where the story takes place, based on the conversation between Tunde and Aminu. Although Kafanchan is not explicitly mentioned as the city where they are currently located, it is mentioned as one of the cities Aminu will pass through on his journey to Enugu. Additionally, the conversation mentions Ọwere, which is another city in the same region as Kafanchan. Based on the context and the mention of nearby cities, it is likely that the story takes place in Kafanchan.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q7. [ID 73960] Zaa ajụjụ a
+
+Ọlee ụbọchị Aminu ga-alọghachị?
+    A. Afọkwa
+    B. Eke
+    C. Nkwọ
+    D. Afọ
+    Answer: C - Nkwọ
+    Type: obj
+    Explanation:
+      The question asks about the day of the week Aminu plans to return. In the conversation, Aminu says "Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ" meaning "I'll return on Wednesday, which is a market day". In Igbo culture, "Nkwọ" is the market day that falls on Wednesday. Therefore, the answer is D. Nkwọ, whi corresponds to Wednesday.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q8. [ID 73961] Zaa ajụjụ a
+
+Họpụta ụbọchị Tunde ga-alọghachị. Ụbọchị ahịa
+    A. ekeorie
+    B. afọ
+    C. eke
+    D. nkwọ
+    Answer: C - eke
+    Type: obj
+    Explanation:
+      The question asks about the day of the week Tunde plans to return. In the conversation, Tunde says "Aga m'alọghachị n'ụbọchị ahịa eke" meaning "I'll return on Friday, which is a market day". In Igbo culture, "Eke" is the market day that falls on Friday. Therefore, the answer is B. Eke, which corresponds to Friday.
+    [Reference passage #672]
+      | COMPREHENSION
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+
+Q9. [ID 73962] Kedụ ihe Aminu na-aga ịme?
+    A. Ịlegharị anya
+    B. Ịhụ ọgbụnịgwẹ
+    C. Ịzụ ahịa
+    D. Ịlụ ọgụ
+    Answer: C - Ịzụ ahịa
+    Type: obj
+    Explanation:
+      The question asks about what Aminu is going to do. In the conversation, Aminu says "Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị" meaning "I'm going to Enugu. I'm going for a business trip in Ụwanị". Therefore, the answer is D. Ịzụ ahịa, which means "business trip" or "business journey".
+
+Q10. [ID 73963] One of these is not part of Igboland?
+    A. Abakaliki
+    B. Benin
+    C. Asaba
+    D. Ọwẹrẹ
+    Answer: D - Ọwẹrẹ
+    Type: obj
+    Explanation:
+      Ọwẹrẹ is not a place in Igbo land.
+
+Q11. [ID 73964] Which of these is not a state in Igboland?
+    A. Abia State
+    B. Ebonyi State
+    C. Enugu State
+    D. Edo State
+    Answer: D - Edo State
+    Type: obj
+    Explanation:
+      Edo State is not a state in Igboland. Igboland refers to the region in southeastern Nigeria where the Igbo peopl are predominantly found. Edo State, on the other hand, is located in the South-South region of Nigeria and is predominantly inhabited by the Edo people, who have a distinct culture and language different from the Igb people. While Edo State shares borders with some Igbo states, it is not considered part of Igboland.
+
+Q12. [ID 73965] Which one is the Igbo staple food?
+    A. Rice (osikapa})
+    B. Garri (gba)
+    C. Cassava (akpụ)
+    D. Beans (agwa)
+    Answer: C - Cassava (akpụ)
+    Type: obj
+    Explanation:
+      Cassava, also known as $\text{akpụ}$ in Igbo, is the staple food of the Igbo people. Cassava is a root crop that is widely cultivated and consumed in Igboland. It is a versatile food that can be prepared in various ways, including boiling, roasting, and processing into flour for making $\text{fufu}$, a traditional Igbo dish.
+
+Q13. [ID 73966] Họpụta nke bụ narị abụọ na iri abụọ
+    A. 22
+    B. 220
+    C. 2002
+    D. 202
+    Answer: B - 220
+    Type: obj
+    Explanation:
+      The question is asking for the numerical value of "narị abụọ na iri abụọ" in Igbo language. This is 220
+
+Q14. [ID 73967] Họpụta nke bụ narị abụọ na iri abụọ.
+    A. ijeri
+    B. nde
+    C. narị
+    D. puku
+    Answer: C - narị
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "100". In Igbo language, "narị" means "hundred". Therefore, the correct answer is narị.
+
+Q15. [ID 73968] Họpụta nke bụ 55 n'Igbo. Iri ise
+    A. ise
+    B. ise na ise
+    C. ọtụ
+    D. na ise
+    Answer: D - na ise
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "55". In Igbo language, 55 is translated as "Na iri ise na ise"
+
+Q16. [ID 73969] Dịpụta ọnuọgụgụ a bụ 60 n'Igbo. Iri
+    A. isii na ọtụ
+    B. isii na efu
+    C. na isii
+    D. isii
+    Answer: D - isii
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "60". In Igbo language, "iri" means "ten" and "isii" means "six". To express "60" in Igbo, you multiply "iri" (ten) with "isii" (six) to get "iri isii"
+
+Q17. [ID 73970] Write 70 in Igbo. Iri
+    A. asaa abụọ
+    B. asaa na iri
+    C. asaa
+    D. asaa na asaa
+    Answer: C - asaa
+    Type: obj
+    Explanation:
+      In Igbo language, "iri" means "ten" and "asaa" means "seven". To express "70" in Igbo, you multiply "iri" (ten) with "asaa" (ten) to get "iri asaa."
+
+Q18. [ID 73971] Write 260 in Igbo. Narị abụọ na
+    A. Isii isii
+    B. Iri isii
+    C. Isii
+    D. Itoọlụ
+    Answer: B - Iri isii
+    Type: obj
+    Explanation:
+      In Igbo language, "narị" means "hundred", "abụọ" means "two", and "iri" means "ten". To express "260" in Igbo, you combine "narị abụọ" (two hundred) with "iri isii" (sixty) to get "narị abụọ na iri isii". Therefore, "260" in Igbo is indeed "Narị abụọ na iri isii".
+
+Q19. [ID 73972] Họpụta nke bụ 23 n'Igbo. Iri abụọ na
+    A. ise
+    B. atọ
+    C. anọ
+    D. abụọ
+    Answer: B - atọ
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "23". In Igbo language, "iri" means "ten", "abụọ" means "two", and "atọ" means "three". To express "23" in Igbo, you combine "iri abụọ" (twenty) with "atọ" (three) to get "iri abụọ na atọ".
+
+Q20. [ID 73973] Họpụta nke bụ 115 n'Igbo. Ọtụ narị na
+    A. iri ise na ise
+    B. ire ise ise
+    C. iri ise
+    D. iri na ise
+    Answer: D - iri na ise
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "115". In Igbo language, "ọtụ narị" means "one hundred", "iri" means "ten", and "ise" means "five". To express "115" in Igbo, you combine "ọtụ narị" (one hundred) with "iri na ise" (fifteen) to get "ọtụ narị na iri na ise". Therefore, "115" in Igbo is indeed "Ọtụ narị na iri na ise".
+
+Q21. [ID 73974] Ụdaụme Igbo ọ dị ọle?
+    A. Abụọ
+    B. Iri abụọ na asatọ
+    C. Itoọlụ
+    D. Asatọ
+    Answer: D - Asatọ
+    Type: obj
+    Explanation:
+      The answer is Asatọ. The question asks, "Igbo vowels are how many in number?" and the answer is Asatọ, which means 8. Note: Ụdaụme Igbo means "Igbo vowels" in English.
+
+Q22. [ID 73975] Mgbọchiume mkpị ọle ka e nwere n'Igbo?
+    A. Iri na itoọlụ
+    B. Asatọ
+    C. Itoọlụ
+    D. Iri
+    Answer: B - Asatọ
+    Type: obj
+    Explanation:
+      How many double consonants are there in Igbo? Answer: B. Itoọlụ. There are 9 double consonants in Igbo.
+
+Q23. [ID 73976] Ọlee akara e ji egosi mgbe ihe mberedede mere?
+    A. -
+    B. ?
+    C. !
+    D. :
+    Answer: C - !
+    Type: obj
+    Explanation:
+      What symbol is used to indicate excitement or surprise? The exclamation mark (!) is used to indicate excitement or surprise.
+
+Q24. [ID 73977] Họpụta nke abụghị okwụ ajụjụ na ndị a
+    A. Ụlọ
+    B. Ebee
+    C. Gịnị
+    D. Kedụ
+    Answer: A - Ụlọ
+    Type: obj
+    Explanation:
+      Which of the following is not an interrogative word? Ụlọ. Ụlọ is not an interrogative word, it means 'house'.
+
+Q25. [ID 73978] Which among these is not a vowel in Igbo?
+    A. N
+    B. A
+    C. Ọ
+    D. E
+    Answer: A - N
+    Type: obj
+    Explanation:
+      N is not a vowel in Igbo, it's a consonant
+
+Q26. [ID 73979] What is mkpuruokwu called in English?
+    A. Word
+    B. Formation
+    C. Alphabet
+    D. Letters
+    Answer: A - Word
+    Type: obj
+    Explanation:
+      Word. Mkpuruokwu is called a "word" in English.
+
+Q27. [ID 73980] Write 20 in Igbo.
+    A. abụọ
+    B. iri abụọ
+    C. iri
+    D. iri abụọ na efu
+    Answer: B - iri abụọ
+    Type: obj
+    Explanation:
+      Iri abụọ. 20 is written as "iri abụọ" in Igbo.
+
+Q28. [ID 73981] Gịnị ka 3/4 pụtara n'Igbo?
+    A. Atọ agbakwụnyere anọ
+    B. Anọ n'ime atọ
+    C. Atọ e tinyere anọ
+    D. Atọ n'ime anọ
+    Answer: D - Atọ n'ime anọ
+    Type: obj
+    Explanation:
+      What is 3/4 in Igbo? Atọ n'ime anọ. $3/4$ is written as "Atọ n'ime anọ" in Igbo
+
+Q29. [ID 73982] Gịnị ka '80' pụtara n'Igbo?
+    A. Iri asatọ
+    B. Asatọ na efu
+    C. Asatọ
+    D. Iri na asatọ
+    Answer: A - Iri asatọ
+    Type: obj
+    Explanation:
+      What is '80' in Igbo? Iri asatọ. '80' is written as "Iri asatọ" in Igbo.
+
+Q30. [ID 73983] Ha na-esi nri. "Ha" n'ahiriokwu a bụ
+    A. aha
+    B. mbuuzo
+    C. nnochiahịa
+    D. njụajụjụ
+    Answer: C - nnochiahịa
+    Type: obj
+    Explanation:
+      The question asks to identify the part of speech to which "Ha" belongs. "Ha" means "they", hence, it is a pronoun (Nnochiahịa).
+
+Q31. [ID 73984] Ụzọ adireesi ọle ka leta anamachọọrọ nwere?
+    A. Abụọ
+    B. Atọ
+    C. Anọ
+    D. Ọtụ
+    Answer: A - Abụọ
+    Type: obj
+    Explanation:
+      The question says how many addresses does a formal letter have? The answer is two (abụọ).
+
+Q32. [ID 73985] Ọlee ihe one hundred and fifty pụtara n'Igbo? Ọtụ narị na
+    A. Iri ise
+    B. Iri na ise
+    C. Ise
+    D. Iri ise na ise
+    Answer: A - Iri ise
+    Type: obj
+    Explanation:
+      Ọtụ is "one" and "narị" is hundred; iri is "ten" and ise is "five". Ọtụ narị means "one hundred". Iri ise means "fifty". Hence, 150 in Igbo is Ọtụ narị na iri ise. Note that "na" is a conjunction in Igbo which means "and".
+
+Q33. [ID 73986] Ọtụ puku, narị abụọ na anọ pụtara
+    A. 1,204
+    B. 1,402
+    C. 1,002
+    D. 1,040
+    Answer: A - 1,204
+    Type: obj
+    Explanation:
+      Ọtụ puku means "one thousand"; narị abụọ means "two hundred" and anọ means "four".
+
+Q34. [ID 73987] Ọlee the "one million" pụtara n'asụsụ Igbo?
+    A. Ọtụ ijeri
+    B. Ọtụ puku
+    C. Ọtụ nde
+    D. Ọtụ narị
+    Answer: C - Ọtụ nde
+    Type: obj
+    Explanation:
+      1 million in Igbo is Ọtụ nde. Ọtụ is "one" and nde is "million".
+
+Q35. [ID 73988] Gịnị ka 2/4 pụtara n'Igbo?
+    A. Ọtụ n'ime anọ
+    B. Anọ n'ime abụọ
+    C. Abụọ n'elu anọ
+    D. Abụọ n'ime anọ
+    Answer: D - Abụọ n'ime anọ
+    Type: obj
+    Explanation:
+      2/4 can be expressed as "2 out of 4" which in Igbo means "Abụọ n'ime anọ".
+
+Q36. [ID 73989] Ọtụ n'ime anọ pụtara
+    A. 1/2
+    B. 1/4
+    C. 2/4
+    D. 3/4
+    Answer: B - 1/4
+    Type: obj
+    Explanation:
+      Since Ọtụ is 1 and anọ is 4, "ọtụ n'ime anọ" means 1 out of 4.
+
+Q37. [ID 73990] Gịnị ka a na-akpọ ship n'Igbo?
+    A. Ụgbọ ala
+    B. Ụgbọelu
+    C. Ụgbọọlọkọ
+    D. Ụgbọ mmiri
+    Answer: D - Ụgbọ mmiri
+    Type: obj
+    Explanation:
+      Ship in Igbo is Ụgbọ mmiri. Ụgbọ ala is car. Ụgbọ elu is aeroplane. Ụgbọ ọlọkọ is train.
+
+Q38. [ID 73991] Kedụ ihe nzụ pụtara n'asụsụ bekee?
+    A. Chalkboard
+    B. Duster
+    C. Chalk
+    D. Pencil
+    Answer: C - Chalk
+    Type: obj
+    Explanation:
+      The question can be translated as "What is nzụ in English Language?". Nzụ means chalk.
+
+Q39. [ID 73992] Ọlee nke bụ nnochiahịa ebe a? Ha zụtara ewụ ọcha ụnyaahụ. Ọjị
+    A. Ewụ
+    B. ụnyaahụ
+    C. ọcha
+    D. Ha
+    Answer: D - Ha
+    Type: obj
+    Explanation:
+      "Ọlee nke bụ nnochiahịa ebe a" means "which one is the pronoun?". "Ha zụtara ewụ ọcha ụnyaahụ" means "They bought a white goat yesterday".
+
+Q40. [ID 73993] Kedụ nke bụ 888? Narị
+    A. asatọ iri asatọ na asatọ
+    B. iri asatọ na asatọ
+    C. asatọ asatọ asatọ
+    D. asatọ na asatọ na asatọ
+    Answer: A - asatọ iri asatọ na asatọ
+    Type: obj
+    Explanation:
+      The correct translation of eight hundred and eighty eight in Igbo is narị asatọ iri asatọ na asatọ. Narị asatọ = 800; iri asatọ = 80; asatọ = 8
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2021
+------------------------------------------------------------------------------------------------
+Q1. [ID 73802] Ugochi na Eze. The underlined word is
+    A. noun
+    B. conjunction
+    C. adjective
+    D. pronoun
+    Answer: B - conjunction
+    Type: obj
+    Explanation:
+      The underlined word is conjunction ($\text{na}$ is a conjunction in Igbo). The sentence "Ugochi na Eze" means "Ugochi and Eze". The word "na" is used to join two nouns together.
+
+Q2. [ID 73803] Ude na-esi
+    A. akwụkwọ
+    B. ụra
+    C. nri
+    D. akwa
+    Answer: C - nri
+    Type: obj
+    Explanation:
+      The right answer is nri (which means "food"). The sentence "Ude na-esi" means "Ude is cooking".
+
+Q3. [ID 73804] Gịnị ka 2/4 pụtara n'Igbo?
+    A. Ọtụ n'ime anọ
+    B. Abụọ n'ime anọ
+    C. Anọ n'ime abụọ
+    D. Abụọ n'elu anọ
+    Answer: B - Abụọ n'ime anọ
+    Type: obj
+    Explanation:
+      2/4 can be expressed as "2 out of 4" which in Igbo means "Abụọ n'ime anọ".
+
+Q4. [ID 73805] Ụlọ ọle ka nna gị nwere?
+    A. M nwere ụlọ abụọ.
+    B. Anyị nwere ya anọ
+    C. Ha nwere ụlọ anọ
+    D. Nna m nwere ụlọ abụọ
+    Answer: D - Nna m nwere ụlọ abụọ
+    Type: obj
+    Explanation:
+      The correct answer is Nna m nwere ụlọ abụọ. The question "Ụlọ ọle ka nna gị nwere?" means "How many hous does your father have?" in Igbo. The correct response is "Nna m nwere ụlọ abụọ", which means "My father has two houses".
+
+Q5. [ID 73806] Uchenna na-agba__________
+    A. akwa
+    B. nri
+    C. ịjẹ
+    D. ọsọ
+    Answer: D - ọsọ
+    Type: obj
+    Explanation:
+      The right answer is ọsọ (which means "clothes" or "dress"). The sentence "Uchenna na-agba" means "Uchenna is wearing". Topic: Language
+
+Q6. [ID 73807] Ụlọakụ na-aza
+    A. akwụkwọ
+    B. nri
+    C. ụlọ
+    D. elu ala
+    Answer: C - ụlọ
+    Type: obj
+    Explanation:
+      The right answer is ụlọ (which means "house"). The sentence "Ụlọakụ na-aza" means "Ụlọakụ is building".
+
+Q7. [ID 73808] Nne m siri ofe egusi. Ọlee nke bụ ngwaa na ndị a?
+    A. M
+    B. Nne
+    C. Egusi
+    D. Siri
+    Answer: D - Siri
+    Type: obj
+    Explanation:
+      The answer is Siri (which means "what" or "what is"). The sentence "Nne m siri ofe egusi" means "My mother is cooking egusi soup". The word "Siri" is used to ask "what" is being cooked.
+
+Q8. [ID 73809] Kedụ ihe nzụ pụtara n'asụsụ bekee?
+    A. Duster
+    B. Pencil
+    C. Chalkboard
+    D. Chalk
+    Answer: D - Chalk
+    Type: obj
+    Explanation:
+      The question can be translated as "What is nzụ in English Language?". Nzụ means chalk.
+
+Q9. [ID 73810] Ọ bụ ezi onye ọrụụgbọ. The pronoun in this sentence is
+    A. Ọ
+    B. bụ
+    C. onye
+    D. ezi
+    Answer: A - Ọ
+    Type: obj
+    Explanation:
+      The pronoun in the sentence is Ọ (which means "it" or "it is"). The sentence "Ọ bụ ezi onye ọrụụgbọ" means "It i a member of the community". The word "Ọ" is a pronoun used to refer to a person or thing.
+
+Q10. [ID 73811] Họpụta nke bụ narị abụọ na iri abụọ
+    A. 2002
+    B. 202
+    C. 220
+    D. 22
+    Answer: C - 220
+    Type: obj
+    Explanation:
+      The question is asking for the numerical value of "narị abụọ na iri abụọ" in Igbo language. This is 220
+
+Q11. [ID 73812] Write 70 in Igbo. Iri
+    A. asaa na iri
+    B. asaa na asaa
+    C. asaa
+    D. asaa abụọ
+    Answer: C - asaa
+    Type: obj
+    Explanation:
+      In Igbo language, "iri" means "ten" and "asaa" means "seven". To express "70" in Igbo, you multiply "iri" (ten) with "asaa" (ten) to get "iri asaa."
+
+Q12. [ID 73813] What name is Agwọ called in English?
+    A. Snake
+    B. Python
+    C. Lizard
+    D. Crocodile
+    Answer: A - Snake
+    Type: obj
+    Explanation:
+      The correct answer is "Agwọ" is the Igbo word for "snake". Rat is Oke. Goat is ewu. Elephant is enyị. Rabbit is oọ yibo. Monkey is enwe. Cat is Nwamba, etc.
+
+Q13. [ID 73815] Gịnị ka a na-akpọ "chair" n'Igbo?
+    A. Ụgbọọjị
+    B. Nzụ ọdee
+    C. Akwụkwọ
+    D. Oche
+    Answer: D - Oche
+    Type: obj
+    Explanation:
+      The question asks how to say "chair" in Igbo, and the answer is "Oche".
+
+Q14. [ID 73816] Ọlee the one hundred and fifty pụtara n'Igbo? Ọtụ narị na
+    A. Iri ise na ise
+    B. Iri na ise
+    C. Iri ise
+    D. Ise
+    Answer: C - Iri ise
+    Type: obj
+    Explanation:
+      Ọtụ is "one" and "narị" is hundred; iri is "ten" and ise is "five". Ọtụ narị means "one hundred". Iri ise means "fifty". Hence, 150 in Igbo is Ọtụ narị na iri ise. Note that "na" is a conjunction in Igbo which means "and".
+
+Q15. [ID 73817] Ada na-ede
+    A. egwu
+    B. akwa
+    C. ụkwẹ
+    D. nri
+    Answer: B - akwa
+    Type: obj
+    Explanation:
+      The right answer is akwa (which means "cloth" or "clothing"). The sentence "Ada na-ede" means "Ada is wearing a cloth".
+
+Q16. [ID 73818] Ọtụ n'ime anọ pụtara
+    A. 3/4
+    B. 1/4
+    C. 2/4
+    D. 1/2
+    Answer: B - 1/4
+    Type: obj
+    Explanation:
+      Since Ọtụ is 1 and anọ is 4, "ọtụ n'ime anọ" means 1 out of 4.
+
+Q17. [ID 73819] Ha na-eri nri. "Ha" n'ahiriokwu a bụ
+    A. mbuuzo
+    B. aha
+    C. njụajụjụ
+    D. nnochiahịa
+    Answer: D - nnochiahịa
+    Type: obj
+    Explanation:
+      The question asks to identify the part of speech to which "Ha" belongs. "Ha" means "they", hence, it is a pronoun (Nnochiahịa).
+
+Q18. [ID 73820] What name is scorpion called in Igbo?
+    A. Ahụhụ
+    B. Awo
+    C. Akpị
+    D. Agwọ
+    Answer: C - Akpị
+    Type: obj
+    Explanation:
+      The correct answer is Akpị. "Akpị" is the Igbo word for "scorpion".
+
+Q19. [ID 73821] Kedụ maka nne gị?
+    A. Ha dị mma
+    B. Ọ dị mma
+    C. Ọ mara mma
+    D. Anyị dị mma
+    Answer: A - Ha dị mma
+    Type: obj
+    Explanation:
+      The correct answer is Ha dị mma. The question "Kedụ maka nne gị?" means "How is your mother?" in Igbo. The correct response is "Ha dị mma", which means "She is fine" or "She is well". Note: Igbo language has different forms of address and agreement, and the correct response depends on the speaker's relationship with the person being asked and the person being referred to (in this case, the mother).
+
+Q20. [ID 73822] Kedụ nke bụ 888? Narị
+    A. asatọ asatọ asatọ
+    B. iri asatọ na asatọ
+    C. asatọ iri asatọ na asatọ
+    D. asatọ na asatọ na asatọ
+    Answer: B - iri asatọ na asatọ
+    Type: obj
+    Explanation:
+      The correct translation of eight hundred and eighty eight in Igbo is narị asatọ iri asatọ na asatọ. Narị asatọ = 800; iri asatọ = 80; asatọ = 8
+
+Q21. [ID 73823] How do you greet somebody who is returning from a journey in Igbo?
+    A. Ịjẹ ọma
+    B. Ndewo
+    C. Ndọ
+    D. Daalụ
+    Answer: B - Ndewo
+    Type: obj
+    Explanation:
+      The correct answer is Ndewo. "Ndewo" is a common greeting in Igbo, used to welcome someone who has returned from a journey. It roughly translates to "Welcome back" or "You have returned well". Nnọọ means hel Ndọ means sorry. Ịjẹ ọma means safe journey. Daalụ means goodbye or well done.
+
+Q22. [ID 73824] Ọlee aha ụlọakwụkwọ ụnu?
+    A. Ụlọakwụkwọ ụnu bụ GSS
+    B. GSS bụ ụlọakwụkwọ ya
+    C. Aha ụlọakwụkwọ anyị bụ GSS
+    D. Ọ gụchara na GSS
+    Answer: A - Ụlọakwụkwọ ụnu bụ GSS
+    Type: obj
+    Explanation:
+      The question "Ọlee aha ụlọakwụkwọ ụnu?" means "What is the name of your school?" in Igbo. The correct response is "Ụlọakwụkwọ ụnu bụ GSS", which means "The name of your school is GSS" (assuming the speaker is referring to the person being asked).
+
+Q23. [ID 73825] Write 260 in Igbo. Narị abụọ na
+    A. iri isii
+    B. isii isii
+    C. isii
+    D. itoọlụ
+    Answer: A - iri isii
+    Type: obj
+    Explanation:
+      In Igbo language, "narị" means "hundred", "abụọ" means "two", and "iri" means "ten". To express "260" in Igbo, you combine "narị abụọ" (two hundred) with "iri isii" (sixty) to get "narị abụọ na iri isii". Therefore, "260" in Igbo is indeed "Narị abụọ na iri isii".
+
+Q24. [ID 73826] Ụzọ adireesi ọle ka leta anamachọọrọ nwere?
+    A. Ọtụ
+    B. Abụọ
+    C. Atọ
+    D. Anọ
+    Answer: A - Ọtụ
+    Type: obj
+    Explanation:
+      The question says how many addresses does a formal letter have? The answer is two abụọ.
+
+Q25. [ID 73827] Ana m eri nri
+    A. We were eating
+    B. I am dancing for food
+    C. They are eating food
+    D. I am eating food
+    Answer: D - I am eating food
+    Type: obj
+    Explanation:
+      The correct answer is I am eating food. "Ana m eri nri" is an Igbo sentence that translates to "I am eating food" English.
+
+Q26. [ID 73828] Họpụta nke bụ 23 n'Igbo. Iri abụọ na
+    A. ise
+    B. atọ
+    C. anọ
+    D. abụọ
+    Answer: B - atọ
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "23". In Igbo language, "iri" means "ten", "abụọ" means "two", and "atọ" means "three". To express "23" in Igbo, you combine "iri abụọ" (twenty) with "atọ" (three) to get "iri abụọ na atọ".
+
+Q27. [ID 73829] Which of these is not a state in Igboland?
+    A. Abia State
+    B. Ebonyi State
+    C. Edo State
+    D. Enugu State
+    Answer: C - Edo State
+    Type: obj
+    Explanation:
+      Edo State is not a state in Igboland. Igboland refers to the region in southeastern Nigeria where the Igbo people are predominantly found. Edo State, on the other hand, is located in the South-South region of Nigeria and is predominantly inhabited by the Edo people, who have a distinct culture and language different from the Igbo people. While Edo State shares borders with some Igbo states, it is not considered part of Igboland.
+
+Q28. [ID 73830] Gịnị bụ ntụgharị asụsụ Igbo maka '100'?
+    A. nde
+    B. narị
+    C. Ijeri
+    D. puku
+    Answer: B - narị
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "100". In Igbo language, "narị" means "hundred". Therefore, the right answer is narị.
+
+Q29. [ID 73831] Afọ ọle ka ị gbara ugbu a?
+    A. Ọ gbara afọ
+    B. Agbara m afọ iri
+    C. Ha gbara afọ isii
+    D. Ị gbara afọ iri
+    Answer: C - Ha gbara afọ isii
+    Type: obj
+    Explanation:
+      The correct answer is Ha gbara afọ isii. The question "Afọ ọle ka ị gbara ugbu a?" means "How old are you now?" in Igbo. The correct response is "Ha gbara afọ isii", which means "I am six years old".
+
+Q30. [ID 73832] Họpụta nke bụ 55 n'Igbo. Iri ise
+    A. na ise
+    B. ọtụt
+    C. ise na ise ise
+    D. na ise ise
+    Answer: A - na ise
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "55". In Igbo language, 55 is translated as "Na iri ise na ise"
+
+Q31. [ID 73833] Nnamdi ______ ụlọ ọma ahụ.
+    A. nyara
+    B. rụrụ
+    C. gbụrụ
+    D. kụrụ
+    Answer: B - rụrụ
+    Type: obj
+    Explanation:
+      The right answer is rụrụ (which means "built"). The sentence "Nnamdi rụrụ ụlọ ọma ahụ" means "Nnamdi built a good house".
+
+Q32. [ID 73834] Gịnị ka a na-akpọ ship n'Igbo?
+    A. Ụgbọ ala
+    B. Ụgbọ mmiri
+    C. Ụgbọ ọlọkọ
+    D. Ụgbọelu
+    Answer: B - Ụgbọ mmiri
+    Type: obj
+    Explanation:
+      Ship in Igbo is Ụgbọ mmiri. Ụgbọ ala is car. Ụgbọ elu is aeroplane. Ụgbọ ọlọkọ is train.
+
+Q33. [ID 73835] Ọlee the "one million" pụtara n'asụsụ Igbo?
+    A. Ọtụ nde
+    B. Ọtụ narị
+    C. Iri
+    D. Ọtụ puku
+    Answer: A - Ọtụ nde
+    Type: obj
+    Explanation:
+      1 million in Igbo is Ọtụ nde. Ọtụ is "one" and nde is "million".
+
+Q34. [ID 73836] Ọtụ puku, narị abụọ na anọ pụtara
+    A. 1,204
+    B. 1,402
+    C. 1,040
+    D. 1,002
+    Answer: A - 1,204
+    Type: obj
+    Explanation:
+      Ọtụ puku means "one thousand"; narị abụọ means "two hundred" and anọ means "four".
+
+Q35. [ID 73837] Ehee ka ị na-aga?
+    A. Anyị na-aga njem
+    B. Mụ na ha na-aga njem
+    C. Ọ na-abịa
+    D. Ana m aga akwụkwọ
+    Answer: A - Anyị na-aga njem
+    Type: obj
+    Explanation:
+      The correct answer is Anyị na-aga njem. The question "Ebee ka ị na-aga?" means "Where are you going?" in Igbo. The correct response is "Anyị na-aga njem", which means "We are going on a journey" or "We are traveling".
+
+Q36. [ID 73838] Ọlee nke bụ nnochiahịa ebe a? Ha zụtara ewụ ọcha ụnyaahụ. Ọjị
+    A. ọcha
+    B. Ewụ
+    C. Ha
+    D. ụnyaahụ
+    Answer: C - Ha
+    Type: obj
+    Explanation:
+      "Ọlee nke bụ nnochiahịa ebe a" means "which one is the pronoun?". "Ha zụtara ewụ ọcha ụnyaahụ" means "They bought a white goat yesterday".
+
+Q37. [ID 73839] Which one is the Igbo staple food?
+    A. Rice (osikapa)
+    B. Beans (agwa)
+    C. Cassava (akpụ)
+    D. Garri (gba)
+    Answer: C - Cassava (akpụ)
+    Type: obj
+    Explanation:
+      Cassava, also known as akpụ in Igbo, is the staple food of the Igbo people. Cassava is a root crop that is widely cultivated and consumed in Igboland. It is a versatile food that can be prepared in various ways, including boiling, roasting, and processing into flour for making fufu, a traditional Igbo dish.
+
+Q38. [ID 73840] How do you greet someone who is working?
+    A. Ịjẹ ọma
+    B. Daalụ
+    C. Jisie ike
+    D. Ndewo
+    Answer: C - Jisie ike
+    Type: obj
+    Explanation:
+      The correct answer is Jisie ike. "Jisie ike" is a common greeting in Igbo, used to encourage and acknowledge someone who is working or engaged in an activity. It roughly translates to "Use your strength" or "May your strength be sufficient for the task".
+
+Q39. [ID 73841] Dịịpụta ọnuọgụgụ a bụ 60 n'Igbo. Iri
+    A. isii na efu
+    B. isii na ọtụt
+    C. isii
+    D. na isii
+    Answer: C - isii
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "60". In Igbo language, "iri" means "ten" and "isii" means "six". To express "60" in Igbo, you multiply "iri" (ten) with "isii" (six) to get "iri isii"
+
+Q40. [ID 73842] Uzochi na-eri nri. Nke a kara ihe n'ọkpụrụ bụ
+    A. njikọ
+    B. enyemakangwaa
+    C. Ọ
+    D. ngwaa
+    Answer: B - enyemakangwaa
+    Type: obj
+    Explanation:
+      The answer is enyemakangwaa (which means "verb"). The sentence "Uzochi na-eri nri" means "Uzochi is eating food". The word "na-eri" is a verb meaning "to eat".
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2022
+------------------------------------------------------------------------------------------------
+Q1. [ID 73762] One of these is not part of Igboland?
+    A. Asaba
+    B. Abakaliki
+    C. Owere
+    D. Benin
+    Answer: C - Owere
+    Type: obj
+    Explanation:
+      Ọwere is not a place in Igbo land.
+
+Q2. [ID 73763] Which of these is not a state in Igboland?
+    A. Ebonyi State
+    B. Abia State
+    C. Enugu State
+    D. Edo State
+    Answer: D - Edo State
+    Type: obj
+    Explanation:
+      Edo State is not a state in Igboland. Igboland refers to the region in southeastern Nigeria where the Igbo people are predominantly found. Edo State, on the other hand, is located in the South-South region of Nigeria and is predominantly inhabited by the Edo people, who have a distinct culture and language different from the Igbo people. While Edo State shares borders with some Igbo states, it is not considered part of Igboland.
+
+Q3. [ID 73764] Which is the Igbo staple food?
+    A. Garri (gba)
+    B. Rice (osikapa)
+    C. Cassava (akpụ)
+    D. Beans (agwa)
+    Answer: C - Cassava (akpụ)
+    Type: obj
+    Explanation:
+      Cassava, also known as akpụ in Igbo, is the staple food of the Igbo people. Cassava is a root crop that is widely cultivated and consumed in Igboland. It is a versatile food that can be prepared in various ways, including boiling, roasting, and processing into flour for making fufu, a traditional Igbo dish.
+
+Q4. [ID 73765] Họpụta nke bụ narị abụọ na iri abụọ.
+    A. 202
+    B. 220
+    C. 22
+    D. 2002
+    Answer: B - 220
+    Type: obj
+    Explanation:
+      The question is asking for the numerical value of "narị abụọ na iri abụọ" in Igbo language. This is 220
+
+Q5. [ID 73766] Họpụta nke bụ narị abụọ na iri abụọ.
+    A. narị
+    B. ijeri
+    C. puku
+    D. nde
+    Answer: A - narị
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "100". In Igbo language, narị means "hundred". Therefore, the correct answer is narị.
+
+Q6. [ID 73767] Họpụta nke bụ 55 n'Igbo. Iri ise
+    A. ise
+    B. ọtụt
+    C. ise na ise ise
+    D. na ise
+    Answer: D - na ise
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "55". In Igbo language, 55 is translated as "Na iri ise na ise"
+
+Q7. [ID 73768] Kedu nke bụ 888? Narị
+    A. iri asatọ na asatọ
+    B. asatọ na asatọ na asatọ
+    C. asatọ asatọ asatọ
+    D. asatọ iri asatọ na asatọ
+    Answer: D - asatọ iri asatọ na asatọ
+    Type: obj
+    Explanation:
+      The correct translation of eight hundred and eighty eight in Igbo is narị asatọ iri asatọ na asatọ. Narị asatọ = 800; iri asatọ = 80; asatọ = 8
+
+Q8. [ID 73769] Dịpụta ọnuọgụgụ a bụ 60 n'Igbo. Iri
+    A. na isii
+    B. isii na ọtụt
+    C. isii na efu
+    D. isii
+    Answer: D - isii
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "60". In Igbo language, "iri" means "ten" and "isii" means "six". To express "60" in Igbo, you multiply "iri" (ten) with "isii" (six) to get "iri isii"
+
+Q9. [ID 73770] Write 70 in Igbo. Iri
+    A. asaa abụọ
+    B. asaa na asaa
+    C. asaa
+    D. asaa na iri
+    Answer: C - asaa
+    Type: obj
+    Explanation:
+      In Igbo language, "iri" means "ten" and "asaa" means "seven". To express "70" in Igbo, you multiply "iri" (ten) with "asaa" (ten) to get "iri asaa.
+
+Q10. [ID 73771] Write 260 in Igbo. Narị abụọ na
+    A. isii
+    B. iri isii
+    C. itoọlụ
+    D. isii isii
+    Answer: B - iri isii
+    Type: obj
+    Explanation:
+      In Igbo language, "narị" means "hundred", "abụọ" means "two", and "iri" means "ten". To express "260" in Igbo, you combine "narị abụọ" (two hundred) with "iri isii" (sixty) to get "narị abụọ na iri isii". Therefore, "260" in Igbo is indeed "Narị abụọ na iri isii".
+
+Q11. [ID 73772] Họpụta nke bụ 23 n'Igbo. Iri abụọ na
+    A. abụọ
+    B. atọ
+    C. ise
+    D. anọ
+    Answer: B - atọ
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "23". In Igbo language, "iri" means "ten", "abụọ" means "two", and "atọ" means "three". To express "23" in Igbo, you combine "iri abụọ" (twenty) with "atọ" (three) to get "iri abụọ na atọ."
+
+Q12. [ID 73773] Họpụta nke bụ 115 n'Igbo. Ọtụ narị na
+    A. iri ise
+    B. iri ise ise
+    C. iri na ise
+    D. iri ise na ise
+    Answer: C - iri na ise
+    Type: obj
+    Explanation:
+      The question is asking for the Igbo translation of "115". In Igbo language, "ọtụ narị" means "one hundred", "iri" means "ten", and "ise" means "five". To express "115" in Igbo, you combine "ọtụ narị" (one hundred) with "iri na ise" (fifteen) to get "ọtụ narị na iri na ise". Therefore, "115" in Igbo is indeed "Ọtụ narị na iri na ise".
+
+Q13. [ID 73774] Ọlee nke pụtara narị asaa na iri abụọ
+    A. 707
+    B. 772
+    C. 720
+    D. 710
+    Answer: C - 720
+    Type: obj
+    Explanation:
+      The question is asking for the number that corresponds to "narị asaa na iri abụọ" in Igbo. In Igbo language, "narị" means "hundred", "asaa" means "seven", "iri" means "ten", and "abụọ" means "two". To express this number in Igbo, you combine "narị asaa" (seven hundred) with "iri abụọ" (twenty) to get "narị asaa na iri abụọ", which corresponds to the number 720.
+
+Q14. [ID 73775] What is the name of aeroplane in Igbo?
+    A. Ọgbatụmtụm
+    B. Ụgbọmmiri
+    C. Ụgbọala
+    D. Ụgbọelu
+    Answer: D - Ụgbọelu
+    Type: obj
+    Explanation:
+      In Igbo language, "Ụgbọelu" means "aeroplane" or "airplane". The word "Ụgbọ" means "sky" or "heaven", and "elu" means "that which flies or "bird". Therefore, "Ụgbọelu" literally means "that which flies in the sky".
+
+Q15. [ID 73776] How many letters are there in Igbo alphabet?
+    A. Iri abụọ na abụọ
+    B. Asatọ
+    C. Anọ
+    D. Iri atọ na isii
+    Answer: D - Iri atọ na isii
+    Type: obj
+    Explanation:
+      The Igbo alphabet consists of 36 letters. In Igbo language, "iri atọ" means "thirty" and "na isii" means "six". Therefore, "iri atọ na isii" means "thirty-six", which is the correct number of letters in the Igbo alphabet.
+
+Q16. [ID 73777] Kedu ụgbọ Tunde ji eme njem ya?
+    A. Ụgbọmmiri
+    B. Anyịnyịagwẹ
+    C. Ụgbọelu
+    D. Ụgbọala
+    Answer: C - Ụgbọelu
+    Type: obj
+    Explanation:
+      The question asks about Tunde's mode of transportation. Ụgbọelu means "on foot" or "by foot", implying that Tunde walks. This answer is confirmed in the conversation where Tunde says "Agam ejị ụgbọelu" meaning "I'm going on foot."
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q17. [ID 73778] Kedu ụgbọ Aminu ji eme njem ya?
+    A. Ụgbọelu
+    B. Ụgbọamara
+    C. Ụgbọọlọkọ
+    D. Ụgbọala
+    Answer: C - Ụgbọọlọkọ
+    Type: obj
+    Explanation:
+      The question asks about Aminu's mode of transportation. Ụgbọọlọkọ means "by bicycle", implying that Aminu rides a bicycle. This answer is confirmed in the conversation where Aminu says "Aga m ejị ụgbọọlọkọ" meaning "I'm going by bicycle".
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q18. [ID 73779] Ego ọle ka Tunde kwụrụ?
+    A. Narị naira atọ
+    B. Narị naira anọ
+    C. Ọtụ narị naira
+    D. Narị naira abụọ
+    Answer: D - Narị naira abụọ
+    Type: obj
+    Explanation:
+      The question asks about Tunde's earnings or salary. Narị naira abụọ means "Two thousand naira". In the conversation, Tunde says "Akwụrụ m narị naira abụọ" meaning "I bought one for two thousand naira", indicating that he spent two thousand naira on a ticket.
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q19. [ID 73780] Ego ọle ka Aminu kwụrụ? Narị naira
+    A. anọ
+    B. abụọ
+    C. atọ
+    D. ise
+    Answer: B - abụọ
+    Type: obj
+    Explanation:
+      The question asks about Aminu's earnings or salary in Naira. Based on the conversation, Aminu says "Akwụrụ m ọtụ narị naira" meaning "I bought one for one thousand naira", indicating that he spent one thousand naira on a ticket.
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q20. [ID 73781] Họpụta ọbọdọ a kpọghị aha na mkparịtaụka a
+    A. Kaduna
+    B. Minna
+    C. Lagos
+    D. Enugu
+    Answer: C - Lagos
+    Type: obj
+    Explanation:
+      The question asks about the name of the city or state where the story takes place.
+
+Q21. [ID 73782] Họpụta ọbọdọ a kpọrọ aha na mkparịtaụka a
+    A. Lagos
+    B. Ibadan
+    C. Abuja
+    D. Kafanchan
+    Answer: D - Kafanchan
+    Type: obj
+    Explanation:
+      The question asks about the city where the story takes place, based on the conversation between Tunde and Aminu. Although Kafanchan is not explicitly mentioned as the city where they are currently located, it is mentioned as one of the cities Aminu will pass through on his journey to Enugu. Additionally, the conversation mentions Ọwẹrẹ, which is another city in the same region as Kafanchan. Based on the context and the mention
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q22. [ID 73783] Ọlee ụbọchị Aminu ga-alọghachị?
+    A. Nkwọ
+    B. Eke
+    C. Afọkwa
+    D. Afọ
+    Answer: A - Nkwọ
+    Type: obj
+    Explanation:
+      The question asks about the day of the week Aminu plans to return. In the conversation, Aminu says "Aga m alọghachị n'abalị atọ na-abịa nụ, ya bụ ụbọchị ahịa nkwọ" meaning "I'll return on Wednesday, which is a market day". In Igbo culture, "Nkwọ" is the market day that falls on Wednesday. Therefore, the answer is D. Nkwọ, whi corresponds to Wednesday.
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q23. [ID 73784] Họpụta ụbọchị Tunde ga-alọghachị. Ụbọchị ahịa
+    A. eke
+    B. nkwọ
+    C. afọ
+    D. ekeorie
+    Answer: A - eke
+    Type: obj
+    Explanation:
+      The question asks about the day of the week Tunde plans to return. In the conversation, Tunde says "Aga m'alọghachị n'ụbọchị ahịa eke" meaning "I'll return on Friday, which is a market day". In Igbo culture, "Eke" is the market day that falls on Friday. Therefore, the answer is B. Eke, which corresponds to Friday.
+
+Q24. [ID 73785] Kedu ihe Aminu na-aga ịme?
+    A. Ịzụ ahịa
+    B. Ịlegharị anya
+    C. Ịhụ ọgbụnịgwẹ
+    D. Ịlụ ọgụ
+    Answer: A - Ịzụ ahịa
+    Type: obj
+    Explanation:
+      The question asks about what Aminu is going to do. In the conversation, Aminu says "Ana m ejẹ Enugu. Ana m ejẹ ịzụ ahịa n'Ụwanị" meaning "I'm going to Enugu. I'm going for a business trip in Ụwanị". Therefore, the answer is D. Ịzụ ahịa, which means "business trip" or "business journey".
+    [Reference passage #671]
+      | MKPARITAUKA
+      | Tunde: Aa! Aminu, ị bọọla chị?
+      | Aminu: Ech! Tunde, ị bọọla chị. Kedụ ebe ị na-ajẹ?
+      | Tunde: A na m jẹ Ọwere. Anyị nwere nzukọ n'Aladịmma. Gị kwanụ?
+      | Aminu: Ana m ejẹ Enugu. Ana m ejẹ izu ahịa n'Ụwanị. Kedụ ụgbọ ị ji ejẹ?
+      | Tunde: Agam ejị ụgbọelu. Gị kwanụ?
+      | Aminu: Aga m ejị ụgbọọlọkọ. Anyị ga-agbafẹ ọtụtụ ọbọdọ dịka Minna, Kaduna, Kafanchan, Makurdi wee ruo Enugu.
+      | Tunde: Kedụ ụbọchị ị ga-alọghachị?
+      | Aminu: Aga m alọghachị n'abalị atọ na-abịanụ, ya bụ ụbọchị ahịa nkwọ. Gị kwanụ?
+      | Tunde: Aga m alọghachị n'ụbọchị ahịa eke. Izụtala tiketi?
+      | Aminu: Ech. Akwụrụ m ọtụ narị naira. Gị kwanụ?
+      | Tunde: Ee. Akwụrụ m narị naira abụọ.
+      | Zaa ajụjụ a
+
+Q25. [ID 73786] Ebee ka ị na-aga?
+    A. Ana m aga akwụkwọ
+    B. Anyị na-aga njem
+    C. Ha na-abịa
+    D. Mụ na ha na-aga njem
+    Answer: A - Ana m aga akwụkwọ
+    Type: obj
+    Explanation:
+      Ana m aga akwụkwọ (which means "I am going to school"). The question asks "Where are you going?" and the answer is "I am going to school".
+
+Q26. [ID 73787] Kedụ maka nne gị?
+    A. Ọ mara mma
+    B. Ha dị mma
+    C. Anyị dị mma
+    D. Ọ dị mma
+    Answer: D - Ọ dị mma
+    Type: obj
+    Explanation:
+      Dị mma (which means "She is fine" or "It's good"). The question asks "How is your mother?" and the answer is "She's fine" or "It's good".
+
+Q27. [ID 73788] Ụlọ ọle ka nna gị nwere?
+    A. M nwere ụlọ abụọ
+    B. Anyị nwere ya anọ
+    C. Nna m nwere ụlọ abụọ
+    D. Ha nwere ụlọ anọ
+    Answer: C - Nna m nwere ụlọ abụọ
+    Type: obj
+    Explanation:
+      Nna m nwere ụlọ abụọ (which means "My father has two houses"). The question asks "How many houses does your father have?" and the answer is "Two houses".
+
+Q28. [ID 73789] Afọ ọle ka ị gbara ugbu a?
+    A. Ha gbara afọ isii
+    B. Ị gbara afọ iri
+    C. Ọ gbara afọ iri
+    D. Agbara m afọ iri
+    Answer: D - Agbara m afọ iri
+    Type: obj
+    Explanation:
+      Agbara m afọ iri (which means "I am twenty years old"). The question asks "How old are you?" and the answer is "Twenty years old".
+
+Q29. [ID 73790] Ọlee aha ụlọakwụkwọ ụnu?
+    A. Ụlọakwụkwọ ha bụ GSS
+    B. GSS bụ ụlọakwụkwọ ya
+    C. Ọ gụchara na GSS
+    D. Aha ụlọakwụkwọ anyị bụ GSS
+    Answer: D - Aha ụlọakwụkwọ anyị bụ GSS
+    Type: obj
+    Explanation:
+      Aha ụlọakwụkwọ anyị bụ GSS (which means "The name of our school is GSS"). The question asks "What is the name of your school?" and the answer is "GSS".
+
+Q30. [ID 73791] What name is 'Agwọ' called in English?
+    A. Crocodile
+    B. Snake
+    C. Lizard
+    D. Python
+    Answer: B - Snake
+    Type: obj
+    Explanation:
+      Snake (Agwọ means "snake" in Igbo). The question asks what "Agwọ" is called in English, and the answer is "Snake".
+
+Q31. [ID 73792] What name is scorpion called in Igbo?
+    A. Awo
+    B. Agwọ
+    C. Ahụhụ
+    D. Akpị
+    Answer: D - Akpị
+    Type: obj
+    Explanation:
+      Akpị (which means "scorpion" in Igbo). The question asks what "scorpion" is called in Igbo, and the answer is "Akpị".
+
+Q32. [ID 73793] How do you greet somebody who is returning from a journey in Igbo?
+    A. Nnọọ
+    B. Ịjẹ ọma
+    C. Daalụ
+    D. Ndewo
+    Answer: A - Nnọọ
+    Type: obj
+    Explanation:
+      Nnọọ (which is a greeting used when someone returns from a journey). The question asks how to greet someon who is returning from a journey, and the answer is "Nnọọ".
+
+Q33. [ID 73794] How do you greet someone who is working?
+    A. Daalụ
+    B. Ịjẹ ọma
+    C. Jisie ike
+    D. Ndewo
+    Answer: C - Jisie ike
+    Type: obj
+    Explanation:
+      Jisie ike (which means "Good work" or "Well done"). The question asks how to greet someone who is working, and the answer is "Jisie ike".
+
+Q34. [ID 73795] Ana m eri nri. Translate this sentence to English.
+    A. I am dancing for food
+    B. All were eating
+    C. I am eating food
+    D. They are eating food
+    Answer: C - I am eating food
+    Type: obj
+    Explanation:
+      I am eating food (Ana m eri nri means "I am eating food" in Igbo). The question asks for the translation of "Ana m eri nri", and the answer is "I am eating food"
+
+Q35. [ID 73796] Kedu aha gị?
+    A. Anyị bụ Amina
+    B. Ha bụ Musa
+    C. Aha m bụ Ụche
+    D. Gị bụ Emeka
+    Answer: C - Aha m bụ Ụche
+    Type: obj
+    Explanation:
+      The question "Kedu aha gị?" means "What is your name?" in Igbo. The correct response is "Aha m bụ Ụche", which means "My name is Ụche".
+
+Q36. [ID 73797] Kedu aha ala anyị? Aha ala
+    A. ha bụ Maiduguri
+    B. m bụ Enugu
+    C. gị bụ Ibadan
+    D. anyị bụ Naijiria
+    Answer: D - anyị bụ Naijiria
+    Type: obj
+    Explanation:
+      The question "Kedu aha ala anyị?" means "What is our country?" or "Where are we from?". The correct response is "Aha ala anyị bụ Naijiria", which means "Our country is Nigeria".
+
+Q37. [ID 73798] Kedụ maka ahụ gị?
+    A. Adị m mma
+    B. Anyị dị mma
+    C. Ha dị mma
+    D. Ị dị mma
+    Answer: A - Adị m mma
+    Type: obj
+    Explanation:
+      The question "Kedụ maka ahụ gị?" means "How are you?" in Igbo. The correct response is "Adị m mma", which means "I am fine, thank you" or "I'm good".
+
+Q38. [ID 73799] Ọlee aha nwanne gị nwoke? Aha
+    A. m bụ Musa
+    B. ya bụ Emeka
+    C. anyị bụ Ebikina
+    D. ha bụ Biodun
+    Answer: B - ya bụ Emeka
+    Type: obj
+    Explanation:
+      The question "Ọlee aha nwanne gị nwoke?" means "What is your brother's name?" in Igbo. The correct response is "Ya bụ Emeka", which means "His name is Emeka".
+
+Q39. [ID 73800] In Igbo, how do you invite somebody to come and join you in eating?
+    A. Gaa rie nri
+    B. Ị ga-eri nri
+    C. Bịa rie nri
+    D. Nọdụ rie nri
+    Answer: C - Bịa rie nri
+    Type: obj
+    Explanation:
+      "Bịa rie nri" is the correct invitation in Igbo to ask someone to come and join you in eating. "Bịa" means "come", "rie" means "to eat", and "nri" means "food"
+
+Q40. [ID 73801] How do you say "Good night" in Igbo?
+    A. Nbọọla chị
+    B. Ehihiẹ ọma
+    C. Ka ọ mesịa
+    D. Ka chị bọọ
+    Answer: A - Nbọọla chị
+    Type: obj
+    Explanation:
+      Good night in Igbo is "Nbọọla chị" (not "Nbọọla chị"). "Nbọọla" means "night" and "chị" means "good".
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2023
+------------------------------------------------------------------------------------------------
+Q1. [ID 73531] Họpụta steeti na-esoghị n'ala Igbo ebe a
+    A. Imo
+    B. Anambra
+    C. Abịa
+    D. Ebonyi
+    Answer: B - Anambra
+    Type: obj
+    Explanation:
+      The correct answer is Anambra. Họpụta steeti na-esoghị n'ala Igbo means "Which state is the headquarters of th Igbo nation?" in Igbo language. Anambra State is considered the cultural and political hub of the Igbo people, an it is home to many important Igbo cultural and historical sites.
+
+Q2. [ID 73532] Gịnị ka 3/4 pụtara n'Igbo?
+    A. Atọ e tinyere anọ
+    B. Atọ agbakwụnyere anọ
+    C. Atọ n'ime anọ
+    D. Anọ n'ime atọ.
+    Answer: C - Atọ n'ime anọ
+    Type: obj
+    Explanation:
+      The correct answer is Atọ n'ime anọ. In Igbo, "Atọ n'ime anọ" means "Three out of four" or "Three quarters".
+
+Q3. [ID 73533] Ude na-agu ............
+    A. akwụkwọ
+    B. nri
+    C. ụra
+    D. akwa
+    Answer: A - akwụkwọ
+    Type: obj
+    Explanation:
+      The correct answer is akwụkwọ. "Ude na-agụ akwụkwọ" is a complete sentence in Igbo, which means "Ude is reading a book". Here's a breakdown of the other options: - A. akwa means "cloth" in Igbo. - C. n'i is a prepositi meaning "with" and "and" in Igbo. - D. ụra means "marriage" or "wedding" in Igbo - E. ụzọ means "road" or "par in Igbo. So, the correct answer is akwụkwọ, which is the Igbo word for "book".
+
+Q4. [ID 73535] Uzochi na-eri nri. Nke a kara ihe n'ọkpụrụ bụ.
+    A. ngwaa
+    B. enyemakangwaa
+    C. njikọ
+    D. mbuuzo
+    Answer: B - enyemakangwaa
+    Type: obj
+    Explanation:
+      Ugochi na Eze means Ugochi and Eze. "na" is the underlined word, and it means "and". It should be noted that "and" is a conjunction.
+
+Q5. [ID 73537] Ọ bụ ezi onye ọrụụgbọ. The pronoun in this sentence is
+    A. onye
+    B. bụ
+    C. Ọ
+    D. ezi
+    Answer: C - Ọ
+    Type: obj
+    Explanation:
+      The correct answer is Ọ. In the sentence "Ọ bụ ezi onye ọrụụgbọ", "Ọ" is the pronoun, which means He.
+
+Q6. [ID 73541] Ada na-ede
+    A. egwu
+    B. akwa
+    C. ụkwẹ
+    D. nri
+    Answer: A - egwu
+    Type: obj
+    Explanation:
+      The correct answer is egwụ. "Ada na-ede egwụ" is a complete sentence in Igbo, which means "Ada is playing music".
+
+Q7. [ID 73544] Mgbọchiume mkpị ọle ka e nwere n'Igbo?
+    A. Itoọlụ
+    B. Iri
+    C. Asatọ
+    D. Iri na itoọlụ
+    Answer: D - Iri na itoọlụ
+    Type: obj
+    Explanation:
+      The correct answer is iri na itoọlụ (Nineteen). The question asks how many consonants (Mgbọchiume) are the in Igbo alphabet.
+
+Q8. [ID 73546] Nne m siri ofe egusi. Ọlee nke bụ ngwaa na ndị a?
+    A. M
+    B. Siri
+    C. Nne
+    D. Egusi
+    Answer: B - Siri
+    Type: obj
+    Explanation:
+      "Nne m siri ofe egusi means "my mother cooked melon soup". The verb is cooked which is "siri". In the sentence "Nne m siri ofe egusi", "ofe" is the verb, which means "to cook".
+
+Q9. [ID 73547] Write 120 in Igbo. Ọtụ narị na.
+    A. iri abụọ na efu
+    B. iri abụọ
+    C. iri
+    D. abụọ
+    Answer: B - iri abụọ
+    Type: obj
+    Explanation:
+      The correct answer is iri abụọ. In Igbo, "iri abụọ" means "twenty", ọtụ narị means "one hundred" hence 120 means "ọtụ narị na iri abụọ".
+
+Q10. [ID 73550] Gịnị ka "80" pụtara n'Igbo?
+    A. Asatọ
+    B. Iri na asatọ
+    C. Asatọ na efu
+    D. Iri asatọ
+    Answer: D - Iri asatọ
+    Type: obj
+    Explanation:
+      The correct answer is Iri asatọ. In Igbo, "Iri asatọ" means "eighty" which equals 80 (since 10 x 8 = 80 in Igbo numerals).
+
+Q11. [ID 73552] Gịnị ka a na-akpọ "chair" n'Igbo?
+    A. Nzụ ọdee
+    B. Oche
+    C. Ụgbọọjị
+    D. Akwụkwọ
+    Answer: B - Oche
+    Type: obj
+    Explanation:
+      The correct answer is Oche. Oche is the Igbo word for "chair". Here's a breakdown of the other options: - A. Akwụkwọ means "book" in Igbo. - B. Nzụ ọdee means "table" in Igbo. - D. Ụgbọọjị is not a recognized term in Igbo language. - E. Ụlọ means "house" or "home" in Igbo. So, the correct answer is C. Oche, which is the Igbo word for "chair".
+
+Q12. [ID 73553] Ụlọakụ na-aza.
+    A. ofe
+    B. akwụkwọ
+    C. nri
+    D. ụlọ
+    Answer: D - ụlọ
+    Type: obj
+    Explanation:
+      The correct answer is akwụkwọ.
+
+Q13. [ID 73555] Which among these is not a vowel in Igbo?
+    A. N
+    B. A
+    C. E
+    D. O
+    Answer: A - N
+    Type: obj
+    Explanation:
+      The correct answer is N. In Igbo language, the vowels are A, E, I, O, and U. N is not a vowel, it's a consonant.
+
+Q14. [ID 73556] Ehee ka i na-aga?
+    A. Ha na-abịa
+    B. Anyị na-aga njem
+    C. Mụ na ha na-aga njem
+    D. Ana m aga akwụkwọ
+    Answer: B - Anyị na-aga njem
+    Type: obj
+    Explanation:
+      The correct answer is Anyị na-aga njem. The question "Ebee ka i na-aga?" means "Where are you going?" in Igb The correct response is "Anyị na-aga njem", which means "We are going on a journey" or "We are traveling".
+
+Q15. [ID 73557] Choose the correct response to each of the following questions. Kedu maka nne gị?
+    A. Ha dị mma
+    B. Ọ dị mma
+    C. Anyị dị mma
+    D. Ọ mara mma
+    Answer: B - Ọ dị mma
+    Type: obj
+    Explanation:
+      The correct answer is Ha dị mma. The question "Kedu maka nne gị?" means "How is your mother?" in Igbo. Th correct response is "Ha dị mma", which means "She is fine" or "She is well". Note: Igbo language has different forms of address and agreement, and the correct response depends on the speaker's relationship with the person being asked and the person being referred to (in this case, the mother).
+
+Q16. [ID 73558] Choose the correct response to each of the following questions. Ụlọ ole ka nna gị nwere?
+    A. Nna m nwere ụlọ abụọ
+    B. M nwere ụlọ abụọ
+    C. Anyị nwere ya anọ
+    D. Ha nwere ụlọ anọ
+    Answer: A - Nna m nwere ụlọ abụọ
+    Type: obj
+    Explanation:
+      The correct answer is Nna m nwere ụlọ abụọ. The question "Ụlọ ọle ka nna gị nwere?" means "How many hous does your father have?" in Igbo. The correct response is "Nna m nwere ụlọ abụọ", which means "My father has two houses".
+
+Q17. [ID 73559] Choose the correct response to each of the following questions. Afọ ọle ka ị gbara ugbu a?
+    A. Agbara m afọ iri
+    B. Ha gbara afọ isi
+    C. Ọ gbara afọ iri
+    D. Ọ gbara afọ
+    Answer: B - Ha gbara afọ isi
+    Type: obj
+    Explanation:
+      The correct answer is Ha gbara afọ isii. The question "Afọ ọle ka ị gbara ugbu a?" means "How old are you now?" in Igbo. The correct response is "Ha gbara afọ isii", which means "I am six years old".
+
+Q18. [ID 73560] Choose the correct response to each of the following questions. Ọlee aha ụlọakwụkwọ ụnu?
+    A. Ọ gụchara na GSS
+    B. Ụlọakwụkwọ ụnu bụ GSS
+    C. GSS bụ ụlọakwụkwọ ya
+    D. Aha ụlọakwụkwọ anyị bụ GSS.
+    Answer: B - Ụlọakwụkwọ ụnu bụ GSS
+    Type: obj
+    Explanation:
+      The question "Ọlee aha ụlọakwụkwọ ụnu?" means "What is the name of your school?" in Igbo. The correct response is "Ụlọakwụkwọ ụnu bụ GSS", which means "The name of your school is GSS" (assuming the speaker w referring to the person being asked).
+
+Q19. [ID 73563] Choose the correct response to each of the following questions. What name is Agwọ called in English?
+    A. Crocodile
+    B. Snake
+    C. Python
+    D. Lizard
+    Answer: B - Snake
+    Type: obj
+    Explanation:
+      The correct answer is "Agwọ" is the Igbo word for "snake". Rat is Oke. Goat is ewu. Elephant is enyị. Rabbit is oọ yibo. Monkey is enwe. Cat is Nwamba, etc.
+
+Q20. [ID 73567] Choose the correct response to each of the following questions. What name is scorpion called in Igbo?
+    A. Ahụhụ
+    B. Agwọ
+    C. Awo
+    D. Akpị
+    Answer: D - Akpị
+    Type: obj
+    Explanation:
+      The correct answer is Akpị. "Akpị" is the Igbo word for "scorpion".
+
+Q21. [ID 73569] Choose the correct response to each of the following questions. How do you greet somebody who is returning from a journey in Igbo?
+    A. Ndewo
+    B. Ndọ
+    C. Daalụ
+    D. Ịjẹ ọma
+    Answer: A - Ndewo
+    Type: obj
+    Explanation:
+      The correct answer is Ndewo. "Ndewo" is a common greeting in Igbo, used to welcome someone who has returned from a journey. It roughly translates to "Welcome back" or "You have returned well". Nnọọ means hell Ndọ means sorry. Ịjẹ ọma means safe journey. Daalụ means goodbye or well done.
+
+Q22. [ID 73571] ​​​​​​​Choose the correct response to each of the following questions. How do you greet someone who is working?
+    A. Ndewo
+    B. Daalụ
+    C. Ịjẹ ọma
+    D. Jisie ike
+    Answer: D - Jisie ike
+    Type: obj
+    Explanation:
+      The correct answer is Jisie ike. "Jisie ike" is a common greeting in Igbo, used to encourage and acknowledge someone who is working or engaged in an activity. It roughly translates to "Use your strength" or "May your strength be sufficient for the task".
+
+Q23. [ID 73575] Choose the correct response to each of the following questions. Ana m eri nri. Translate this sentence to English
+    A. We were eating
+    B. I am eating food
+    C. They are eating food
+    D. I am dancing for food
+    Answer: B - I am eating food
+    Type: obj
+    Explanation:
+      The correct answer is I am eating food. "Ana m eri nri" is an Igbo sentence that translates to "I am eating food" English.
+
+Q24. [ID 73576] ​​​​​​Choose the correct response to each of the following questions. Ha na-eri nri. "Ha" n'ahiriokwu a bụ
+    A. aha
+    B. nnochiahịa
+    C. mbuuzo
+    D. njụajụjụ
+    Answer: B - nnochiahịa
+    Type: obj
+    Explanation:
+      The question asks to identify the part of speech to which "Ha" belongs. "Ha" means "they", hence, it is a pronoun (Nnochiahịa).
+
+Q25. [ID 73577] Choose the correct response to each of the following questions. Ụzọ adireesi ọle ka leta anamachọọrọ nwere?
+    A. Anọ
+    B. Ọtụ
+    C. Atọ
+    D. Abụọ
+    Answer: D - Abụọ
+    Type: obj
+    Explanation:
+      The question says how many addresses does a formal letter have? The answer is two (abụọ).
+
+Q26. [ID 73579] Choose the correct response to each of the following questions. Ọlee the one hundred and fifty pụtara n'Igbo? Ọtụ narị na
+    A. Iri ise na ise
+    B. Iri ise
+    C. Ise
+    D. Iri na ise
+    Answer: B - Iri ise
+    Type: obj
+    Explanation:
+      Ọtụ is "one" and "narị" is hundred; iri is "ten" and ise is "five". Ọtụ narị means "one hundred". Iri ise means "fifty". Hence, 150 in Igbo is Ọtụ narị na iri ise. Note that "na" is a conjunction in Igbo which means "and".
+
+Q27. [ID 73583] ​​​​​​Choose the correct response to each of the following questions. Ọtụ puku, narị abụọ na anọ pụtar
+    A. 1,402
+    B. 1,204
+    C. 1,040
+    D. 1,002
+    Answer: B - 1,204
+    Type: obj
+    Explanation:
+      Ọtụ puku means "one thousand"; narị abụọ means "two hundred" and anọ means "four".
+
+Q28. [ID 73585] Choose the correct response to each of the following questions. Ọlee the "one million" pụtara n'asụsụ Igbo?
+    A. Ọtụ nde
+    B. Ọtụ ijeri
+    C. Ọtụ narị
+    D. Ọtụ puku
+    Answer: A - Ọtụ nde
+    Type: obj
+    Explanation:
+      1 million in Igbo is Ọtụ nde. Ọtụ is "one" and nde is "million".
+
+Q29. [ID 73586] Choose the correct response to each of the following questions. Gịnị ka 2/4 pụtara n'Igbo?
+    A. Anọ n'ime abụọ
+    B. Ọtụ n'ime anọ
+    C. Abụọ n'ime anọ
+    D. Abụọ n'elu anọ
+    Answer: C - Abụọ n'ime anọ
+    Type: obj
+    Explanation:
+      2/4 can be expressed as "2 out of 4" which in Igbo means "Abụọ n'ime anọ".
+
+Q30. [ID 73588] Choose the correct response to each of the following questions. Ọtụ n'ime anọ pụtara
+    A. 2/4
+    B. 1/4
+    C. 3/4
+    D. 1/2
+    Answer: B - 1/4
+    Type: obj
+    Explanation:
+      Since Ọtụ is 1 and anọ is 4, "ọtụ n'ime anọ" means 1 out of 4.
+
+Q31. [ID 73590] ​​​​​​Choose the correct response to each of the following questions. Gịnị ka a na-akpọ ship n'Igbo?
+    A. Ụgbọ mmiri
+    B. Ụgbọoloko
+    C. Ụgbọ ala
+    D. Ụgbọelu
+    Answer: A - Ụgbọ mmiri
+    Type: obj
+    Explanation:
+      Ship in Igbo is Ụgbọ mmiri. Ụgbọ ala is car. Ụgbọ elu is aeroplane. Ụgbọ ọlọkọ is train.
+
+Q32. [ID 73591] Choose the correct response to each of the following questions. Kedu ihe nzụ pụtara n'asụsụ bekee?
+    A. Chalk
+    B. Duster
+    C. Pencil
+    D. Chalkboard
+    Answer: A - Chalk
+    Type: obj
+    Explanation:
+      The question can be translated as "What is nzụ in English Language?". Nzụ means chalk.
+
+Q33. [ID 73593] Choose the correct response to each of the following questions. Ọlee nke bụ nnochiahịa ebe a? Ha zụtara ewụ ọcha ụnyaahụ. Ọjị
+    A. Ewụ
+    B. ụnyaahụ
+    C. ọcha
+    D. ụnyaahụ
+    Answer: C - ọcha
+    Type: obj
+    Explanation:
+      "Ọlee nke bụ nnochiahịa ebe a" means "which one is the pronoun?". "Ha zụtara ewụ ọcha ụnyaahụ" means "They bought a white goat yesterday".
+
+Q34. [ID 73595] Nnamdi_______ ụlọ ọma ahụ.
+    A. rụrụ
+    B. gbụrụ
+    C. kụrụ
+    D. nyara
+    Answer: A - rụrụ
+    Type: obj
+    Explanation:
+      The correct answer is rụrụ. "Nnamdi rụrụ ụlọ ọma ahụ" is a complete sentence in Igbo, which means "Nnamd built a good house".
+
+Q35. [ID 73597] Ụdaụme Igbo ọ dị ọle?​​​​​​​
+    A. Abụọ
+    B. Iri abụọ na asatọ
+    C. Itoọlụ
+    D. Asatọ
+    Answer: D - Asatọ
+    Type: obj
+    Explanation:
+      The correct answer is The question asks about how many vowels (Ụdaụme there are in Igbo). The Igbo alphabet has 8 vowels.
+
+Q36. [ID 73599] ​​​​​​​Uchenna na-agba__________ .
+    A. nri
+    B. ọsọ
+    C. ịjẹ
+    D. akwa
+    Answer: B - ọsọ
+    Type: obj
+    Explanation:
+      The correct answer is ọsọ. "Uchenna na-agba ọsọ" is a complete sentence in Igbo, which means "Uchenna is running fast".
+
+Q37. [ID 73601] ​​​​​​Họpụta nke abụghị okwụ ajụjụ na ndị a.
+    A. Ebee
+    B. Kedụ
+    C. Gịnị
+    D. Ọlee
+    Answer: B - Kedụ
+    Type: obj
+    Explanation:
+      The correct answer is Kedụ. Họpụta nke abụghị okwụ ajụjụ means "Which one is the question mark or interrogation?" in Igbo language. Kedụ is the Igbo word for "question mark" (?).
+
+Q38. [ID 73602] Ugochi na​ Eze. The underlined word is.​​​​​​​
+    A. pronoun
+    B. noun
+    C. adjective
+    D. conjunction
+    Answer: D - conjunction
+    Type: obj
+    Explanation:
+      The correct answer is Ugochi Eze means Ugochi and Eze.
+
+Q39. [ID 73603] Ọlee akara e ji egosi mgbe ihe mberedede mere?​​​​​​​
+    A. -
+    B. !
+    C. ?
+    D. :
+    Answer: B - !
+    Type: obj
+    Explanation:
+      Akara (exclamation mark) is used to indicate strong emotions or sudden feelings, such as surprise, shock, or excitement, which is often the case when something unexpected happens (ihe mberedede).
+
+Q40. [ID 73604] ​​​​​​What is mkpuruokwu called in English?
+    A. Alphabet
+    B. Word
+    C. Formation
+    D. Letters
+    Answer: B - Word
+    Type: obj
+    Explanation:
+      Mkpuruokwu is the Igbo term for "word".
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2024
+------------------------------------------------------------------------------------------------
+Q1. [ID 73437] Zaa ajuju a
+
+Mkparitaụka a, o di n'etiti mmadụ ole?
+    A. Ato
+    B. Abụọ
+    C. Anọ
+    D. Ise
+    Answer: B - Abụọ
+    Type: obj
+    Explanation:
+      How many people are in the conversation? Abụọ. There are two people in the conversation, Adaugo and Nnedi.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q2. [ID 73438] Zaa ajuju a
+
+Ndi kparitara uka a bụ
+    A. Nnedi na Uchechi
+    B. Adaugo na Nnedi
+    C. Adaugo na Uchechi
+    D. Chika na Nnedi
+    Answer: B - Adaugo na Nnedi
+    Type: obj
+    Explanation:
+      Who are the people conversing? Adaugo na Nnedi. Adaugo and Nnedi are the two people conversing.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q3. [ID 73439] Zaa ajuju a  
+
+Kedu onye gbara onye nke mbụ n'ule sekond taam?
+    A. Nnedi
+    B. Chika
+    C. Adaugo
+    D. Uchechi
+    Answer: D - Uchechi
+    Type: obj
+    Explanation:
+      Uchechi. The question asks, "Who came first in the second term?" According to the conversation, Uchechi came first in the second term, so the correct option is Uchechi.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q4. [ID 73440] Zaa ajuju a
+
+Onye nke ole ka Uchechi na-agbabu? Onye nke​​​​​​​
+    A. isii
+    B. ato
+    C. ise
+    D. ano
+    Answer: C - ise
+    Type: obj
+    Explanation:
+      What position did Uchechi take? Onye nke ise. Uchechi took the fifth position
+
+Q5. [ID 73441] Zaa ajuju a
+
+Gịnị mere Uchechi ji gbaa onye nke mbụ?
+    A. maara akwụkwọ
+    B. gụrụ akwụkwọ nke ukwuu.
+    C. nwere
+    D. maghị akwụkwọ
+    Answer: B - gụrụ akwụkwọ nke ukwuu.
+    Type: obj
+    Explanation:
+      Why did Uchechi come first? gụrụ akwụkwọ nke ukwuu. Uchechi came first because she studied hard.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q6. [ID 73442] Zaa ajuju a
+
+Onye nke ole ka Chika gbaziiri ugbu a? Onye nke
+    A. ise
+    B. ano
+    C. abuo
+    D. ato
+    Answer: D - ato
+    Type: obj
+    Explanation:
+      What position did Chika take? Onye nke ato. Chika took the third position.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q7. [ID 73444] Zaa ajuju a
+
+Kedu onye si zuo "Igbo for Learners"?
+    A. Onyeisiuloakwụkwọ ha
+    B. Enyi ha
+    C. Nne ha
+    D. Onyenkuzi ha
+    Answer: D - Onyenkuzi ha
+    Type: obj
+    Explanation:
+      Who wrote "Igbo for Learners"? Onyenkuzi ha. Their teacher wrote "Igbo for Learners".
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q8. [ID 73445] ​​​​​​Zaa ajuju a
+
+Ego ole ka a na-ere akwụkwọ a? Nari naira
+    A. abụọ
+    B. anọ
+    C. atọ
+    D. ise
+    Answer: B - anọ
+    Type: obj
+    Explanation:
+      How much does the book cost? Nari naira anọ. The book costs four hundred naira.
+    [Reference passage #669]
+      | MKPARITAUKA
+      | Adaugo: Nne nwanne m, anya gi.
+      | Nnedi: Ada, anya na ibe ya oo.
+      | Adaugo: Kedu kwanu? Nnedi: Adi m mma. Kedu maka umunne gi?
+      | Adaugo: Ha dikw mma. O bu ihe isiike di ugbu a
+      | Nnedi: Site n'ike Chukwu, o ga-adicha mma.
+      | Adaugo: Nne. Inukwara ka okwe ule second taam siri gbaa.
+      | Nnedi: Ada o di egwu! anuru m ya.
+      | Adaugo: Uchechi na-agbabu onye nke ise ge gbaziiri onye nke mbu.
+      | Nnedi: Ee. Ha si na o guru akwukwo nke ukwuu.
+      | Adaugo: Kedukwanụ maka Chika na-agbabu onye nke mbu?
+      | Nnedi: Ọ gbaziiri onye nke ato.
+      | Adaugo: Uloma na-agbabu onye nke abuo, o gbara onye nke ole?
+      | Nnedi: Uloma gbaziiri onye nke ano.
+      | Adaugo: Nne. mmadu kwesiri igusi akwukwo ya ike.
+      | Adaugo: O bukwa ihe anyi ga-eme.
+      | Adaugo: Onyenkuzi anyị zuo "Igbo for Learners" nke ato.
+      | Nnedi: Ego ole ka a na-ere ya? Adaugo: Nari naira ano.
+      | Nnedi: Nna m nyere m nari naira ise maka ya.
+      | Adaugo: M ga-azu echi. Ka e mesja.
+
+Q9. [ID 73446] Zaa ajuju a
+
+Onye ka nna ya nyere ego zuo akwụkwọ a?​​​​​​​
+    A. Adaugo
+    B. Nnedi
+    C. Chika
+    D. Uchechi
+    Answer: B - Nnedi
+    Type: obj
+    Explanation:
+      Who gave Nnedi money to buy the book? Nna ya. Nnedi's father gave her money to buy the book.
+
+Q10. [ID 73447] Zaa ajuju a
+
+Ego ole ka nna ya nyere ya zuo akwụkwọ a? Nari naira
+    A. Ise
+    B. Asaa
+    C. Ano
+    D. Isii
+    Answer: A - Ise
+    Type: obj
+    Explanation:
+      How much money did Nnedi's father give her? Nari naira ise. Nnedi's father gave her five hundred naira.
+
+Q11. [ID 73448] ​​​​​Zaa ajụjụ a 
+
+Ụmụ ole ka Adiele mụtara? Ụmụ
+    A. atọ
+    B. abụọ
+    C. anọ
+    D. isii
+    Answer: D - isii
+    Type: obj
+    Explanation:
+      How many children did Adiele have? isii. Adiele had six children in total, four with Nneamaka and two with Akuọma.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q12. [ID 73449] ​​​​​​Zaa ajụjụ a.
+
+Gịnị bụ akaọrụ Adiele?
+    A. Izu ahịa
+    B. Ikpu ụzụ
+    C. Ọrụụgbọ
+    D. Nkụzi
+    Answer: C - Ọrụụgbọ
+    Type: obj
+    Explanation:
+      What is Adiele's occupation? Ọrụụgbọ. Adiele is a farmer.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q13. [ID 73450] ​​​​​​Zaa ajụjụ a.
+
+Aha obodo ha bụ
+    A. Akaeze
+    B. Awka
+    C. Imo
+    D. Abia
+    Answer: A - Akaeze
+    Type: obj
+    Explanation:
+      What is the name of Adiele's town? Akaeze. Adiele is from Akaeze
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q14. [ID 73451] Zaa ajụjụ a.
+
+Olee aha steeti Adiele na ezinaụlọ ya?
+    A. Anambra
+    B. Imo
+    C. Akaeze
+    D. Abia
+    Answer: D - Abia
+    Type: obj
+    Explanation:
+      Which state is Adiele from? Abia. Adiele is from Abia State
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q15. [ID 73452] ​​​​​​Zaa ajụjụ a
+
+Adiele ọ lụrụ nwạanyị ọle?
+    A. Anọ
+    B. Ise
+    C. Atọ
+    D. Abụọ
+    Answer: D - Abụọ
+    Type: obj
+    Explanation:
+      How many wives does Adiele have? Abụọ. Adiele has two wives, Nneamaka and Akuọma.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q16. [ID 73453] Zaa ajụjụ a
+
+Aha nwunye ya nke abụọ bụ
+    A. Ngozi
+    B. Chikere
+    C. Nneamaka
+    D. Akuọma
+    Answer: D - Akuọma
+    Type: obj
+    Explanation:
+      What is the name of Adiele's second wife? Answer: Akuọma.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q17. [ID 73454] ​​​​​​Zaa ajụjụ a
+
+Kedu ihe Nneamaka na-arụ? Ọrụ
+    A. nkuzi
+    B. igwe
+    C. dokinta
+    D. nọọsụ
+    Answer: D - nọọsụ
+    Type: obj
+    Explanation:
+      What is Nneamaka's occupation? Answer: D. nọọsụ. Nneamaka is also a farmer.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q18. [ID 73455] ​​​​​​Zaa ajụjụ a
+
+ Ọlee nke esoghị n'ụmụ Nneamaka ebe a?
+    A. Ngọzi
+    B. Akuọma
+    C. Ụgọnna
+    D. Chikere
+    Answer: B - Akuọma
+    Type: obj
+    Explanation:
+      Who is not among Nneamaka's children? Akuọma. Akuọma is Adiele's second wife, not Nneamaka's child.
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q19. [ID 73456] ​​​​​​Zaa ajụjụ a
+
+Họpụta nke na-esoghị n'ihe Akuọma na-akọpụta.
+    A. Ede
+    B. Akpụ
+    C. Akwụkwọ nri
+    D. Osikapa
+    Answer: D - Osikapa
+    Type: obj
+    Explanation:
+      What does Akuọma trade? Ede. Akuọma trades in various foodstuffs, including vegetables (ede).
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q20. [ID 73457] Zaa ajụjụ a
+
+Ụmụnwạanyị ọle ka Akuọma mụtara?
+    A. Abụọ
+    B. Atọ
+    C. Anọ
+    D. Ise
+    Answer: A - Abụọ
+    Type: obj
+    Explanation:
+      How many children did Akuọma have? Abụọ. Akuọma had two children
+    [Reference passage #670]
+      | AGUCHAAZAA
+      | Adiele bụ onye e jiri ọrụụgbọ mara. O bụ onye Akaeze. Akaeze nọ n'ọkpụrụ ọchịchị ime obodo Ọgbụọ na Abị steeti. Ọ lụrụ nwanyị abụọ. Aha nwụnye ya nke mbụ bụ Nneamaka ebe nwụnye ya nke abụọ bụ Akuọma. Nneamaka bụ nọọsụ. Ọ mụtaara Adiele ụmụ anọ nwoke atọ na otụ nwaanyị. Akuọma enweghị ihe ọ na-arụ. Ọ mụtaara ụmụ nwạanyị abụọ. Aha ụmụ Nneamaka bụ: Chikere, Ụzọma, Ụgọnna na Ngọzi. Akuọma-na-eso di ha aga ọrụụgbọ. Ọ na-akọpụta akpụ, ọna, ede na akwụkwọ nri dị iche iche.
+
+Q21. [ID 73458] Họpụta steeti na-esoghị n'ala Igbo ebe a
+    A. Kogi
+    B. Anambra
+    C. Abịa
+    D. Ebonyi
+    Answer: A - Kogi
+    Type: obj
+    Explanation:
+      The right option is Kogi. The question asks, "Which state is not among the Igbo-speaking states?" and the answer is Kogi. Kogi is not an Igbo-speaking state, it's a neighbouring state. Note: Họpụta steeti means "Which state" in English, and na-esoghị n'ala Igbo means "among the Igbo-speaking states".
+
+Q22. [ID 73459] Ụdaụme Igbo ọ dị ọle?
+    A. Itoọlụ
+    B. Asatọ
+    C. Abụọ
+    D. Iri abụọ na asatọ
+    Answer: B - Asatọ
+    Type: obj
+    Explanation:
+      The right option is Asatọ. The question asks, "Igbo vowels are how many in number?" and the answer is Asatọ, which means 8.
+      Note: Ụdaụme Igbo means "Igbo vowels" in English.
+
+Q23. [ID 73460] Mgbọchiume mkpị ọle ka e nwere n'Igbo?
+    A. Iri
+    B. Asatọ
+    C. Itoọlụ
+    D. Iri na itoọlụ
+    Answer: B - Asatọ
+    Type: obj
+    Explanation:
+      How many double consonants are there in Igbo? Itoọlụ. There are 9 double consonants in Igbo.
+
+Q24. [ID 73461] Ọlee akara e ji egosi mgbe ihe mberedede mere?
+    A. !
+    B. :
+    C. -
+    D. ?
+    Answer: A - !
+    Type: obj
+    Explanation:
+      What symbol is used to indicate excitement or surprise? The exclamation mark (!) is used to indicate excitemen or surprise.
+
+Q25. [ID 73476] Họpụta nke abụghị okwụ ajụjụ na ndị a
+    A. Gịnị
+    B. Ụlọ
+    C. Kedu
+    D. Ebee
+    Answer: B - Ụlọ
+    Type: obj
+    Explanation:
+      Which of the following is not an interrogative word? Ụlọ. Ụlọ is not an interrogative word, it means "house".
+
+Q26. [ID 73477] ​​​​​​Which among these is not a vowel in Igbo?
+    A. N
+    B. A
+    C. Ọ
+    D. E
+    Answer: A - N
+    Type: obj
+    Explanation:
+      N is not a vowel in Igbo, it's a consonant
+
+Q27. [ID 73478] What is mkpuruokwu called in English?
+    A. Word
+    B. Letters
+    C. Formation
+    D. Alphabet
+    Answer: A - Word
+    Type: obj
+    Explanation:
+      Word. Mkpuruokwu is called a "word" in English.
+
+Q28. [ID 73479] Write 20 in Igbo.
+    A. iri
+    B. abuo
+    C. iri abuo
+    D. iri abuo na efu
+    Answer: C - iri abuo
+    Type: obj
+    Explanation:
+      iri abuo. 20 is written as "iri abuo" in Igbo.
+
+Q29. [ID 73480] Gịnị ka 3/4 pụtara n'Igbo?
+    A. Anọ n'ime atọ
+    B. Atọ agbakwụnyere anọ
+    C. Atọ n'ime anọ
+    D. Atọ e tinyere anọ
+    Answer: C - Atọ n'ime anọ
+    Type: obj
+    Explanation:
+      What is 3/4 in Igbo? Atọ n'ime anọ. 3/4 is written as "Atọ n'ime anọ" in Igbo
+
+Q30. [ID 73481] Gịnị ka '80' pụtara n'Igbo?
+    A. Iri asatọ
+    B. Asatọ na efu
+    C. Asatọ
+    D. Iri na asatọ
+    Answer: A - Iri asatọ
+    Type: obj
+    Explanation:
+      What is '80' in Igbo? Iri na asatọ. '80' is written as "Iri asatọ" in Igbo.
+
+Q31. [ID 73482] Ọ bụ ezi onye ọrụụgbọ. The pronoun in this sentence is
+    A. ezi
+    B. Ọ
+    C. bụ
+    D. onye
+    Answer: B - Ọ
+    Type: obj
+    Explanation:
+      The pronoun in the sentence is Ọ (which means "it" or "it is"). The sentence "Ọ bụ ezi onye ọrụụgbọ" means "It i a member of the community". The word "Ọ" is a pronoun used to refer to a person or thing.
+
+Q32. [ID 73483] Nne m siri ofe egusi Ọlee nke bụ ngwaa na ndị a?
+    A. Ofe
+    B. Siri
+    C. Egusi
+    D. Nne
+    Answer: B - Siri
+    Type: obj
+    Explanation:
+      Siri (which means "what" or "what is"). The sentence "Nne m siri ofe egusi" means "My mother is cooking egusi soup". The word "Siri" is used to ask "what" is being cooked.
+
+Q33. [ID 73484] Ugochi na Eze. The underlined word is
+    A. adjective
+    B. noun
+    C. pronoun
+    D. conjunction
+    Answer: D - conjunction
+    Type: obj
+    Explanation:
+      The underlined word is a conjunction (na is a conjunction in Igbo). The sentence "Ugochi na Eze" means "Ugochi and Eze". The word "na" is used to join two nouns together.
+
+Q34. [ID 73485] Uzochi na-eri nri. Nke a kara ihe n'ọkpụrụ bụ
+    A. mbuuzo
+    B. njikọ
+    C. enyemakangwaa
+    D. ngwaa
+    Answer: C - enyemakangwaa
+    Type: obj
+    Explanation:
+      The right option is enyemakangwaa (which means "verb"). The sentence "Uzochi na-eri nri" means "Uzochi is eating food". The word "na-eri" is a verb meaning "to eat".
+
+Q35. [ID 73486] Gịnị ka a na-akpọ "chair" n'Igbo?
+    A. Nzụ ọdee
+    B. Akwụkwọ
+    C. Ụgbọọjị
+    D. Oche
+    Answer: D - Oche
+    Type: obj
+    Explanation:
+      The question asks how to say "chair" in Igbo, and the answer is "Oche".
+
+Q36. [ID 73487] Uchenna na-agba
+    A. nri
+    B. ọsọ
+    C. ịjẹ
+    D. akwa
+    Answer: B - ọsọ
+    Type: obj
+    Explanation:
+      The right option is ọsọ (which means "clothes" or "dress"). The sentence "Uchenna na-agba" means "Uchenna is wearing".
+
+Q37. [ID 73488] Ude na-esi
+    A. akwukwo
+    B. ura
+    C. nri
+    D. akwa
+    Answer: C - nri
+    Type: obj
+    Explanation:
+      The right option is nri (which means "food"). The sentence "Ude na-esi" means "Ude is cooking".
+
+Q38. [ID 73489] Ụlọakụ na-aza
+    A. eluala
+    B. ụlọ
+    C. nri
+    D. akwụkwọ
+    Answer: B - ụlọ
+    Type: obj
+    Explanation:
+      The right option is ụlọ (which means "house"). The sentence "Ụlọakụ na-aza" means "Ụlọakụ is building".
+
+Q39. [ID 73490] Ada na ede
+    A. akwụkwọ
+    B. egwụ
+    C. Ụkwẹ
+    D. nri
+    Answer: B - egwụ
+    Type: obj
+    Explanation:
+      The right option is akwa (which means "cloth" or "clothing"). The sentence "Ada na ede" means "Ada is wearing cloth".
+
+Q40. [ID 73491] Nnamdi ______ ụlọ ọma ahụ.
+    A. gbụrụ
+    B. nyara
+    C. rụrụ
+    D. kụrụ
+    Answer: C - rụrụ
+    Type: obj
+    Explanation:
+      The right option is rụrụ (which means "built"). The sentence "Nnamdi rụrụ ụlọ ọma ahụ" means "Nnamdi built a good house".
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2025
+------------------------------------------------------------------------------------------------
+Q1. [ID 75025] Omenuko bu ụdị akwụkwọ kedu?
+    A. Akụkọ ifo
+    B. Akụkọ ebere
+    C. Akụkọ ndụ
+    D. Egwu
+    Answer: D - Egwu
+    Type: obj
+    Explanation:
+      Omenuko is a biographical narrative - a story based on the life of a real historical figure.
+
+Q2. [ID 75027] Gịnị ka mkpuruokwu kp na gb na-anochite anya?
+    A. Uda abụọ
+    B. Uda dị iche iche
+    C. Mkparita ụka
+    D. Ndụmọdụ
+    Answer: B - Uda dị iche iche
+    Type: obj
+    Explanation:
+      kp and gb are examples of double consonants - they are distinctive phonemes in Igbo.
+
+Q3. [ID 75083] Kedu n'ime ndị a bụ ụdị mgbasa akụkọ nʼasụsụ Igbo?
+    A. Egwu egwu
+    B. Akụkọ ihe mere eme
+    C. Akụkọ ifo
+    D. Ibu amuma
+    Answer: C - Akụkọ ifo
+    Type: obj
+    Explanation:
+      Akuko ifo (folktales) are common forms of oral literature used to teach morals and entertain.
+
+Q4. [ID 75085] Kedu ihe a na-akpọ mpụta asụsụ Igbo mbụ e bipụtara?
+    A. Nchikota Igbo
+    B. Ako na Uche
+    C. Akwụkwọ Nsọ
+    D. Akwụkwọ Ọtụtụ
+    Answer: C - Akwụkwọ Nsọ
+    Type: obj
+    Explanation:
+      The Bible (Akwukwo Nso) was the first printed book in Igbo, translated by Rev. Dennis in 1913.
+
+Q5. [ID 75088] Gịnị bụ ebumnobi egwu omenala n'Igbo?
+    A. Įkwado ezinaụlọ
+    B. Įkwado ndị agha
+    C. Įmụta banyere ụmụ nwoke
+    D. Įkọ akụkọ ndụ mmadụ
+    Answer: A - Įkwado ezinaụlọ
+    Type: obj
+    Explanation:
+      Traditional songs often reinforce family values, responsibilities, and societal expectations.
+
+Q6. [ID 75089] Read the passage below and answer the questions.
+
+Ụbọchị ụfọdụ n'ime ndụ mmadụ nwere ike gbanwee ndụ ya kpamkpam. Nke a mere nʼụbọchị Adaeze gara ụlọ akwụkwọ n'isi
+
+ututu, ọ chotara obere nwa na-ebe akwa n'akuku osisi ukwu. Ọ juru anya, n'ihi na e nweghị onye dị nso. O wee kpọọ ndị uwe ojii,
+
+ha kpọrọ nwa ahụ gaa ụlọ ụmụaka.
+
+Mgbe e mesiri, a choputara na nwa ahu bu nwa nne ya nwuru n'ihe mberede, ebe nna ya gbahapuru ya. Adaeze bidoro ileta nwa
+
+ahụ mgbe niile, na-eweta ya uwe na nri. Mgbe ọ gbasịrị ụlọ akwụkwọ mahadum, ọ ri̱ọrọ ụlọ ụmụaka ka ha nye ya nwa ahụ ka ọ
+
+lekọta ya.
+
+Adaeze mechara were nwa ahụ dị ka nwa ya, wee kuziere ya ihe nile o kwesiri ima. Ọ mechara buru dokita n'obodo ha. N'ezie,
+
+otu ihe e mere n'amaghị ama nwere ike bute ọgaranya nʼọdịnihu.
+
+Kedu ihe Adaeze hụrụ nʼụtụtụ?
+    A. Ego
+    B. Nwa na-ebe akwa
+    C. Ụmụ akwụkwọ na-agba ọsọ
+    D. Ụlọ dara ada
+    Answer: B - Nwa na-ebe akwa
+    Type: obj
+    Explanation:
+      Adaeze found a crying child under a tree, which surprised her and triggered the main events of the story.
+
+Q7. [ID 75092] Ònye kwadoro Adaeze n'ime akuko a?
+    A. Nna ya
+    B. Ndị uwe ojii
+    C. Onye nkuzi ya
+    D. Nwanne ya nwoke
+    Answer: B - Ndị uwe ojii
+    Type: obj
+    Explanation:
+      She contacted the police who took the child to an orphanage. This is a key event showing her responsible nature.
+    [Reference passage #681]
+      | Read the passage below and answer the questions.
+      | Ụbọchị ụfọdụ n'ime ndụ mmadụ nwere ike gbanwee ndụ ya kpamkpam. Nke a mere nʼụbọchị Adaeze gara ụlọ akwụkwọ n'isi
+      | ututu, ọ chotara obere nwa na-ebe akwa n'akuku osisi ukwu. Ọ juru anya, n'ihi na e nweghị onye dị nso. O wee kpọọ ndị uwe ojii,
+      | ha kpọrọ nwa ahụ gaa ụlọ ụmụaka.
+      | Mgbe e mesiri, a choputara na nwa ahu bu nwa nne ya nwuru n'ihe mberede, ebe nna ya gbahapuru ya. Adaeze bidoro ileta nwa
+      | ahụ mgbe niile, na-eweta ya uwe na nri. Mgbe ọ gbasịrị ụlọ akwụkwọ mahadum, ọ ri̱ọrọ ụlọ ụmụaka ka ha nye ya nwa ahụ ka ọ
+      | lekọta ya.
+      | Adaeze mechara were nwa ahụ dị ka nwa ya, wee kuziere ya ihe nile o kwesiri ima. Ọ mechara buru dokita n'obodo ha. N'ezie,
+      | otu ihe e mere n'amaghị ama nwere ike bute ọgaranya nʼọdịnihu.
+
+Q8. [ID 75094] Ginị mere nne na nna nwa ahụ?
+    A. Ha zitere nwa ha nʼụlọ akwụkwọ
+    B. Ha kwagara obodo ọzọ
+    C. Ha gbara alukwaghịm
+    D. Nne ya nwụrụ, nna ya gbapurụ
+    Answer: D - Nne ya nwụrụ, nna ya gbapurụ
+    Type: obj
+    Explanation:
+      The mother died in an accident and the father abandoned the child, leaving them helpless.
+    [Reference passage #681]
+      | Read the passage below and answer the questions.
+      | Ụbọchị ụfọdụ n'ime ndụ mmadụ nwere ike gbanwee ndụ ya kpamkpam. Nke a mere nʼụbọchị Adaeze gara ụlọ akwụkwọ n'isi
+      | ututu, ọ chotara obere nwa na-ebe akwa n'akuku osisi ukwu. Ọ juru anya, n'ihi na e nweghị onye dị nso. O wee kpọọ ndị uwe ojii,
+      | ha kpọrọ nwa ahụ gaa ụlọ ụmụaka.
+      | Mgbe e mesiri, a choputara na nwa ahu bu nwa nne ya nwuru n'ihe mberede, ebe nna ya gbahapuru ya. Adaeze bidoro ileta nwa
+      | ahụ mgbe niile, na-eweta ya uwe na nri. Mgbe ọ gbasịrị ụlọ akwụkwọ mahadum, ọ ri̱ọrọ ụlọ ụmụaka ka ha nye ya nwa ahụ ka ọ
+      | lekọta ya.
+      | Adaeze mechara were nwa ahụ dị ka nwa ya, wee kuziere ya ihe nile o kwesiri ima. Ọ mechara buru dokita n'obodo ha. N'ezie,
+      | otu ihe e mere n'amaghị ama nwere ike bute ọgaranya nʼọdịnihu.
+
+Q9. [ID 75095] Gịnị mere Adaeze ji ri̱ọ ụlọ ụmụaka?
+    A. Ka ha were nwa ahụ pụo
+    B. Ka o nwee ike lekota nwa ahụ
+    C. Ka e mee ya odeakwụkwọ
+    D. Ka ha kwụọ ya ụgwọ
+    Answer: B - Ka o nwee ike lekota nwa ahụ
+    Type: obj
+    Explanation:
+      She requested custody so she could take care of the child as her own.
+    [Reference passage #681]
+      | Read the passage below and answer the questions.
+      | Ụbọchị ụfọdụ n'ime ndụ mmadụ nwere ike gbanwee ndụ ya kpamkpam. Nke a mere nʼụbọchị Adaeze gara ụlọ akwụkwọ n'isi
+      | ututu, ọ chotara obere nwa na-ebe akwa n'akuku osisi ukwu. Ọ juru anya, n'ihi na e nweghị onye dị nso. O wee kpọọ ndị uwe ojii,
+      | ha kpọrọ nwa ahụ gaa ụlọ ụmụaka.
+      | Mgbe e mesiri, a choputara na nwa ahu bu nwa nne ya nwuru n'ihe mberede, ebe nna ya gbahapuru ya. Adaeze bidoro ileta nwa
+      | ahụ mgbe niile, na-eweta ya uwe na nri. Mgbe ọ gbasịrị ụlọ akwụkwọ mahadum, ọ ri̱ọrọ ụlọ ụmụaka ka ha nye ya nwa ahụ ka ọ
+      | lekọta ya.
+      | Adaeze mechara were nwa ahụ dị ka nwa ya, wee kuziere ya ihe nile o kwesiri ima. Ọ mechara buru dokita n'obodo ha. N'ezie,
+      | otu ihe e mere n'amaghị ama nwere ike bute ọgaranya nʼọdịnihu.
+
+Q10. [ID 75097] Kedu isiokwu a na-akuziri nʼakụkọ a?
+    A. Įma mma
+    B. Obi ebere na inye aka
+    C. Ųjọ na egwu
+    D. Ọrụ ugbo
+    Answer: B - Obi ebere na inye aka
+    Type: obj
+    Explanation:
+      The story teaches compassion and how one act of kindness can positively change a life.
+    [Reference passage #681]
+      | Read the passage below and answer the questions.
+      | Ụbọchị ụfọdụ n'ime ndụ mmadụ nwere ike gbanwee ndụ ya kpamkpam. Nke a mere nʼụbọchị Adaeze gara ụlọ akwụkwọ n'isi
+      | ututu, ọ chotara obere nwa na-ebe akwa n'akuku osisi ukwu. Ọ juru anya, n'ihi na e nweghị onye dị nso. O wee kpọọ ndị uwe ojii,
+      | ha kpọrọ nwa ahụ gaa ụlọ ụmụaka.
+      | Mgbe e mesiri, a choputara na nwa ahu bu nwa nne ya nwuru n'ihe mberede, ebe nna ya gbahapuru ya. Adaeze bidoro ileta nwa
+      | ahụ mgbe niile, na-eweta ya uwe na nri. Mgbe ọ gbasịrị ụlọ akwụkwọ mahadum, ọ ri̱ọrọ ụlọ ụmụaka ka ha nye ya nwa ahụ ka ọ
+      | lekọta ya.
+      | Adaeze mechara were nwa ahụ dị ka nwa ya, wee kuziere ya ihe nile o kwesiri ima. Ọ mechara buru dokita n'obodo ha. N'ezie,
+      | otu ihe e mere n'amaghị ama nwere ike bute ọgaranya nʼọdịnihu.
+
+Q11. [ID 75098] Kedu ụdị udaa a na-eji kwuo okwu Igbo?
+    A. Udaolu na udandị
+    B. Udabe na udade
+    C. Udafu na udabe
+    D. Udamu na udakpọ
+    Answer: A - Udaolu na udandị
+    Type: obj
+    Explanation:
+      Igbo has voiced (udaolu) and voiceless (udandi) sounds - important for phonology.
+
+Q12. [ID 75099] Kedu ihe okwu ije pụtara?
+    A. Įgụ akwụkwọ
+    B. Įrụ ọrụ
+    C. Įga nʼụzọ
+    D. Įgba ọsọ
+    Answer: C - Įga nʼụzọ
+    Type: obj
+    Explanation:
+      Ije means walking or journey - an act of moving from one place to another.
+
+Q13. [ID 75103] Kedu n'ime ndị a bụ abụ ọdịnala Igbo?
+    A. Egwu rap
+    B. Egwu jazz
+    C. Egwu ekpili
+    D. Egwu reggae
+    Answer: C - Egwu ekpili
+    Type: obj
+    Explanation:
+      Egwu ekpili is a native Igbo musical genre involving string instruments and proverbs.
+
+Q14. [ID 75104] Ònye bụ onye Igbo mbụ dere akwụkwọ ede?
+    A. Elechi Amadi
+    B. Nnamdi Azikiwe
+    C. Chinua Achebe
+    D. Pita Nwana
+    Answer: D - Pita Nwana
+    Type: obj
+    Explanation:
+      Pita Nwana authored Omenuko, the first known Igbo novel.
+
+Q15. [ID 75106] "Anyi ga-alu ọrụ echi." Kedu okwu na-egosi oge?
+    A. Echi
+    B. Ọrụ
+    C. Anyi
+    D. Ga-alụ
+    Answer: A - Echi
+    Type: obj
+    Explanation:
+      Echi is the time marker - it indicates that the action will happen tomorrow.
+
+Q16. [ID 75108] Kedu n'ime ndị a bụ ihe atụ okwu mmalite?
+    A. Ka
+    B. Maka
+    C. N'elu
+    D. Gaa
+    Answer: A - Ka
+    Type: obj
+    Explanation:
+      Ka is a subordinating conjunction - often used to introduce subjunctive clauses.
+
+Q17. [ID 75110] "Į chọghị iga?" Kedu ụdị ajujụ a?
+    A. Ajujụ okwu asị
+    B. Ajuju gwụchara
+    C. Ajụjụ mmeghe
+    D. Ajujụ n'ezie
+    Answer: A - Ajujụ okwu asị
+    Type: obj
+    Explanation:
+      This is a rhetorical question - the speaker doesn't expect an answer.
+
+Q18. [ID 75112] Kedu ihe okwu ọkụkọ na-akọ?
+
+.
+    A. Ụlọ
+    B. Nkwu
+    C. Ụgbọ ala
+    D. Anụmanụ
+    Answer: D - Anụmanụ
+    Type: obj
+    Explanation:
+      Okuko is a domestic bird - specifically, a hen - common in Igbo culture.
+
+Q19. [ID 75114] "Nwaanyi ahu juru anya." Kedu ihe juru anya putara?
+    A. Nwetara mmeri
+    B. Nwee ihe ijuanya
+    C. Na-esi nri
+    D. Kọrọ akọrọ
+    Answer: B - Nwee ihe ijuanya
+    Type: obj
+    Explanation:
+      Juru anya means "was surprised" - experiencing amazement.
+
+Q20. [ID 75115] "E jiri ya mee àjà" putara -
+    A. A tụfuru ya n'efu
+    B. A zulitere ya elu
+    C. A kpochiri ya
+    D. E gosiri ya ekele
+    Answer: A - A tụfuru ya n'efu
+    Type: obj
+    Explanation:
+      This idiomatic expression means something or someone was sacrificed or wasted.
+
+Q21. [ID 75117] Gịnị bụ ọrụ ilu Igbo?
+    A. Idu ndú n'egwuregwu
+    B. Įkọ akụkọ ifo
+    C. Įgwa ụmụaka akụkọ
+    D. Įkụziri mmadụ ihe nʼụzọ dị mkpirikpi
+    Answer: D - Įkụziri mmadụ ihe nʼụzọ dị mkpirikpi
+    Type: obj
+    Explanation:
+      Proverbs serve to teach lessons in concise and memorable ways - they're compact wisdom.
+
+Q22. [ID 75118] Kedu ihe e ji ama ezigbo agwa n'akwụkwọ edere?
+    A. Akụ ya
+    B. Aha ya
+    C. Omume ya
+    D. Ncheta
+    Answer: C - Omume ya
+    Type: obj
+    Explanation:
+      A character's traits in literature are often revealed through their actions (omume ya).
+
+Q23. [ID 75121] "M ga-eri nri echi." Kedu n'ime okwu a bụ okwu oge?
+    A. Ga-eri
+    B. M
+    C. Echi
+    D. Nri
+    Answer: C - Echi
+    Type: obj
+    Explanation:
+      Echi indicates time - it tells us when the action will happen.
+
+Q24. [ID 75122] "Ụmụ nwoke na-agba ọsọ." Kedu n'ime okwu a bụ isiokwu?
+    A. Nwoke
+    B. Na-agba
+    C. Ụmụ nwoke
+    D. Ọsọ
+    Answer: C - Ụmụ nwoke
+    Type: obj
+    Explanation:
+      Umu nwoke (the boys) is the subject of the sentence.
+
+Q25. [ID 75124] "A jụrụ m ajujụ abụọ." Kedu ihe a jurụ pụtara?
+    A. A kwụọ m ụgwọ
+    B. Ejiri aka
+
+A jụọ m
+
+Ebe m gara
+    C. A jụọ m
+    D. Ebe m gara
+    Answer: C - A jụọ m
+    Type: obj
+    Explanation:
+      "A juru" is passive in Igbo and means "I was asked."
+
+Q26. [ID 75125] Kedu n'ime ndị a bụ isiokwu a na-ahụkarį n'akwụkwọ Igbo edere?
+    A. Ųgbọala
+    B. Įhụnanya, agwa ọma, na nkà mmụta ndụ
+    C. Įgba bọọlụ
+    D. Ugbọelu
+    Answer: B - Įhụnanya, agwa ọma, na nkà mmụta ndụ
+    Type: obj
+    Explanation:
+      Common themes in Igbo literature include love, moral conduct, and life lessons.
+
+Q27. [ID 75128] "Ọ lere m anya." Kedu ihe lèrè pụtara?
+    A. Were
+    B. Nye
+    C. Tufuo
+    D. Lelee
+    Answer: D - Lelee
+    Type: obj
+    Explanation:
+      Lere is the past form of lee (to look) - it means looked at.
+
+Q28. [ID 75130] Kedu ihe mkpọpụta uda pụtara?
+    A. Įkpọ ya nꞌetiti
+    B. Įkpọ ya nʼala
+    C. Įkpọ ya n'olu
+    D. Įkpọ ya nʼike
+    Answer: C - Įkpọ ya n'olu
+    Type: obj
+    Explanation:
+      This refers to vocal pronunciation - producing a sound through the mouth/vocal tract.
+
+Q29. [ID 75131] "Ọ gara ahịa, zutara akwa." Kedu ụdịokwu a?
+    A. Okwu mmalite
+    B. Okwu abuo gbakwunyere
+    C. Okwu ome ihe
+    D. Okwu ekweghi
+    Answer: B - Okwu abuo gbakwunyere
+    Type: obj
+    Explanation:
+      This is a compound sentence - combining two actions using a comma or conjunction.
+
+Q30. [ID 75133] Gịnị na-eme ka mgbasa akụkọ bụrụ nke Igbo n'ezie?
+    A. Ọkpụkpọ nku
+    B. Okwu mmalite na mmechi
+    C. Mmachibido
+    D. Egwu na agba
+    Answer: B - Okwu mmalite na mmechi
+    Type: obj
+    Explanation:
+      Igbo folktales typically begin and end with traditional formulas to frame the story.
+
+Q31. [ID 75134] "Ha na-egwu egwu n'ụlọ." Gịnị bụ "n'ụlọ"?
+    A. Okwu ngbanwe
+    B. Ihe omume
+    C. Okwu ndenye
+    D. Aha
+    Answer: C - Okwu ndenye
+    Type: obj
+    Explanation:
+      N'ulo is a prepositional phrase showing location - "in the house".
+
+Q32. [ID 75135] Akuku okwu oge gara aga na-asukarį dika -
+    A. Tense gara aga
+    B. Mgbakwunye
+    C. Ntụpọ
+    D. Nchọcha
+    Answer: A - Tense gara aga
+    Type: obj
+    Explanation:
+      This refers to past tense - oge gara aga is used to describe actions that already happened.
+
+Q33. [ID 75137] "Ana m eri nri." Kedu ihe "ana" na-egosi?
+    A. Oge a
+    B. Oge ga-abịa
+    C. Oge niile
+    D. Oge gara aga
+    Answer: A - Oge a
+    Type: obj
+    Explanation:
+      Ana marks an action happening now - present progressive tense.
+
+Q34. [ID 75139] "Onye o bula nwere ike imeta ihe." Kedu ihe onye ọ bula putara?
+    A. Otụtụ mmadụ
+    B. Mmadụ ọ bụla
+    C. Ọtụtụ ụmụaka
+    D. Ụmụ nwoke
+    Answer: B - Mmadụ ọ bụla
+    Type: obj
+    Explanation:
+      Onye o bula is an indefinite pronoun meaning "any person".
+
+Q35. [ID 75140] N'akwụkwọ edere, kedu ihe a na-akpọ isiokwu a na-ekwu maka ya?
+    A. Nkebiokwu
+    B. Nkọwa
+    C. Isiokwu
+    D. Mmụo
+    Answer: C - Isiokwu
+    Type: obj
+    Explanation:
+      Isiokwu refers to the central theme or main idea of a literary work.
+
+Q36. [ID 75141] Kedu ihe na- putara n'okwu "na-ar"?
+    A. Ntụziaka
+    B. Oge a
+    C. Nke gara aga
+    D. Aha
+    Answer: B - Oge a
+    Type: obj
+    Explanation:
+      The prefix na- marks the present continuous tense in Igbo grammar.
+
+Q37. [ID 75143] Kedu n'ime akwụkwọ ndị a bụ akwụkwọ Igbo mbụ e dere?
+    A. Omenuko
+    B. Akwụkwọ Nsọ
+    C. Akụkọ Uwa
+    D. Efuru
+    Answer: A - Omenuko
+    Type: obj
+    Explanation:
+      Omenuko, written by Pita Nwana in 1933, is considered the first novel written in Igbo.
+
+Q38. [ID 75144] "Ike agwula m" putara -
+    A. Anoghị m ike
+    B. Atụrụ m ụjọ
+    C. Agbaji m
+    D. Echetaghị m
+    Answer: A - Anoghị m ike
+    Type: obj
+    Explanation:
+      The speaker is expressing fatigue - "I am tired" or "I am no longer strong".
+
+Q39. [ID 75145] "Ụgbọala ahụ dị ukwuu." Kedu okwu a na-eji kọwaa aha?
+    A. Dị
+    B. Ụgbọala
+    C. Ukpụ
+    D. Ahụ
+    Answer: A - Dị
+    Type: obj
+    Explanation:
+      Dị is a copula verb used to describe qualities or states in Igbo.
+
+Q40. [ID 75147] "Aga m aga ahia echi." Kedu n'ime okwu a bụ okwu omume?
+    A. Aga
+    B. Aha
+    C. Echi
+    D. Ọdịiche
+    Answer: A - Aga
+    Type: obj
+    Explanation:
+      Aga is the verb "to go" in its future form - it shows action.
+
+Q41. [ID 75700] Kedu ụdị okwu bụ ꞌgakwuru'?
+    A. Vọb
+    B. Ntụrụndụ
+    C. Nkuzi
+    D. Aha
+    Answer: A - Vọb
+    Type: obj
+    Explanation:
+      "Gakwuru" is a verb formed from "ga" (future marker) and "kwuru" (speak).
+
+Q42. [ID 75701] Obidiya choputara na ...
+    A. Ya bụ nwunye nke abụọ
+    B. Ezinulo di ya anaghi anabata ya
+    C. Di ya na-egbu ya
+    D. Ọ bụ nwaanyị ndọcha
+    Answer: B - Ezinulo di ya anaghi anabata ya
+    Type: obj
+    Explanation:
+      The drama shows the struggle of being rejected by in-laws.
+
+Q43. [ID 75702] N'akwukwo "Ukwa ruo oge ya, o daa," onye dere ya bụ ...
+    A. Dike Chukwumerije
+    B. Tony Ubesie
+    C. Arinze Madu
+    D. Chika Okeke
+    Answer: B - Tony Ubesie
+    Type: obj
+    Explanation:
+      Tony Ubesie is a famous Igbo writer known for his prose works.
+
+Q44. [ID 75703] A na-akokari umuaka akukọ n'oge ...
+    A. Ehihie
+    B. Ųbọchị ekeresimesi
+    C. Ụtụtụ
+    D. Anyasị
+    Answer: D - Anyasị
+    Type: obj
+    Explanation:
+      Folktales are mostly told in the evenings - "Anyasị."
+
+Q45. [ID 75704] Tugharia: "He went to the farm."
+    A. Ọ gara n'ụlọ ahịa
+    B. Ọ gara n'ụlọ ugbo
+    C. Ọ gara n'ụlọ
+    D. Ọ gara n'ụlọ akwụkwọ
+    Answer: B - Ọ gara n'ụlọ ugbo
+    Type: obj
+    Explanation:
+      The Igbo word for "farm" is "ulo ugbo," meaning farming place.
+
+Q46. [ID 75705] Kedu ihe e ji n'ala Igbo egosi nkwanye ùgwù n'oge izu ozu?
+    A. Įtụ aja
+    B. Ibu ọnụ
+    C. Igba egwu
+    D. Įkpọ ọkpọ
+    Answer: A - Įtụ aja
+    Type: obj
+    Explanation:
+      "Itu aja" (pouring of libation) is part of showing respect in Igbo funerals.
+
+Q47. [ID 75706] "Anya ube ruru" putara ...
+    A. Onye nwere oke mmalite
+    B. Onye a ga-atụ uche
+    C. Onye mịrị amị
+    D. Onye ekwesiri imefu ego
+    Answer: A - Onye nwere oke mmalite
+    Type: obj
+    Explanation:
+      The phrase refers to a person who has reached maturity or a rightful stage.
+
+Q48. [ID 75707] Onye bụ onye isi agwa n'akwụkwọ a?
+    A. Ifeoma
+    B. Ikenna
+    C. Uche
+    D. Ukachukwu
+    Answer: D - Ukachukwu
+    Type: obj
+    Explanation:
+      Ukachukwu is the central/main character in the novel.
+
+Q49. [ID 75708] Read the passage below and answer the questionsthat follow.
+
+tụtụ ọma abịala n'ime ụlọ Ezebuilo. Ụmụnne ya niile anọ na ya nʼime ime ụlọ. Nna ha nwụrụ afọ atọ gara aga, ugbu a, a na-atụ
+
+mkpebi nke ònye ga-achikota ihe fere obele. O nwere nnukwu ihe isi ike, n'ihi na otu n'ime umunne ya, Agbawodike, achoghį ka e
+
+mee mkpebi. O sịrị na ọ bụ ya kacha ochie, ya ekwesịghị i̱jụ arịrịọ.
+
+Kedu ihe kpatara nzuko dị n'ulo Ezebuilo?
+    A. Įkwado mmemme ezumike
+    B. Įtụ mkpebi onye ga-achịkọta ihe fere obele
+    C. Įkọwa akụ na ụba
+    D. Įkụ nne ha ala
+    Answer: B - Įtụ mkpebi onye ga-achịkọta ihe fere obele
+    Type: obj
+    Explanation:
+      The passage clearly states they are discussing who will inherit or manage the family property ("ihe fere obele").
+
+Q50. [ID 75709] Read the passage below and answer the questionsthat follow.
+
+Utụtụ oma abiala n'ime ụlọ Ezebuilo. mụnne ya niile anọ na ya n'ime ime ụlọ. Nna ha nwụrụ afọ atọ gara aga, ugbu a, a na-atụ
+
+mkpebi nke ònye ga-achikota ihe fere obele. O nwere nnukwu ihe isi ike, n'ihi na otu n'ime umunne ya, Agbawodike, achogh ka e
+
+mee mkpebi. O sịrị na ọ bụ ya kacha ochie, ya ekwesịghị i̱jụ arịrịọ.
+
+ 
+
+Kedu ihe Agbawodike kwuru?
+    A. Na ya chọrọ ka a kpọọ ndị ntorobịa
+    B. Na ọ chọro ikwughachi ihe nna ha kwuru
+    C. Na ọ kacha ochie, ya kwesịghị i̱jụ arịrịọ
+    D. Na ya chọrọ ka e buru ya ụzọ
+    Answer: C - Na ọ kacha ochie, ya kwesịghị i̱jụ arịrịọ
+    Type: obj
+    Explanation:
+      Agbawodike insists on not begging because he is the eldest, implying seniority should automatically give him authority.
+
+Q51. [ID 75710] Read the passage below and answer the questionsthat follow.
+
+Ụtụtụ ọma abiala n'ime ụlọ Ezebuilo. mụnne ya niile anọ na ya nʼime ime ụlọ. Nna ha nwụrụ afọ atọ gara aga, ugbu a, a na-atụ
+
+mkpebi nke ònye ga-achikota ihe fere obele. O nwere nnukwu ihe isi ike, n'ihi na otu n'ime umunne ya, Agbawodike, achoghį ka e
+
+mee mkpebi. O sịrị na ọ bụ ya kacha ochie, ya ekwesịghị ijụ arịri̱ọ.
+
+Nna Ezebuilo nwụrụ ...
+    A. Afọ abụọ gara ag
+    B. Afo ato gara aga
+    C. Afo ise gara aga
+    D. N'oge mgbụsị akwụkwọ
+    Answer: B - Afo ato gara aga
+    Type: obj
+    Explanation:
+      The passage says "Nna ha nwuru afo ato gara aga" - their father died three years ago.
+
+Q52. [ID 75712] Read the passage below and answer the questions that follow.
+
+Ụtụtụ ọma abịala n'ime ụlọ Ezebuilo. Ụmụnne ya niile anọ na ya nʼime ime ụlọ. Nna ha nwụrụ afọ atọ gara aga, ugbu a, a na-atụ
+
+mkpebi nke ònye ga-achikota ihe fere obele. O nwere nnukwu ihe isi ike, n'ihi na otu n'ime umunne ya, Agbawodike, achoghį ka e
+
+mee mkpebi. O siri na ọ bụ ya kacha ochie, ya ekwesighi iju aririọ.
+
+Olee otú ha si mee mkpebi?
+    A. A maghị
+    B. Site n'itinye aka
+    C. Site n'ịtụ mkpebi ọnụ
+    D. Site n'ịkụ nzọ
+    Answer: A - A maghị
+    Type: obj
+    Explanation:
+      The passage does not indicate how the decision will be made, just that there is disagreement.
+
+Q53. [ID 75713] Read the passage below and answer the questions that follow.
+
+Ụtụtụ ọma abiala n'ime ụlọ Ezebuilo. Ụmụnne ya niile anọ na ya n'ime ime ụlọ. Nna ha nwụrụ afọ atọ gara aga, ugbu a, a na-atụ
+
+mkpebi nke ònye ga-achikota ihe fere obele. O nwere nnukwu ihe isi ike, n'ihi na otu n'ime umunne ya, Agbawodike, achọghį ka e
+
+mee mkpebi. O sịrị na ọ bụ ya kacha ochie, ya ekwesi̱ghị ijụ arịrịọ.
+
+Kedu ihe kpatara esemokwu dị n'etiti ụmụnne?
+    A. Įkpọrọ ihe
+    B. Ọnụ ahịa ụlọ
+    C. Ego
+    D. Mmeri n'ihe nketa
+    Answer: D - Mmeri n'ihe nketa
+    Type: obj
+    Explanation:
+      The conflict arose because of inheritance and leadership of family matters.
+
+Q54. [ID 75714] Isiokwu nke "Ụkwa ruo oge ya, ọ daa" bụ ...
+    A. Nzukọ ezinụlọ
+    B. Mmegbu na ndọrọ ndọro ochịchị
+    C. Įlụ nwanyị
+    D. Ijegharị nʼobodo
+    Answer: B - Mmegbu na ndọrọ ndọro ochịchị
+    Type: obj
+    Explanation:
+      The book addresses political injustice and social issues.
+
+Q55. [ID 75715] A na-ejikarį ilu mee ihe na ...
+    A. Abụ
+    B. Akụkọ ifo
+    C. Akwụkwọ ọgụgụ
+    D. Akụkọ akụkọ
+    Answer: B - Akụkọ ifo
+    Type: obj
+    Explanation:
+      Proverbs are common in folktales and oral traditions to express wisdom.
+
+Q56. [ID 75716] "Ọ riri nri." - kedu ụdị okwu 'riri'?
+    A. Ajụjụ
+    B. Vọb
+    C. Aha
+    D. Ntụziaka
+    Answer: B - Vọb
+    Type: obj
+    Explanation:
+      "riri" (ate) is a verb indicating an action in the past.
+
+Q57. [ID 75717] "Agwọ gbagburu ọchụ ... " pụtara:
+    A. Nwanyị jurụ alụ
+    B. Ezigbo onye aghụghọ
+    C. Onye enyi na-amaghị
+    D. Ihe ọjọọ emewo
+    Answer: D - Ihe ọjọọ emewo
+    Type: obj
+    Explanation:
+      It signifies that trouble has happened or danger struck.
+
+Q58. [ID 75718] "M na-akụ egwu." - Kedu okwu na-eme atụmatụ oge?
+    A. Egwu
+    B. M
+    C. Akwu
+    D. Na-akụ
+    Answer: D - Na-akụ
+    Type: obj
+    Explanation:
+      "na-aku" indicates continuous tense - present progressive.
+
+Q59. [ID 75719] Akụkọ ifo kacha akpọrọ ihe na ...
+    A. Įgụ akwụkwọ
+    B. Įkwado nri
+    C. Įzụlite agwa
+    D. Įmepụta ego
+    Answer: C - Įzụlite agwa
+    Type: obj
+    Explanation:
+      Folktales aim to build good character and morals in listeners.
+
+Q60. [ID 75720] N'egwuregwu "Obidiya," kedu isiokwu dị mkpa?
+    A. Įlụ nwaanyị
+    B. Mmegbu ụmụ nwanyị
+    C. Ọgụ n'etiti obodo
+    D. Egwu egwu
+    Answer: B - Mmegbu ụmụ nwanyị
+    Type: obj
+    Explanation:
+      "Obidiya" discusses gender roles and oppression in the novel.
+
+Q61. [ID 75741] Egwu "Nkwa Umuagbogho" a na-egwu ya n'oge ...
+    A. Alụmdi na nwunye
+    B. Įgba afa
+    C. Egwu egwu
+    D. Įgba egwu nʼụlọ akwụkwọ
+    Answer: A - Alụmdi na nwunye
+    Type: obj
+    Explanation:
+      "Nkwa Umuagbogho" is a traditional maiden dance performed at weddings.
+
+Q62. [ID 75742] Ọkpukpu nwunye putara ...
+    A. Ọrịa
+    B. Ezi nwanyi
+    C. Ųmụaka
+    D. Nwa agbọghọ
+    Answer: B - Ezi nwanyi
+    Type: obj
+    Explanation:
+      "Ọkpukpu nwunye" means a virtuous or ideal woman in Igbo.
+
+Q63. [ID 75743] Kedu ụdị okwu bụ 'n'ụlọ'?
+    A. Aha
+    B. Vọb
+    C. Mpụta okwu
+    D. Ntụala
+    Answer: C - Mpụta okwu
+    Type: obj
+    Explanation:
+      "n'ulo" is a prepositional phrase (preposition + noun), indicating location.
+
+Q64. [ID 75745] Gịnị ka okwu "ncheta" pụtara?
+    A. Mmegharị
+    B. Nzukọ
+    C. Ichefu
+    D. Ihe eji echeta ihe
+    Answer: D - Ihe eji echeta ihe
+    Type: obj
+    Explanation:
+      "Ncheta" refers to remembrance or something used to recall events.
+
+Q65. [ID 75746] Akụkọ abụ Igbo na-akọkarị ...
+    A. Ọmụmụ nwa
+    B. Ọkụkọ na mgbụnwụ
+    C. Ọdịbendị
+    D. Okwukwe
+    Answer: C - Ọdịbendị
+    Type: obj
+    Explanation:
+      Igbo poetry often centres on culture and heritage.
+
+Q66. [ID 75747] Onye dere "Obidiya"?
+    A. Godfrey Udechukwu
+    B. I.N.C. Aniebo
+    C. Zulu Sofola
+    D. Nkem Nwankwo
+    Answer: A - Godfrey Udechukwu
+    Type: obj
+    Explanation:
+      Godfrey Udechukwu is the author of the novel "Obidiya."
+
+Q67. [ID 75748] A na-ejikar abu Igbo eme ihe n'oge ...
+    A. Ime ụlọ
+    B. Ezumike
+    C. Emume omenala
+    D. Mmụọ ọkụ
+    Answer: C - Emume omenala
+    Type: obj
+    Explanation:
+      Traditional poetry is mostly performed and enjoyed during festivals.
+
+Q68. [ID 75749] Kedu n'ime ndi a bu nsupe?
+    A. Įda mba
+    B. Įkpọ ọkpọ
+    C. Įkụ aka nʼụkwụ
+    D. Įma aka
+    Answer: C - Įkụ aka nʼụkwụ
+    Type: obj
+    Explanation:
+      "Įkụ aka n'ukwu" is idiomatic and means pleading or begging.
+
+Q69. [ID 75750] "Uche" pụtara ...
+    A. Ego
+    B. Echiche
+    C. Ụgbọ
+    D. Akụkụ
+    Answer: B - Echiche
+    Type: obj
+    Explanation:
+      The Igbo word "uche" means "thought" or "mind" in English.
+
+Q70. [ID 75751] A na-eme "igo ofo" mgbe ...
+    A. A na-akpọ asịrį
+    B. A mụrụ nwa
+    C. A guchara akwụkwọ
+    D. A na-achọsi eziokwu
+    Answer: D - A na-achọsi eziokwu
+    Type: obj
+    Explanation:
+      "Igo ofo" is performed to assert truth and purity in Igbo culture.
+
+Q71. [ID 75752] N'omenala Igbo, onye na-akpo mmiri ara ehi n'oge alụmdi na nwunye bụ ...
+    A. Onye na-ahụ maka omenaala
+    B. Nne nwunye
+    C. Nna nwunye
+    D. Nwanne nwanyị
+    Answer: C - Nna nwunye
+    Type: obj
+    Explanation:
+      The father of the bride often performs this ritual.
+
+Q72. [ID 75753] Kedu n'ime ndị a abụghị ihe a na-ahụ nʼakụkọ ifo Igbo?
+    A. Ųgbọelu
+    B. Ndị mmadụ
+    C. Anụmanụ na-asụ okwu
+    D. Mmụo
+    Answer: A - Ųgbọelu
+    Type: obj
+    Explanation:
+      "Ugboelu" (airplane) is modern and unrelated to traditional folktales.
+
+Q73. [ID 75754] Tugharia asusų Bekee a n'Igbo: "The child is sleeping."
+    A. Nwa ahụ na-anụ mmiri
+    B. Nwa ahụ na-ehi ụra
+    C. Nwa ahụ na-eri nri
+    D. Nwa ahụ na-asa ahụ
+    Answer: B - Nwa ahụ na-ehi ụra
+    Type: obj
+    Explanation:
+      The Igbo phrase for "sleeping" is "na-ehi ra" in English.
+
+Q74. [ID 75755] "Ugo chara acha ... "
+    A. Na-adọta anya
+    B. Na-adoba uche
+    C. Na-ebunye akwụkwọ
+    D. Na-ezobe n'ụlọ
+    Answer: A - Na-adọta anya
+    Type: obj
+    Explanation:
+      "Ugo chara acha na-adota anya" refers to something excellent or outstanding.
+
+Q75. [ID 75756] Kedu ihe a na-akpo "akuko ifo" n'asusu Bekee?
+    A. Folktale
+    B. Tale
+    C. Myth
+    D. Story
+    Answer: A - Folktale
+    Type: obj
+    Explanation:
+      "Akuko ifo" is a folktale - a traditional story, often with animals or ancestors.
+
+Q76. [ID 75757] "Ife ka ndụ" pụtara ...
+    A. Ọ dịghị ihe dị mkpa
+    B. Eziokwu ka mma
+    C. Ụgwọ mmadụ dị egwu
+    D. Ụzọ anyị si ebi ndụ dị mkpa
+    Answer: D - Ụzọ anyị si ebi ndụ dị mkpa
+    Type: obj
+    Explanation:
+      It expresses deep philosophical thoughts and reflections on life.
+
+Q77. [ID 75758] Kedu ihe putara: A na-awu akpukpo anu ekpe, a na-atu aka nri n'elu ya.
+    A. A naghị eme onye ukwu ihe
+    B. A naghị atụ aka nʼihi obi ọjọọ
+    C. Onye ka ibu na-ewere isi
+    D. A na-ele mmadụ anya n'aka ekpe
+    Answer: B - A naghị atụ aka nʼihi obi ọjọọ
+    Type: obj
+    Explanation:
+      The proverb means one should not judge or accuse unfairly.
+
+Q78. [ID 75759] Kedu nʼime ndị a bụ abụ e ji agbasa ozi?
+    A. Abụ įlụ
+    B. Abụ ala aja
+    C. Abụ egwu egwu
+    D. Abụ ọkụkọ
+    Answer: A - Abụ įlụ
+    Type: obj
+    Explanation:
+      Marriage songs are used to convey social messages.
+
+Q79. [ID 75760] "Akwukwo" bụ ụdị aha ...
+    A. Nkpuru
+    B. Nke a na-apughị igu
+    C. Nkọwa nke ihe
+    D. Nkọwa
+    Answer: D - Nkọwa
+    Type: obj
+    Explanation:
+      The word "akwukwo" (book) is a concrete noun in Igbo language.
+
+Q80. [ID 75761] Gini bu nkowa ziri ezi nke "ujo"?
+    A. Ndụ
+    B. Įhụnanya
+    C. Egwu
+    D. Iwe
+    Answer: C - Egwu
+    Type: obj
+    Explanation:
+      The Igbo word "ujo" translates to "fear" in English language.
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2026
+------------------------------------------------------------------------------------------------
+Q1. [ID 79017] Họrọ ntụgharị Bekee ziri ezi. Ha anaghị eri nri ugbu a.
+    A. They will not eat tomorrow.
+    B. They did not eat food.
+    C. They are not eating now.
+    D. They have eaten already.
+    Answer: C - They are not eating now.
+    Type: obj
+    Explanation:
+      The Igbo sentence describes a negative action that is happening at the present time. The correct translation maintains both the
+      present continuous tense and the negative meaning.
+
+Q2. [ID 79022] Kedu obodo bụ isi obodo Nigeria?
+    A. Lagos
+    B. Kano
+    C. Abuja
+    D. Port Harcourt
+    Answer: C - Abuja
+    Type: obj
+    Explanation:
+      Abuja serves as the Federal Capital Territory and the official capital city of Nigeria where the major federal institutions are
+      located.
+
+Q3. [ID 79024] Gịnị bụ uru kacha mkpa nke Igbo Izugbe?
+    A. Ọ na-eme ka onye ọbụla dee nʼụzọ dị iche.
+    B. Ọ na-eme ka nkwurịta okwu dị mfe nʼetiti ndị Igbo.
+    C. Ọ na-ewepụ omenala Igbo.
+    D. Ọ na-egbochi ndị mmadụ ịmụ asụsụ Igbo.
+    Answer: B - Ọ na-eme ka nkwurịta okwu dị mfe nʼetiti ndị Igbo.
+    Type: obj
+    Explanation:
+      Standard Igbo provides a common language that enables speakers from different dialect areas to communicate effectively and
+      understand one another more easily.
+
+Q4. [ID 79025] Họrọ okwu nke pụtara otu ihe na "obi ụtọ."
+    A. Iwe
+    B. Egwu
+    C. Añụrį
+    D. Mwute
+    Answer: C - Añụrį
+    Type: obj
+    Explanation:
+      The selected word is a synonym because it expresses the same idea of happiness and joy, while the remaining options convey
+      different emotions or meanings.
+
+Q5. [ID 79027] Kedu nke a bụ ngwaa (verb)?
+    A. Ulo
+    B. Obi
+    C. Mma
+    D. Rie
+    Answer: D - Rie
+    Type: obj
+    Explanation:
+      A verb expresses an action or state. "Rie" means "eat" and clearly functions as an action word in the Igbo language.
+
+Q6. [ID 79028] Kedu okwu a bụ nke Igbo Izugbe?
+    A. Pikin
+    B. Small boy
+    C. Nwata
+    D. Nwa boi
+    Answer: C - Nwata
+    Type: obj
+    Explanation:
+      Standard Igbo promotes vocabulary that is widely accepted across Igbo-speaking communities. The other options are borrowed
+      expressions or non-standard forms.
+
+Q7. [ID 79030] Kedu okwu na-aru ọrụ dịka nnọchiaha (pronoun)?
+    A. Oke
+    B. Mkpụrụ
+    C. Akwụkwọ
+    D. Ha
+    Answer: D - Ha
+    Type: obj
+    Explanation:
+      A pronoun replaces a noun in a sentence. "Ha" stands in place of people or things, while the remaining options are nouns.
+
+Q8. [ID 79031] Họrọ ntụgharį Igbo ziri ezi maka ahịri̱okwu a: The boy is reading a book.
+    A. Nwa okoro ahụ na-agụ akwụkwọ.
+    B. Nwaanyị ahụ na-agụ akwụkwọ.
+    C. Ųmụaka ahụ na-agụ akwụkwọ.
+    D. Nwoke ahụ gụrụ akwụkwọ.
+    Answer: A - Nwa okoro ahụ na-agụ akwụkwọ.
+    Type: obj
+    Explanation:
+      The English sentence is in the present continuous tense and refers to one male child. The correct translation accurately expresses
+      an action that is taking place at the moment using the appropriate Igbo structure.
+
+Q9. [ID 79033] Gụọ edemede a nke ọma ma zaa ajujụ ndị na-esonụ.
+
+N'ụbọchị Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kọwara ha na ebe ahu nwere ọtụtụ ihe ndị nna nna anyị jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgu ọdịnala, na ihe ịchọ mma e ji osisi na ọla mee. Ndị nduzi ahụ gwara ha na ihe
+
+ndị a na-enyere ndị mmadụ i̱ghọta akuko ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasịrị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesi̱ghị
+
+ileghara anya. Ha kwere nkwa įmụtakwu banyere asụsụ Igbo na omenala ha ka ha wee nwee ike ịkụziri ndị ọzọ uru dị na ya.
+
+Gịnị bụ isi ihe kpatara ụmụ akwụkwọ ji gaa Enugu?
+    A. Ileta ogige egwuregwu
+    B. Ileta ebe a na-echekwa ihe mgbe ochie
+    C. ǃga emume ọdịnala
+    D. Iga ahịa
+    Answer: B - Ileta ebe a na-echekwa ihe mgbe ochie
+    Type: obj
+    Explanation:
+      The passage clearly states that the students visited a museum to learn about Igbo history and cultural heritage through  preserved historical objects.
+
+Q10. [ID 79034] Gụo edemede a nke ọma ma zaa ajujụ ndị na-esonụ.
+
+N'ụbọchị Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kowara ha na ebe ahu nwere ọtụtụ ihe ndị nna nna anyi̱ jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgụ ọdịnala, na ihe ịchọ mma e ji osisi na ọla mee. Ndị nduzi ahụ gwara ha na ihe
+
+ndị a na-enyere ndị mmadu įghọta akuko ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasịrị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesịghị
+
+ileghara anya. Ha kwere nkwa įmutakwu banyere asusu Igbo na omenala ha ka ha wee nwee ike įkụziri ndị ọzọ uru dị na ya.
+
+Kedu ihe ụmụ akwụkwọ hụrụ nʼebe ahụ?
+    A. Ngwa ọrụ ugbo na ite ọdịnala
+    B. Ųgbọelu na ụgbọ mmiri
+    C. Kọmputa na ekwentị
+    D. Ụlọ ọrụ akụ
+    Answer: A - Ngwa ọrụ ugbo na ite ọdịnala
+    Type: obj
+    Explanation:
+      According to the passage, the students saw farming tools, traditional cooking pots, weapons, and ornaments preserved in the museum.
+
+Q11. [ID 79035] Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+
+N'ụbọchị Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kọwara ha na ebe ahụ nwere ọtụtụ ihe ndị nna nna anyi̱ jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgụ ọdịnala, na ihe i̱chọ mma e ji osisi na ọla mee. Ndị nduzi ahụ gwara ha na ihe
+
+ndị a na-enyere ndị mmadụ i̱ghọta akụkọ ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasịrị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesịghị
+
+ileghara anya. Ha kwere nkwa ịmụtakwu banyere asụsụ Igbo na omenala ha ka ha wee nwee ike įkụziri ndị ọzọ uru dị na ya.
+
+Gịnį ka ndị nduzi gwara ụmụ akwụkwọ gbasara ihe ndị ahụ?
+    A. Na e si mba ọzọ wetara ha niile
+    B. Na ha bụ ihe egwuregwu
+    C. Na e kwesịrị ire ha
+    D. Na ha na-enyere mmadu ighota akuko ihe mere eme
+    Answer: D - Na ha na-enyere mmadu ighota akuko ihe mere eme
+    Type: obj
+    Explanation:
+      The guides explained that the historical objects help people understand the history and culture of the Igbo people and preserve their heritage.
+
+Q12. [ID 79037] Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+
+N'ụbọchị Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kọwara ha na ebe ahụ nwere ọtụtụ ihe ndị nna nna anyi̱ jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgu ọdịnala, na ihe įchọ mma e ji osisi na ọla mee. Ndị nduzi ahu gwara ha na ihe
+
+ndị a na-enyere ndị mmadụ i̱ghọta akụko ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasịrị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesi̱ghị
+
+ileghara anya. Ha kwere nkwa ịmutakwu banyere asusu Igbo na omenala ha ka ha wee nwee ike i̱kụziri ndị ọzọ uru dị na ya.
+
+Gịnį ka ụmụ akwụkwọ kpebiri ime mgbe njem ahụ gwụsịrị?
+    A. Įmụtakwu banyere asụsụ na omenala Igbo
+    B. Įmalite azụmahịa
+    C. Įkwaga obodo ọzọ
+    D. Įkwụsį įmụ asụsụ Igbo
+    Answer: A - Įmụtakwu banyere asụsụ na omenala Igbo
+    Type: obj
+    Explanation:
+      After the excursion, the students promised to learn more about the Igbo language and culture so they could share the knowledge with others.
+
+Q13. [ID 79038] Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+
+N'ụbọch Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kowara ha na ebe ahu nwere ọtụtu ihe ndị nna nna anyị jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgụ ọdịnala, na ihe i̱chọ mma e ji osisi na ọla mee. Ndị nduzi ahụ gwara ha na ihe
+
+ndị a na-enyere ndị mmadụ i̱ghọta akuko ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasi̱rị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesi̱ghị
+
+ileghara anya. Ha kwere nkwa ịmụtakwu banyere asụsụ Igbo na omenala ha ka ha wee nwee ike i̱kụziri ndị ọzọ uru dị na ya.
+
+Kedu isiokwu kacha dabara adaba maka edemede a?
+    A. Ọgwụgwụ ọmụmụ
+    B. Ahịa Enugu
+    C. Uru njem mmụta
+    D. Egwuregwu ụlọ akwụkwọ
+    Answer: C - Uru njem mmụta
+    Type: obj
+    Explanation:
+      The passage focuses on the educational value of a school excursion and the importance of learning history and preserving cultural heritage.
+
+Q14. [ID 79046] Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+
+N'ụbọchị Satọdee gara aga, ụmụ akwụkwọ nke Ulọ Akwụkwọ Sekọndrị Umuoma gara ileta ebe a na-echekwa ihe mgbe ochie dị
+
+n'obodo Enugu. Onye ndu ha kọwara ha na ebe ahụ nwere ọtụtụ ihe ndị nna nna anyi̱ jiri bie ndụ tupu oge ọchịchị ndị mba ọzọ.
+
+Ha hụrụ ngwa ọrụ ugbo, ite e ji esi nri, ngwa ọgụ ọdịnala, na ihe i̱chọ mma e ji osisi na ọla mee. Ndị nduzi ahụ gwara ha na ihe
+
+ndị a na-enyere ndị mmadụ i̱ghọta akuko ihe mere eme na omenala ndị Igbo.
+
+Mgbe njem ahụ gasịrị, ọtụtụ ụmụ akwụkwọ kwuru na ha mụtara ihe ọhụrụ. Ha ghọtara na omenala bụ ihe dị mkpa e kwesịghị
+
+ileghara anya. Ha kwere nkwa ịmụtakwu banyere asụsụ Igbo na omenala ha ka ha wee nwee ike i̱kụziri ndị ọzọ uru dị na ya.
+
+Kedu nkuzi kachasị mkpa e nwere n'edemede a?
+    A. Njem bụ naanị maka ntụrụndụ
+    B. Omenala anaghị aba uru
+    C. A ghaghị ichekwa ma mụta omenala anyị
+    D. Ihe mgbe ochie enweghị uru
+    Answer: C - A ghaghị ichekwa ma mụta omenala anyị
+    Type: obj
+    Explanation:
+      The central lesson of the passage is that cultural heritage should be preserved and studied because it helps people appreciate their history and identity.
+
+Q15. [ID 79049] Kedu nke e dere nke ọma dịka mkpụruedemede Igbo si dị?
+    A. Nwaanyį
+    B. Nwanyi
+    C. Nwa'anyi
+    D. Nwaànyi
+    Answer: A - Nwaanyį
+    Type: obj
+    Explanation:
+      Standard Igbo orthography requires the correct spelling and appropriate use of Igbo letters and diacritics. The accepted form follows the approved writing convention.
+
+Q16. [ID 79050] Kedu nke a bu ajuju (interrogative sentence)?
+    A. Gaa ụlọ ugbu a.
+    B. Ònye biara ebe a?
+    C. Oge eruola.
+    D. Lee ụgbọala ahụ.
+    Answer: B - Ònye biara ebe a?
+    Type: obj
+    Explanation:
+      An interrogative sentence asks a question and expects an answer. This option is correctly formed as a question in the Igbo language.
+
+Q17. [ID 79052] Kedu nke a bụ ahịrịokwu zuru ezu?
+    A. N'ihi na mmiri na-ezo
+    B. Ka anyị
+    C. Ada gara ahịa taa
+    D. Mgbe ọ bịara
+    Answer: C - Ada gara ahịa taa
+    Type: obj
+    Explanation:
+      A complete sentence contains both a subject and a predicate. "Ada gara ahia taa" expresses a complete thought with a clear
+      subject and action, making it a grammatically complete sentence.
+
+Q18. [ID 79053] Kedu ihe bụ ọrụ ilu nʼasụsụ Igbo?
+    A. ǃgbanwe mkpụrụedemede.
+    B. Įme ka okwu maa mma ma zipụ ozi n'amamihe.
+    C. Įkpasu iwe nʼoge mkparịta ụka.
+    D. ǃkọwa naanị akụkọ agha.
+    Answer: B - Įme ka okwu maa mma ma zipụ ozi n'amamihe.
+    Type: obj
+    Explanation:
+      Proverbs enrich communication by expressing ideas wisely and briefly. They are widely used in Igbo culture to convey deep
+      meanings and valuable lessons during discussions.
+
+Q19. [ID 79054] Kedu nke a bụ ihe e ji mara akparamaagwa ọnụ (oral tradition)?
+    A. A na-ebipụta ya naanị nʼakwụkwọ.
+    B. Ọ na-adị naanị nʼụlọ akwụkwọ.
+    C. A na-ebufe ya site n'ọnụ ruo nʼọnụ.
+    D. Ọ na-adị naanị na redio.
+    Answer: C - A na-ebufe ya site n'ọnụ ruo nʼọnụ.
+    Type: obj
+    Explanation:
+      Oral tradition is transmitted verbally from one generation to another. It depends on speaking and listening rather than written
+      materials for its preservation.
+
+Q20. [ID 79056] Kedu nke a ka e dere nke ọma?
+    A. Ìhè
+    B. Ihè
+    C. Ìhe
+    D. Ihe
+    Answer: A - Ìhè
+    Type: obj
+    Explanation:
+      Standard Igbo orthography requires correct spelling together with the appropriate use of tone marks where necessary. The
+      accepted form follows the approved writing convention used in Standard Igbo.
+
+Q21. [ID 79057] Kedu okwu na-emegide "ukwu"?
+    A. Sara mbara
+    B. Ogologo
+    C. Obere
+    D. Nnukwu
+    Answer: C - Obere
+    Type: obj
+    Explanation:
+      The correct word is the opposite in meaning because it expresses smallness, while the original word refers to largeness or
+      greatness.
+
+Q22. [ID 79058] Kedu ụdị ahịrịokwu bụ nke a? Echefula ime ọrụ ụlọ gị.
+    A. Interrogative
+    B. Exclamatory
+    C. Declarative
+    D. Imperative
+    Answer: D - Imperative
+    Type: obj
+    Explanation:
+      An imperative sentence gives a command, instruction, or request. This sentence instructs someone not to forget an assignment,
+      making it imperative.
+
+Q23. [ID 79059] Kedu nke a bụ adjective?
+    A. Ocha
+    B. Gbaa
+    C. Mmiri
+    D. Nri
+    Answer: A - Ocha
+    Type: obj
+    Explanation:
+      An adjective describes the quality, colour, or condition of a noun. "Ocha" describes colour and therefore functions as an adjective.
+
+Q24. [ID 79061] Kedu okwu jikọtara akụkụ abụọ nke ahịrịokwu a? Obi bịara______Uche alọla.
+    A. nke
+    B. mana
+    C. ngwa ngwa
+    D. ebe
+    Answer: B - mana
+    Type: obj
+    Explanation:
+      "Mana" is a conjunction used to connect two contrasting ideas. The other options do not appropriately express the intended
+      relationship between the clauses.
+
+Q25. [ID 79062] Gịnị bụ ọrụ abụ ọdịnala n'obodo Igbo?
+    A. Įkwụsị emume obodo.
+    B. Įkụzi omenala na ịkwalite ịdị nʼotu.
+    C. Įrụ naanị ọrụ ugbo.
+    D. Įmụ mgbakọ na mwepụ.
+    Answer: B - Įkụzi omenala na ịkwalite ịdị nʼotu.
+    Type: obj
+    Explanation:
+      Traditional songs preserve cultural heritage, teach moral values, and promote unity among members of the community during
+      festivals and social activities.
+
+Q26. [ID 79063] Họrọ ntụgharị Bekee ziri ezi maka ahịrịokwu a: Ada gara ahịa ụnyaahụ.
+    A. Ada is going to the market now.
+    B. Ada goes to the market tomorrow.
+    C. Ada has gone to the market every day.
+    D. Ada went to the market yesterday.
+    Answer: D - Ada went to the market yesterday.
+    Type: obj
+    Explanation:
+      The Igbo sentence is in the past tense and includes the time expression meaning yesterday. The correct English translation preserves both the tense and the time reference accurately.
+
+Q27. [ID 79064] Kedu nke a bụ isi akụkụ e kwesịrį ịdị nʼedemede ozi (letter)?
+    A. Mmechi naanị
+    B. Isiokwu naanị
+    C. Aha onye dere ya naanị
+    D. Adreesi̱, ụbọchị, ekele, ahụ ozi na mmechi
+    Answer: D - Adreesi̱, ụbọchị, ekele, ahụ ozi na mmechi
+    Type: obj
+    Explanation:
+      A complete letter contains essential components such as the address, date, salutation, body of the letter, and an appropriate
+      closing to ensure effective communication.
+
+Q28. [ID 79065] Họrọ ntụgharị Bekee kacha mma maka ahịrokwu a. Ha ga-eweta akwụkwọ niile echi.
+    A. They have brought all the books.
+    B. They will bring all the books tomorrow.
+    C. They brought all the books yesterday.
+    D. They are bringing all the books now.
+    Answer: B - They will bring all the books tomorrow.
+    Type: obj
+    Explanation:
+      The Igbo sentence expresses a future action and includes a time reference to tomorrow. The correct English translation preserves
+      both the tense and the meaning accurately.
+
+Q29. [ID 79066] Kedu ntughari Igbo kacha mma maka: We shall arrive early tomorrow.
+    A. Anyị na-abịa taa.
+    B. Anyị abịala echi.
+    C. Anyị ga-abi̱a nʼisi ụtụtụ echi.
+    D. Anyị bịara echi.
+    Answer: C - Anyị ga-abi̱a nʼisi ụtụtụ echi.
+    Type: obj
+    Explanation:
+      The sentence expresses a future action that will happen tomorrow. The correct Igbo translation clearly reflects future tense
+      together with the idea of arriving early.
+
+Q30. [ID 79067] Họrọ okwu kacha dabara iji mezue ahịrịokwu a. Nna m bụ ezigbo ______ Ọ na-arụ ọtụtụ ọrụ nʼubi.
+    A. Onye ugbo
+    B. Onye ahịa
+    C. Dọkịta
+    D. Onye oka iwu
+    Answer: A - Onye ugbo
+    Type: obj
+    Explanation:
+      The sentence describes someone who works regularly on the farm. The appropriate vocabulary item is the occupation associated
+      with farming activities "Onye ugbo".
+
+Q31. [ID 79069] Họrọ okwu e dere nke ọma.
+    A. Okwọkọ
+    B. O̧kụkọ
+    C. Ọkuko
+    D. Okuko
+    Answer: B - O̧kụkọ
+    Type: obj
+    Explanation:
+      Correct Igbo spelling follows the approved orthographic system by using the appropriate letters and vowel symbols. The accepted
+      form complies with Standard Igbo writing rules.
+
+Q32. [ID 79070] Kedu ntughari Igbo kwesiri ekwesi maka: The teacher praised the diligent pupils.
+    A. Onye nkuzi hụrụ ụmụ akwụkwọ ahụ.
+    B. Onye nkuzi toro umụ akwụkwọ ndị dị uchu.
+    C. Onye nkuzi kpọrọ ụmụ akwụkwọ ahụ.
+    D. Onye nkuzi chụrụ ụmụ akwụkwọ ahụ.
+    Answer: B - Onye nkuzi toro umụ akwụkwọ ndị dị uchu.
+    Type: obj
+    Explanation:
+      The English sentence describes a completed action of giving commendation to hardworking pupils. The correct translation
+      accurately reflects both the meaning of praise and the description of diligent learners.
+
+Q33. [ID 79071] Họrọ ntụgharị Bekee kacha mma. Anyị ga-eche gị nʼụlọ akwụkwọ.
+    A. We have waited for you at school.
+    B. We are waiting for you at school.
+    C. We shall wait for you at school.
+    D. We waited for you at school.
+    Answer: C - We shall wait for you at school.
+    Type: obj
+    Explanation:
+      The verb expresses a future action using the future marker. The correct English translation preserves both the future tense and the
+      intended meaning of waiting.
+
+Q34. [ID 79072] Họrọ ahịrịokwu e ji akara edemede mee nke ọma.
+    A. Chika sịrị Anyi ga-alọ echi.
+    B. Chika sịri̱,
+    C. Chika sịrị
+    D. Chika sịrị
+    Answer: B - Chika sịri̱,
+    Type: obj
+    Explanation:
+      Direct speech requires correct punctuation, including a comma before the quotation and proper quotation marks. This option
+      follows the accepted punctuation rules.
+
+Q35. [ID 79073] Gịnį bụ isi njirimara nke akụkọ ifo nʼomenala Igbo?
+    A. Ọ na-enye nkuzi site nʼakụkọ na ihe atụ.
+    B. Ọ na-akọ naanị akụkọ gbasara agha.
+    C. Ọ na-ekwu naanị banyere anụ ụlọ.
+    D. Ọ bụ naanị ndị eze na-akọ ya.
+    Answer: A - Ọ na-enye nkuzi site nʼakụkọ na ihe atụ.
+    Type: obj
+    Explanation:
+      Igbo folktales are an important part of oral literature because they entertain listeners while teaching moral values, wisdom, and
+      acceptable behaviour through stories and illustrations.
+
+Q36. [ID 79074] Họrọ okwu bụ aha (noun).
+    A. Gbaa
+    B. Mara
+    C. Nwaanyi̱
+    D. Ocha
+    Answer: C - Nwaanyi̱
+    Type: obj
+    Explanation:
+      A noun names a person, place, animal, or thing. "Nwaanyi" refers to a person, while the other options function as verbs or
+      descriptive words.
+
+Q37. [ID 79075] Onye bụ Onye isi ala Nigeria ugbu a?
+    A. Goodluck Jonathan
+    B. Olusegun Obasanjo
+    C. Muhammadu Buhari
+    D. Bola Ahmed Tinubu
+    Answer: D - Bola Ahmed Tinubu
+    Type: obj
+    Explanation:
+      This question assesses knowledge of current national leadership. Bola Ahmed Tinubu is the current President of Nigeria.
+
+Q38. [ID 79076] Kedu nke a bụ okwu a na-ejikarį eme ihe n'Igbo Izugbe karịa olundị?
+    A. Small boy
+    B. Nwata
+    C. Bọi
+    D. Pikin
+    Answer: B - Nwata
+    Type: obj
+    Explanation:
+      Standard Igbo encourages the use of vocabulary that is generally accepted across dialects, while the other expressions are
+      borrowed or dialectal forms.
+
+Q39. [ID 79077] Kedu okwu ndị a nwere otu udaume (vowel sound) na mmalite ha?
+    A. Ehi na Ego
+    B. Ụlọ na Ego
+    C. Akpa na Ọku
+    D. Oke na Uche
+    Answer: B - Ụlọ na Ego
+    Type: obj
+    Explanation:
+      Both words begin with the same vowel sound, making them suitable examples for identifying identical initial vowel sounds in
+      Igbo phonology.
+
+Q40. [ID 79078] Họrọ okwu kwesi̱rị ekwesi̱ iji mezue ahịrịokwu a. Ųmụaka _____ egwu n'ogige.
+    A. gara
+    B. na-agba
+    C. echi
+    D. agwula
+    Answer: B - na-agba
+    Type: obj
+    Explanation:
+      The sentence requires a present continuous verb to indicate an ongoing action. The selected option fits the grammatical structure
+      correctly.
+
+Q41. [ID 79117] Kedu nke kacha akọwa olundị?
+    A. Ųdị asụsụ nke nwere ọdịiche dabere n'ebe mmadụ si
+    B. Asụsụ mba ụwa
+    C. Otu ụdị asụsụ ndị niile na-asụ nʼotu ụzọ
+    D. Usoro ide akwụkwọ naanị
+    Answer: A - Ųdị asụsụ nke nwere ọdịiche dabere n'ebe mmadụ si
+    Type: obj
+    Explanation:
+      Olundị na-adị iche site nʼotu mpaghara ruo n'ọzọ n'agbanyeghị na ọ bu otu asusu. In English, a dialect is a regional variety of a
+      language with differences in pronunciation, vocabulary, or usage.
+
+Q42. [ID 79118] Họrọ ahịrịokwu e dere nke ọma.
+    A. Ha gara ahịa ma ha azụtaghị ihe ọ bụla?
+    B. Ha gara ahịa ma ha azụtaghị ihe ọ bụla!
+    C. Ha gara ahi̱a mana ha azụtaghị ihe ọ bụla.
+    D. Ha gara ahịa ma ha azụtaghị ihe ọ bụla,
+    Answer: C - Ha gara ahi̱a mana ha azụtaghị ihe ọ bụla.
+    Type: obj
+    Explanation:
+      This sentence has the correct punctuation and ends with a full stop. O bu declarative sentence e dere nke oma n'ihi na o nwere
+      complete thought na punctuation ziri ezi.
+
+Q43. [ID 79120] Kedu okwu kacha dabara adaba iji mezue ahịrịokwu a? "Nwa akwụkwọ ahụ nwere ezigbo
+    A. Mmeri
+    B. Ihe isi ike
+    C. Ahụhụ
+    D. Nsogbu
+    Answer: A - Mmeri
+    Type: obj
+    Explanation:
+      Ahịriokwu ahụ chọrọ okwu na-egosi ezigbo nsonaazu ma o bu ihe oma e nwetara n'ule. In English, success or excellent
+      performance best completes the sentence logically.
+
+Q44. [ID 79122] Họrọ okwu e dere nke ọma dịka mkpụrụedemede Igbo si dị.
+    A. Oru
+    B. Oru
+    C. Oru
+    D. Ọrụ
+    Answer: D - Ọrụ
+    Type: obj
+    Explanation:
+      "Oru" bu spelling ziri ezi n'Igbo Izugbe ma na-eji mkpuruedemede kwesiri ekwesi. In English, it follows the accepted Standard
+      Igbo orthography with the correct vowel symbols.
+
+Q45. [ID 79124] Gịnį mere Chisom ji gaa obodo nna ya?
+    A. Iji chọọ ọrụ
+    B. Iji gaa asọmpi egwuregwu
+    C. Iji nọrọ ezumike afọ
+    D. Iji gaa emume ọmụmụ
+    Answer: C - Iji nọrọ ezumike afọ
+    Type: obj
+    Explanation:
+      The passage clearly states that he travelled during the long vacation. Edemede ahu kwuru na njem ahu bu maka ezumike afo, o bụghị ọrụ ma ọ bụ emume.
+    [Reference passage #698]
+      | COMPREHENSION (AGHOTAAZA)
+      | Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+      | N'oge ezumike afọ gara aga, Chisom, nwa akwụkwọ nọ na klas nke iri na abụọ, gara obodo nna ya dị na Mbano. Ọ bụ oge mbụ ọ
+      | ga-anọ ebe ahụ ruo izu atọ. Mgbe ọ rutere, ọ chọpụtara na ndụ obodo dị iche na ndụ ọ na-amabu nʼobodo ukwu. Utụtụ ọ bụla, ndị
+      | mmadụ na-ebili n'isi ụtụtụ gaa nʼubi ma ọ bụ nʼahịa tupu anwụ apụta nke ọma. Ndị ntorobi̱a na-enyere ndị mụrụ ha aka nʼọrụ
+      | ugbo, ebe umuaka na-aru obere ọrụ ulọ tupu ha aga ebe a na-amu ihe n'oge ezumike.
+      | Nna nna Chisom bụ nwoke a na-akwanyere ùgwù n'obodo ahụ n'ihi na ọ hụrụ omenala na ezi omume n'anya. Mgbe anyasị ruru, ọ
+      | na-akpọ umụ ụmụ ya ka ha nọdụ gburugburu ya, na-akọrọ ha akụkọ ifo, ilu na akụkọ gbasara ndị dike oge ochie. Ọ na-akọwara ha
+      | na ebumnuche nke akukọ ndị ahụ abụghị naanị ime ka ha nwee ọṅụ, kama ọ bụ iji kuziere ha ezi omume, ndidi, ịdị umeala nꞌobi
+      | na įhụ obodo ha n'anya. Ọ na-ekwukwa na onye chefuru akụkọ na omenala ndị nna nna ya na-adị ka osisi e gbupụrụ mgbọrọgwụ
+      | ya.
+      | N'otu ụbọchị, Chisom soro ndị enyi ọhụrụ ya gaa nʼugbo. N'ebe ahụ, ọ mụtara otu e si akụ ji, ede na ọka. Ọ tụrụ ya n'anya ịhụ na
+      | ndị ọrụ ugbo ji nkà na ndidi arụ ọrụ ha, ọbụna mgbe anwụ na-acha ike. O chọpụtara na nri ndị mmadụ na-eri kwa ụbọchị sitere
+      | n'ọrụ siri ike nke ndị ọrụ ugbo. Nke a mere ka o nwee nkwanye ùgwù karịa maka ndị na-arụ ọrụ ugbo.
+      | Mgbe izu atọ ahụ gwụsịrị, Chisom laghachiri nʼobodo ukwu. N'ụlọ akwụkwọ, onye nkụzi ya gwara ụmụ akwụkwọ ka ha dee
+      | akukọ banyere ihe kacha baa uru ha mutara n'oge ezumike. Chisom dere banyere uru ọrụ ugbo, mkpa ọ dị ịkwanyere ndị okenye
+      | ùgwù, na mkpa ọ dị ịchekwa asụsụ na omenala Igbo. Ndị nkụzi ya toro ya nke ukwuu nʼihi na akụkọ ya gosiri na ọ bụghị naanị
+      | ihe ọ hụrụ ka o dere, kama o gosikwara ihe ọ mụtara na otú ọ ga-esi tinye ya nʼọrụ nʼụbọchị ndị na-abịa.
+      | Site n'oge ahụ gawa, Chisom malitere įsụ Igbo nke ọma n'ụlọ, na-agwa ụmụnne ya akụkọ nna nna ya kụziiri ya. Ọ kwenyere na
+      | mmepe agaghị eme ka mmadu chefuo omenala ya. Kama nke ahu, o chere na agumakwukwo na mmepe kwesirį inyere mmadu
+      | aka i̱ghọta nke ọma ebe o si bịa ma jiri nke ahụ wulite ọdịnihu ka mma.
+
+Q46. [ID 79126] Gịnị bụ isi ihe nna nna Chisom chọrọ ka ụmụ ụmụ ya mụta site nʼakụkọ ifo?
+    A. Ezi omume na ịhụ omenala n'anya
+    B. Otu e si akpa ego
+    C. Otu e si achu nta
+    D. Otu e si ewu ụlọ
+    Answer: A - Ezi omume na ịhụ omenala n'anya
+    Type: obj
+    Explanation:
+      The stories were intended to teach moral values and love for culture. Akuko ifo ndi ahu na-akuzi ezi omume, ndidi na ihu omenala n'anya.
+    [Reference passage #698]
+      | COMPREHENSION (AGHOTAAZA)
+      | Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+      | N'oge ezumike afọ gara aga, Chisom, nwa akwụkwọ nọ na klas nke iri na abụọ, gara obodo nna ya dị na Mbano. Ọ bụ oge mbụ ọ
+      | ga-anọ ebe ahụ ruo izu atọ. Mgbe ọ rutere, ọ chọpụtara na ndụ obodo dị iche na ndụ ọ na-amabu nʼobodo ukwu. Utụtụ ọ bụla, ndị
+      | mmadụ na-ebili n'isi ụtụtụ gaa nʼubi ma ọ bụ nʼahịa tupu anwụ apụta nke ọma. Ndị ntorobi̱a na-enyere ndị mụrụ ha aka nʼọrụ
+      | ugbo, ebe umuaka na-aru obere ọrụ ulọ tupu ha aga ebe a na-amu ihe n'oge ezumike.
+      | Nna nna Chisom bụ nwoke a na-akwanyere ùgwù n'obodo ahụ n'ihi na ọ hụrụ omenala na ezi omume n'anya. Mgbe anyasị ruru, ọ
+      | na-akpọ umụ ụmụ ya ka ha nọdụ gburugburu ya, na-akọrọ ha akụkọ ifo, ilu na akụkọ gbasara ndị dike oge ochie. Ọ na-akọwara ha
+      | na ebumnuche nke akukọ ndị ahụ abụghị naanị ime ka ha nwee ọṅụ, kama ọ bụ iji kuziere ha ezi omume, ndidi, ịdị umeala nꞌobi
+      | na įhụ obodo ha n'anya. Ọ na-ekwukwa na onye chefuru akụkọ na omenala ndị nna nna ya na-adị ka osisi e gbupụrụ mgbọrọgwụ
+      | ya.
+      | N'otu ụbọchị, Chisom soro ndị enyi ọhụrụ ya gaa nʼugbo. N'ebe ahụ, ọ mụtara otu e si akụ ji, ede na ọka. Ọ tụrụ ya n'anya ịhụ na
+      | ndị ọrụ ugbo ji nkà na ndidi arụ ọrụ ha, ọbụna mgbe anwụ na-acha ike. O chọpụtara na nri ndị mmadụ na-eri kwa ụbọchị sitere
+      | n'ọrụ siri ike nke ndị ọrụ ugbo. Nke a mere ka o nwee nkwanye ùgwù karịa maka ndị na-arụ ọrụ ugbo.
+      | Mgbe izu atọ ahụ gwụsịrị, Chisom laghachiri nʼobodo ukwu. N'ụlọ akwụkwọ, onye nkụzi ya gwara ụmụ akwụkwọ ka ha dee
+      | akukọ banyere ihe kacha baa uru ha mutara n'oge ezumike. Chisom dere banyere uru ọrụ ugbo, mkpa ọ dị ịkwanyere ndị okenye
+      | ùgwù, na mkpa ọ dị ịchekwa asụsụ na omenala Igbo. Ndị nkụzi ya toro ya nke ukwuu nʼihi na akụkọ ya gosiri na ọ bụghị naanị
+      | ihe ọ hụrụ ka o dere, kama o gosikwara ihe ọ mụtara na otú ọ ga-esi tinye ya nʼọrụ nʼụbọchị ndị na-abịa.
+      | Site n'oge ahụ gawa, Chisom malitere įsụ Igbo nke ọma n'ụlọ, na-agwa ụmụnne ya akụkọ nna nna ya kụziiri ya. Ọ kwenyere na
+      | mmepe agaghị eme ka mmadu chefuo omenala ya. Kama nke ahu, o chere na agumakwukwo na mmepe kwesirį inyere mmadu
+      | aka i̱ghọta nke ọma ebe o si bịa ma jiri nke ahụ wulite ọdịnihu ka mma.
+
+Q47. [ID 79127] Kedu ihe Chisom mutara mgbe ọ gara nʼugbo?
+    A. Na ọka anaghị eto nʼala Igbo
+    B. Na ọrụ ugbo dị mfe
+    C. Na ndị ọrụ ugbo anaghị arụsi ọrụ ike
+    D. Na nri sitere n'ọrụ siri ike nke ndị ọrụ ugbo
+    Answer: D - Na nri sitere n'ọrụ siri ike nke ndị ọrụ ugbo
+    Type: obj
+    Explanation:
+      He realised that food production requires dedication and hard work. Passage ahu gosiri na oru ugbo choro nnukwu mgbali na ndidi.
+    [Reference passage #698]
+      | COMPREHENSION (AGHOTAAZA)
+      | Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+      | N'oge ezumike afọ gara aga, Chisom, nwa akwụkwọ nọ na klas nke iri na abụọ, gara obodo nna ya dị na Mbano. Ọ bụ oge mbụ ọ
+      | ga-anọ ebe ahụ ruo izu atọ. Mgbe ọ rutere, ọ chọpụtara na ndụ obodo dị iche na ndụ ọ na-amabu nʼobodo ukwu. Utụtụ ọ bụla, ndị
+      | mmadụ na-ebili n'isi ụtụtụ gaa nʼubi ma ọ bụ nʼahịa tupu anwụ apụta nke ọma. Ndị ntorobi̱a na-enyere ndị mụrụ ha aka nʼọrụ
+      | ugbo, ebe umuaka na-aru obere ọrụ ulọ tupu ha aga ebe a na-amu ihe n'oge ezumike.
+      | Nna nna Chisom bụ nwoke a na-akwanyere ùgwù n'obodo ahụ n'ihi na ọ hụrụ omenala na ezi omume n'anya. Mgbe anyasị ruru, ọ
+      | na-akpọ umụ ụmụ ya ka ha nọdụ gburugburu ya, na-akọrọ ha akụkọ ifo, ilu na akụkọ gbasara ndị dike oge ochie. Ọ na-akọwara ha
+      | na ebumnuche nke akukọ ndị ahụ abụghị naanị ime ka ha nwee ọṅụ, kama ọ bụ iji kuziere ha ezi omume, ndidi, ịdị umeala nꞌobi
+      | na įhụ obodo ha n'anya. Ọ na-ekwukwa na onye chefuru akụkọ na omenala ndị nna nna ya na-adị ka osisi e gbupụrụ mgbọrọgwụ
+      | ya.
+      | N'otu ụbọchị, Chisom soro ndị enyi ọhụrụ ya gaa nʼugbo. N'ebe ahụ, ọ mụtara otu e si akụ ji, ede na ọka. Ọ tụrụ ya n'anya ịhụ na
+      | ndị ọrụ ugbo ji nkà na ndidi arụ ọrụ ha, ọbụna mgbe anwụ na-acha ike. O chọpụtara na nri ndị mmadụ na-eri kwa ụbọchị sitere
+      | n'ọrụ siri ike nke ndị ọrụ ugbo. Nke a mere ka o nwee nkwanye ùgwù karịa maka ndị na-arụ ọrụ ugbo.
+      | Mgbe izu atọ ahụ gwụsịrị, Chisom laghachiri nʼobodo ukwu. N'ụlọ akwụkwọ, onye nkụzi ya gwara ụmụ akwụkwọ ka ha dee
+      | akukọ banyere ihe kacha baa uru ha mutara n'oge ezumike. Chisom dere banyere uru ọrụ ugbo, mkpa ọ dị ịkwanyere ndị okenye
+      | ùgwù, na mkpa ọ dị ịchekwa asụsụ na omenala Igbo. Ndị nkụzi ya toro ya nke ukwuu nʼihi na akụkọ ya gosiri na ọ bụghị naanị
+      | ihe ọ hụrụ ka o dere, kama o gosikwara ihe ọ mụtara na otú ọ ga-esi tinye ya nʼọrụ nʼụbọchị ndị na-abịa.
+      | Site n'oge ahụ gawa, Chisom malitere įsụ Igbo nke ọma n'ụlọ, na-agwa ụmụnne ya akụkọ nna nna ya kụziiri ya. Ọ kwenyere na
+      | mmepe agaghị eme ka mmadu chefuo omenala ya. Kama nke ahu, o chere na agumakwukwo na mmepe kwesirį inyere mmadu
+      | aka i̱ghọta nke ọma ebe o si bịa ma jiri nke ahụ wulite ọdịnihu ka mma.
+
+Q48. [ID 79129] Ginį mere ndį nkụzi Chisom ji too ya?
+    A. N'ihi na akụkọ ya gosiri ihe ọ mụtara na otu ọ ga-esi jiri ya na ndụ
+    B. N'ihi na ọ bụ onye mbụ nyefere ọrụ
+    C. N'ihi na ọ depụtaghachiri akwụkwọ
+    D. N'ihi na ọ dere akuko kacha ogologo
+    Answer: A - N'ihi na akụkọ ya gosiri ihe ọ mụtara na otu ọ ga-esi jiri ya na ndụ
+    Type: obj
+    Explanation:
+      His essay demonstrated understanding and practical application of what he learnt. O gosiri na o ghotara ihe o mutara ma nwee ike iji ya mee ihe na ndu.
+    [Reference passage #698]
+      | COMPREHENSION (AGHOTAAZA)
+      | Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+      | N'oge ezumike afọ gara aga, Chisom, nwa akwụkwọ nọ na klas nke iri na abụọ, gara obodo nna ya dị na Mbano. Ọ bụ oge mbụ ọ
+      | ga-anọ ebe ahụ ruo izu atọ. Mgbe ọ rutere, ọ chọpụtara na ndụ obodo dị iche na ndụ ọ na-amabu nʼobodo ukwu. Utụtụ ọ bụla, ndị
+      | mmadụ na-ebili n'isi ụtụtụ gaa nʼubi ma ọ bụ nʼahịa tupu anwụ apụta nke ọma. Ndị ntorobi̱a na-enyere ndị mụrụ ha aka nʼọrụ
+      | ugbo, ebe umuaka na-aru obere ọrụ ulọ tupu ha aga ebe a na-amu ihe n'oge ezumike.
+      | Nna nna Chisom bụ nwoke a na-akwanyere ùgwù n'obodo ahụ n'ihi na ọ hụrụ omenala na ezi omume n'anya. Mgbe anyasị ruru, ọ
+      | na-akpọ umụ ụmụ ya ka ha nọdụ gburugburu ya, na-akọrọ ha akụkọ ifo, ilu na akụkọ gbasara ndị dike oge ochie. Ọ na-akọwara ha
+      | na ebumnuche nke akukọ ndị ahụ abụghị naanị ime ka ha nwee ọṅụ, kama ọ bụ iji kuziere ha ezi omume, ndidi, ịdị umeala nꞌobi
+      | na įhụ obodo ha n'anya. Ọ na-ekwukwa na onye chefuru akụkọ na omenala ndị nna nna ya na-adị ka osisi e gbupụrụ mgbọrọgwụ
+      | ya.
+      | N'otu ụbọchị, Chisom soro ndị enyi ọhụrụ ya gaa nʼugbo. N'ebe ahụ, ọ mụtara otu e si akụ ji, ede na ọka. Ọ tụrụ ya n'anya ịhụ na
+      | ndị ọrụ ugbo ji nkà na ndidi arụ ọrụ ha, ọbụna mgbe anwụ na-acha ike. O chọpụtara na nri ndị mmadụ na-eri kwa ụbọchị sitere
+      | n'ọrụ siri ike nke ndị ọrụ ugbo. Nke a mere ka o nwee nkwanye ùgwù karịa maka ndị na-arụ ọrụ ugbo.
+      | Mgbe izu atọ ahụ gwụsịrị, Chisom laghachiri nʼobodo ukwu. N'ụlọ akwụkwọ, onye nkụzi ya gwara ụmụ akwụkwọ ka ha dee
+      | akukọ banyere ihe kacha baa uru ha mutara n'oge ezumike. Chisom dere banyere uru ọrụ ugbo, mkpa ọ dị ịkwanyere ndị okenye
+      | ùgwù, na mkpa ọ dị ịchekwa asụsụ na omenala Igbo. Ndị nkụzi ya toro ya nke ukwuu nʼihi na akụkọ ya gosiri na ọ bụghị naanị
+      | ihe ọ hụrụ ka o dere, kama o gosikwara ihe ọ mụtara na otú ọ ga-esi tinye ya nʼọrụ nʼụbọchị ndị na-abịa.
+      | Site n'oge ahụ gawa, Chisom malitere įsụ Igbo nke ọma n'ụlọ, na-agwa ụmụnne ya akụkọ nna nna ya kụziiri ya. Ọ kwenyere na
+      | mmepe agaghị eme ka mmadu chefuo omenala ya. Kama nke ahu, o chere na agumakwukwo na mmepe kwesirį inyere mmadu
+      | aka i̱ghọta nke ọma ebe o si bịa ma jiri nke ahụ wulite ọdịnihu ka mma.
+
+Q49. [ID 79130] Kedu echiche Chisom nwere banyere mmepe na omenala?
+    A. Mmepe kwesiri inyere mmadu aka ichekwa ma ghota omenala ya
+    B. Mmepe kwesri iwepu omenala
+    C. Omenala enweghị uru n'oge a
+    D. Ndị gụrụ akwụkwọ ekwesi̱ghị i̱sụ Igbo
+    Answer: A - Mmepe kwesiri inyere mmadu aka ichekwa ma ghota omenala ya
+    Type: obj
+    Explanation:
+      He believed development should strengthen rather than replace culture. Mmepe kwesiri inyere mmadu aka ichekwa omenala na įmata mgbọrọgwụ ya.
+    [Reference passage #698]
+      | COMPREHENSION (AGHOTAAZA)
+      | Gụọ edemede a nke ọma ma zaa ajụjụ ndị na-esonụ.
+      | N'oge ezumike afọ gara aga, Chisom, nwa akwụkwọ nọ na klas nke iri na abụọ, gara obodo nna ya dị na Mbano. Ọ bụ oge mbụ ọ
+      | ga-anọ ebe ahụ ruo izu atọ. Mgbe ọ rutere, ọ chọpụtara na ndụ obodo dị iche na ndụ ọ na-amabu nʼobodo ukwu. Utụtụ ọ bụla, ndị
+      | mmadụ na-ebili n'isi ụtụtụ gaa nʼubi ma ọ bụ nʼahịa tupu anwụ apụta nke ọma. Ndị ntorobi̱a na-enyere ndị mụrụ ha aka nʼọrụ
+      | ugbo, ebe umuaka na-aru obere ọrụ ulọ tupu ha aga ebe a na-amu ihe n'oge ezumike.
+      | Nna nna Chisom bụ nwoke a na-akwanyere ùgwù n'obodo ahụ n'ihi na ọ hụrụ omenala na ezi omume n'anya. Mgbe anyasị ruru, ọ
+      | na-akpọ umụ ụmụ ya ka ha nọdụ gburugburu ya, na-akọrọ ha akụkọ ifo, ilu na akụkọ gbasara ndị dike oge ochie. Ọ na-akọwara ha
+      | na ebumnuche nke akukọ ndị ahụ abụghị naanị ime ka ha nwee ọṅụ, kama ọ bụ iji kuziere ha ezi omume, ndidi, ịdị umeala nꞌobi
+      | na įhụ obodo ha n'anya. Ọ na-ekwukwa na onye chefuru akụkọ na omenala ndị nna nna ya na-adị ka osisi e gbupụrụ mgbọrọgwụ
+      | ya.
+      | N'otu ụbọchị, Chisom soro ndị enyi ọhụrụ ya gaa nʼugbo. N'ebe ahụ, ọ mụtara otu e si akụ ji, ede na ọka. Ọ tụrụ ya n'anya ịhụ na
+      | ndị ọrụ ugbo ji nkà na ndidi arụ ọrụ ha, ọbụna mgbe anwụ na-acha ike. O chọpụtara na nri ndị mmadụ na-eri kwa ụbọchị sitere
+      | n'ọrụ siri ike nke ndị ọrụ ugbo. Nke a mere ka o nwee nkwanye ùgwù karịa maka ndị na-arụ ọrụ ugbo.
+      | Mgbe izu atọ ahụ gwụsịrị, Chisom laghachiri nʼobodo ukwu. N'ụlọ akwụkwọ, onye nkụzi ya gwara ụmụ akwụkwọ ka ha dee
+      | akukọ banyere ihe kacha baa uru ha mutara n'oge ezumike. Chisom dere banyere uru ọrụ ugbo, mkpa ọ dị ịkwanyere ndị okenye
+      | ùgwù, na mkpa ọ dị ịchekwa asụsụ na omenala Igbo. Ndị nkụzi ya toro ya nke ukwuu nʼihi na akụkọ ya gosiri na ọ bụghị naanị
+      | ihe ọ hụrụ ka o dere, kama o gosikwara ihe ọ mụtara na otú ọ ga-esi tinye ya nʼọrụ nʼụbọchị ndị na-abịa.
+      | Site n'oge ahụ gawa, Chisom malitere įsụ Igbo nke ọma n'ụlọ, na-agwa ụmụnne ya akụkọ nna nna ya kụziiri ya. Ọ kwenyere na
+      | mmepe agaghị eme ka mmadu chefuo omenala ya. Kama nke ahu, o chere na agumakwukwo na mmepe kwesirį inyere mmadu
+      | aka i̱ghọta nke ọma ebe o si bịa ma jiri nke ahụ wulite ọdịnihu ka mma.
+
+Q50. [ID 79132] Kedu isiokwu kacha dabara adaba maka edemede a?
+    A. Egwuregwu n'oge ezumike
+    B. Įzụ ahịa n'ime ime obodo
+    C. Uru nke njem nleta n'ịmu omenala na ezi omume
+    D. Ndọrọ ndọrọ ọchịchị nʼobodo
+    Answer: C - Uru nke njem nleta n'ịmu omenala na ezi omume
+    Type: obj
+    Explanation:
+      The passage focuses on learning culture, respecting elders and appreciating hard work through a visit to the hometown. Isi echiche ya bu uru njem mmuta n'ikwalite omenala na ezi omume.
+
+Q51. [ID 79134] Họrọ ahịrịokwu nwere ngwaa abụọ.
+    A. Ada na-ebe akwa.
+    B. Mmiri na-ezo.
+    C. Uche gara zụta akwụkwọ.
+    D. Obi riri nri.
+    Answer: C - Uche gara zụta akwụkwọ.
+    Type: obj
+    Explanation:
+      The sentence contains two separate verbs showing two related actions. O na-egosi omume abuo n'otu ahiriokwu, nke bu ihe a juru.
+
+Q52. [ID 79135] Kedu nke a bu negative sentence?
+    A. Chika zụtara ụgbọala.
+    B. Anyį anaghị egwu bọọlụ.
+    C. Ha bịara ụlọ akwụkwọ.
+    D. O gara ahi̱a.
+    Answer: B - Anyį anaghị egwu bọọlụ.
+    Type: obj
+    Explanation:
+      A negative sentence shows that an action did not happen or is not happening. Okwu "anaghi" na-egosi negation n'uzo doro anya.
+
+Q53. [ID 79136] Họrọ okwu nke pụtara ihe fọrọ nke nta ka ọ bụrụ otu ihe na "ngwa ngwa."
+    A. N'oge gara aga
+    B. N'ikpeazụ
+    C. Nwayọọ
+    D. O̧sįįsọ
+    Answer: D - O̧sįįsọ
+    Type: obj
+    Explanation:
+      "Osiįso" na "ngwa ngwa" nwere ihe ha putara yiri ibe ha n'asusu Igbo. In English, both expressions describe speed, quickness, or
+      rapid action.
+
+Q54. [ID 79137] Kedu onye bụ isi obodo Nai̱jirịa?
+    A. Enugu
+    B. Kano
+    C. Lagos
+    D. Abuja
+    Answer: D - Abuja
+    Type: obj
+    Explanation:
+      Abuja bụ isi obodo Naijiria kemgbe e bufere isi ochichị ebe ahu. In English, Abuja serves as Nigeria's Federal Capital Territory and administrative capital.
+
+Q55. [ID 79138] Kedu ụdị ahịrịokwu bụ nke a? Lee ka ifuru ahụ si maa mma!
+    A. Interrogative
+    B. Declarative
+    C. Exclamatory
+    D. Imperative
+    Answer: C - Exclamatory
+    Type: obj
+    Explanation:
+      The sentence expresses strong emotion and admiration. O na-egosi nnukwu mmetuta, ya mere o bu exclamatory sentence.
+
+Q56. [ID 79140] Gịnị bụ otu n'ime ọrụ abụ ọdịnala nʼobodo Igbo?
+    A. Įkwatu asụsụ Igbo
+    B. Įkwụsị emume niile
+    C. Įkwalite esemokwu
+    D. Įkuziri mmadụ ihe na įchekwa omenala
+    Answer: D - Įkuziri mmadụ ihe na įchekwa omenala
+    Type: obj
+    Explanation:
+      Abụ ọdịnala na-akuzi omume ọma ma na-echekwa omenala na akuko obodo. In English, traditional songs educate people while
+      preserving cultural heritage, history, and community values.
+
+Q57. [ID 79142] Kedu okwu bụ ihe megidere "bara ụba"?
+    A. Ogbenye
+    B. Jupụta
+    C. Too
+    D. Gbasaa
+    Answer: A - Ogbenye
+    Type: obj
+    Explanation:
+      "Ogbenye" bu okwu na-emegide "bara uba" n'ihe gbasara aku na uba ma o bu ihe onwunwe. In English, poverty is the opposite of
+      abundance, prosperity, or wealth.
+
+Q58. [ID 79143] Kedu okwu bu mkpuruokwu njikọ (conjunction)?
+    A. Mana
+    B. N'ihi
+    C. Nke
+    D. N'elu
+    Answer: A - Mana
+    Type: obj
+    Explanation:
+      A conjunction joins words or clauses together. Okwu a na-ejikota echiche abuo ma na-egosi odiiche n'etiti ha.
+
+Q59. [ID 79144] Kedu nke bụ ezi edeede?
+    A. Omụma
+    B. Ọmụmà
+    C. Omuma
+    D. Ọmụma
+    Answer: D - Ọmụma
+    Type: obj
+    Explanation:
+      "Omuma" bu edeede ziri ezi n'asusu Igbo ma na-agbaso iwu mkpuruedemede Igbo Izugbe. In English, the spelling correctly
+      represents the vowels and consonants required in Standard Igbo.
+
+Q60. [ID 79146] Kedu ihe bụ isi ọrụ ilu nʼomenala Igbo?
+    A. Įkụzi mgbakọ na mwepụ
+    B. Įkpọsa akụkọ egwuregwu
+    C. Įkụzi amamihe na ezi omume
+    D. ǃkwalite esemokwu
+    Answer: C - Įkụzi amamihe na ezi omume
+    Type: obj
+    Explanation:
+      Ilu na-ebuga amamihe ma na-akuziri ndị mmadu ezi omume n'uzo di mkpirikpi. In English, proverbs preserve wisdom and teach
+      valuable moral lessons through concise expressions.
+
+Q61. [ID 79147] Kedu nke bụ udaume (vowel) nʼasụsụ Igbo?
+    A. I
+    B. K
+    C. N
+    D. M
+    Answer: A - I
+    Type: obj
+    Explanation:
+      "!" bu otu n'ime udaume Igbo ma na-aru oru di mkpa n'imeputa okwu. In English, it belongs to the vowel system of Standard Igbo
+      and represents a distinct vowel sound.
+
+Q62. [ID 79148] Gịnị bụ isi uru nke Igbo Izugbe?
+    A. Ọ na-egbochi olundị niile
+    B. Ọ bụ naanị ndị nkụzi na-eji ya
+    C. Ọ na-eme ka ndị Igbo nwee otu usoro nkwurịta okwu
+    D. Ọ bụ naanị maka ide uri
+    Answer: C - Ọ na-eme ka ndị Igbo nwee otu usoro nkwurịta okwu
+    Type: obj
+    Explanation:
+      Ebumnuche Igbo Izugbe bu ime ka nkwurita okwu di mfe n'etiti ndi Igbo sitere n'ebe di iche iche. In English, Standard Igbo
+      promotes mutual understanding and effective communication across different dialect groups.
+
+Q63. [ID 79150] Kedu nke a bu simple sentence?
+    A. Chika gara ahịa n'ihi na ọ chọrọ ịzụ akwa.
+    B. Chika gara ahịa ma ọ zụtara akwa.
+    C. Chika gara ahịa.
+    D. Mgbe Chika gara ahịa, ọ zụtara akwa.
+    Answer: C - Chika gara ahịa.
+    Type: obj
+    Explanation:
+      A simple sentence contains only one independent clause. Ahiriokwu a nwere naani otu echiche zuru ezu na otu clause.
+
+Q64. [ID 79153] N'akukọ ifo Igbo, gịnį ka agwa Mbe na-anọchikarị?
+    A. Ike anụ ahụ
+    B. Amamihe na aghụghọ
+    C. Obi umeala naanị
+    D. Obi ike na agha
+    Answer: B - Amamihe na aghụghọ
+    Type: obj
+    Explanation:
+      N'ọtụtụ akụkọ ifo Igbo, Mbe na-eji amamihe na aghughọ edozi nsogbu ma ọ bụ merie ndị ọzọ. In English, the tortoise traditionally
+      symbolizes wisdom, cunning, intelligence, and strategic thinking rather than physical strength.
+
+Q65. [ID 79154] Họrọ ahịrịokwu dị na future tense.
+    A. Anyį agula akwụkwọ.
+    B. Anyị na-agụ akwụkwọ.
+    C. Anyị ga-agụ akwụkwọ.
+    D. Anyị gụrụ akwụkwọ.
+    Answer: C - Anyị ga-agụ akwụkwọ.
+    Type: obj
+    Explanation:
+      The verb expresses an action that will happen in the future. Akara "ga" na-egosi future tense n'asusu Igbo.
+
+Q66. [ID 79156] Kedu ihe bụ isi e ji ama ilu nʼasụsụ Igbo?
+    A. Ọ na-adị ogologo oge niile
+    B. Ọ naghị enwe ihe ọ pụtara
+    C. O na-eji okwu ole na ole ziputa nnukwu echiche
+    D. Ọ bụ naanị ndị eze na-ekwu ya
+    Answer: C - O na-eji okwu ole na ole ziputa nnukwu echiche
+    Type: obj
+    Explanation:
+      Ilu na-eburu nnukwu amamihe n'okwu di mkpirikpi ma na-enye ndumodu bara uru. In English, proverbs communicate deep
+      wisdom through brief but meaningful expressions that teach important life lessons.
+
+Q67. [ID 79159] Kedu okwu kwesiri imeju oghere a? Nne m ______ nri tupu anyị alaa ụlọ akwụkwọ.
+    A. ocha
+    B. ide
+    C. acha
+    D. siri
+    Answer: D - siri
+    Type: obj
+    Explanation:
+      The sentence requires a verb that correctly fits the context. Context ahu choro action verb nke na-egosi ihe nne mere tupu ha apu.
+
+Q68. [ID 79161] Họrọ okwu e dere nke ọma.
+    A. Ulo akwukwo
+    B. Ųlọ akwụkwọ
+    C. Ųlọakwụkwọ
+    D. Ùlọakwụkwọ
+    Answer: B - Ųlọ akwụkwọ
+    Type: obj
+    Explanation:
+      N'usoro mkpuruedemede Igbo, a na-ede okwu abuo a iche ka o buru "Ulo akwukwo." In English, Standard Igbo writes this
+      expression as two separate words according to accepted orthographic rules.
+
+Q69. [ID 79163] Gịnị mere e ji akwado iji Igbo Izugbe nʼụlọ akwụkwọ?
+    A. Ka e jiri naanį Bekee kụziere ụmụ akwụkwọ
+    B. Ka ụmụ akwụkwọ ghara i̱mụ asụsụ ha
+    C. Ka e nwee otu usoro mmụta na nkwurịta okwu
+    D. Ka e wee kpochapu olundį niile
+    Answer: C - Ka e nwee otu usoro mmụta na nkwurịta okwu
+    Type: obj
+    Explanation:
+      Igbo Izugbe na-enyere aka ime ka mmụta na nkwurita okwu buru otu n'etiti umu akwukwo sitere n'ebe di iche iche. In English,
+      Standard Igbo provides a common linguistic standard that supports effective teaching and learning across different regions.
+
+Q70. [ID 79165] Họrọ ntụgharị Bekee kacha mma maka ahịrịokwu a. Nne m ga-esi nri abalị a.
+    A. My mother is cooking food now.
+    B. My mother has cooked dinner tonight.
+    C. My mother will cook dinner tonight.
+    D. My mother cooked food tonight.
+    Answer: C - My mother will cook dinner tonight.
+    Type: obj
+    Explanation:
+      "Ga-esi" na-egosi future tense, ebe "abali a" putara tonight. In English, the translation correctly expresses a future action that will
+      happen later today.
+
+Q71. [ID 79166] Kedu nke a bu adverb?
+    A. Oji
+    B. Ngwa ngwa
+    C. Akwụkwọ
+    D. Nwa
+    Answer: B - Ngwa ngwa
+    Type: obj
+    Explanation:
+      An adverb explains how an action is performed. Okwu a na-akowa otu e si eme omume, ya mere o bu adverb.
+
+Q72. [ID 79167] Kedu nke a bụ ahịrịokwu nwere ngwaa enyemaka (auxiliary verb)?
+    A. Ada gara ahi̱a.
+    B. Uche zụtara akwụkwọ.
+    C. Ha ga-abịa echi.
+    D. Chika riri nri.
+    Answer: C - Ha ga-abịa echi.
+    Type: obj
+    Explanation:
+      Okwu "ga" bụ ngwaa enyemaka nke na-egosi oge ga-abia. In English, the auxiliary verb "ga" marks the future tense and supports
+      the main verb in the sentence.
+
+Q73. [ID 79168] Ọ bụrụ na a gwara gi ka į dee edemede banyere "Uru Agumakwukwo", kedu nke ga-adį mkpa ka į tinye?
+    A. Isiokwu, mmeghe, ahu edemede na mmechi
+    B. Naanị ndepụta akwụkwọ
+    C. Naanį mmechi
+    D. Naanị aha onye dere ya
+    Answer: A - Isiokwu, mmeghe, ahu edemede na mmechi
+    Type: obj
+    Explanation:
+      Edemede oma nwere akuku ndi bu isi dika mmeghe, ahu edemede na mmechi. In English, a well-structured essay requires a title,
+      introduction, body, and conclusion arranged logically.
+
+Q74. [ID 79169] Negwuregwu ọdịnala Igbo, gịnį ka a na-ahụkarị?
+    A. Įkwụsị mmekọrịta mmadụ
+    B. Mmebi iwu
+    C. Agha n'etiti obodo
+    D. Nkuzi, nturundu na omenala
+    Answer: D - Nkuzi, nturundu na omenala
+    Type: obj
+    Explanation:
+      Egwuregwu odinala na-enye nturundu, na-akuzi ezi omume, ma na-akwalite omenala obodo. In English, traditional performances
+      combine entertainment with moral instruction and the preservation of cultural identity.
+
+Q75. [ID 79170] Kedu nke a nwere nnochiaha (pronoun)?
+    A. Ulo ahụ mara mma.
+    B. Chinedu na-ede akwụkwọ.
+    C. Onye nkuzi bara.
+    D. Ha ga-abịa echi.
+    Answer: D - Ha ga-abịa echi.
+    Type: obj
+    Explanation:
+      The word used replaces the name of more than one person. Nnochiaha na-anochi aha mmadu ma ọ bu ihe, nke a gosiri oru
+      pronoun nke oma.
+
+Q76. [ID 79171] Kedu nke e dere nke oma dika mkpuruedemede Igbo izugbe siri dị?
+    A. Nwanyi
+    B. Nwaany
+    C. Nwa anyi
+    D. Nwaànyi
+    Answer: B - Nwaany
+    Type: obj
+    Explanation:
+      "Nwaanyi" bu usoro ziri ezi n'ide okwu a n'Igbo Izugbe. In English, it follows the accepted Standard Igbo orthography, including
+      the appropriate vowel representation and word formation.
+
+Q77. [ID 79172] Kedu ego a na-eji na Nai̱jirịa?
+    A. Naira
+    B. Franc
+    C. Cedi
+    D. Dollar
+    Answer: A - Naira
+    Type: obj
+    Explanation:
+      Ego goọmenti Naijirịa ji aru oru bu Naira. In English, the official currency of the Federal Republic of Nigeria is the Naira.
+
+Q78. [ID 79175] Kedu nke kacha akọwa Igbo Izugbe?
+    A. Ọ bụ naanị maka ndị odeakwụkwọ
+    B. Ọ bụ usoro asụsụ a nabatara maka ide na izi ihe
+    C. Ọ bụ asụsụ ọhụrụ e mepụtara
+    D. Ọ bụ olundị nke otu obodo naanị
+    Answer: B - Ọ bụ usoro asụsụ a nabatara maka ide na izi ihe
+    Type: obj
+    Explanation:
+      Igbo Izugbe bu usoro a haziri iji mee ka ndị Igbo niile nwee otu uzo isi ede ma kwurita okwu. In English, Standard Igbo provides a
+      unified written and spoken form for education and formal communication.
+
+Q79. [ID 79177] Họrọ okwu nke pụtara ihe fọrọ nke nta ka ọ bụrụ otu ihe na "ike."
+    A. Nkụda mmụọ
+    B. Agbara
+    C. Adighị ike
+    D. Orịa
+    Answer: B - Agbara
+    Type: obj
+    Explanation:
+      "Agbara" na "ike" nwere ihe ha putara yiri ibe ha n'otutu onodu. In English, both words refer to strength, power, or physical ability.
+
+Q80. [ID 79179] Gịnị bụ isi obodo steeti Imo?
+    A. Awka
+    B. Aba
+    C. Owerri
+    D. Umuahia
+    Answer: C - Owerri
+    Type: obj
+    Explanation:
+      Owerri bu isi obodo steeti Imo ma buru ebe otutu ulo oru goomenti di. In English, Owerri is the official capital city of Imo State in
+      southeastern Nigeria.

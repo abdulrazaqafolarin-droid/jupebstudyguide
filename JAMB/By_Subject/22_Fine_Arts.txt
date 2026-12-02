@@ -1,0 +1,1239 @@
+================================================================================================
+  Fine Arts - 130 JAMB questions
+================================================================================================
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2018
+------------------------------------------------------------------------------------------------
+Q1. [ID 48017] The glory of the Gothic Cathedrals is their
+    A. use of colour marbels
+    B. simple architectural rendering
+    C. use of magnificent stained glass
+    D. complex architectural rendering
+    Answer: C - use of magnificent stained glass
+    Type: obj
+
+Q2. [ID 48018] Dyes are colourants most suitable for
+    A. printing on fabrics
+    B. painting on walls
+    C. drawing on canvas
+    D. printing on papers
+    Answer: A - printing on fabrics
+    Type: obj
+
+Q3. [ID 48019] In traditional Nigerian art, there is a cultural and artistic connection between
+    A. Nok and Ife
+    B. Benin and Igala
+    C. Nok Benin
+    D. Ife and Benin
+    Answer: A - Nok and Ife
+    Type: obj
+
+Q4. [ID 48020] The first tertiary institution in Nigeria to have an art curriculum was
+    A. Yaba College of Technology, Lagos
+    B. Institute of Management Technology, Enugu
+    C. University of Nigerua, Nsukka
+    D. Ahmadu Bello University, Zaria
+    Answer: A - Yaba College of Technology, Lagos
+    Type: obj
+
+Q5. [ID 48021] In lettering one of the principles is that round characters are placed
+    A. apart
+    B. closely
+    C. at an angle
+    D. overhead
+    Answer: B - closely
+    Type: obj
+
+Q6. [ID 48022] Prehistoric cave paintings reflected
+    A. animals
+    B. building
+    C. plants
+    D. people
+    Answer: A - animals
+    Type: obj
+
+Q7. [ID 48023] Captions used to enhance television announcements would be more understandable if produced as
+    A. collage
+    B. graphics
+    C. painting
+    D. mosaics
+    Answer: B - graphics
+    Type: obj
+
+Q8. [ID 48024] Which of the following does a textile artist use to form patterns?
+    A. motif
+    B. posters
+    C. yam
+    D. logo
+    Answer: A - motif
+    Type: obj
+
+Q9. [ID 48025] In Nigeria, thorn carving is practised in
+    A. Shagamu and Oshogbo
+    B. Owo and Ado -Ekiti
+    C. Ado-Ekiti and Ilesha
+    D. Owo and Shagamu
+    Answer: D - Owo and Shagamu
+    Type: obj
+    Explanation:
+      Thorn carving in Western Nigeria (Yorubaland) began in the 20th century, it is being said to have begun in a school in 1930s, where the headmaster of a school in Shagamu encouraged some boys to carve stamps (such as those used for Adrinka printing) out of the soft thorns of local trees. Owo is a town in Ondo State and it is credited with the origin of thorn carving in Nigeria, thanks to Mr.J.D.Akeredolu, a craft teacher who experimented with thorn wood carvings. His students continued the craft, and it has since become a signature art form of the region.
+
+Q10. [ID 48026] A spatula can be inprovised using
+    A. feather
+    B. wood
+    C. charcoal
+    D. clay
+    Answer: B - wood
+    Type: obj
+
+Q11. [ID 48027] An armature is essential to the artists in executing large works in
+    A. ceramics
+    B. craft
+    C. sculpture
+    D. carving
+    Answer: C - sculpture
+    Type: obj
+
+Q12. [ID 48028] Varninsh is essential for the protection of
+    A. water colour painting
+    B. pastel painting
+    C. oil painting
+    D. gouache painting
+    Answer: C - oil painting
+    Type: obj
+
+Q13. [ID 48029] Dogo of Mali is renown for its
+    A. textile
+    B. masks
+    C. engravings
+    D. decorations
+    Answer: B - masks
+    Type: obj
+
+Q14. [ID 48030] In computer graphics the name given to a device used in navigating the window environment is
+    A. pencil
+    B. ruling pen
+    C. keyboard
+    D. mouse
+    Answer: D - mouse
+    Type: obj
+
+Q15. [ID 48031] Byzantine art emerged in the 4thcentury in
+    A. Constantinople
+    B. Crete
+    C. Rome
+    D. Paris
+    Answer: A - Constantinople
+    Type: obj
+
+Q16. [ID 48032] The use of lines to describe an object is known as
+    A. drawing
+    B. pottery
+    C. painting
+    D. graphics
+    Answer: A - drawing
+    Type: obj
+
+Q17. [ID 48033] Which of the following pigments can be obtained locally from clay?
+    A. lemon yellow
+    B. yellow ochre
+    C. green
+    D. blue
+    Answer: B - yellow ochre
+    Type: obj
+
+Q18. [ID 48034] Pointillism become more popular during
+    A. the Renaissance
+    B. Modern Art
+    C. Classicsm
+    D. Impressionism
+    Answer: D - Impressionism
+    Type: obj
+
+Q19. [ID 48035] Which of the following is best arranged in order of softness?
+    A. 2B, H and 3B
+    B. 3B, 2B, H and HB
+    C. H, HB, 2B and 3B
+    D. 3B, HB, H and 2B
+    Answer: C - H, HB, 2B and 3B
+    Type: obj
+
+Q20. [ID 48036] Which of the following is regarded as the founder of Nigerian museums?
+    A. Kenneth Murray
+    B. William Faggs
+    C. Jimoh Akolo
+    D. Ben Enwonwu
+    Answer: A - Kenneth Murray
+    Type: obj
+
+Q21. [ID 48037] In the pictorial composition given, the eye level is represented by line
+    A. GH
+    B. KL
+    C. EF
+    D. IJ
+    Answer: A - GH
+    Type: obj
+    Explanation:
+      In perspective drawing the eye level is also known as the horizon line. The horizon line is an imaginary line that represents the viewer's eye level or line of sight. it is an imaginary line that appears where it seems as if the sky is touching land. All objects above the horizon line is in the area considered to be above eye level (the viewer's eye is essentially looking up), while objects below the horizon line is below the viewer's eye level, otherwise said to be below eye level.
+    Images: question image: images/question/jXAxJMffM4XAjYtBeYuK4f15HcLUrhgoCCpqOHzR.png
+
+Q22. [ID 48038] If the shape illustrated above is a mould, which of the following will best fit into it?
+
+i.
+
+ii.
+
+iii.
+
+ 
+
+iv.
+    A. i
+    B. ii
+    C. iii
+    D. iv
+    Answer: B - ii
+    Type: obj
+    Images: question image: images/question/RRITsxZs4MWnkUk68xSaG1hAcEQ9XeUzAOmSktYI.png
+
+Q23. [ID 48039] Which of the following are characteristics of Egyptian arts?
+    A. Rigidity and frontality
+    B. use of bright and raw colours
+    C. short feet and small thighs
+    D. roundness of shoulder
+    Answer: A - Rigidity and frontality
+    Type: obj
+
+Q24. [ID 48040] An atomizer is most ideal in the application of
+    A. fixative
+    B. polymer
+    C. linseed oil
+    D. poster colours
+    Answer: A - fixative
+    Type: obj
+
+Q25. [ID 48041] Wood carving in Yorubaland was primarily meant for
+    A. royalty
+    B. economic purpose
+    C. ceremony
+    D. religious purpose
+    Answer: D - religious purpose
+    Type: obj
+
+Q26. [ID 48042] i.     ii. iii.iv. 
+
+From the diagram above, the effect of solidity is best exhibited in?
+    A. iii
+    B. i
+    C. iv
+    D. ii
+    Answer: B - i
+    Type: obj
+
+Q27. [ID 48043] Which of the following grades of pencils is good for making marks?
+    A. 4B
+    B. 2H
+    C. 4H
+    D. HB
+    Answer: C - 4H
+    Type: obj
+    Explanation:
+      H pencils have a very hard lead that is designed to create fine details and light marks. The higher the number of the grade the more fine details and extremely light marks they make. 4H will create a finer detailed and more lighter mark than the 2H.
+
+Q28. [ID 48044] Artworks that are produced to serve a utilitarian purpose are classified as?
+    A. theatre arts
+    B. liberal arts
+    C. applied arts
+    D. fine arts
+    Answer: C - applied arts
+    Type: obj
+
+Q29. [ID 48045] The Zaria Art School is known for its
+    A. motif design
+    B. natural synthesis
+    C. unnatural synthesis
+    D. freedom of expression
+    Answer: D - freedom of expression
+    Type: obj
+
+Q30. [ID 48046] Literary art involves
+    A. poetry and prose
+    B. drama
+    C. architecture
+    D. painting and sculpture
+    Answer: A - poetry and prose
+    Type: obj
+
+Q31. [ID 48047] A permanent pattern made on the skin is called
+    A. graffito
+    B. body painting
+    C. body design
+    D. tatoo
+    Answer: D - tatoo
+    Type: obj
+
+Q32. [ID 48048] Which of the following supports was used by Roman painters for expression?
+    A. Walls
+    B. Canvas
+    C. Metal panels
+    D. Wooden panels
+    Answer: D - Wooden panels
+    Type: obj
+
+Q33. [ID 48049] Ikogosi Warm Spring is decribed as a natural phenomenon because it
+    A. occurs naturally in the wet season
+    B. occurs naturally
+    C. is artificially kept warm
+    D. is naturally warm in the dry season
+    Answer: B - occurs naturally
+    Type: obj
+
+Q34. [ID 48050] Which of the following towns is famous for the production of calabash?
+    A. Jos
+    B. Nok
+    C. Oyo
+    D. Benin
+    Answer: C - Oyo
+    Type: obj
+
+Q35. [ID 48051] In corel draw application, ruler guide is used to get the
+    A. accurate size of a given object
+    B. lower size of a given object
+    C. top size of a given object
+    D. inaccurate size of a given object
+    Answer: A - accurate size of a given object
+    Type: obj
+
+Q36. [ID 48052] The Egyptian sculptural piece that is hald animal is the
+    A. Nefetiti
+    B. Masteba
+    C. Sphinx
+    D. Mummy
+    Answer: C - Sphinx
+    Type: obj
+
+Q37. [ID 48053] Calligraphy pen can be preserved after use by
+    A. steaming in hot water
+    B. oiling
+    C. greasing
+    D. rinsing in cold water
+    Answer: D - rinsing in cold water
+    Type: obj
+
+Q38. [ID 48054] The starch used for designing in adire-eleko is boiled with
+    A. indigo dye and white alum
+    B. yellow dye and white alum
+    C. red dye and white alum
+    D. green dye and white alum
+    Answer: A - indigo dye and white alum
+    Type: obj
+
+Q39. [ID 48055] The Mbari artists were mainly based in
+    A. Esie
+    B. Oshogbo
+    C. Lagos
+    D. Ibadan
+    Answer: D - Ibadan
+    Type: obj
+    Explanation:
+      The word 'Mbari' was initially coined from Yoruba expression 'Mbari Mbayo' which can be translated literally "If i have the opportunity to see, i would be delighted". The concept of Mbari started among the young talented artists, who grouped themselves at Ibadan in the early 1950s. They included playwriters, artists, dramatists, drummers etc who were not given any recognition nor granted any patronage because of colonial mentality. Although there is another Mbari, or Mbari houses which is in no way related to Mbari Mbayo of Ibadan. This Mbari art is practiced in Owerri in Imo state, and the word is coined from the Igbo word Mbari meaning ''act of creation''. The Owerri Mbari is a mud sculpture usually erected in mud houses made for their deified gods.
+
+Q40. [ID 48056] Mosaic art of decoration was introduced during the
+    A. Romanesque period
+    B. Gothic period
+    C. prehistoric period
+    D. Medieval period
+    Answer: A - Romanesque period
+    Type: obj
+
+Q41. [ID 48057] Emphasis in a composition, means that attention is drawn to
+    A. the entire surface of the composition
+    B. certain parts than others
+    C. colour harmony
+    D. colours predominantly used
+    Answer: B - certain parts than others
+    Type: obj
+
+Q42. [ID 48058] Plasticine is an art medium that can be used in place of
+    A. wood
+    B. ivory
+    C. mud
+    D. clay
+    Answer: D - clay
+    Type: obj
+
+Q43. [ID 48059] The effect produced by the combination of light, shape and colour is
+    A. shading
+    B. painting
+    C. plating
+    D. serigraphy
+    Answer: B - painting
+    Type: obj
+
+Q44. [ID 48060] i.     ii. iii.iv. 
+
+The illustration reflects contrast of
+    A. tone and size
+    B. size and texture
+    C. shape and size
+    D. tone and shape
+    Answer: D - tone and shape
+    Type: obj
+    Explanation:
+      The illustrations (i-iv) showcases a contrast in its display of irregular shapes with different tonal variations which can be seen by squinting the eyes (tone here simply means the lightness or darkness of an object). Illustration (ii) represents the highlight, (iv) represnts the light tone, (iii) is the mid tone and illustration (i) is the dark tone or shadow. Therefore, the illustration is a contrast of tones and shapes.
+    Images: editor images: inline_48060_0.png, inline_48060_1.png, inline_48060_2.png, inline_48060_3.png
+
+Q45. [ID 48061] The famous artist who worked with Suzanne Wenger was
+    A. Twin Seven Seven
+    B. Ulli Beier
+    C. Jimoh Buraimoh
+    D. Jimoh Akolo
+    Answer: B - Ulli Beier
+    Type: obj
+
+Q46. [ID 48062] The annual Igue Festival is celebrated in
+    A. Benin
+    B. Akure
+    C. Ondo
+    D. Warri
+    Answer: A - Benin
+    Type: obj
+    Explanation:
+      The Igue festival is celebrated in Benin city, Edo State, Nigeria. It usually takes place between Christmas and New year, specifically held at the Oba's palace, where the monarch performs rituals and offers prayers. This festival is a significant cultural event for the Benin people, marking the end of the year and ushering in the new one with thanksgiving and spiritual renewal.
+
+Q47. [ID 48063] The design above is composed of
+    A. elliptical forms
+    B. elliptical shapes
+    C. basic shapes
+    D. basic forms
+    Answer: C - basic shapes
+    Type: obj
+    Images: question image: images/question/q0kYadIaICKWtn8DXOu9JWTRwyd4b7VBTrL9IR9e.png
+
+Q48. [ID 48064] Architecture, an important feature of the built environment, is an example of
+    A. Literary Art
+    B. Coptic Art
+    C. Visual Art
+    D. Performing Art
+    Answer: C - Visual Art
+    Type: obj
+
+Q49. [ID 48065] A work of art is successful if the
+    A. elements are well organized
+    B. colours are sharp
+    C. surface is bright
+    D. work is monumental
+    Answer: A - elements are well organized
+    Type: obj
+
+Q50. [ID 48066] An abstract art is a realistic representation of
+    A. distorted representation of an art
+    B. still life drawings
+    C. drawing of human figures
+    D. nature
+    Answer: A - distorted representation of an art
+    Type: obj
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2025
+------------------------------------------------------------------------------------------------
+Q1. [ID 75224] What is the artistic term for a structured path for the viewer's eye to follow?
+    A. Direction
+    B. Texture
+    C. Movement
+    D. Proportion
+    Answer: C - Movement
+    Type: obj
+    Explanation:
+      Movement is the visual path created by design to lead the eye.
+
+Q2. [ID 75226] Which craft involves carving and hollowing wood to create utensils or sculptures?
+    A. Wood painting
+    B. Wood carving
+    C. Wood turning
+    D. Wood burning
+    Answer: B - Wood carving
+    Type: obj
+    Explanation:
+      Wood carving shapes wood using tools like chisels and knives.
+
+Q3. [ID 75228] In traditional Nigerian art, wall paintings are commonly found in:
+    A. Palaces and shrines
+    B. Hospitals
+    C. Warehouses
+    D. Banks
+    Answer: A - Palaces and shrines
+    Type: obj
+    Explanation:
+      Indigenous wall paintings are used for ritual and decoration in traditional settings.
+
+Q4. [ID 75230] What element of design refers to the lightness or darkness of a colour?
+    A. Value
+    B. Tone
+    C. Texture
+    D. Hue
+    Answer: A - Value
+    Type: obj
+    Explanation:
+      Value refers to the degree of lightness or darkness in colours.
+
+Q5. [ID 75232] The Yoruba people are most associated with which type of traditional art?
+    A. Terracotta sculpture
+    B. Weaving Aso-Oke
+    C. Wall painting
+    D. Bronze casting
+    Answer: B - Weaving Aso-Oke
+    Type: obj
+    Explanation:
+      Aso-Oke is a woven ceremonial fabric traditional to the Yoruba.
+
+Q6. [ID 75233] Which medium is commonly used for charcoal drawing?
+    A. Oil paint
+    B. Charcoal sticks
+    C. Graphite
+    D. Ink
+    Answer: B - Charcoal sticks
+    Type: obj
+    Explanation:
+      Charcoal sticks are ideal for expressive shading and lines in drawing
+
+Q7. [ID 75235] Which type of balance is achieved when both sides of a composition are identical?
+    A. Symmetrical
+    B. Vertical
+    C. Radial
+    D. Asymmetrical
+    Answer: A - Symmetrical
+    Type: obj
+    Explanation:
+      Symmetrical balance uses mirror-like arrangements to create equilibrium.
+
+Q8. [ID 75238] In traditional Nigerian pottery, which material is most commonly used?
+    A. Paper
+    B. Glass
+    C. Clay
+    D. Metal
+    Answer: C - Clay
+    Type: obj
+    Explanation:
+      Clay is the foundational material for Nigerian indigenous pottery.
+
+Q9. [ID 75240] In drawing, a vanishing point is used to create?
+    A. Pattern
+    B. Emphasis
+    C. Unity
+    D. Depth and perspective
+    Answer: A - Pattern
+    Type: obj
+    Explanation:
+      Vanishing points make two-dimensional drawings appear three-dimensional.
+
+Q10. [ID 75242] Which traditional Nigerian art uses symbolic drawings often on the body or walls?
+    A. Adinkra
+    B. Batik
+    C. Uli
+    D. Nsibidi
+    Answer: C - Uli
+    Type: obj
+    Explanation:
+      Uli is an Igbo art form using dyes to create designs on skin or walls.
+
+Q11. [ID 75245] What is the difference between fine art and applied art?
+    A. Fine art is decorative; applied art is functional
+    B. Fine art is modern; applied art is ancient
+    C. Fine art is for children; applied art is for adults
+    D. Fine art is expensive; applied art is cheap
+    Answer: A - Fine art is decorative; applied art is functional
+    Type: obj
+    Explanation:
+      Fine art focuses on beauty; applied art blends aesthetics with utility.
+
+Q12. [ID 75247] Which Nigerian ethnic group is associated with Uli body painting?
+    A. Hausa
+    B. Tiv
+    C. Igbo
+    D. Ibibio
+    Answer: C - Igbo
+    Type: obj
+    Explanation:
+      The Igbo use Uli for traditional body and wall decoration.
+
+Q13. [ID 75250] Which of the following is classified under performing arts?
+    A. Dance
+    B. Architecture
+    C. Painting
+    D. Ceramics
+    Answer: A - Dance
+    Type: obj
+    Explanation:
+      Performing arts include dance, music, and drama—arts involving live performance
+
+Q14. [ID 75252] The manipulation of clay to form pots and vessels is known as:
+    A. Modelling
+    B. Throwing
+    C. Casting
+    D. Embossing
+    Answer: B - Throwing
+    Type: obj
+    Explanation:
+      Throwing is shaping clay on a wheel into circular forms.
+
+Q15. [ID 75254] In Nigerian art, masks are primarily used for:
+    A. Festivals and rituals
+    B. School performance
+    C. Toy making
+    D. Decoration
+    Answer: A - Festivals and rituals
+    Type: obj
+    Explanation:
+      Masks often hold spiritual significance and are used in rituals.
+
+Q16. [ID 75257] Which technique is most suitable for creating texture in a drawing?
+    A. Outlining
+    B. Blending
+    C. Hatching
+    D. Blocking
+    Answer: C - Hatching
+    Type: obj
+    Explanation:
+      Hatching uses lines to suggest form and surface texture.
+
+Q17. [ID 75261] The application of wax to resist dye in textile design is called:
+    A. Stencilling
+    B. Tie-dye
+    C. Batik
+    D. Appliqué
+    Answer: C - Batik
+    Type: obj
+    Explanation:
+      Batik involves wax-resist dyeing for detailed patterns
+
+Q18. [ID 75265] What is the name of the decorative art using beads in traditional Nigerian culture?
+    A. Adinkra
+    B. Beadwork
+    C. Quilting
+    D. Embroidery
+    Answer: B - Beadwork
+    Type: obj
+    Explanation:
+      Beadwork is a craft using beads for aesthetic, cultural, and ceremonial decoration.
+
+Q19. [ID 75268] The process of shaping clay by hand without using a wheel is called?
+    A. Hand building
+    B. Throwing
+    C. Glazing
+    D. Casting
+    Answer: A - Hand building
+    Type: obj
+    Explanation:
+      Hand building involves using fingers and simple tools to shape clay without a potter's wheel.
+
+Q20. [ID 75270] Which principle of design involves the repetition of elements to create movement?
+    A. Rhythm
+    B. Balance
+    C. Unity
+    D. Variety
+    Answer: A - Rhythm
+    Type: obj
+    Explanation:
+      Rhythm uses repeated patterns or elements to suggest motion.
+
+Q21. [ID 75286] Which of the following processes is used in textile printing?
+    A. Silkscreening
+    B. Embossing
+    C. Carving
+    D. Casting
+    Answer: A - Silkscreening
+    Type: obj
+    Explanation:
+      Silkscreening allows ink to pass through stencils onto fabric.
+
+Q22. [ID 75288] Which Nigerian textile technique uses resist dyeing to create patterns?
+    A. Uli
+    B. Aso-Oke
+    C. Tie-dye
+    D. Embroidery
+    Answer: C - Tie-dye
+    Type: obj
+    Explanation:
+      Tie-dye involves tying sections of fabric before dyeing to resist colour and form patterns.
+
+Q23. [ID 75289] What technique is used to create repeated patterns on fabric?
+    A. Stippling
+    B. Etching
+    C. Blending
+    D. Block printing
+    Answer: D - Block printing
+    Type: obj
+    Explanation:
+      Block printing uses carved stamps to apply repeating designs onto fabric.
+
+Q24. [ID 75290] What is the main function of a kiln in ceramics?
+    A. Clay sourcing
+    B. Colour mixing
+    C. Clay hardening
+    D. Surface glazing
+    Answer: C - Clay hardening
+    Type: obj
+    Explanation:
+      Kilns fire the clay at high temperatures, causing it to harden into ceramic.
+
+Q25. [ID 75293] What artistic skill is required to blend colours smoothly in a painting?
+    A. Colour blocking
+    B. Cross-hatching
+    C. Rendering
+    D. Pointillism
+    Answer: C - Rendering
+    Type: obj
+    Explanation:
+      Rendering helps in creating realistic transitions between colours.
+
+Q26. [ID 75295] The arrangement of visual elements to create a sense of oneness is called:
+    A. Variety
+    B. Emphasis
+    C. Dominance
+    D. Unity
+    Answer: D - Unity
+    Type: obj
+    Explanation:
+      Unity ties elements together to make a composition feel complete and harmonious.
+
+Q27. [ID 75299] Which is a craft commonly practised in Northern Nigeria?
+    A. Glass blowing
+    B. Stone mosaic
+    C. Stained glass
+    D. Leather work
+    Answer: D - Leather work
+    Type: obj
+    Explanation:
+      Kano and Zaria in Northern Nigeria are known for leather artistry.
+
+Q28. [ID 75301] Which of the following art forms is considered two-dimensional?
+    A. Textile weaving
+    B. Pottery
+    C. Sculpture
+    D. Painting
+    Answer: D - Painting
+    Type: obj
+    Explanation:
+      Painting exists on a flat surface and lacks physical depth.
+
+Q29. [ID 75303] Which element of design is essential in drawing contour lines?
+    A. Line
+    B. Shape
+    C. Form
+    D. Space
+    Answer: A - Line
+    Type: obj
+    Explanation:
+      In Fine Arts, lines are used to define contours and boundaries.
+
+Q30. [ID 75306] The classification of art into functional and non-functional depends on:
+    A. The tools used
+    B. The purpose it serves
+    C. Its size
+    D. The colour applied
+    Answer: B - The purpose it serves
+    Type: obj
+    Explanation:
+      Functional art serves a use; non-functional art is purely aesthetic.
+
+Q31. [ID 75310] What is the main function of a kiln in ceramics?
+    A. Clay sourcing
+    B. Colour mixing
+    C. Clay hardening
+    D. Surface glazing
+    Answer: C - Clay hardening
+    Type: obj
+    Explanation:
+      Kilns fire the clay at high temperatures, causing it to harden into ceramic.
+
+Q32. [ID 75311] What technique is used to create repeated patterns on fabric?
+    A. Stippling
+    B. Etching
+    C. Blending
+    D. Block printing
+    Answer: D - Block printing
+    Type: obj
+    Explanation:
+      Block printing uses carved stamps to apply repeating designs onto fabric.
+
+Q33. [ID 75313] Which material is most common in Yoruba traditional sculpture?
+    A. Stone
+    B. Beads
+    C. Metal
+    D. Terracotta
+    Answer: D - Terracotta
+    Type: obj
+    Explanation:
+      Yoruba artisans historically used terracotta (baked clay) for sculptural forms.
+
+Q34. [ID 75315] What technique is primarily used in producing bronze sculptures in Benin art?
+    A. Glazing
+    B. Wood carving
+    C. Stone sculpting
+    D. Lost-wax casting
+    Answer: D - Lost-wax casting
+    Type: obj
+    Explanation:
+      Benin bronze artists used the lost-wax method to achieve fine details.
+
+Q35. [ID 75317] Which Nigerian textile technique uses resist dyeing to create patterns?
+    A. Uli
+    B. Aso-Oke
+    C. Tie-dye
+    D. Embroidery
+    Answer: C - Tie-dye
+    Type: obj
+    Explanation:
+      Tie-dye involves tying sections of fabric before dyeing to resist colour and form patterns.
+
+Q36. [ID 75318] Which of the following art forms is considered two-dimensional?
+    A. Textile weaving
+    B. Pottery
+    C. Sculpture
+    D. Painting
+    Answer: D - Painting
+    Type: obj
+    Explanation:
+      Painting exists on a flat surface and lacks physical depth.
+
+Q37. [ID 75319] The arrangement of visual elements to create a sense of oneness is called:
+    A. Variety
+    B. Emphasis
+    C. Dominance
+    D. Unity
+    Answer: D - Unity
+    Type: obj
+    Explanation:
+      Unity ties elements together to make a composition feel complete and harmonious.
+
+Q38. [ID 75324] Which of these is NOT a type of art?
+    A. Performing art
+    B. Ethical art
+    C. Culinary art
+    D. Visual art
+    Answer: B - Ethical art
+    Type: obj
+    Explanation:
+      Ethical art is not a recognized art form, while the others are valid.
+
+Q39. [ID 75326] The term 'composition' in art refers to?
+    A. The arrangement of visual elements
+    B. The medium used
+    C. Subject of the art
+    D. The colour palette
+    Answer: C - Subject of the art
+    Type: obj
+    Explanation:
+      Composition is the strategic placement of elements in an artwork.
+
+Q40. [ID 75331] What principle of art involves differences that create visual interest?
+    A. Contrast
+    B. Emphasis
+    C. Harmony
+    D. Balance
+    Answer: A - Contrast
+    Type: obj
+    Explanation:
+      Contrast highlights differences to catch attention.
+
+Q41. [ID 75355] What does the term "medium" refer in art?
+    A. A type of balance
+    B. The material used
+    C. A spiritual guide
+    D. The mood of a painting
+    Answer: B - The material used
+    Type: obj
+    Explanation:
+      In art, "medium" refers to the material or substance an artist uses to create a work, such as oil paint, watercolor, clay, or digital tools.
+
+Q42. [ID 75356] An art that depends on time and live action is:
+    A. Textile art
+    B. Graffiti
+    C. Performance art
+    D. Still life painting
+    Answer: C - Performance art
+    Type: obj
+    Explanation:
+      Performance art involves live actions and often unfolds over time, making time and movement essential parts of the artwork.
+
+Q43. [ID 75357] Which principle is concerned with the repetition of elements to create harmony?
+    A. Balance
+    B. Variety
+    C. Rhythm
+    D. Unity
+    Answer: C - Rhythm
+    Type: obj
+    Explanation:
+      Rhythm in art is about repeating elements like shapes, colors, or lines to create a sense of movement and harmony.
+
+Q44. [ID 75358] Which of the following is an example of ephemeral art?
+    A. Mosaic
+    B. Mural
+    C. Bronze statue
+    D. Ice sculpture
+    Answer: D - Ice sculpture
+    Type: obj
+    Explanation:
+      Ephemeral art is temporary and lasts only a short time. An ice sculpture melts and disappears, making it a good example of ephemeral art.
+
+Q45. [ID 75359] Which technique uses wax to resist dye on cloth?
+    A. Quilting
+    B. Batik
+    C. Tie-dye
+    D. To say
+    Answer: B - Batik
+    Type: obj
+    Explanation:
+      Batik is a technique where wax is applied to cloth to resist dye, creating patterns and designs.
+
+Q46. [ID 75360] In colour theory, complementary colours are located where?
+    A. Near the centre
+    B. Opposite on the colour wheel
+    C. Next to each other
+    D. In the same family
+    Answer: B - Opposite on the colour wheel
+    Type: obj
+    Explanation:
+      Complementary colours are pairs of colours that are directly opposite each other on the colour wheel, such as red and green or blue and orange.
+
+Q47. [ID 75361] What is the function of perspective in drawing?
+    A. To flatten the image
+    B. To depict spatial depth
+    C. To show emotion
+    D. To add texture
+    Answer: B - To depict spatial depth
+    Type: obj
+    Explanation:
+      Perspective in drawing is used to create the illusion of depth and distance, making a two-dimensional image look three-dimensional.
+
+Q48. [ID 75362] A work of art that serves both aesthetic and practical purposes is called:
+    A. Performance art
+    B. Kinetic art
+    C. Applied art
+    D. Conceptual art
+    Type: obj
+    Explanation:
+      Applied art refers to artworks that are designed to be both beautiful and functional, like ceramics, furniture, or textiles.
+
+Q49. [ID 75363] The process of forming a sculpture by removing material is called:
+    A. Moddelling
+    B. Glazing
+    C. Carving
+    D. Casting
+    Type: obj
+    Explanation:
+      Carving is the process of making a sculpture by removing material from a solid block, like wood or stone.
+
+Q50. [ID 75364] The process of melting metal and pouring it into a mold is called:
+    A. Casting
+    B. Forging
+    C. Carving
+    D. Welding
+    Answer: A - Casting
+    Type: obj
+    Explanation:
+      Casting involves melting metal and pouring it into a mold to create a desired shape.
+
+Q51. [ID 75366] In art, the term 'focal point' refers to:
+    A. The area of greatest interest
+    B. The background area
+    C. The edge of the frame
+    D. The secondary object
+    Answer: A - The area of greatest interest
+    Type: obj
+    Explanation:
+      The focal point is the primary area that draws and holds the viewer's attention first, often through contrast, placement, or emphasis.
+
+Q52. [ID 75367] Which Nigerian ethnic group is associated with the famous Nok terracotta?
+    A. Nok
+    B. Ibibio
+    C. Hausa
+    D. Tiv
+    Answer: A - Nok
+    Type: obj
+    Explanation:
+      The Nok culture—named after the village where artifacts were first found—is directly linked to these ancient terracotta sculptures from central Nigeria, dating back over 2,000 years.
+
+Q53. [ID 75368] What kind of sculpture is created by assembling different found objects?
+    A. Relief
+    B. Carving
+    C. Mosaic
+    D. Assemblage
+    Answer: D - Assemblage
+    Type: obj
+    Explanation:
+      Assemblage is the art form that involves gathering and combining disparate found or everyday objects into a three-dimensional work, often associated with Dada, Surrealism, and modern artists like Robert Rauschenberg.
+
+Q54. [ID 75369] What type of line suggests movement and energy in art?
+    A. Vertical
+    B. Horizontal
+    C. Diagonal
+    D. Static
+    Answer: C - Diagonal
+    Type: obj
+    Explanation:
+      Diagonal lines create a sense of instability, dynamism, action, and forward motion, unlike stable horizontal/vertical lines or static ones.
+
+Q55. [ID 75370] Which art principle is applied to make certain parts stand out in a composition?
+    A. Rhythm
+    B. Emphasis
+    C. Balance
+    D. Unity
+    Answer: B - Emphasis
+    Type: obj
+    Explanation:
+      Emphasis (also linked to creating a focal point) is the principle used to highlight or make specific areas dominant through contrast, isolation, or other techniques, so they stand out from the rest.
+
+Q56. [ID 75371] In art, a harmonious design is created by using:
+    A. Large shapes
+    B. Similar elements
+    C. Clashing colours
+    D. Conflicting patterns
+    Answer: B - Similar elements
+    Type: obj
+    Explanation:
+      A harmonious design is achieved by repeating or using similar elements such as related colors, shapes, textures, or lines. This creates a sense of unity and balance, making the artwork feel calm and well-organized.
+
+Q57. [ID 75372] Which type of sculpture projects from a flat background but remains attached to it?
+    A. Full round
+    B. Subtractive
+    C. Relief
+    D. Assembly
+    Answer: C - Relief
+    Type: obj
+    Explanation:
+      A relief sculpture projects from a flat background but remains attached to it, unlike sculpture in the round, which stands freely.
+
+Q58. [ID 75373] Which Nigerian city is historically famous for bronze casting?
+    A. Ilorin
+    B. Zaria
+    C. Ibadan
+    D. Benin
+    Answer: D - Benin
+    Type: obj
+    Explanation:
+      Benin City is famous for its ancient bronze casting tradition, known as the Benin Bronzes. These artworks were produced by skilled guilds for the Benin royal court and are celebrated worldwide for their detailed craftsmanship and historical importance.
+
+Q59. [ID 75374] A mural is a:
+    A. Sketchbook
+    B. Small sculpture
+    C. Clay pot
+    D. Painting on wall
+    Answer: D - Painting on wall
+    Type: obj
+    Explanation:
+      A mural is a large artwork painted or applied directly on a wall or ceiling, often in public or outdoor spaces.
+
+Q60. [ID 75375] What is the term for art made from small pieces of glass or tile?
+    A. Collage
+    B. Fresco
+    C. Relief
+    D. Mosaic
+    Answer: D - Mosaic
+    Type: obj
+    Explanation:
+      Mosaic is the technique of creating images or patterns by arranging small pieces (tesserae) of colored glass, stone, tile, etc., often used in ancient and decorative art.
+
+Q61. [ID 75376] What is a 'palette' in painting?
+    A. A shading technique
+    B. A brush cleaner
+    C. A board for mixing colours
+    D. A type of frame
+    Answer: C - A board for mixing colours
+    Type: obj
+    Explanation:
+      A palette is the surface or board an artist uses to mix and hold paints while painting.
+
+Q62. [ID 75377] What is the term for artwork that uses letters or words as main element?
+    A. Word art
+    B. Typography
+    C. Letterform art
+    D. Calligraphy
+    Answer: B - Typography
+    Type: obj
+    Explanation:
+      Typography is an art that uses letters and words as the main visual elements, focusing on their design, arrangement, and style.
+
+Q63. [ID 75378] Which Nigerian tribe is known for using bronze to create royal sculptures?
+    A. Nupe
+    B. Yoruba
+    C. Benin
+    D. Fulani
+    Type: obj
+    Explanation:
+      The Benin people are famous for their bronze royal sculptures, especially the Benin Bronzes created for their kings (Obas).
+
+Q64. [ID 75379] Which of the following is a subtractive sculptural process?
+    A. Modelling
+    B. Carving
+    C. Welding
+    D. Casting
+    Answer: B - Carving
+    Type: obj
+    Explanation:
+      Carving is a subtractive sculptural process where material is removed from a solid block to create the sculpture.
+
+Q65. [ID 75380] What is the use of tints and shades in a painting primarily meant to show?
+    A. Saturation
+    B. Hue
+    C. Value
+    D. Temperature
+    Answer: C - Value
+    Type: obj
+    Explanation:
+      Tints (lighter versions) and shades (darker versions) of a color are used to show value, which refers to the lightness or darkness in a painting.
+
+Q66. [ID 75381] What is the term for texture that is suggested but not physically felt?
+    A. Real texture
+    B. Surface texture
+    C. Actual texture
+    D. Simulated texture
+    Answer: D - Simulated texture
+    Type: obj
+    Explanation:
+      Simulated texture is an illusion of texture created visually but cannot be physically felt.
+
+Q67. [ID 75382] The process of adding materials onto a surface in art is called:
+    A. Additive
+    B. Additive
+    C. Collage
+    D. Subtractive
+    Answer: B - Additive
+    Type: obj
+    Explanation:
+      The additive process in art involves building up or joining materials to create a form. It’s commonly used in sculpture, like modeling with clay, where the artist adds material step by step to make the final piece.
+
+Q68. [ID 75384] The process of building up a sculpture with soft materials is known as:
+    A. Casting
+    B. Subtracting
+    C. Assembling
+    D. Modelling
+    Answer: D - Modelling
+    Type: obj
+    Explanation:
+      Modelling is an additive process where an artist shapes soft materials like clay, wax, or plaster. Because these materials are pliable, the artist can easily add or move material to create the desired form.
+
+Q69. [ID 75385] What is the art term for a preliminary sketch or plan?
+    A. Thumbnail
+    B. Prototype
+    C. Composition
+    D. Draft
+    Answer: A - Thumbnail
+    Type: obj
+    Explanation:
+      A thumbnail sketch is a small, quick drawing that helps an artist explore ideas and layouts before starting a detailed artwork. It’s a fast way to plan and solve visual problems.
+
+Q70. [ID 75387] Which traditional Nigerian craft involves embossing leather for decoration?
+    A. Batik
+    B. Weaving
+    C. Pottery
+    D. Leather tooling
+    Answer: D - Leather tooling
+    Type: obj
+    Explanation:
+      Leather tooling is a traditional Nigerian craft common in northern areas like Kano and among the Yoruba in Oyo. It uses tools like stamps and hammers to emboss or carve decorative patterns on leather, making items such as cushions, bags, and saddles.
+
+Q71. [ID 75389] What is the term for colours next to each other on the colour wheel?
+    A. Split complementary
+    B. Triadic
+    C. Complementary
+    D. Analogous
+    Answer: D - Analogous
+    Type: obj
+    Explanation:
+      Analogous colors are three or more colors next to each other on the color wheel, like blue, blue-green, and green. They share similar tones, creating harmony and a calm feeling often seen in nature.
+
+Q72. [ID 75390] Which primary colour is not used to make green?
+    A. Red
+    B. Yellow
+    C. None
+    D. Blue
+    Answer: A - Red
+    Type: obj
+    Explanation:
+      In traditional color theory, green is a secondary color made by mixing the primary colors yellow and blue.
+      Red is not used to make green; it’s actually the complementary color of green. Adding red to green usually dulls the color, making it look muddy or brown.
+
+Q73. [ID 75392] The term "still life" in painting refers to:
+    A. Landscapes with no movement
+    B. Portraits of people standing still
+    C. Arrangements of inanimate objects
+    D. Painting of dead bodies
+    Answer: C - Arrangements of inanimate objects
+    Type: obj
+    Explanation:
+      Still life is an art genre that depicts non-living objects like fruit, flowers, or everyday items. It focuses on studying light, texture, and composition using subjects that don’t move
+
+Q74. [ID 75394] Which of the following art movements focused on light and quick brushstrokes?
+    A. Cubism
+    B. Abstract Expressionism
+    C. Impressionism
+    D. Surrealism
+    Answer: C - Impressionism
+    Type: obj
+    Explanation:
+      Impressionism began in 19th-century France and aims to capture the fleeting effects of light and color. Artists used quick, short brushstrokes and unblended colors to create a shimmering, vibrant impression of a moment.
+
+Q75. [ID 75396] What are the three primary colours?
+    A. Red, Yellow, Blue
+    B. Red, White, Black
+    C. Orange, Green, Violet
+    D. Red, Green, Blue
+    Answer: A - Red, Yellow, Blue
+    Type: obj
+    Explanation:
+      In the RYB color model, used in traditional art, Red, Yellow, and Blue are the primary colors. They can’t be made by mixing other colors, but can be combined to create all other colors on the wheel.
+
+Q76. [ID 75397] In painting, a 'warm' colour palette consists of:
+    A. White, grey, black
+    B. Yellow, orange, red
+    C. Brown, navy, silver
+    D. Blue, green, violet
+    Answer: B - Yellow, orange, red
+    Type: obj
+    Explanation:
+      Warm colours remind us of heat, sunlight, and fire. They take up half of the color wheel and seem to advance in a painting, making spaces feel cozy or energetic.
+
+Q77. [ID 75399] A design that repeats a motif over and over is called a:
+    A. Pattern
+    B. Rhythm
+    C. Harmony
+    D. Focal point
+    Answer: A - Pattern
+    Type: obj
+    Explanation:
+      A pattern is a planned, repeated design of shapes, lines, or colors across a surface. Patterns add decoration and visual interest, like the geometric designs in Ankara fabric or mosaic tiles.
+
+Q78. [ID 75400] Which of the following careers is closely associated with applied arts?
+    A. Sculptor
+    B. Musician
+    C. Fashion designer
+    D. Dancer
+    Answer: C - Fashion designer
+    Type: obj
+    Explanation:
+      Applied arts add artistic design to everyday, useful objects. A fashion designer is an applied artist because they create clothing that is both creative and practical.
+
+Q79. [ID 75401] A sculpture that moves or has kinetic parts is called:
+    A. Static
+    B. Relief sculpture
+    C. Mobile
+    D. Environmental sculpture
+    Answer: C - Mobile
+    Type: obj
+    Explanation:
+      A mobile is a kinetic sculpture that moves, usually by air or a motor. Invented by Marcel Duchamp for Alexander Calder’s work, mobiles are balanced to gently rotate and change shape with the breeze.
+
+Q80. [ID 75403] Which principle ensures a sense of visual stability in artwork?
+    A. Balance
+    B. Proportion
+    C. Movement
+    D. Contrast
+    Answer: A - Balance
+    Type: obj
+    Explanation:
+      Balance in art is the even distribution of visual weight, like colors, shapes, and textures. A balanced artwork feels stable and pleasing, while imbalance can make it feel awkward or heavy.

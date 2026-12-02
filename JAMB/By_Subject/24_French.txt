@@ -1,0 +1,3925 @@
+================================================================================================
+  French - 341 JAMB questions
+================================================================================================
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2010
+------------------------------------------------------------------------------------------------
+Q1. [ID 48112] Le principal personnage de sans famille, c'est
+    A. joli-coeur
+    B. rémi
+    C. mére Barberin
+    D. vitalis
+    Answer: B - rémi
+    Type: obj
+
+Q2. [ID 48113] Un genre littéraire qui s'érit sous forme de dialogue s'appelle
+    A. un conte
+    B. un piéce
+    C. un roman
+    D. un poéme
+    Answer: B - un piéce
+    Type: obj
+
+Q3. [ID 48114] Dans Sans famille, on trove que Monsieur et Madame Droscoll sont des
+    A. aristocrates
+    B. marins
+    C. mendiants
+    D. voleurs
+    Answer: A - aristocrates
+    Type: obj
+
+Q4. [ID 48115] "Enfermer la femme, ca ne sert à  rien"! Qui dit ceci dans Chaque chose en son temps?
+    A. El-Hadji
+    B. Dr. Mariama
+    C. zénabou
+    D. fatou
+    Answer: B - Dr. Mariama
+    Type: obj
+
+Q5. [ID 48116] Qui est l'auteur de Chaque chose en son temps?
+    A. Margaret Kwakwa
+    B. Camara Laye
+    C. Tunde Ajiboye
+    D. Lynn Mbuko
+    Answer: D - Lynn Mbuko
+    Type: obj
+
+Q6. [ID 48117] La monnaie unique de la zone francophone de l'Afrique de l'ouest c'est
+    A. la livre
+    B. le cedi
+    C. le FF
+    D. le CFA
+    Answer: D - le CFA
+    Type: obj
+
+Q7. [ID 48118] Dans laquelle de cas villes se trouve C.F. T. D au Nigeria?
+    A. Ilorin
+    B. Jos
+    C. Badagry
+    D. Keffi
+    Answer: B - Jos
+    Type: obj
+
+Q8. [ID 48119] Un pays francophone de l'Afrique de l'ouest est
+    A. e Ghana
+    B. le Kenya
+    C. le Gabon
+    D. e Sénégal
+    Answer: D - e Sénégal
+    Type: obj
+
+Q9. [ID 48120] Nicolas Sarkozy a succedé ...en France
+    A. F. Mitterand
+    B. G. d'Estaing
+    C. J. Chirac
+    D. J.M. Lepen
+    Answer: C - J. Chirac
+    Type: obj
+
+Q10. [ID 48121] La fête nationale francaise est célébrée
+    A. le 14 juillet
+    B. le 4 juillet
+    C. le 2 juillet
+    D. le 20 juillet
+    Answer: A - le 14 juillet
+    Type: obj
+
+Q11. [ID 48122] L'auteur était gàté surtout
+    A. pendant les vacances
+    B. à l'âge adulte
+    C. à l'école
+    D. pendant son enfance
+    Answer: D - pendant son enfance
+    Type: obj
+    Images: question image: images/question/h40J4vUsaooLWKuRiYr7ivhUI9ECm5UuX6ex2gjB.png
+
+Q12. [ID 48123] L'auteur était gàté surtout
+    A. pendant les vacances
+    B. à l'âge adulte
+    C. à l'école
+    D. pendant son enfance
+    Answer: D - pendant son enfance
+    Type: obj
+    Images: question image: images/question/2GAYBATspVg3uTUtmfZtMhJ3XWXnO7IuHAQORcUw.png
+
+Q13. [ID 48124] Au momeut de l' histoire parents de l'auteur
+    A. étaient trés avares
+    B. étaient triés riches
+    C. avaient beaucoup d' enfants
+    D. avaient un seul enfant
+    Answer: D - avaient un seul enfant
+    Type: obj
+    Images: question image: images/question/fg55CyAKcAqKxdyf91e1wYnYCINwCCYkaLuYavtO.png
+
+Q14. [ID 48125] Slon texte, I'auteur était un enfant
+    A. intelligent
+    B. frustré
+    C. paresseux
+    D. idiot
+    Answer: A - intelligent
+    Type: obj
+    Images: question image: images/question/HgTMUX2p5masnkURmc360I3AioOZgbgBY7ldxn35.png
+
+Q15. [ID 48126] Le pére de l'auteur était généralement
+    A. méchant
+    B. avare
+    C. ravailleur
+    D. triste
+    Answer: B - avare
+    Type: obj
+    Images: question image: images/question/eYTtzCl69BDPjjJ4IS6004g9gPUvpJSX6XHM5Inm.png
+
+Q16. [ID 48127] L'auteur préférait travailler à la ferme avec son grand-pàre parce qu'il
+    A. s'y sentaitmieux
+    B. y dormait bien
+    C. s'y reposait mieux
+    D. y mangeait beaucoup
+    Answer: D - y mangeait beaucoup
+    Type: obj
+    Images: question image: images/question/7iGvn9wbbRpE3nf1VK0K4xplTu2vyl0qvtcGaKaj.png
+
+Q17. [ID 48128] Badagry... Ikeja appartiennent au même État
+    A. ni
+    B. ou
+    C. et
+    D. ne
+    Answer: D - ne
+    Type: obj
+
+Q18. [ID 48129] ... robe portez- vous?
+    A. Quel
+    B. Qu'elles
+    C. Quoi
+    D. Quelle
+    Answer: D - Quelle
+    Type: obj
+
+Q19. [ID 48130] e veux seulement ces chaises - là; ... sont trop chéres
+    A. celle-ci
+    B. ceux-ci
+    C. celles-ci
+    D. celui-ci
+    Answer: C - celles-ci
+    Type: obj
+
+Q20. [ID 48131] Notre école vient d'acheter des tables modernes ... bois
+    A. le
+    B. en
+    C. au
+    D. de
+    Answer: B - en
+    Type: obj
+
+Q21. [ID 48132] là, c'est ... oncle, un professeur au lycée
+    A. ma
+    B. m'
+    C. moi
+    D. mon
+    Answer: D - mon
+    Type: obj
+
+Q22. [ID 48133] II faut que nous ...
+    A. nous dépêchons
+    B. dépêchions
+    C. nous dépêchions
+    D. dépêchons
+    Answer: C - nous dépêchions
+    Type: obj
+
+Q23. [ID 48134] Les ouvriers ...la plantation avant le coucher du soleil
+    A. avez quitté
+    B. aviez quitté
+    C. avait quitté
+    D. avaient quitté
+    Answer: D - avaient quitté
+    Type: obj
+
+Q24. [ID 48135] Bientôt Tunde et Dotun changeront ... adresse
+    A. mon
+    B. son
+    C. leurs
+    D. leur
+    Answer: D - leur
+    Type: obj
+
+Q25. [ID 48136] Je regrette ... mon action
+    A. vive
+    B. vivement
+    C. vivante
+    D. vif
+    Answer: B - vivement
+    Type: obj
+
+Q26. [ID 48137] Le médecin est pressé, mails il doit écouter ... le melade
+    A. totalement
+    B. rapidement
+    C. patiemment
+    D. gravement
+    Answer: C - patiemment
+    Type: obj
+
+Q27. [ID 48138] Aprés le déluge, aucune maison n'est restée
+    A. bas
+    B. dessus
+    C. debout
+    D. haut
+    Answer: C - debout
+    Type: obj
+
+Q28. [ID 48139] Qu'ils ... d'accord ou pas, nous quittons aujourd'hui
+    A. sont
+    B. aient
+    C. ont
+    D. soient
+    Answer: D - soient
+    Type: obj
+
+Q29. [ID 48140] Le soeur de olu est jolie ... ennuyeuse
+    A. mais
+    B. ou
+    C. et
+    D. donc
+    Answer: A - mais
+    Type: obj
+
+Q30. [ID 48141] La réunion aura lieu ...les délégués soient peu nombreux
+    A. parce que
+    B. pendant que
+    C. quoique
+    D. dés que
+    Answer: C - quoique
+    Type: obj
+
+Q31. [ID 48142] II réussira ...qu'il réponde à toutes les questions
+    A. bien que
+    B. parce
+    C. afin
+    D. à condition
+    Answer: D - à condition
+    Type: obj
+
+Q32. [ID 48143] IIparle ...affaire impossible
+    A. de la
+    B. d'un
+    C. d'en
+    D. d'une
+    Answer: D - d'une
+    Type: obj
+
+Q33. [ID 48144] Je n'ai pas visité ...cour royale, mais j'ai fait le tour du monde
+    A. de la
+    B. le
+    C. du
+    D. la
+    Answer: D - la
+    Type: obj
+
+Q34. [ID 48145] Les touristes éstrangers peuvent computer sur le sens ...des Nigerians
+    A. de la vitesse
+    B. de l'hospitalité
+    C. de la queue
+    D. de l'exagération
+    Answer: C - de la queue
+    Type: obj
+
+Q35. [ID 48146] Quels aspects du programme avez-vous...?
+    A. retenus
+    B. retenues
+    C. retenu
+    D. retenez
+    Answer: A - retenus
+    Type: obj
+
+Q36. [ID 48147] Quel est la séquence correcte?
+    A. Va cueillir des bouquets de rose!
+    B. Va des bouquets de cueillir rose!
+    C. Des bouquets va cueillir de rose!
+    D. Cueillir va des bouquets de rose!
+    Answer: A - Va cueillir des bouquets de rose!
+    Type: obj
+
+Q37. [ID 48148] D'aprés le texte, généralement, les Francais
+    A. n'aiment pas la chasse
+    B. sont tous sportifs
+    C. sont tous actifs
+    D. ne font pas de sport
+    Answer: C - sont tous actifs
+    Type: obj
+    Images: question image: images/question/XP63mZVUCgWnb6opwdMR7z4Z5Tpt3xTtQmCE67eg.png
+
+Q38. [ID 48149] Quelle est la population des pêcheurs francias?
+    A. 2,5 millions
+    B. environ 7,5 millions
+    C. 7 millions
+    D. 5 millions
+    Answer: D - 5 millions
+    Type: obj
+    Images: question image: images/question/2uNm9R31SQ5Y2SvZk4M44EbOFfF4n0aWzaflq9WE.png
+
+Q39. [ID 48150] Les joueurs de boules et de pétanque sont trés nombreux
+    A. au nord de la France
+    B. hors de France
+    C. au Sud de la France
+    D. lion de la France
+    Answer: C - au Sud de la France
+    Type: obj
+    Images: question image: images/question/NuSuOhEKeNfl4H8fbjO5pOUmgWk0ok77vzCoBKjC.png
+
+Q40. [ID 48151] Qui participe au Tour de France? Les
+    A. chasseurs
+    B. cyclistes
+    C. chauffeurs
+    D. motards
+    Answer: B - cyclistes
+    Type: obj
+    Images: question image: images/question/70fwdDsgrLT3xQFhHYDaW7aQ2QUM6WHLy7ZjlExQ.png
+
+Q41. [ID 48152] Combien de pays participent au Tournoi de Rugby?
+    A. Dix
+    B. Quinze
+    C. Cinq
+    D. Quatre
+    Answer: C - Cinq
+    Type: obj
+    Images: question image: images/question/OieISdDbDCcKdJ8BhGFNWz91ryTquTMiI5XQcrOU.png
+
+Q42. [ID 48153] Le son[o] se trouve dans
+    A. eut
+    B. eu
+    C. eux
+    D. eau
+    Answer: D - eau
+    Type: obj
+
+Q43. [ID 48154] D'après un proverbe francias, aide-toi et
+    A. tes professeurs vont t'aider
+    B. les anges t'aideront
+    C. le siel t'aideront
+    D. et ciel t' aidera
+    Answer: C - le siel t'aideront
+    Type: obj
+
+Q44. [ID 48155] Combien de syllabes y-a-t-il dans le mot "camarade"
+    A. 3
+    B. 4
+    C. 5
+    D. 6
+    Answer: A - 3
+    Type: obj
+
+Q45. [ID 48156] Quel ...! La tempête a tout enlevé
+    A. dommage
+    B. pitié
+    C. bruit
+    D. orage
+    Answer: A - dommage
+    Type: obj
+
+Q46. [ID 48157] J'espere que mon ami, Dodo viendra.
+
+C'est- à  dire: Je ... que Dodo viendra.
+    A. constate
+    B. demande
+    C. pense
+    D. regrette
+    Answer: C - pense
+    Type: obj
+
+Q47. [ID 48158] Le son// se trouve à la fin du mot
+    A. valet
+    B. vallée
+    C. forée
+    D. forcer
+    Answer: A - valet
+    Type: obj
+
+Q48. [ID 48159] L'expression au revoir a combien de syllables?
+    A. 3
+    B. 4
+    C. 2
+    D. 5
+    Answer: D - 5
+    Type: obj
+
+Q49. [ID 48160] "Les trois oiseaux sont sur l'arbre"; il y a une liason entre
+    Type: obj
+
+Q50. [ID 48161] Quel est le groupment qui correspond à une lecture normale?
+    A. J'admire/sa beaté mais je crains son esprit
+    B. J'admire sa beaté mais/je crains son esprit
+    C. J'admire sa beaté/mais je crains son esprit
+    D. J'admire sa beaté mais je crains/son esprit
+    Answer: C - J'admire sa beaté/mais je crains son esprit
+    Type: obj
+
+Q51. [ID 48162] Le son /e/ appariaît dans
+    A. mère
+    B. frère
+    C. marché
+    D. peu
+    Answer: C - marché
+    Type: obj
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2011
+------------------------------------------------------------------------------------------------
+Q1. [ID 48163] Dans "Chaque chose en son temps" I'auteur condamne
+    A. e marriage au village
+    B. le marriage à I'école
+    C. le marriage précoce
+    D. le marriage en ville
+    Answer: C - le marriage précoce
+    Type: obj
+
+Q2. [ID 48164] Dans "Chaque chose en son temps", Zénabou est victime de
+    A. vial
+    B. l'esclavage
+    C. Marriage précoce
+    D. travail force
+    Answer: C - Marriage précoce
+    Type: obj
+
+Q3. [ID 48165] Dana "Sans Famille", Jérome Barberin a décide de se d barrasser de
+    A. gerofoli
+    B. signor vitalis
+    C. Rémi
+    D. Driscoll
+    Answer: C - Rémi
+    Type: obj
+
+Q4. [ID 48166] Dans "Chaque chose en son temps" Zenabu deviant en fin de compte
+    A. une femme remariée
+    B. une grande institutrice
+    C. une femme évoluée
+    D. une grande commercante
+    Answer: C - une femme évoluée
+    Type: obj
+
+Q5. [ID 48167] Chaque choes en soon temp' est de quel genre?
+    A. Le conte
+    B. La poésie
+    C. La prose
+    D. Le theater
+    Answer: C - La prose
+    Type: obj
+
+Q6. [ID 48168] Qui est président actuel de le France?
+    A. Clinton
+    B. Mitterand
+    C. Sarkozy
+    D. Chirac
+    Answer: C - Sarkozy
+    Type: obj
+
+Q7. [ID 48169] Quelle est la capitale du Burkina Fasso?
+    A. Bouaké
+    B. Ouagadougou
+    C. Korhoro
+    D. Koulikoro
+    Answer: B - Ouagadougou
+    Type: obj
+
+Q8. [ID 48170] Comment s'appelle le premier président sénégalais aprés I'indépendence?
+    A. Léopold Sédar Senghor
+    B. Abdoulahi Wade
+    C. Abdou Diouf
+    D. Moussa Dieng
+    Answer: A - Léopold Sédar Senghor
+    Type: obj
+
+Q9. [ID 48171] Leequel de ces noms est une vile francaise
+    A. Abidjan
+    B. Lyon
+    C. Lomé
+    D. Libreville
+    Answer: B - Lyon
+    Type: obj
+
+Q10. [ID 48172] Lequel de ces pays a une frontiére avec le Togo?
+    A. Liberia
+    B. Bénin
+    C. Nigeria
+    D. Niger
+    Answer: B - Bénin
+    Type: obj
+
+Q11. [ID 48173] Pour ouvir la boîte électronique, on doit posséder
+    A. un mot de passé
+    B. une clé
+    C. une clé
+    D. un score
+    Answer: A - un mot de passé
+    Type: obj
+
+Q12. [ID 48174] II est trés rare de trouver dans cette zaone désetique les
+    A. étoiles
+    B. femmes
+    C. fleuves
+    D. ponts
+    Answer: D - ponts
+    Type: obj
+
+Q13. [ID 48175] Notre nouvelle ...est trés grande
+    A. gibier
+    B. voiture
+    C. ordinateur
+    D. chauffeur
+    Answer: D - chauffeur
+    Type: obj
+
+Q14. [ID 48176] Donne-moi ce decument; j' ...ai besoin
+    A. y
+    B. en
+    C. on
+    D. un
+    Answer: D - un
+    Type: obj
+
+Q15. [ID 48177] II portrait sous ...bras une serviette pleine de choses inutiles
+    A. ses
+    B. c'est
+    C. se
+    D. ce
+    Answer: C - se
+    Type: obj
+
+Q16. [ID 48178] Elle se sone ...avant de s'embrasser
+    A. regardés
+    B. regardé
+    C. regardées
+    D. regardée
+    Answer: C - regardées
+    Type: obj
+
+Q17. [ID 48179] Le systéme bancaire est ...dans ce pays
+    A. corrompu
+    B. corrompt
+    C. corruption
+    D. corrompre
+    Answer: A - corrompu
+    Type: obj
+
+Q18. [ID 48180] Madame Koko est née ...25 ao û t 1960
+    A. la
+    B. les
+    C. du
+    D. le
+    Answer: D - le
+    Type: obj
+
+Q19. [ID 48181] Ces animaux-là sont gentils mais ...sont
+    A. celles-ci
+    B. ceux-ci
+    C. celui-ci
+    D. ceci
+    Answer: B - ceux-ci
+    Type: obj
+
+Q20. [ID 48182] Nous vondrious aller en Frane I'année prochaine ...avion
+    A. en
+    B. par
+    C. dans
+    D. avec
+    Answer: B - par
+    Type: obj
+
+Q21. [ID 48183] La delegation nigérienne est arrive ...voiture
+    A. par
+    B. pia
+    C. en
+    D. avec
+    Answer: C - en
+    Type: obj
+
+Q22. [ID 48184] ...seriat d'abandonner ce project
+    A. bien
+    B. le mieux
+    C. la bonne
+    D. pis
+    Answer: B - le mieux
+    Type: obj
+
+Q23. [ID 48185] Les enfants jouent dans la ...de l'ecole
+    A. cours
+    B. courte
+    C. court
+    D. cour
+    Answer: D - cour
+    Type: obj
+
+Q24. [ID 48186] Ma maison se trove ...du port
+    A. sous
+    B. sur
+    C. à côté
+    D. à moins
+    Answer: C - à côté
+    Type: obj
+
+Q25. [ID 48187] Je peux vous accompagner ...cela ne vous derange pas
+    A. à cause
+    B. quel que
+    C. à condition que
+    D. pour
+    Answer: C - à condition que
+    Type: obj
+
+Q26. [ID 48188] Elle prend ...café tous les jours
+    A. du
+    B. d'un
+    C. de
+    D. d'en
+    Answer: A - du
+    Type: obj
+
+Q27. [ID 48189] Laquelle de ces phrases est correcte?
+    A. N'aime pas la salade il?
+    B. La salade il n'aime pas?
+    C. il n'aime pas la salade?
+    D. il la salade n'aime pas
+    Answer: C - il n'aime pas la salade?
+    Type: obj
+
+Q28. [ID 48190] En poésie, nous parlous de --
+    A. ver
+    B. verts
+    C. verre
+    D. vers
+    Answer: D - vers
+    Type: obj
+
+Q29. [ID 48191] Je souhaite que vous ...beaucoup d'argent
+    A. avez
+    B. soies
+    C. soyez
+    D. ayez
+    Answer: D - ayez
+    Type: obj
+
+Q30. [ID 48192] Cette rue est sens unique, les automobilists doivent
+    A. faire attention au piétons
+    B. se munir de leurs permis de conduire
+    C. conduire dans une seule direction
+    D. être sensibles aux dangers
+    Answer: C - conduire dans une seule direction
+    Type: obj
+
+Q31. [ID 48193] Quel est le groupement correct de ce mot?
+    A. pro/fes/seur
+    B. pro/fesseur
+    C. profe/sseur
+    D. pro/fess/eur
+    Answer: A - pro/fes/seur
+    Type: obj
+
+Q32. [ID 48194] Lequel de ces mots a le son /t/ finale?
+    A. petite
+    B. part
+    C. petit
+    D. patient
+    Answer: A - petite
+    Type: obj
+
+Q33. [ID 48195] Quelle est la lecture normale de cette expression?
+    A. un à/un
+    B. un à un
+    C. un/à un
+    D. un/à/un
+    Answer: B - un à un
+    Type: obj
+
+Q34. [ID 48196] Le mot "notamment" a combine de syllables?
+    A. 2
+    B. 3
+    C. 5
+    D. 4
+    Answer: B - 3
+    Type: obj
+
+Q35. [ID 48197] Le son [ ] se trouve dans le mot
+    A. pour
+    B. peut
+    C. puit
+    D. par
+    Answer: B - peut
+    Type: obj
+
+Q36. [ID 48198] Parmi ces options, /k/ est pronouncée dans
+    A. ciel
+    B. coup
+    C. chef
+    D. ceux
+    Answer: B - coup
+    Type: obj
+
+Q37. [ID 48199] Trouvez la syllabation correcte
+    A. in/con/testa/blement
+    B. incon/testa/ble/ment
+    C. in/con/tes/ta/ble/ment
+    D. in/contestable/ment
+    Answer: C - in/con/tes/ta/ble/ment
+    Type: obj
+
+Q38. [ID 48200] Quelle est la liason correcte de cette expression?
+    A. pas/à pas
+    B. pas/à/pas
+    C. pas à/pas
+    D. pas à pas.\
+    Type: obj
+
+Q39. [ID 48201] Le mot "fatigue" se  pronunce comme
+    A. fatiguais
+    B. fatigue
+    C. fatiguee
+    D. fatigaient
+    Answer: B - fatigue
+    Type: obj
+
+Q40. [ID 48202] Dans quell mot entend-on le son /w/?
+    A. mourir
+    B. tu
+    C. fou
+    D. choix
+    Answer: D - choix
+    Type: obj
+
+Q41. [ID 48203] L'opération partielle permet de
+    A. ne pas toucher le sein
+    B. couper complétement le sein
+    C. détruire toutes les cellules du sein
+    D. garder une partied u sein
+    Answer: D - garder une partied u sein
+    Type: obj
+    Images: question image: images/question/y74OWYIxPmtBNRsTHrKTarK2JRUZvZHz3bfLlmXX.png
+
+Q42. [ID 48204] Ce quit est commun aux deux types d'opération est
+    A. qu'ils coûtent cher
+    B. qu'ils se font suivre d'une autre opûration
+    C. qu'ils sont parties
+    D. qu'ils cherchent à envlever toutes les traces du cancer
+    Answer: D - qu'ils cherchent à envlever toutes les traces du cancer
+    Type: obj
+    Images: question image: images/question/xqKJ2fzSBQUyQojS8c68eb9F4trN3lC9IaK5u8M7.png
+
+Q43. [ID 48205] La radiothérapie est une technique ...dans le traitement du cancer du sein
+    A. compléte
+    B. complémentaire
+    C. totale
+    D. démodée
+    Answer: B - complémentaire
+    Type: obj
+    Images: question image: images/question/3Qw6W0PjuqD57BbKtnUWdNtDZPq2C6CVvPkQ4wgx.png
+
+Q44. [ID 48206] Le deuxiéme type de traitement peut
+    A. faire réapparaitre le cancer
+    B. conduire à la perte du sein
+    C. reconstituer la glande mammaire
+    D. render inpossible la reconstruction
+    Answer: B - conduire à la perte du sein
+    Type: obj
+    Images: question image: images/question/l9oVGP5HZTjVzTaEclzFmFH5Fb8nG4FuDJIZZ5KN.png
+
+Q45. [ID 48207] "La tumeur est enlevée avec un certain degree de securité auxorgans importants" C'est-à-dire:
+    A. la tummeur est la seule partie enlevée
+    B. une partie de la tummeur est toujours épargnée
+    C. une partied du dein autour de la tumeur est aussi enlevée
+    D. la tumeur est enlevée avec sagesse
+    Answer: D - la tumeur est enlevée avec sagesse
+    Type: obj
+    Images: question image: images/question/QNKZdOPAcPwD1vZxII3Xb9iibSedjK5YJ9Aq1hGX.png
+
+Q46. [ID 48208] Le pére d' Amuku s'est enrichi à cause de sa
+    A. gentillesse dans le mystéré
+    B. connaissance du systéme financier
+    C. malhonnêteté
+    D. promotion
+    Answer: C - malhonnêteté
+    Type: obj
+    Images: question image: images/question/wevvxNS5Ehz1Nh0cgyn01EU6LO290pzVXvdGwCg9.png
+
+Q47. [ID 48209] Ammuku était un coureur de jupons, c'est à dire qu'il
+    A. aimait les femmes
+    B. avait beaucoup de jupons
+    C. courait tous les jours
+    D. était un grand athlete
+    Answer: A - aimait les femmes
+    Type: obj
+    Images: question image: images/question/nNYsGPnD1C6HuXnqW44rJBMKF9EV7rvfYDNDVTAb.png
+
+Q48. [ID 48210] Amuku n'écoutait pas les conseils des parents
+    A. parce qu'il était laid
+    B. parce qu'il était têtu
+    C. parce qu'il était ambitieux
+    D. parce qu'il était sourd
+    Answer: B - parce qu'il était têtu
+    Type: obj
+    Images: question image: images/question/zFZpv2EVIF4rxFaJJhx02yAdbGwMN6gABY80LmdI.png
+
+Q49. [ID 48211] Quel était le désir d'Amuku? C'etait ...
+    A. de fair de longs vovages
+    B. de courur après les femmes
+    C. de décevoir ses parents
+    D. de faire du sport
+    Answer: B - de courur après les femmes
+    Type: obj
+    Images: question image: images/question/FSxoCKD6V2AvBKrG0XqmnNZsi7k5SOiwmgkUJehN.png
+
+Q50. [ID 48212] L'examen médical avait pour but de voir
+    A. quell type de maladic il avait
+    B. si amuku n'était pas sourd
+    C. quelles filles il fréquentait
+    D. si Amuku n'était pas fou
+    Answer: A - quell type de maladic il avait
+    Type: obj
+    Images: question image: images/question/Uwe68OkmXOW1s7ggX9sldZGWdjvuILSShczkzZeT.png
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2024
+------------------------------------------------------------------------------------------------
+Q1. [ID 71059] Jevais à Lagos _____ les vacances.
+    A. pendant
+    B. Par
+    C. 'contre
+    D. depuis
+    Answer: A - pendant
+    Type: obj
+    Explanation:
+      The correct answer is pendant
+      The correct sentence would be: "Je vais à Lagos pendant les vacances." Which translates to "I am going to Lagos during the holidays." "Pendant" is a preposition that indicates an action that occurs during a specific period of time, in this case, the holidays.
+      Note: The other options don't fit the context:
+      "Contre" would indicate opposition or against "Depuis" would indicate a starting point or since "Par" would indicate a means or agent
+      "Sous" would indicate a location under something.
+
+Q2. [ID 71060] Ils (commencer) leur travail après la match de foot.
+    A. commence
+    B. Commences
+    C. commençons
+    D. commencent
+    Answer: D - commencent
+    Type: obj
+    Explanation:
+      The correct answer is commencent
+      The correct sentence would be: "Ils commencent leur travail après le match de foot." Which translates to "They begin their work after th football match."
+      The subject of the sentence is "Ils" (they), which is a third person plural pronoun, so the verb "commencer" must be conjugated in the third person plural form, which is "commencent".
+      Here's a breakdown of the other options:
+      commence (first person singular, "I begin")
+      commences (third person singular, "he/she/it begins")
+      commençons (first person plural, "we begin")
+      commencent
+
+Q3. [ID 71061] From the lettered A E, choose the odd one of the options.
+
+L'ecole:
+    A. Un crayon.
+    B. Une fourchette
+    C. Un cahier
+    D. Un tableau.
+    Answer: B - Une fourchette
+    Type: obj
+    Explanation:
+      The odd one out is Une fourchette, because a fork is not typically found in a school setting. The other options - Un cahier (notebook), Un crayon (pencil), Un tableau (blackboard), and Une gomme (eraser) - are all common school supplies.
+
+Q4. [ID 71062] From the lettered A - E, choose the odd one of the options.
+
+Les vêtements:
+    A. Une cravat
+    B. Un livre
+    C. Un pantalon
+    D. Une chemise
+    Answer: B - Un livre
+    Type: obj
+    Explanation:
+      The odd one out is Un livre, because a book is not an article of clothing. The other options - Un pantalon (pants), Une chemise (shirt), Une cravat (tie), and Une jupe (skirt) - are all types of clothing.
+
+Q5. [ID 71063] From the lettered A - E, choose the odd one of the options.
+
+La cuisine:
+    A. La marmite
+    B. Le cahier
+    C. Le couteau
+    D. L'assiette
+    Answer: B - Le cahier
+    Type: obj
+    Explanation:
+      The odd one out is Le cahier, because a notebook is not a kitchen utensil or item. The other options - Le couteau (knife), L'assiette (plate), Li marmite (cooking pot), and Le réchaud (stove) - are all related to cooking or dining.
+
+Q6. [ID 71064] From the lettered A - E, choose the odd one of the options.
+
+Le football:
+    A. Le marteau
+    B. Le gardien de but
+    C. Le ballon
+    D. Le maillot
+    Answer: A - Le marteau
+    Type: obj
+    Explanation:
+      The odd one out is Le marteau, because a hammer is not a piece of football equipment or a position on the field. The other options - Le maillot (jersey), Le ballon (ball), Le gardien de but (goalkeeper), and L'arbitre (referee) - are all related to football.
+
+Q7. [ID 71065] From the lettered A - E, choose the odd one of the options.
+
+Les boissons:
+    A. Le jus de fruit
+    B. L'huile de palme
+    C. Le jus d'orange
+    D. Le vin
+    Answer: B - L'huile de palme
+    Type: obj
+    Explanation:
+      The odd one out is L'huile de palme, because palm oil is not a beverage. The other options - Le vin (wine), Le jus de fruit (fruit juice), Le jus d'orange (orange juice), and L'eau (water) - are all types of drink
+
+Q8. [ID 71066] Je (aller) au garage du quartier.
+    A. allons
+    B. allez
+    C. va
+    D. vais
+    Answer: D - vais
+    Type: obj
+    Explanation:
+      The correct answer is vais
+      The correct sentence would be: "Je vais au garage du quartier." Which translates to "I am going to the neighborhood garage."
+      The subject of the sentence is "Je" (I), which is a first person singular pronoun, so the verb "aller" must be conjugated in the first person singular form, which is "vais".
+      Here's a breakdown of the other options:
+      allez (second person plural, "you go")
+      allons (first person plural, "we go") va (third person singular, "he/she/it goes") vont (third person plural, "they go")
+
+Q9. [ID 71067] L'endroit où 'on peut acheter des médicaments est un/u................
+    A. banque
+    B. hospital
+    C. pharmacie
+    D. école
+    Answer: C - pharmacie
+    Type: obj
+    Explanation:
+      The correct answer is pharmacie. The sentence "L'endroit où on peut acheter des médicaments est un/une..." means "The place where you can buy medicine is a...". The correct completion is "pharmacie", which means "pharmacy" in French. The other options do not fit the sentence's meaning.
+
+Q10. [ID 71068] Lequel de ces animaux est un animal sauvage?
+    A. Le lion
+    B. Le chien
+    C. Le cochon
+    D. Le coq
+    Answer: A - Le lion
+    Type: obj
+    Explanation:
+      The odd one out is Le lion. The other options - Le chien (dog), Le cochon (pig), Le coq (rooster), and Le mouton (sheep) - are all domesticated animals, while Le lion (lion) is a wild animal.
+
+Q11. [ID 71069] Il attend tous les jours la boulangerie.
+    A. en
+    B. sous
+    C. de
+    D. devarnt
+    Answer: A - en
+    Type: obj
+    Explanation:
+      The correct answer is en
+      The correct sentence would be: "Il attend tous les jours en boulangerie." Which translates to "He waits every day at the bakery."
+      "En" is a preposition that indicates a location or a place, in this case, he waits inside the bakery.
+      Alternatively, the sentence could be "Il attend tous les jours à la boulangerie" (He waits every day at the bakery), using the preposition "à to indicate a specific location.
+
+Q12. [ID 71070] La soeur de mon père ou de ma mér.............................est ma...
+    A. cousine
+    B. tante
+    C. femme
+    D. grand-mère
+    Answer: B - tante
+    Type: obj
+    Explanation:
+      The correct answer is tante. The sentence "La soeur de mon père ou de ma mère...est ma" means "The sister of my father or mother is my...". The correct completion is "tante", which means "aunt" in French. The other options do not fit the sentence's meaning.
+
+Q13. [ID 71071] L'un des moyens de transport sur la mer est un/une.........
+    A. metro
+    B. taxi
+    C. chameau
+    D. bateau
+    Answer: D - bateau
+    Type: obj
+    Explanation:
+      The correct answer is bateau. The sentence "L'un des moyens de transport sur la mer est un/une..." means "One of the means of transportation on the sea is a...". The correct completion is "bateau", which means "boat" in French.
+
+Q14. [ID 71072] Elles achètent un cadeau_leur père.
+    A. parmi
+    B. dans
+    C. pour
+    D. entre
+    Answer: C - pour
+    Type: obj
+    Explanation:
+      The correct answer is pour
+      The correct sentence would be: "Elles achètent un cadeau pour leur père." Which translates to "They are buying a gift for their father." "Pour" is a preposition that indicates the recipient or intended beneficiary of an action, in this case, the gift is being bought for their father.
+
+Q15. [ID 71073] Le terrain amenage pour la pratique des sports est unlun..............
+    A. église
+    B. librairie
+    C. stade
+    D. marché
+    Answer: C - stade
+    Type: obj
+    Explanation:
+      The correct answer is stade. The sentence "Le terrain aménagé pour la pratique des sports est un..." means "The venue prepared for sports practice is a..". The correct completion is "stade", which means "stadium" in French. The other options do not fit the sentence's meaning.
+
+Q16. [ID 71074] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentence
+
+Jear n'est pas encore aifive,en retard.
+    A. nous
+    B. il
+    C. elle
+    D. ils
+    Answer: B - il
+    Type: obj
+    Explanation:
+      "II" is the correct pronoun to use when referring to a singular masculine noun (Jear).
+
+Q17. [ID 71075] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceEst-ce qu'it regarde la fille? Oui il_regarde.
+    A. I'
+    B. la
+    C. les
+    D. le
+    Answer: B - la
+    Type: obj
+    Explanation:
+      Lorsque le pronom "la" est utilisé dans cette phrase, il se réfère à "la fille" et remplace le nom féminin "fille". Ainsi, la réponse correcte est "la".
+
+Q18. [ID 71076] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceDe toutes ces jupes, c'est je préfère
+    A. Celle
+    B. celui-la
+    C. ceu-ci
+    D. Celle-là
+    Answer: D - Celle-là
+    Type: obj
+    Explanation:
+      La réponse correcte est A. Celle-là. Dans cette phrase, "je préfère" est suivi de "celle-là" pour indiquer une préférence parmi plusieurs options.
+
+Q19. [ID 71077] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceSi vous cherchez un chien dappartement,prenez.
+    A. celle
+    B. ceci
+    C. celle-ci
+    D. celle-là
+    Answer: C - celle-ci
+    Type: obj
+    Explanation:
+      La réponse correcte est celle-ci.
+      Dans ce contexte, "celle-ci" est utilisé pour désigner spécifiquement un chien parmi un groupe d'options, en l'occurrence un chien d'appartement.
+
+Q20. [ID 71078] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceLa femme_vient Ici est Belle.
+    A. ou
+    B. qui
+    C. que
+    D. dont
+    Answer: B - qui
+    Type: obj
+    Explanation:
+      La réponse correcte est qui.
+      La phrase complète serait: "La femme qui vient ici est belle." Dans ce cas, "qui" est utilisé pour introduire une clause relative décrivant la femme qui est belle.
+
+Q21. [ID 71079] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceC'est non livre! C'est.
+    A. le miea
+    B. la tinne.
+    C. les tiens
+    D. Je sien
+    Answer: C - les tiens
+    Type: obj
+    Explanation:
+      "C'est non livre! C'est" translates to "It's not my book! It's" in English. However, the phrase is incomplete. It seems like there is a missing word or phrase after "C'est." "Les tiens" means "yours" and is used to refer to something belonging to the person being addressed.
+
+Q22. [ID 71080] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentence photo représente un homme.
+    A. Cet
+    B. Ces
+    C. Ce
+    D. Cette
+    Answer: D - Cette
+    Type: obj
+    Explanation:
+      La réponse correcte est Cette.
+      "Cette photo représente un homme." La forme "cette" est utilisée devant un nom féminin singulier pour indiquer que la photo en questior représente un homme.
+
+Q23. [ID 71081] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentence
+
+fille est gentile.
+    A. Cet
+    B. Cette
+    C. Ces
+    D. Ce
+    Answer: B - Cette
+    Type: obj
+    Explanation:
+      La réponse correcte est Cette.
+      La phrase complète serait: "Cette fille est gentille." La forme "cette" est utilisée devant un nom féminin singulier pour décrire une fille spécifique comme gentille.
+
+Q24. [ID 71082] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceC'est le stylo de__ami.
+    A. mon
+    B. ses
+    C. tes
+    D. nos
+    Answer: A - mon
+    Type: obj
+    Explanation:
+      La réponse correcte est mon.
+      La phrase complète serait : "C'est le stylo de mon ami." Le déterminant possessif "mon" est utilisé devant le nom "ami" pour indiquer que le stylo appartient à l'ami de la personne qui parle.
+
+Q25. [ID 71083] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentencels ont une voiture. c'est voiture.
+    A. ton
+    B. leur
+    C. tes
+    D. nos
+    Answer: B - leur
+    Type: obj
+    Explanation:
+      "Leur" means "their" and is used to refer to something belonging to them.
+
+Q26. [ID 71084] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceJ'ai vu_____professeurs.
+    A. leur
+    B. nos
+    C. tes
+    D. ton
+    Answer: A - leur
+    Type: obj
+    Explanation:
+      "Leur" means "their" and is used to refer to something belonging to them.
+
+Q27. [ID 71085] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentence anglais?
+    A. Comment
+    B. Chacun
+    C. Quand
+    D. Connbien
+    Answer: A - Comment
+    Type: obj
+    Explanation:
+      "Comment" means "how" and is used to ask for information about something.
+      appelez-vous le chien en
+
+Q28. [ID 71086] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceJe veux savoir_il a payé.
+    A. que
+    B. quel
+    C. combien
+    D. don't
+    Answer: C - combien
+    Type: obj
+    Explanation:
+      he correct answer is combien.
+      The correct sentence would be: "Je veux savoir combien il a payé." Which translates to "I want to know how much he paid." "Combien" is used to ask for a quantity or amount, which is appropriate in this context
+
+Q29. [ID 71087] For each question, choose from the options lettered A-E, the most appropriate one to complete the sentenceElle a travaillé_____la jounée.
+    A. toutes
+    B. tout
+    C. tous
+    D. toute
+    Answer: D - toute
+    Type: obj
+    Explanation:
+      The correct answer is toute
+      The correct sentence would be: "Elle a travaillé toute la journée." Which translates to "She worked all day."
+      "Toute" is a feminine form of "tout", which means "all" or "entire", and it agrees with the feminine noun "journée" (day).
+
+Q30. [ID 71088] J'ai vu ____ le monde.
+    A. toute
+    B. tou
+    C. toutes
+    D. tout
+    Answer: D - tout
+    Type: obj
+    Explanation:
+      The correct answer is tout
+      The correct sentence would be: "J'ai vu tout le monde." Which translates to "I have seen everyone" or "I have seen the whole world". Here, "tout" is a masculine form of "all" or "whole", and it agrees with the masculine noun "monde" (world).
+      Note: If the sentence were "J'ai vu toute la ville", then "toute" would be the correct answer, as "ville" is a feminine noun. But in this case, "tout" agrees with the masculine noun "monde".
+
+Q31. [ID 71089] On se sertd' un/une.......pour écrire au tableau noir.
+    A. craie
+    B. crayon
+    C. règle
+    D. plume
+    Answer: A - craie
+    Type: obj
+    Explanation:
+      The correct answer is craie. The sentence "On se sert d'un/une...pour écrire au tableau noir" means "We use a... to write on the blackboard". The correct completion is "craie", which means "chalk" in French.
+
+Q32. [ID 71090] Mettez à la forme du verbe qui convient Qu'est-ce que vous (choisir)?
+    A. choisissent
+    B. choisissez
+    C. choisissons
+    D. choisis
+    Answer: B - choisissez
+    Type: obj
+    Explanation:
+      The correct answer is choisissez
+      The correct sentence would be: "Qu'est-ce que vous choisissez?" Which translates to "What do you choose?" or "What are you choosing? The verb "choisir" is in the second person plural form ("vous") and the sentence is in the interrogative form, so the correct conjugation is "choisissez".
+      Here's a breakdown of the other options:
+      choisis (first person singular, "I choose")
+      choisissent (third person plural, "they choose")
+      choisissons (first person plural, "we choose")
+
+Q33. [ID 71091] Dans_____ ville est-ce que Vous habitez?
+    A. quell
+    B. quelles
+    C. quelle
+    D. que
+    Answer: C - quelle
+    Type: obj
+    Explanation:
+      The correct answer is quelle
+      The correct sentence would be: "Dans quelle ville est-ce que vous habitez?" Which translates to "In which city do you live?" "Quelle" is used to ask for a specific identification or description of a singular feminine noun, in this case, "ville" (city).
+
+Q34. [ID 71092] L'/L.........est le plus long fleuve d'Afrique.
+    A. Niger
+    B. Nil
+    C. Congo
+    D. Orange
+    Answer: B - Nil
+    Type: obj
+    Explanation:
+      The correct answer is Nil. The sentence "L'/Le...est le plus long fleuve d'Afrique" means "The...is the longest river in Africa". The correct completion is "Nil", which refers to the Nile River, the longest river in Africa.
+
+Q35. [ID 71093] Un homme courageux, c'est un homme qui es.......
+    A. lâche
+    B. laid
+    C. beau
+    D. brave
+    Answer: D - brave
+    Type: obj
+    Explanation:
+      The correct answer is brave. The sentence "Un homme courageux, c'est un homme qui est..." means "A courageous man is a man who is...". The correct completion is "brave", which means "brave" or "courageous" in French.
+
+Q36. [ID 71094] Une personne qui n'est pas encore marie est. ............
+    A. célibataire
+    B. mari
+    C. neveu
+    D. home
+    Answer: A - célibataire
+    Type: obj
+    Explanation:
+      The correct answer is célibataire. The sentence "Une personne qui n'est pas encore mariée est un..." means "A person who is not yet married is a...". The correct completion is "célibataire", which means "bachelor" or "unmarried person" in French.
+
+Q37. [ID 71095] Au Nigéria, la plupart des pècheurs (vivre) au bord des fleuves.
+    A. vivez
+    B. vit
+    C. vis
+    D. vivent
+    Answer: D - vivent
+    Type: obj
+    Explanation:
+      The correct answer is vivent
+      The correct sentence would be: "Au Nigéria, la plupart des pêcheurs vivent au bord des fleuves." Which translates to "In Nigeria, most fishermen live along the rivers."
+      The subject of the sentence is "la plupart des pêcheurs" (most fishermen), which is a third person plural noun phrase, so the verb "vivre" must be conjugated in the third person plural form, which is "vivent".
+      Here's a breakdown of the other options:
+      vis (first person singular, "I live")
+      vit (third person singular, "he/she/it lives")
+      vivez (second person plural, "you live" - formal or plural form
+
+Q38. [ID 71096] Un......est une personne qui travaillc a la boulangerie.
+    A. épicier
+    B. poissonnier
+    C. Boulanger
+    D. boucher
+    Answer: C - Boulanger
+    Type: obj
+    Explanation:
+      The correct answer is Boulanger. The sentence "Un....est une personne qui travaille à la boulangerie" means "A...is a person who works at the bakery". The correct completion is "Boulanger", which means "baker" in French.
+
+Q39. [ID 71097] Tu (prendre) un cours de musique.
+    A. prend
+    B. prenez
+    C. prennent
+    D. prends
+    Answer: D - prends
+    Type: obj
+    Explanation:
+      The correct answer is prends
+      The correct sentence would be: "Tu prends un cours de musique." Which translates to "You take a music course."
+      The subject of the sentence is "Tu" (you), which is a second person singular pronoun, so the verb "prendre" must be conjugated in the second person singular form, which is "prends".
+      Here's a breakdown of the other options:
+      prend (third person singular, "he/she/it takes")
+      prenez (second person plural, "you take" - formal or plural form)
+      prennent (third person plural, "they take")
+
+Q40. [ID 71098] Elle se brosse les dents d'aller se coucher.
+    A. depuis
+    B. avarit:
+    C. avec
+    D. derrière
+    Answer: B - avarit:
+    Type: obj
+    Explanation:
+      The correct answer is avant
+      The correct sentence would be: "Elle se brosse les dents avant d'aller se coucher." Which translates to "She brushes her teeth before goin to bed."
+      "Avant" is a preposition that indicates an action that occurs before another action, in this case, brushing her teeth happens before going to bed.
+      Note: The option "avarit" is not a French word, it seems to be a typo. The correct answer is "avant".
+
+Q41. [ID 71189] Choisissez l'option juste
+
+Combien de saisons y a t-il au Nigéria?
+    A. Cing
+    B. Deux
+    C. Trois
+    D. Quatorze
+    Answer: C - Trois
+    Type: obj
+    Explanation:
+      Nigeria, like most countries in West Africa, has three main seasons: the rainy season, the dry season, and the harmattan season. Therefore the correct answer is trois (three)
+
+Q42. [ID 71190] Choisissez l'option justeUne personne juste......la justice.
+    A. passe
+    B. désobéi
+    C. respecte
+    D. donne
+    Answer: C - respecte
+    Type: obj
+    Explanation:
+      A just person respects justice, rather than disobeying, giving, passing, or refusing it. Therefore, the correct answer is respecte (respects).
+
+Q43. [ID 71191] Choisissez l'option justeQuand deux personnes se marient, il y a un/une.
+    A. baptême
+    B. mariage
+    C. accident
+    D. mort
+    Answer: B - mariage
+    Type: obj
+    Explanation:
+      When two people get married, it is a marriage, not an accident, baptism, death, or birth. Therefore, the correct answer is mariage (marriage)
+
+Q44. [ID 71192] Choisissez l'option justeUn appareil qui sert à laire cuire les aliments. cest un/une.
+    A. Frigidaire
+    B. fer à repasser
+    C. cuisinière
+    D. radio
+    Answer: C - cuisinière
+    Type: obj
+    Explanation:
+      A device used for cooking food is a cooker or cuisinière, not an iron (fer à repasser), refrigerator (Frigidaire), radio, or telephone. Therefore, the correct answer is cuisinière (cooker).
+
+Q45. [ID 71193] Choisissez l'option justeLe contraire de finir, c'est.
+    A. démolir
+    B. dépasser
+    C. arrêter
+    D. commencer
+    Answer: D - commencer
+    Type: obj
+    Explanation:
+      The opposite of finishing is starting or commencer, not stopping (arrêter), demolishing (démolir), exceeding (dépasser), or terminating (terminer). Therefore, the correct answer is commencer (starting).
+
+Q46. [ID 71194] Choisissez l'option justeUn polsson vit dans.
+    A. le désert
+    B. le ciel
+    C. la mer
+    D. le champ
+    Answer: C - la mer
+    Type: obj
+    Explanation:
+      Fish live in the sea or la mer, not in a field (champ), the sky (ciel), the desert (désert), or a well (puits). Therefore, the correct answer is la mer (sea).
+
+Q47. [ID 71195] Choisissez l'option justeComment s'appelle la femelle du chien?
+    A. La chèvre
+    B. La chienne
+    C. La poule
+    D. La chatte
+    Answer: B - La chienne
+    Type: obj
+    Explanation:
+      The female of a dog is called a chienne, not a cat (chatte), a goat (chèvre), a chicken (poule), or a cow (vache). Therefore, the correct answer is La chienne (female dog).
+
+Q48. [ID 71196] Choisissez l'option juste Less.......permettent de voir.
+    A. yeux
+    B. dents
+    C. oreilles
+    D. lèvres
+    Answer: A - yeux
+    Type: obj
+    Explanation:
+      Eyes or yeux allow us to see, not teeth (dents), lips (lèvres), ears (oreilles), or toes (orteils). Therefore, the correct answer is yeux (eyes).
+
+Q49. [ID 71197] Choisissez l'option juste Dans la chambre, on se couche sur l'/la/le.
+    A. lit
+    B. armoire
+    C. rideau
+    D. miroir
+    Answer: A - lit
+    Type: obj
+    Explanation:
+      In a bedroom, one sleeps on a bed or lit, not on a wardrobe (armoire), mirror (miroir), curtain (rideau), or table. Therefore, the correct answer is lit (bed).
+
+Q50. [ID 71198] Choisissez l'option justej'ai de la fièvre. Je vais à l'/lla/au.
+    A. höpital
+    B. école
+    C. maison
+    D. cinema
+    Answer: A - höpital
+    Type: obj
+    Explanation:
+      If one has a fever, they should go to the hospital or hôpital, not the cinema, school, home, or market. Therefore, the correct answer is hôpita (hospital).
+
+Q51. [ID 71199] Choisissez l'option justeLe Bénin est un/u.................. Afrique occidentale.
+    A. pays
+    B. continent
+    C. village
+    D. eat
+    Answer: A - pays
+    Type: obj
+    Explanation:
+      Benin is a country or pays in West Africa, not a continent, state, village, or city. Therefore, the correct answer is pays (country).
+
+Q52. [ID 71200] Choisissez l'option justele se trouve dans l'eau.
+    A. poule
+    B. poisson
+    C. chat
+    D. chien
+    Answer: B - poisson
+    Type: obj
+    Explanation:
+      The question asks which animal is found in water. The correct answer is poisson (fish), as they are aquatic animals. The other options - chat (cat), chien (dog), poule (chicken), and moulon (mule) - are not typically found in water.
+
+Q53. [ID 71201] Choisissez l'option justeOn va chez l'opticien quand on a rma aux.
+    A. doigts
+    B. cheveux
+    C. nez
+    D. Dyeux
+    Answer: D - Dyeux
+    Type: obj
+    Explanation:
+      The question asks when one would visit an optician (opticien). The correct answer is yeux (eyes), as opticians specialize in vision and eye care. The other options - cheveux (hair), doigts (fingers), nez (nose), and pieds (feet) - are not related to eye care.
+
+Q54. [ID 71202] Choisissez l'option justeOn joue au volleyball à l'/au.
+    A. église
+    B. école
+    C. cinéma
+    D. stade
+    Answer: D - stade
+    Type: obj
+    Explanation:
+      The question asks where one would play volleyball. The correct answer is stade (stadium), as it is a common venue for sports and games. The other options - cinéma (cinema), école (school), église (church), and restaurant - are not typically associated with playing volleyball.
+
+Q55. [ID 71203] Choisissez l'option justeComment faut-il saluer ton ami quand te donne un cadeau?
+    A. Bonne journée
+    B. Bonne chance
+    C. Bon appétit
+    D. Merci beaucoup
+    Answer: D - Merci beaucoup
+    Type: obj
+    Explanation:
+      The question asks how one should respond when a friend gives them a gift. The correct answer is Merci beaucoup (thank you very much), a it is a polite and appropriate expression of gratitude. The other options - Bon appétit (good appetite), Bonne chance (good luck), Bonne journée (good day), and Félicitations (congratulations) - do not fit the context of receiving a gift.
+
+Q56. [ID 71204] Choisissez l'option justeEn République du Bénin, on parle le Comme langue officielle.
+    A. arabe
+    B. anglais
+    C. français
+    D. allemand
+    Answer: C - français
+    Type: obj
+    Explanation:
+      The question asks which language is spoken as the official language in the Republic of Benin. The correct answer is français (French), as it is the official language of Benin. The other options - allemand (German), anglais (English), arabe (Arabic), and espagnol (Spanish) - are not the official languages of Benin.
+
+Q57. [ID 71205] Choisissez l'option justelle.......est un indication du domicile de quelqu'un.
+    A. avenue
+    B. adresse
+    C. pont
+    D. carrefour
+    Answer: B - adresse
+    Type: obj
+    Explanation:
+      The question asks what indicates someone's home or domicile. The correct answer is adresse (address), as it is a unique identifier for a person's residence. The other options - avenue (avenue), carrefour (crossroads), pont (bridge), and port (port) - do not necessarily indicate specific person's home.
+
+Q58. [ID 71206] Choisissez l'option justeEn cas de vol, téléphonez aux.
+    A. maçons
+    B. marchands
+    C. avocats
+    D. policiers
+    Answer: D - policiers
+    Type: obj
+    Explanation:
+      The question asks who to call in case of theft or burglary (vol). The correct answer is policiers (police), as they are the authorities responsible for investigating and responding to crimes. The other options - avocats (lawyers), maçons (masons), marchands (merchants), and pompiers (firefighters) - are not the appropriate contacts for reporting a theft.
+
+Q59. [ID 71207] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.
+
+Maman revient de la ville? Qu..... en revient.
+    A. ils
+    B. Oil
+    C. nous
+    D. elle
+    Answer: D - elle
+    Type: obj
+    Explanation:
+      This sentence is asking "Who is coming back from town?" The subject of the sentence is "Maman", which is a feminine noun, so the pronoun "elle" is used to agree with the subject. This is a basic subject-verb agreement rule in French grammar.
+
+Q60. [ID 71208] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Pendant les vacances______ allons visiter Toulouse.
+    A. nous
+    B. tu
+    C. elle
+    D. il
+    Answer: A - nous
+    Type: obj
+    Explanation:
+      The subject of the sentence is "we", which is represented by the pronoun "nous" in French.
+
+Q61. [ID 71209] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Où sont mes lunettes? Tu posées sur la table.
+    A. les
+    B. l'
+    C. le
+    D. la
+    Answer: A - les
+    Type: obj
+    Explanation:
+      The verb "as posées" is in the second person singular (tu) form, and it agrees with the plural object "mes lunettes", so the pronoun "les" is used to replace the object.
+
+Q62. [ID 71210] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Je parle aux élèves. Je parle.
+    A. les
+    B. la
+    C. leur
+    D. le
+    Answer: C - leur
+    Type: obj
+    Explanation:
+      The verb "parle" is in the first person singular (je) form, and it is addressed to the plural object "élèves", so the pronoun "leur" is used to indicate the indirect object.
+
+Q63. [ID 71211] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Le pere parle aux enfants Il ...... parle.
+    A. en
+    B. le
+    C. la
+    D. leur
+    Answer: D - leur
+    Type: obj
+    Explanation:
+      This sentence is saying "The father speaks to the children." The verb "parle" is in the third person singular (11) form, and it is addressed to the plural object "enfants", so the pronoun "leur" is used to indicate the indirect object.
+
+Q64. [ID 71212] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Vous avez des enfants? Oui. J'/je...... ai deux.
+    A. les
+    B. en
+    C. le
+    D. la
+    Answer: B - en
+    Type: obj
+    Explanation:
+      This sentence is asking "Do you have children?" and the response is "Yes, I have two." The pronoun "en" is used to replace the noun "d'enfants" in the sentence.
+
+Q65. [ID 71213] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Voici mon sac ! Cest le ....
+    A. sienne
+    B. mien
+    C. mienne
+    D. tienne
+    Answer: B - mien
+    Type: obj
+    Explanation:
+      This sentence is saying "Here's my bag! It's mine." The possessive adjective "mien" agrees with the masculine noun "sac".
+
+Q66. [ID 71214] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Voilà le journal....... je vous ai parlé.
+    A. qui
+    B. que
+    C. don't
+    D. ой
+    Answer: A - qui
+    Type: obj
+    Explanation:
+      This sentence is saying "Here's the newspaper I told you about." The pronoun "dont" is used to replace the preposition "de" + noun, and it indicates possession or relationship.
+
+Q67. [ID 71215] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.C'est la robe de ma sceur C'est.
+    A. le sien
+    B. la sienne
+    C. la tienne
+    D. le nôtre
+    Answer: B - la sienne
+    Type: obj
+    Explanation:
+      This sentence is saying "It's my sister's dress! It's hers." The possessive adjective "sienne" agrees with the feminine noun "robe" and indicates that it belongs to the sister.
+
+Q68. [ID 71216] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Ne parlons pas de......travail Parlons de vôtre.
+    A. A mes
+    B. tes
+    C. sa,
+    D. son
+    Answer: B - tes
+    Type: obj
+    Explanation:
+      This sentence is saying "Let's not talk about his/her work. Let's talk about yours." The possessive adjective "votre" agrees with the plura noun "vous" (implied in the sentence), indicating that the speaker is addressing someone and asking to discuss their work instead. In this sentence, the correct answer is "votre" because it is the possessive adjective that agrees with the second-person plural pronoun "vous" (implied in the sentence). The other options do not agree with the context and grammar of the sentence.
+      By choosing "votre" the sentence maintains the correct grammar and possessive agreement, indicating that the speaker is addressing someone and asking to discuss their work instead.
+
+Q69. [ID 71217] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Tu bois de la Limonade. ton anniversaire.
+    A. tous
+    B. chacun
+    C. pendant
+    D. combien
+    Answer: C - pendant
+    Type: obj
+    Explanation:
+      The preposition "pendant" indicates the time of the action. his sentence is saying "You drink lemonade during your birthday." The preposition "pendant" indicates the time of the action.
+
+Q70. [ID 71218] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.C'est la saison sèche, le soleil brille........les jours.
+    A. toute
+    B. tout
+    C. toutes
+    D. tous
+    Answer: D - tous
+    Type: obj
+    Explanation:
+      The adjective "tous" agrees with the plural noun "jours". his sentence is saying "It's the dry season, the sun shines every day." The adjective "tous" agrees with the plural noun "jours".
+
+Q71. [ID 71219] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Voilà man parapluie et voila........ma sceur.
+    A. celle
+    B. celle-là
+    C. celles
+    D. celui
+    Answer: B - celle-là
+    Type: obj
+    Explanation:
+      This sentence is saying "Here's my umbrella and here's my sister's." The pronoun "celui-là" is used to replace the noun "parapluie" and indicates that it belongs to the sister.
+
+Q72. [ID 71220] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Tu préfères chemise?
+    A. que
+    B. quelle
+    C. quelles
+    D. quells
+    Answer: B - quelle
+    Type: obj
+    Explanation:
+      The interrogative adjective "quelle" is used to ask for a choice or preference.
+
+Q73. [ID 71221] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.C'est juste là..... j'aimerai aller.
+    A. quelles
+    B. Où C.que
+    C. dont
+    D. qui
+    Answer: D - qui
+    Type: obj
+    Explanation:
+      The pronoun "où" is used to indicate the place of the action.
+
+Q74. [ID 71222] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Est-ce que ce fte maison appartient à ton oncie Non, c'est.......du chef du village
+    A. elui-là
+    B. celle
+    C. celui
+    D. celles
+    Answer: A - elui-là
+    Type: obj
+    Explanation:
+      The pronoun "celle-là" is used to replace the noun "maison" and indicates that it belongs to the chief of the village.
+
+Q75. [ID 71223] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.From the options lettere A-E, choose the one that is odd. La classe.
+    A. Une craie
+    B. Une chaise
+    C. Un canard
+    D. Un livre
+    Answer: C - Un canard
+    Type: obj
+    Explanation:
+      The options are all objects typically found in a classroom, such as a book (Un livre), a chair (Une chaise), a blackboard chalk (Une craie), an
+      a table (Une table). However, a duck (Un canard) is not something you would normally find in a classroom, making it the odd one out.
+
+Q76. [ID 71224] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Les vétements.
+    A. Le chapeau
+    B. Le bic
+    C. La robe
+    D. La ceinture
+    Answer: B - Le bic
+    Type: obj
+    Explanation:
+      The options are all articles of clothing, such as a belt (La ceinture), a dress (La robe), a hat (Le chapeau), and a scarf (Le foulard). However, a bike (Le bic) is a vehicle, not an article of clothing, making it the odd one out.
+
+Q77. [ID 71225] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.Les pays Africains.
+    A. Ghana
+    B. Italie
+    C. Benin
+    D. Nigeria
+    Answer: B - Italie
+    Type: obj
+    Explanation:
+      The options are all countries located in Africa, such as Benin, Ghana, Nigeria, and Togo. However, Italy (Italie) is a country located in Europe not Africa, making it the odd one out.
+
+Q78. [ID 71226] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Le sport.
+    A. Le basket-ball
+    B. Le football
+    C. Le rap
+    D. La natation
+    Answer: C - Le rap
+    Type: obj
+    Explanation:
+      The options are all sports, such as swimming (La natation), basketball (Le basket-ball), football (Le football), and tennis (Le tennis). Howeve rap (Le rap) is a music genre, not a sport, making it the odd one out.
+
+Q79. [ID 71227] For each question, choose from the options lettered A - E, the one that most appropriately completes the sentence.La maison.
+    A. La classe
+    B. La cuisine
+    C. La salle de bain
+    D. La chamber
+    Answer: A - La classe
+    Type: obj
+    Explanation:
+      The options are all rooms typically found in a house, such as a bedroom (La chamber), a kitchen (La cuisine), a bathroom (La salle de bain), and a living room (Le Salon). However, a classroom (La classe) is a room typically found in a school, not a house, making it the odd one out.
+
+Q80. [ID 71228] For each question, choose from the options lettered A- E, the one that most appropriately completes the sentence.Les couleurs.
+    A. Blanc
+    B. Jaune
+    C. Orange
+    D. Jour
+    Answer: D - Jour
+    Type: obj
+    Explanation:
+      The options are all colors, such as white (Blanc), yellow (Jaune), orange (Orange), and red (Rouge). However, "jour" means day, not a color, making it the odd one out.
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2025
+------------------------------------------------------------------------------------------------
+Q1. [ID 75221] Nous voudrions aller en France l'annee prochaine.
+    A. en
+    B. par
+    C. dans
+    D. avec
+    Answer: A - en
+    Type: obj
+    Explanation:
+      The preposition "en" is used before names of feminine countries.
+
+Q2. [ID 75223] Lequel de ces mots a le son /t/ final ?
+    A. Patient
+    B. Petite
+    C. Part
+    D. Petit
+    Answer: B - Petite
+    Type: obj
+    Explanation:
+      "Petite" is the feminine form of "petit." In French, final consonants are often silent, but in this case, the "t" is pronounced
+      because it is followed by a vowel sound when used in phrases like "la petite amie"."Petite" is feminine, and the "t" is
+      pronounced.
+
+Q3. [ID 75225] Le mot "fatigue" se prononce comme ...
+    A. Fatiguais
+    B. Fatigait
+    C. Fatigué
+    D. Fatiguée
+    Answer: C - Fatigué
+    Type: obj
+    Explanation:
+      "Fatigue" ends with the sound /e/, which is a closed vowel sound commonly found in French.
+
+Q4. [ID 75231] Lagos, Oyo, Ondo et Ogun se trouvent à du pays Nigeria.
+    A. l'ouest
+    B. le nord
+    C. le sud
+    D. l'est
+    Answer: A - l'ouest
+    Type: obj
+    Explanation:
+      These Nigerian states are geographically located in the western region.
+
+Q5. [ID 75234] Lequel de ces animaux est un animal sauvage ?
+    A. Le coq
+    B. La chèvre
+    C. Le chat
+    D. Le lion
+    Answer: D - Le lion
+    Type: obj
+    Explanation:
+      Le lion est le seul animal sauvage mentionne dans la liste.
+
+Q6. [ID 75237] Laquelle de ces phrases est correcte ?
+    A. Elle s'est lave les mains.
+    B. Elle salade n'aime pas
+    C. Il la salade n'aime pas
+    D. Il n'aime pas la salade
+    Answer: A - Elle s'est lave les mains.
+    Type: obj
+    Explanation:
+      The correct sentence is "Elle s'est lave les mains," because "les mains" follows.
+
+Q7. [ID 75241] En poesie, nous parlons de _.
+    A. verin
+    B. verts
+    C. vers
+    D. vent
+    Answer: C - vers
+    Type: obj
+    Explanation:
+      "Vers" means "lines" in poetry, referring to individual rows of words in a poem that follow a rhythm or meter.
+
+Q8. [ID 75251] L'endroit où on peut acheter des médicaments est un/une
+    A. la pharmacie
+    B. l'hôpital
+    C. la banque
+    D. l'école
+    Answer: A - la pharmacie
+    Type: obj
+    Explanation:
+      Seule la pharmacie est autorisee à vendre des médicaments.
+
+Q9. [ID 75256] J'espère que mon ami, Bodo Wendra ... c'est-à-dire: Je _ que Bodo Wendra ...
+    A. constate
+    B. pense
+    C. regrette
+    D. demande
+    Answer: B - pense
+    Type: obj
+    Explanation:
+      "Esperer", although not the same as, is closest in meaning to "penser".
+
+Q10. [ID 75262] Le son /é/ apparaît dans -
+    A. marcher
+    B. frère
+    C. peu
+    D. mère
+    Answer: A - marcher
+    Type: obj
+    Explanation:
+      "Marcher" is an infinitive verb and ends with the /e/ sound.
+
+Q11. [ID 75272] Le professeur va t'aider. Lequel de ces proverbes convient ?
+    A. La nature t'aidera
+    B. Le professeur va t'aider
+    C. Les anges t'aideront
+    D. Le ciel t'aidera
+    Answer: D - Le ciel t'aidera
+    Type: obj
+    Explanation:
+      A common French proverb is "Le ciel t'aidera," meaning Heaven helps those who help themselves.
+
+Q12. [ID 75277] Combien de saisons y a-t-il en Afrique ?
+    A. quatre
+    B. dix
+    C. deux
+    D. cinq
+    Answer: C - deux
+    Type: obj
+    Explanation:
+      Many African regions, including Nigeria, have two main seasons: rainy and dry.
+
+Q13. [ID 75281] Je regrette _ mon action.
+    A. brûlante
+    B. curieusement
+    C. vivement
+    D. dure
+    Answer: C - vivement
+    Type: obj
+    Explanation:
+      "Vivement" is the most appropriate adverb in the this sentence.
+
+Q14. [ID 75330] Le systeme bancaire est dans ce pays.
+    A. corrompt
+    B. corruption
+    C. corrompre
+    D. corrompu
+    Answer: D - corrompu
+    Type: obj
+    Explanation:
+      "Corrompu" is the correct past participle used as an adjective.
+
+Q15. [ID 75404] Combien de syllabes y a-t-il dans le mot "animal" ?
+    A. 4
+    B. 3
+    C. 6
+    D. 2
+    Answer: B - 3
+    Type: obj
+    Explanation:
+      The word "animal" has three syllables:
+      a / ni / mal
+      It is pronounced clearly in three parts in French.
+
+Q16. [ID 75405] Tola et Tolu changent _ adresse.
+    A. ton
+    B. leurs
+    C. leur
+    D. ma
+
+ma
+    Answer: B - leurs
+    Type: obj
+    Explanation:
+      "Tola et Tolu" is plural, so we correctly use "leurs".
+
+Q17. [ID 75406] Qui est le premier président sénégalais ?
+    A. Léopold Sédar Senghor
+    B. Abdou Diouf
+    C. Moussa Dieng
+    D. Abdoulaye Wade
+    Answer: A - Léopold Sédar Senghor
+    Type: obj
+    Explanation:
+      Senghor was the first president after independence.
+
+Q18. [ID 75407] Parmi ces options, /k/ est prononcé dans :
+    A. chef
+    B. ceux
+    C. coup
+    D. ciel
+    Answer: C - coup
+    Type: obj
+    Explanation:
+      "Coup" is pronounced /ku/, with a clear /k/ sound.
+
+Q19. [ID 75408] Le son /o/ se trouve dans -
+    A. eau
+    B. eut
+    C. eux
+    D. eu
+    Answer: A - eau
+    Type: obj
+    Explanation:
+      The word "eau" has one syllable and is pronounced /o/ in French.
+
+Q20. [ID 75409] Quand deux personnes se marient, il y a un/une ...
+    A. accident
+    B. mariage
+    C. baptême
+    D. mort
+    Answer: B - mariage
+    Type: obj
+    Explanation:
+      The word "marriage" refers to a formal wedding ceremony.
+
+Q21. [ID 75410] Lequel de ces noms est une ville française ?
+    A. Abidjan
+    B. Lyon
+    C. Cotonou
+    D. Lomé
+    Answer: B - Lyon
+    Type: obj
+    Explanation:
+      Lyon is a major city in France known for its history.
+
+Q22. [ID 75411] Quelle est la lecture normale de cette expression ? "Un à un"
+    A. Un/á/lun
+    B. Un/a un
+    C. Un à l'un
+    D. Un ã un
+    Answer: C - Un à l'un
+    Type: obj
+    Explanation:
+      "Un à un" uses liaison making it sound like "un à l'un".
+
+Q23. [ID 75412] Elle prend __café tous les jours.
+    A. de
+    B. d'un
+    C. du
+    D. d'en
+    Answer: C - du
+    Type: obj
+    Explanation:
+      "Du" is the partitive form for masculine singular nouns.
+
+Q24. [ID 75413] Le contraire de finir, c'est ...
+    A. arrêter
+    B. commencer
+    C. manger
+    D. démolir
+    Answer: B - commencer
+    Type: obj
+    Explanation:
+      "Commencer" is the direct opposite of the verb "finir".
+
+Q25. [ID 75414] quel est le groupement correct du mot "professeur" ?
+    A. Prof/esseur
+    B. Pro/fes/seur
+    C. Pro/fesseu
+    D. prof/ssseu
+    Answer: B - Pro/fes/seur
+    Type: obj
+    Explanation:
+      The word breaks correctly into three syllables, meaning it is divided into three distinct sound units when pronounced.
+
+Q26. [ID 75415] L'expression "ordinateur" a combien de syllabes ?
+    A. 4
+    B. 2
+    C. 5
+    D. 3
+    Answer: D - 3
+    Type: obj
+    Explanation:
+      The word "ordinateur" has three syllables: or-di-na-teur.
+
+Q27. [ID 75416] Ma maison se trouve_ du port.
+    A. sous
+    B. hors
+    C. à moins
+    D. à côté
+    Answer: D - à côté
+    Type: obj
+    Explanation:
+      The French phrase "a cote" is correctly translated as "beside".
+
+Q28. [ID 75417] Là, c'est _ oncle, un professeur au lycee.
+    A. ma
+    B. son
+    C. moi
+    D. mon
+    Answer: D - mon
+    Type: obj
+    Explanation:
+      "Oncle" is masculine and begins with a vowel; hence, "mon" is correct.
+
+Q29. [ID 75418] D'après lui, l'habit ne fait pas le
+    A. style
+    B. prêtre
+    C. riche
+    D. moine
+    Answer: D - moine
+    Type: obj
+    Explanation:
+      The complete French proverb is "L'habit ne fait pas le moine".
+
+Q30. [ID 75419] Read thepassage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Fatou accompagne sa mère au marché. Elles partent tôt pour éviter la foule. Le marché est coloré et
+
+bruyant. Il y a des vendeurs de fruits, de légumes, de poissons et de vêtements. Fatou aide sa mère à porter les paniers.
+
+Apres les achats, elles rentrent a la maison en taxi. Fatou aime ces sorties avec sa mère.
+
+Pourquoi Fatou et sa mere partent-elles tot au marché ?
+    A. Pour aller à l'école
+    B. Pour éviter la foule
+    C. Pour acheter des vetements
+    D. Pour rencontrer des amis
+    Answer: B - Pour éviter la foule
+    Type: obj
+    Explanation:
+      Le passage mentionne que "Fatou aide sa mère à porter les paniers."
+
+Q31. [ID 75420] Read the passage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Fatou accompagne sa mère au marché. Elles partent tôt pour éviter la foule. Le marché est coloré et
+
+bruyant. Il y a des vendeurs de fruits, de legumes, de poissons et de vetements. Fatou aide sa mère à porter les paniers.
+
+Apres les achats, elles rentrent a la maison en taxi. Fatou aime ces sorties avec sa mere.
+
+Qu'est-ce que Fatou fait au marche ?
+    A. commencent
+    B. Elle vend des fruits
+    C. Elle joue avec ses amis
+    D. Elle reste dans la voiture
+    Answer: A - commencent
+    Type: obj
+    Explanation:
+      Le passage mentionne que "Fatou aide sa mère à porter les paniers."
+
+Q32. [ID 75422] read thepassage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Fatou accompagne sa mere au marché. Elles partent tot pour éviter la foule. Le marché est coloré et
+
+bruyant. Il y a des vendeurs de fruits, de légumes, de poissons et de vêtements. Fatou aide sa mère à porter les paniers.
+
+Apres les achats, elles rentrent a la maison en taxi. Fatou aime ces sorties avec sa mere.
+
+Comment est le marché ?
+    A. Tranquille et vide
+    B. Petit et sale
+    C. Ferme le matin
+    D. Bruyant et coloréj
+    Answer: D - Bruyant et coloréj
+    Type: obj
+    Explanation:
+      Le texte affirme que le marche est colore et tres bruyant.
+
+Q33. [ID 75423] read the passage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Fatou accompagne sa mère au marché. Elles partent tôt pour éviter la foule. Le marché est coloré et
+
+bruyant. Il y a des vendeurs de fruits, de légumes, de poissons et de vêtements. Fatou aide sa mère à porter les paniers.
+
+Apres les achats, elles rentrent a la maison en taxi. Fatou aime ces sorties avec sa mere.
+
+Comment retournent-elles à la maison ?
+    A. En moto
+    B. À pied
+    C. En voiture privée
+    D. En taxi
+    Answer: D - En taxi
+    Type: obj
+    Explanation:
+      Le passage indique qu'elles "rentrent à la maison en taxi."
+
+Q34. [ID 75424] read the passage carefully and answer the questions.
+
+La Visite au Marché
+
+Samedi matin, Fatou accompagne sa mère au marché. Elles partent tôt pour éviter la foule. Le marché est coloré et
+
+bruyant. Il y a des vendeurs de fruits, de légumes, de poissons et de vetements. Fatou aide sa mère à porter les paniers.
+
+Apres les achats, elles rentrent a la maison en taxi. Fatou aime ces sorties avec sa mere.
+
+Qu'est-ce que Fatou aime ?
+    A. Sortir avec ses amis
+    B. Acheter des jouets
+    C. Manger au marche
+    D. Sortir avec sa mere
+    Answer: D - Sortir avec sa mere
+    Type: obj
+    Explanation:
+      La dernière phrase indique : "Fatou aime ces sorties avec sa mère."
+
+Q35. [ID 75425] Madame Nana est nee_25 aout 1940.
+    A. les
+    B. la
+    C. le
+    D. l'
+    Answer: C - le
+    Type: obj
+    Explanation:
+      In French, all dates begin with "le", like "le 1er mai"
+
+Q36. [ID 75570] il reussira_ qu'il reponde a toutes les questions.
+    A. À condition
+    B. Bien que
+    C. Parce
+    D. Afin
+    Answer: A - À condition
+    Type: obj
+    Explanation:
+      "A condition que" is a conditional clause used to express a requirement that must be fulfilled for something else to
+      happen. It's commonly followed by the subjunctive mood.
+
+Q37. [ID 75571] Je souhaite que vous __ beaucoup d'argent.
+    A. soyez
+    B. ayez
+    C. ai
+    D. avons
+    Answer: B - ayez
+    Type: obj
+    Explanation:
+      "Ayez" is the correct subjunctive form of "avoir" for "vous".
+
+Q38. [ID 75572] Il parle _ affaire impossible.
+    A. d'une
+    B. de la
+    C. d'en
+    D. d'un
+    Answer: A - d'une
+    Type: obj
+    Explanation:
+      "Affaire" is feminine, so the correct form is "d'une affaire."
+
+Q39. [ID 75573] Quelle est la capitale du Burkina Faso ?
+    A. Ouagadougou
+    B. Kolkoro
+    C. Abidjan
+    D. Bouaké
+    Answer: A - Ouagadougou
+    Type: obj
+    Explanation:
+      Ouagadougou is the correct capital city of Burkina Faso
+
+Q40. [ID 75574] Lequel de ces pays a une frontière avec le Togo ?
+    A. Niger
+    B. Bénin
+    C. Algérie
+    D. Libéria
+    Answer: B - Bénin
+    Type: obj
+    Explanation:
+      Benin shares a border with Togo to the west in West Africa.
+
+Q41. [ID 75693] Le médecin soigne _malades.
+    A. une
+    B. la
+    C. des
+    D. les
+    Answer: D - les
+    Type: obj
+    Explanation:
+      "Les malades" is a definite plural noun referring to sick people.
+
+Q42. [ID 75699] Le contraire de "grand" est :
+    A. petit
+    B. mauvais
+    C. joli
+    D. long
+    Answer: A - petit
+    Type: obj
+    Explanation:
+      "Petit" is the French opposite of the word "grand" meaning big.
+
+Q43. [ID 75801] aimez-vous ce film ?
+    A. Pourquoi
+    B. Où
+    C. Comment
+    D. Quand
+    Answer: A - Pourquoi
+    Type: obj
+    Explanation:
+      The French question word "pourquoi" translates as "why" in English.
+
+Q44. [ID 75805] Le singe est un animal:
+    A. aquatique
+    B. volant
+    C. sauvage
+    D. domestique
+    Answer: D - domestique
+    Type: obj
+    Explanation:
+      "Singes" are animals that live freely in the wild nature.
+
+Q45. [ID 75806] Le contraire de "facile" est
+    A. petit
+    B. lourd
+    C. dur
+    D. méchant
+    Answer: C - dur
+    Type: obj
+    Explanation:
+      "Facile" means "easy"; "dur" means "hard/difficult".
+
+Q46. [ID 75809] Mon frere est _ que moi.
+    A. plus bon
+    B. plus petit
+    C. petit
+    D. le petit
+    Answer: B - plus petit
+    Type: obj
+    Explanation:
+      The French phrase "plus petit" means "smaller than" in English.
+
+Q47. [ID 75812] Le mot "regarder" veut dire :
+    A. ignorer
+    B. observer longuement
+    C. demander
+    D. voir brièvement
+    Answer: B - observer longuement
+    Type: obj
+    Explanation:
+      The French verb "regarder" means "to observe attentively" carefully.
+
+Q48. [ID 75815] L'homme est_médecin.
+    A. une
+    B. le
+    C. en
+    D. un
+    Answer: D - un
+    Type: obj
+    Explanation:
+      "Medecin" is masculine, so the article "un" is correctly used.
+
+Q49. [ID 75816] La nuit est généralement :
+    A. bleue
+    B. claire
+    C. sombre
+    D. joyeuse
+    Answer: C - sombre
+    Type: obj
+    Explanation:
+      The French word "sombre" means "dark," often describing the night.
+
+Q50. [ID 75863] Le mot "bibliothèque" signifie ...
+    A. un hôpital
+    B. une salle de lecture
+    C. une école
+    D. une librairie
+    Answer: D - une librairie
+    Type: obj
+    Explanation:
+      "Bibliotheque" means a library or a place for reading books.
+
+Q51. [ID 75864] Nous irons _ la plage demain.
+    A. par
+    B. en
+    C. dans
+
+DV
+dans
+    D. à
+    Answer: D - à
+    Type: obj
+    Explanation:
+      The phrase "aller a la plage" means "to go to the beach" in French.
+
+Q52. [ID 75865] read the passage carefully and answer the questions.
+
+La Visite au Marché
+
+Samedi matin, Claire se rend au marché avec sa mère. Le marché est très animé. Il y a des vendeurs de fruits, de
+
+légumes, de viande et de poisson. Claire aime surtout le stand de fruits, car elle adore les mangues, les bananes et les
+
+fraises. Sa mère achète des carottes, des tomates et du poisson pour préparer le déjeuner. Après les achats, elles
+
+prennent un jus d'orange frais avant de rentrer a la maison.
+
+Pourquoi Claire aime-t-elle le stand de fruits ?
+    A. Parce qu'elle adore les fruits comme les mangues et les fraises.
+    B. Parce qu'elle vend des légumes.
+    C. Parce qu'il est proche de chez elle.
+    D. Parce qu'elle y rencontre ses amis.
+    Answer: A - Parce qu'elle adore les fruits comme les mangues et les fraises.
+    Type: obj
+    Explanation:
+      the passage says Claire loves the fruit stand because she loves mangos, bananas, and strawberries, not forlany other
+      reason.
+
+Q53. [ID 75866] read the passage carefully and answer the questions.
+
+La Visite au Marché
+
+Samedi matin, Claire se rend au marché avec sa mère. Le marché est très animé. Il y a des vendeurs de fruits, de
+
+légumes, de viande et de poisson. Claire aime surtout le stand de fruits, car elle adore les mangues, les bananes et les
+
+fraises. Sa mere achete des carottes, des tomates et du poisson pour preparer le dejeuner. Apres les achats, elles
+
+prennent un jus d'orange frais avant de rentrer a la maison.
+
+Que fait la mère de Claire au marché ?
+    A. Elle lit un livre.
+    B. Elle achète des produits pour le déjeuner.
+    C. Elle vend des fruits.
+    D. Elle rend visite à sa sœur.
+    Answer: B - Elle achète des produits pour le déjeuner.
+    Type: obj
+    Explanation:
+      The passage states that Claire's mother buys carrots, tomatoes, and fish to prepare lunch.
+
+Q54. [ID 75867] read the passage carefully and answer the questions.
+
+La Visite au Marché
+
+Samedi matin, Claire se rend au marché avec sa mère. Le marché est très animé. Il y a des vendeurs de fruits, de
+
+légumes, de viande et de poisson. Claire aime surtout le stand de fruits, car elle adore les mangues, les bananes et les
+
+fraises. Sa mère achète des carottes, des tomates et du poisson pour préparer le déjeuner. Après les achats, elles
+
+prennent un jus d'orange frais avant de rentrer à la maison.
+
+Quel jour Claire va-t-elle au marché ?
+    A. Dimanche soir
+    B. Samedi matin
+    C. Lundi matin
+    D. Vendredi après-midi
+    Answer: B - Samedi matin
+    Type: obj
+    Explanation:
+      The first sentence clearly says "Samedi matin" (Saturday morning).
+
+Q55. [ID 75868] read the passage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Claire se rend au marche avec sa mere. Le marche est tres animé. Il y a des vendeurs de fruits, de
+
+légumes, de viande et de poisson. Claire aime surtout le stand de fruits, car elle adore les mangues, les bananes et les
+
+fraises. Sa mere achete des carottes, des tomates et du poisson pour preparer le dejeuner. Apres les achats, elles
+
+prennent un jus d'orange frais avant de rentrer à la maison.
+
+Qu'est-ce que Claire et sa mère font après leurs achats ?
+    A. Elles achètent une voiture.
+    B. Elles vont au cinema.
+    C. Elles prennent un jus d'orange.
+    D. Elles visitent leur tante.
+    Answer: C - Elles prennent un jus d'orange.
+    Type: obj
+    Explanation:
+      The last sentence says they drink fresh orange juice before going home.
+
+Q56. [ID 75869] read the passage carefully and answer the questions.
+
+La Visite au Marche
+
+Samedi matin, Claire se rend au marché avec sa mère. Le marché est très animé. Il y a des vendeurs de fruits, de
+
+légumes, de viande et de poisson. Claire aime surtout le stand de fruits, car elle adore les mangues, les bananes et les
+
+fraises. Sa mere achete des carottes, des tomates et du poisson pour preparer le dejeuner. Apres les achats, elles
+
+prennent un jus d'orange frais avant de rentrer à la maison.
+
+Quels produits ne sont pas mentionnés dans le passage ?
+    A. Les fraises
+    B. Le poisson
+    C. Le fromage
+    D. Les carottes
+    Answer: C - Le fromage
+    Type: obj
+    Explanation:
+      Cheese (le fromage) is not mentioned in the passage, but the other items are.
+
+Q57. [ID 75870] Nous avons __voiture rouge.
+    A. des
+    B. un
+    C. le
+    D. une
+    Answer: D - une
+    Type: obj
+    Explanation:
+      The word "voiture" is feminine, so the article "une" fits.
+
+Q58. [ID 75871] Le féminin de "acteur" est :
+    A. actrice
+    B. actère
+    C. acteuse
+    D. acteurre
+    Answer: A - actrice
+    Type: obj
+    Explanation:
+      The feminine form of "acteur" in French is "actrice".
+
+Q59. [ID 75872] Laquelle est une couleur ?
+    A. chaise
+    B. rouge
+    C. temps
+    D. bois
+    Answer: B - rouge
+    Type: obj
+    Explanation:
+      The French word "rouge" means "red," which is a color name.
+
+Q60. [ID 75873] Ce livre est __Marie.
+    A. pour
+    B. à
+    C. par
+    D. chez
+    Answer: A - pour
+    Type: obj
+    Explanation:
+      The French preposition "pour" means "for" someone or something.
+
+Q61. [ID 75874] Mon pere travaille dans une
+    A. ferme
+    B. mosquée
+    C. usine
+    D. gare
+    Answer: C - usine
+    Type: obj
+    Explanation:
+      The French word "usine" means "factory," a place with workers.
+
+Q62. [ID 75875] Maman m'a donné __œufs.
+    A. de
+    B. une
+    C. du
+    D. des
+    Answer: D - des
+    Type: obj
+    Explanation:
+      "Œufs" is plural, so the correct article to use is "des".
+
+Q63. [ID 75876] Le mot "rapide" est un :
+    A. nom
+    B. adverbe
+    C. verbe
+    D. adjectif
+    Answer: D - adjectif
+    Type: obj
+    Explanation:
+      The French word "rapide" is an adjective used to describe nouns.
+
+Q64. [ID 75877] Il fait tres chaud en _.
+    A. printemps
+    B. automne
+    C. été
+    D. hiver
+    Answer: C - été
+    Type: obj
+    Explanation:
+      The French word "ete" means "summer," a season that is hot.
+
+Q65. [ID 75878] On utilise une règle pour
+    A. effacer
+    B. mesurer
+    C. peindre
+    D. couper
+    Answer: B - mesurer
+    Type: obj
+    Explanation:
+      "Une regle" is a tool commonly used to measure length or lines.
+
+Q66. [ID 75879] Le lion est fort mais_ est encore plus fort.
+    A. elle
+    B. nous
+    C. moi
+    D. lui
+    Answer: D - lui
+    Type: obj
+    Explanation:
+      The French pronoun "lui" is often used in comparative sentences.
+
+Q67. [ID 75880] Le mot "lundi" est un :
+    A. pays
+    B. jour de la semaine
+    C. mois
+    D. saison
+    Answer: B - jour de la semaine
+    Type: obj
+    Explanation:
+      The French word "lundi" translates to "Monday" in English.
+
+Q68. [ID 75886] Le mot "froid" est associé à :
+    A. le feu
+    B. la chaleur
+    C. le soleil
+    D. la glace
+    Answer: D - la glace
+    Type: obj
+    Explanation:
+      "Froid" means cold, and "glace" (ice) is connected to it.
+
+Q69. [ID 75887] Elle mange _ pomme chaque matin.
+    A. la
+    B. du
+    C. des
+    D. une
+    Answer: D - une
+    Type: obj
+    Explanation:
+      Pomme" is feminine singular; the correct article is "une".
+
+Q70. [ID 75888] Laquelle de ces villes est en Côte d'Ivoire ?
+    A. Cotonou
+    B. Yamoussoukro
+    C. Lomé
+    D. Dakar
+    Answer: B - Yamoussoukro
+    Type: obj
+    Explanation:
+      Yamoussoukro is the official capital city of Cote d'Ivoire.
+
+Q71. [ID 75889] On va a la _ pour apprendre.
+    A. pharmacie
+    B. école
+    C. banque
+    D. mairie
+    Answer: B - école
+    Type: obj
+    Explanation:
+      On va à l'école pour apprendre et grandir chaque jour.
+
+Q72. [ID 75890] Je suis ne _ Nigeria.
+    A. à
+    B. au
+    C. dans
+    D. en
+    Answer: B - au
+    Type: obj
+    Explanation:
+      Countries like Nigeria (masculine) must take the preposition "au".
+
+Q73. [ID 75891] On utilise une gomme pour
+    A. effacer
+    B. mesurer
+    C. lire
+    D. corriger
+    Answer: A - effacer
+    Type: obj
+    Explanation:
+      The French word "gomme" means "eraser," used to erase marks.
+
+Q74. [ID 75892] Le verbe "chanter" veut dire :
+    A. danser
+    B. lire
+    C. produire un son mélodieux
+    D. marcher
+    Answer: C - produire un son mélodieux
+    Type: obj
+    Explanation:
+      The French verb "chanter" means "to sing" in English.
+
+Q75. [ID 75893] Mon père est plus âgé _ ma mère.
+    A. et
+    B. de
+    C. comme
+    D. que
+    Answer: D - que
+    Type: obj
+    Explanation:
+      The French structure "plus ... que" means "more ... than" in English.
+
+Q76. [ID 75894] La dame est venue avec__enfants.
+    A. ses
+    B. son
+    C. de
+    D. leur
+    Answer: A - ses
+    Type: obj
+    Explanation:
+      "Ses enfants" means "her children," which is a plural phrase.
+
+Q77. [ID 75895] Il dort depuis__heures.
+    A. des
+    B. le
+    C. deux
+    D. une
+    Answer: C - deux
+    Type: obj
+    Explanation:
+      The French phrase "depuis deux heures" means "for two hours" time.
+
+Q78. [ID 75896] Il est_avocat de profession.
+    A. un
+    B. des
+    C. I'
+    D. au
+    Answer: A - un
+    Type: obj
+    Explanation:
+      The French term "un avocat" means "a lawyer" in English.
+
+Q79. [ID 75897] Ils sont partis _ la maison.
+    A. vers
+    B. à
+    C. pour
+    D. de
+    Answer: D - de
+    Type: obj
+    Explanation:
+      The French phrase "partir de" means "to leave from" a place.
+
+Q80. [ID 75898] est le président actuel du Cameroun ?
+    A. Ou'
+    B. Quand
+    C. Qui
+    D. Que
+    Answer: C - Qui
+    Type: obj
+    Explanation:
+      The French word "qui" means "who" and is used for people.
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2026
+------------------------------------------------------------------------------------------------
+Q1. [ID 78802] 'Ils ___ leurs amis hier." Choisissez le temps correct.
+    A. voient-ils
+    B. verront
+    C. ont vu
+    D. voient
+    Answer: C - ont vu
+    Type: obj
+    Explanation:
+      The word hier indicates the past. The correct form is the passe compose: ont vu.
+
+Q2. [ID 78895] Dans la phrase "Les enfants jouent dans le jardin", le sujet est
+    A. enfants
+    B. jouent
+    C. jardin
+    D. dans
+    Answer: A - enfants
+    Type: obj
+    Explanation:
+      The subject is the person or thing performing the action. Here, les enfants perform the action of playing.
+
+Q3. [ID 78900] Read the passage carefully and answer the questions that follow:
+
+PASSAGE 1
+
+Lisez attentivement le texte et répondez aux questions qui suivent.
+
+Le voyage de Paul
+
+Paul est un jeune étudiant nigérian qui apprend le français à l'université. Pendant les vacances, il décide de visiter la
+
+France pour ameliorer sa connaissance de la langue et decouvrir la culture francaise. Il arrive à Paris en juillet et visite
+
+plusieurs monuments celebres comme la Tour Eiffel, le musee du Louvre et la cathedrale Notre-Dame.
+
+Pendant son séjour, Paul habite chez une famille francaise qui l'aide à pratiquer la langue chaque jour. Il découvre aussi
+
+la cuisine francaise et participe a plusieurs activites culturelles. A la fin de son voyage, Paul retourne au Nigeria avec
+
+beaucoup de souvenirs et une meilleure comprehension de la civilisation francaise.
+
+Paul est un étudiant qui apprend
+    A. l'anglais
+    B. l'allemand
+    C. le francais
+    D. l'espagnol
+    Answer: C - le francais
+    Type: obj
+    Explanation:
+      The passage states that Paul is a Nigerian student who learns French at the university. Therefore the correct answer is
+      le français.
+
+Q4. [ID 78903] Read the passage carefully and answer the questions that follow:
+
+PASSAGE 1
+
+Lisez attentivement le texte et répondez aux questions qui suivent.
+
+Le voyage de Paul
+
+Paul est un jeune étudiant nigérian qui apprend le français à l'université. Pendant les vacances, il décide de visiter la
+
+France pour améliorer sa connaissance de la langue et découvrir la culture francaise. Il arrive à Paris en juillet et visite
+
+plusieurs monuments celebres comme la Tour Eiffel, le musee du Louvre et la cathedrale Notre-Dame.
+
+Pendant son séjour, Paul habite chez une famille française qui l'aide à pratiquer la langue chaque jour. Il découvre aussi
+
+la cuisine francaise et participe à plusieurs activites culturelles. À la fin de son voyage, Paul retourne au Nigeria avec
+
+beaucoup de souvenirs et une meilleure compréhension de la civilisation française. Pourquoi Paul visite-t-il la France ?
+    A. Pour travailler seulement
+    B. Pour quitter le Nigeria définitivement
+    C. Pour ameliorer son francais et decouvrir la culture
+    D. Pour acheter une maison
+    Answer: C - Pour ameliorer son francais et decouvrir la culture
+    Type: obj
+    Explanation:
+      Paul visits France to improve his language skills and discover French culture, as stated in the passageings
+
+Q5. [ID 78909] Read the passage carefully and answer the questions that follow:
+
+PASSAGE 1
+
+Lisez attentivement le texte et répondez aux questions qui suivent.
+
+Le voyage de Paul
+
+Paul est un jeune étudiant nigérian qui apprend le français à l'université. Pendant les vacances, il décide de visiter la
+
+France pour améliorer sa connaissance de la langue et découvrir la culture francaise. Il arrive à Paris en juillet et visite
+
+plusieurs monuments celebres comme la Tour Eiffel, le musee du Louvre et la cathedrale Notre-Dame.
+
+Pendant son séjour, Paul habite chez une famille française qui l'aide à pratiquer la langue chaque jour. Il découvre aussi
+
+la cuisine francaise et participe a plusieurs activites culturelles. A la fin de son voyage, Paul retourne au Nigeria avec
+
+beaucoup de souvenirs et une meilleure compréhension de la civilisation française. Quel monument Paul visite-t-il à
+
+Paris ?
+    A. La Tour Eiffel
+    B. Le Colisée
+    C. Le Big Ben
+    D. La Statue de la Liberté
+    Answer: A - La Tour Eiffel
+    Type: obj
+    Explanation:
+      The passage mentions that Paul visits famous monuments including la Tour Eiffel during his stay in Paris
+
+Q6. [ID 79013] Read the passage carefully and answer the questions that follow:
+
+PASSAGE 1
+
+Lisez attentivement le texte et répondez aux questions qui suivent.
+
+Le voyage de Paul
+
+Paul est un jeune étudiant nigérian qui apprend le français à l'université. Pendant les vacances, il décide de visiter la
+
+France pour améliorer sa connaissance de la langue et découvrir la culture francaise. Il arrive à Paris en juillet et visite
+
+plusieurs monuments celebres comme la Tour Eiffel, le musee du Louvre et la cathedrale Notre-Dame.
+
+Pendant son séjour, Paul habite chez une famille française qui l'aide à pratiquer la langue chaque jour. Il découvre aussi
+
+la cuisine francaise et participe à plusieurs activites culturelles. A la fin de son voyage, Paul retourne au Nigeria avec
+
+beaucoup de souvenirs et une meilleure comprehension de la civilisation francaise. Ou Paul habite-t-il pendant son
+
+séjour ?
+    A. Dans un hôtel
+    B. À l'université
+    C. Chez une famille francaise
+    D. Chez ses amis nigérians
+    Answer: C - Chez une famille francaise
+    Type: obj
+    Explanation:
+      According to the passage, Paul stays with a French family that helps him practise the language daily.ttings
+
+Q7. [ID 79082] Read the passage carefully and answer the questions that follow:
+
+PASSAGE 1
+
+Lisez attentivement le texte et répondez aux questions qui suivent.
+
+Le voyage de Paul
+
+Paul est un jeune étudiant nigérian qui apprend le français à l'université. Pendant les vacances, il décide de visiter la
+
+France pour ameliorer sa connaissance de la langue et decouvrir la culture francaise. Il arrive a Paris en juillet et visite
+
+plusieurs monuments celebres comme la Tour Eiffel, le musee du Louvre et la cathedrale Notre-Dame.
+
+Pendant son séjour, Paul habite chez une famille française qui l'aide à pratiquer la langue chaque jour. Il découvre aussi
+
+la cuisine francaise et participe à plusieurs activites culturelles. À la fin de son voyage, Paul retourne au Nigeria avec
+
+beaucoup de souvenirs et une meilleure comprehension de la civilisation francaise. Que rapporte Paul après son
+
+voyage ?
+    A. Un diplôme médical
+    B. Une voiture française
+    C. Un nouveau passeport seulement
+    D. Beaucoup de souvenirs et une meilleure compréhension de la culture française
+    Answer: D - Beaucoup de souvenirs et une meilleure compréhension de la culture française
+    Type: obj
+    Explanation:
+      The passage explains that Paul returns to Nigeria with memories and better knowledge of French civilization.
+
+Q8. [ID 79083] Quel mot complete correctement : "Il est ____ intelligent."
+    A. très
+    B. beaucoup
+    C. beaucoup de
+    D. trop de
+    Answer: A - très
+    Type: obj
+    Explanation:
+      Tres is an adverb used to intensify an adjective. Example: Il est tres intelligent.
+
+Q9. [ID 79084] La capitale de la France est
+    A. Marseille
+    B. Lyon
+    C. Bordeaux
+    D. Paris
+    Answer: D - Paris
+    Type: obj
+    Explanation:
+      Paris is the capital city of France and serves as the political, cultural, and economic centre of the country.
+
+Q10. [ID 79085] Le contraire de "difficile" est
+    A. lent
+    B. mauvais
+    C. petit
+    D. facile
+    Answer: D - facile
+    Type: obj
+    Explanation:
+      The opposite of difficile is facile, meaning something that is easy or not complicated.
+
+Q11. [ID 79088] Choisissez l'antonyme de "ancien".
+    A. passé
+    B. vieux
+    C. moderne
+    D. historique
+    Answer: C - moderne
+    Type: obj
+    Explanation:
+      The opposite of ancien is moderne, which refers to something new or belonging to the present period.
+
+Q12. [ID 79089] Choisissez la bonne réponse : Ils ____ au cinema chaque dimanche.
+    A. vont
+    B. aller
+    C. va
+    D. allez
+    Answer: A - vont
+    Type: obj
+    Explanation:
+      The subject ils requires the third person plural form of aller, which is vont in the present tense.
+
+Q13. [ID 79091] La fête nationale française est célébrée le
+    A. 14 juillet
+    B. 25 décembre
+    C. 1er mai
+    D. 1er janvier
+    Answer: A - 14 juillet
+    Type: obj
+    Explanation:
+      France celebrates its national day, la fete nationale, on 14 July, commemorating the French Revolution and the Bastille
+      event.
+
+Q14. [ID 79093] Choisissez la bonne réponse : Nous ____  français à l'école.
+    A. étudions
+    B. étudier
+    C. étudie
+    D. étudiez
+    Answer: A - étudions
+    Type: obj
+    Explanation:
+      The subject nous requires the first person plural form of the verb etudier, which is etudions in the present tense.
+
+Q15. [ID 79094] Quel article convient au mot "école" ?
+    A. le
+    B. une
+    C. un
+    D. des
+    Answer: B - une
+    Type: obj
+    Explanation:
+      The noun ecole is feminine in French, so it takes the article une when used in the singular indefinite form.
+
+Q16. [ID 79095] Complétez : "Quand j'étais petit, je ___ au football."
+    A. jouerai
+    B. jouais
+    C. joue
+    D. joue
+
+D
+
+ai joué
+    Answer: B - jouais
+    Type: obj
+    Explanation:
+      The expression quand j'etais petit describes a repeated action in the past, requiring the imperfect tense jouais.
+
+Q17. [ID 79096] Le synonyme de "heureux" est
+    A. content
+    B. triste
+    C. faible
+    D. rapide
+    Answer: A - content
+    Type: obj
+    Explanation:
+      Heureux and content have similar meanings, both expressing a feeling of happiness or satisfaction.
+
+Q18. [ID 79097] Je préfère ___ du thé le matin
+    A. boire
+    B. bois
+    C. buvez
+    D. boivent
+    Answer: A - boire
+    Type: obj
+    Explanation:
+      After the verb preferer, an infinitive verb is used. Therefore, boire is the correct option.
+
+Q19. [ID 79099] "Elle a acheté une robe." Le mot "une" est un
+    A. verbe
+    B. adjectif
+    C. article indéfini
+    D. pronom
+    Answer: C - article indéfini
+    Type: obj
+    Explanation:
+      Une is an indefinite article used before a feminine singular noun, such as une robe.
+
+Q20. [ID 79101] Le féminin de "acteur" est
+    A. actore
+    B. actrice
+    C. acteuress
+    D. acteur
+    Answer: B - actrice
+    Type: obj
+    Explanation:
+      The feminine form of acteur is actrice. French nouns often change endings to indicate gender.
+
+Q21. [ID 79106] Le pluriel de "cheval" est
+    A. chevals
+    B. chevaus
+    C. chevales
+    D. chevaux
+    Answer: D - chevaux
+    Type: obj
+    Explanation:
+      The plural form of cheval changes from -al to -aux, giving chevaux. This is an irregular plural form in French.
+
+Q22. [ID 79107] Le président de la République française est élu pour une durée de
+    A. cinq ans
+    B. trois ans
+    C. quatre ans
+    D. sept ans
+    Answer: A - cinq ans
+    Type: obj
+    Explanation:
+      The French president is elected for a five-year term, known as le quinquennat.
+
+Q23. [ID 79109] Choisissez la bonne préposition : "Je vais___ France demain."
+    A. aux
+    B. a'
+    C. en
+    D. au
+    Answer: C - en
+    Type: obj
+    Explanation:
+      For countries with feminine names such as la France, the preposition en is used. Example: Je vais en France.
+
+Q24. [ID 79110] Choisissez la bonne réponse : Marie ____ au marche tous les samedis.
+    A. va
+    B. allez
+    C. vont
+    D. vais
+    Answer: A - va
+    Type: obj
+    Explanation:
+      The verb aller agrees with the subject Marie (elle), therefore the correct conjugation is va. Example: Elle va au marche.
+
+Q25. [ID 79111] Le mot "rapidement" est un
+    A. adjectif
+    B. adverbe
+    C. nom
+    D. pronom
+    Answer: B - adverbe
+    Type: obj
+    Explanation:
+      Rapidement is an adverb because it describes the manner in which an action is performed. It modifies a verb.
+
+Q26. [ID 79112] "Nous avons fini le travail. " Le temps utilisé est
+    A. présent
+    B. passé composé
+    C. imparfait
+    D. futur simple
+    Answer: B - passé composé
+    Type: obj
+    Explanation:
+      Avons fini is formed with the auxiliary verb avoir and the past participle fini, showing the passe compose tense.
+
+Q27. [ID 79113] Le drapeau français contient les couleurs
+    A. rouge, jaune, vert
+    B. noir, blanc, rouge
+    C. bleu, blanc, rouge
+    D. bleu, jaune, rouge
+    Answer: C - bleu, blanc, rouge
+    Type: obj
+    Explanation:
+      The French national flag, known as le drapeau tricolore, consists of blue, white, and red vertical stripes.
+
+Q28. [ID 79114] Le célèbre musee situé à Paris est
+    A. Le Vatican
+    B. Le Louvre
+    C. Le Niagara
+    D. Le Sahara
+    Answer: B - Le Louvre
+    Type: obj
+    Explanation:
+      The Louvre Museum in Paris is one of the world's largest museums and houses famous artworks such as the Mona Lisa.
+
+Q29. [ID 79115] Complétez : "Si j'avais de l'argent, je ___ une voiture."
+    A. achèterai
+    B. achète
+    C. acheter
+    D. achèterais
+    Answer: D - achèterais
+    Type: obj
+    Explanation:
+      The expression si + imparfait requires the conditional tense in the second clause. Therefore, acheterais is correct.
+
+Q30. [ID 79116] PASSAGE 2
+
+La journée de Fatou
+
+Fatou est une élève sérieuse. Chaque matin, elle se réveille à six heures, prend son petit déjeuner et va à l'école. Elle
+
+aime particulierement les cours de francais parce qu'elle veut devenir professeur de langues. Apres les cours, elle
+
+rentre a la maison pour faire ses devoirs et aider sa mere.
+
+Le week-end, Fatou joue avec ses amis et lit des livres pour ameliorer ses connaissances. Ses parents sont fiers d'elle
+
+parce qu'elle travaille beaucoup et respecte toujours les règles de la maison.
+
+À quelle heure Fatou se réveille-t-elle ?
+    A. Six heures
+    B. Huit heures
+    C. Sept heures
+    D. Cinq heures
+    Answer: A - Six heures
+    Type: obj
+    Explanation:
+      The passage clearly states that Fatou wakes up at six o'clock every morning before going to school.
+
+Q31. [ID 79222] PASSAGE 2
+
+La journée de Fatou
+
+Fatou est une élève sérieuse. Chaque matin, elle se réveille à six heures, prend son petit déjeuner et va à l'école. Elle
+
+aime particulierement les cours de francais parce qu'elle veut devenir professeur de langues. Après les cours, elle
+
+rentre a la maison pour faire ses devoirs et aider sa mere.
+
+Le week-end, Fatou joue avec ses amis et lit des livres pour ameliorer ses connaissances. Ses parents sont fiers d'elle
+
+parce qu'elle travaille beaucoup et respecte toujours les règles de la maison. Pourquoi Fatou aime-t-elle les cours de
+
+français ?
+    A. Parce qu'elle n'aime pas lire
+    B. Parce qu'elle veut devenir professeur de langues
+    C. Parce qu'elle veut voyager seulement
+    D. Parce qu'elle déteste l'ecole
+    Answer: B - Parce qu'elle veut devenir professeur de langues
+    Type: obj
+    Explanation:
+      Fatou likes French because she wants to become a language teacher in the future.
+
+Q32. [ID 79226] PASSAGE 2
+
+La journée de Fatou
+
+Fatou est une eleve serieuse. Chaque matin, elle se reveille a six heures, prend son petit dejeuner et va a l'ecole. Elle
+
+aime particulierement les cours de francais parce qu'elle veut devenir professeur de langues. Apres les cours, elle
+
+rentre à la maison pour faire ses devoirs et aider sa mère.
+
+Le week-end, Fatou joue avec ses amis et lit des livres pour ameliorer ses connaissances. Ses parents sont fiers d'elle
+
+parce qu'elle travaille beaucoup et respecte toujours les règles de la maison. Que fait Fatou après les cours ?
+    A. Elle dort à l'école
+    B. Elle voyage avec ses amis
+    C. Elle joue toute la journée
+    D. Elle fait ses devoirs et aide sa mere
+    Answer: D - Elle fait ses devoirs et aide sa mere
+    Type: obj
+    Explanation:
+      The passage explains that after classes, Fatou returns home to do homework and help her mother.
+
+Q33. [ID 79240] PASSAGE 2
+
+La journée de Fatou
+
+Fatou est une élève sérieuse. Chaque matin, elle se réveille à six heures, prend son petit déjeuner et va à l'école. Elle
+
+aime particulierement les cours de francais parce qu'elle veut devenir professeur de langues. Apres les cours, elle
+
+rentre à la maison pour faire ses devoirs et aider sa mère.
+
+Le week-end, Fatou joue avec ses amis et lit des livres pour ameliorer ses connaissances. Ses parents sont fiers d'elle
+
+parce qu'elle travaille beaucoup et respecte toujours les regles de la maison. Pourquoi ses parents sont-ils fiers d'elle ?
+    A. Parce qu'elle voyage souvent
+    B. Parce qu'elle travaille beaucoup et respecte les règles
+    C. Parce qu'elle ne va pas à l'école
+    D. Parce qu'elle est richel
+    Answer: B - Parce qu'elle travaille beaucoup et respecte les règles
+    Type: obj
+    Explanation:
+      Fatou's parents are proud because she is hardworking and follows the rules of the family.
+
+Q34. [ID 79243] PASSAGE 2
+
+La journée de Fatou
+
+Fatou est une élève serieuse. Chaque matin, elle se réveille à six heures, prend son petit déjeuner et va à l'école. Elle
+
+aime particulierement les cours de francais parce qu'elle veut devenir professeur de langues. Apres les cours, elle
+
+rentre a la maison pour faire ses devoirs et aider sa mere.
+
+Le week-end, Fatou joue avec ses amis et lit des livres pour ameliorer ses connaissances. Ses parents sont fiers d'elle
+
+parce qu'elle travaille beaucoup et respecte toujours les règles de la maison. À quelle heure Fatou se réveille-t-elle
+
+chaque matin?
+    A. À cinq heures
+    B. À sept heures
+    C. À huit heures
+    D. À six heures
+    Answer: D - À six heures
+    Type: obj
+    Explanation:
+      In the second sentence of the passage, the text explicitly states: "Chaque matin, elle se reveille a six heures... (Every morning, she wakes up at six o'clock)
+
+Q35. [ID 79244] Le célèbre monument de Paris est
+    A. Le Louvre seulement
+    B. La Tour Eiffel
+    C. La Seine
+    D. Le Mont Blanc
+    Answer: B - La Tour Eiffel
+    Type: obj
+    Explanation:
+      The Eiffel Tower (La Tour Eiffel) is one of the most famous landmarks in Paris and a symbol of France worldwide.
+
+Q36. [ID 79263] Le fleuve qui traverse Paris est
+    A. La Loire
+    B. La Seine
+    C. Le Rhône
+    D. La Garonne
+    Answer: B - La Seine
+    Type: obj
+    Explanation:
+      The River Seine (La Seine) flows through Paris and is one of the most recognized geographical features of the city.
+
+Q37. [ID 79265] Choisissez la bonne réponse : "Nous ___ déjà mangé. "
+    A. avons
+    B. avons eté
+    C. étions
+    D. sommes
+    Answer: A - avons
+    Type: obj
+    Explanation:
+      The passe compose of many verbs uses avoir as the auxiliary. Therefore, nous avons mange is correct.
+
+Q38. [ID 79272] Nous ___ nos devoirs avant de regarder la télévision.
+    A. faites
+    B. faire
+    C. fait
+    D. faisons
+    Answer: D - faisons
+    Type: obj
+    Explanation:
+      The subject nous requires the verb faire in the present tense as faisons. Example: Nous faisons nos devoirs.
+
+Q39. [ID 79275] "Je me lève a six heures." Le verbe "se lever" est un verbe
+    A. impersonnel
+    B. auxiliaire
+    C. pronominal
+    D. régulier
+    Answer: C - pronominal
+    Type: obj
+    Explanation:
+      Se lever is a reflexive or pronominal verb because it is used with a reflexive pronoun (me).
+
+Q40. [ID 79280] "Il faut travailler pour réussir" signifie qu'il est nécessaire de
+    A. faire des efforts
+    B. parler seulement
+    C. voyager souvent
+    D. dormir beaucoup
+    Answer: A - faire des efforts
+    Type: obj
+    Explanation:
+      The expression il faut shows necessity or obligation. The sentence means that effort is needed to succeed.
+
+Q41. [ID 79407] L'organisation internationale qui promeut la langue francaise est
+    A. la FIFA
+    B. l'UNESCO
+    C. l'Union africaine
+    D. l'Organisation internationale de la Francophonie
+    Answer: D - l'Organisation internationale de la Francophonie
+    Type: obj
+    Explanation:
+      The Organisation internationale de la Francophonie (OIF) promotes the French language and cooperation among French-
+      speaking countries.
+
+Q42. [ID 79409] Choisissez le mot qui complète la phrase : "Il fait froid. N'oublie pas ton
+    A. stylo
+    B. cahier
+    C. manteau
+    D. ballon
+    Answer: C - manteau
+    Type: obj
+    Explanation:
+      A manteau (coat) is worn in cold weather. The sentence context clearly requires clothing.
+
+Q43. [ID 79410] Quel pronom remplace correctement les livres ?
+    A. la
+    B. le
+    C. lui
+    D. les
+    Answer: D - les
+    Type: obj
+    Explanation:
+      Les is the correct direct object pronoun used to replace a plural noun such as les livres.
+
+Q44. [ID 79411] PASSAGE 2
+
+Comprehension in French
+
+Une journée au village
+
+Pendant les dernières vacances, Moussa est allé passer deux semaines chez ses grands-parents dans un village situé au
+
+nord du Senegal. Contrairement a la vie de la ville, les habitants se reveillaient tres tot pour travailler dans les champs.
+
+Moussa aidait son grand-pere a arroser les legumes tandis que sa grand-mere preparait le petit dejeuner.
+
+Chaque soir, toute la famille se réunissait sous un grand arbre pour raconter des histoires traditionnelles. Moussa
+
+apprit ainsi plusieurs légendes africaines ainsi que des valeurs importantes comme le respect des personnes âgées, le
+
+courage et la solidarité. Avant son depart, il remercia ses grands-parents pour leur hospitalite et leur promit de revenir
+
+l'année suivante.
+
+Où Moussa a-t-il passé ses vacances ?
+    A. Chez son oncle
+    B. Chez ses grands-parents
+    C. À Paris
+    D. À l'université
+    Answer: B - Chez ses grands-parents
+    Type: obj
+    Explanation:
+      The first sentence states that Moussa spent two weeks with his grandparents in a village in northern Senegal.
+
+Q45. [ID 79413] PASSAGE 2
+
+Comprehension in French
+
+Une journée au village
+
+Pendant les dernières vacances, Moussa est allé passer deux semaines chez ses grands-parents dans un village situé au
+
+nord du Senegal. Contrairement a la vie de la ville, les habitants se reveillaient tres tot pour travailler dans les champs.
+
+Moussa aidait son grand-père a arroser les legumes tandis que sa grand-mère préparait le petit déjeuner.
+
+Chaque soir, toute la famille se reunissait sous un grand arbre pour raconter des histoires traditionnelles. Moussa
+
+apprit ainsi plusieurs legendes africaines ainsi que des valeurs importantes comme le respect des personnes agees, le
+
+courage et la solidarité. Avant son départ, il remercia ses grands-parents pour leur hospitalité et leur promit de revenir
+
+l'année suivante. Que faisait Moussa avec son grand-père ?
+    A. Il conduisait un bus
+    B. Il arrosait les legumes
+    C. Il pêchait
+    D. Il gardait les moutons
+    Answer: B - Il arrosait les legumes
+    Type: obj
+    Explanation:
+      Moussa helped his grandfather water the vegetables every morning according to the passage.
+
+Q46. [ID 79414] PASSAGE 2
+
+Comprehension in French
+
+Une journée au village
+
+Pendant les dernières vacances, Moussa est alle passer deux semaines chez ses grands-parents dans un village situé au
+
+nord du Senegal. Contrairement a la vie de la ville, les habitants se réveillaient tres tot pour travailler dans les champs.
+
+Moussa aidait son grand-père à arroser les légumes tandis que sa grand-mère préparait le petit déjeuner.
+
+Chaque soir, toute la famille se reunissait sous un grand arbre pour raconter des histoires traditionnelles. Moussa
+
+apprit ainsi plusieurs légendes africaines ainsi que des valeurs importantes comme le respect des personnes âgées, le
+
+courage et la solidarité. Avant son départ, il remercia ses grands-parents pour leur hospitalité et leur promit de revenir
+
+l'annee suivante. Quelles valeurs Moussa a-t-il apprises ?
+    A. Le respect, le courage et la solidarité
+    B. La paresse et la richesse
+    C. La compétition et la colère
+
+D
+
+Le silence uniquement
+    D. Le silence uniquement
+    Answer: A - Le respect, le courage et la solidarité
+    Type: obj
+    Explanation:
+      The stories taught him respect for elders, courage, and solidarity, which are important traditional values.
+
+Q47. [ID 79417] PASSAGE 2
+
+Comprehension in French
+
+Une journée au village
+
+Pendant les dernières vacances, Moussa est allé passer deux semaines chez ses grands-parents dans un village situé au
+
+nord du Sénegal. Contrairement à la vie de la ville, les habitants se réveillaient très tôt pour travailler dans les champs.
+
+Moussa aidait son grand-pere a arroser les legumes tandis que sa grand-mere preparait le petit dejeuner.
+
+Chaque soir, toute la famille se reunissait sous un grand arbre pour raconter des histoires traditionnelles. Moussa
+
+apprit ainsi plusieurs légendes africaines ainsi que des valeurs importantes comme le respect des personnes âgées, le
+
+courage et la solidarité. Avant son départ, il remercia ses grands-parents pour leur hospitalité et leur promit de revenir
+
+l'année suivante. Que promit Moussa avant son départ ?
+    A. D'envoyer des cadeaux chaque semaine
+    B. De ne plus revenir
+    C. De revenir l'année suivante
+    D. De déménager au village
+    Answer: C - De revenir l'année suivante
+    Type: obj
+    Explanation:
+      Before leaving, Moussa thanked his grandparents and promised to return the following year.
+
+Q48. [ID 79418] Le féminin de voisin est
+    A. voisinee
+    B. voisinne
+    C. voisine
+    D. voisineuse
+    Answer: C - voisine
+    Type: obj
+    Explanation:
+      The feminine form of voisin is voisine, following the regular masculine-to-feminine pattern.
+
+Q49. [ID 79419] Si tu travailles sérieusement, tu ___ ton examen.
+    A. réussissais
+    B. réussis
+    C. réussiras
+    D. réussirais
+    Answer: C - réussiras
+    Type: obj
+    Explanation:
+      A real condition in French uses the future tense in the main clause: Si tu travailles, tu reussiras.
+
+Q50. [ID 79420] Complétez : Les élèves ___ leurs exercices avant le cours.
+    A. terminons
+    B. termine
+    C. terminer
+    D. terminent
+    Answer: D - terminent
+    Type: obj
+    Explanation:
+      The subject les elèves is third person plural, so the verb terminer becomes terminent.
+
+Q51. [ID 79421] Choisissez la phrase correctement écrite.
+    A. Nous allez au marché demain.
+    B. Nous allons au marche demain.
+    C. Nous aller au marche demain
+    D. Nous va au marché demain.
+    Answer: B - Nous allons au marche demain.
+    Type: obj
+    Explanation:
+      The verb aller agrees with nous as allons. The other options contain agreement errors.
+
+Q52. [ID 79425] Choisissez le mot correctement orthographié.
+    A. acueil
+    B. accueil
+    C. acceuil
+    D. acceuille
+    Answer: B - accueil
+    Type: obj
+    Explanation:
+      Accueil is the correct French spelling meaning "welcome" or "reception." The other spellings are incorrect.
+
+Q53. [ID 79427] Choisissez la bonne préposition : Il habite ___ Côte d'Ivoire.
+    A. en
+    B. aux
+    C. à
+    D. au
+    Answer: A - en
+    Type: obj
+    Explanation:
+      Feminine countries such as la Côte d'Ivoire take the preposition en.
+
+Q54. [ID 79428] Le repas principal pris vers midi en France s'appelle
+    A. le déjeuner
+    B. le goûter
+    C. le dîner
+    D. le petit déjeuner
+    Answer: A - le déjeuner
+    Type: obj
+    Explanation:
+      In French culture, le dejeuner is the midday meal, while le dîner is usually eaten in the evening.
+
+Q55. [ID 79449] Passage 3
+
+Comprehension in Topic
+
+Lisez le texte et répondez aux questions.
+
+Le sport à l'école
+
+Dans le collège de Sophie, le sport occupe une place importante. Tous les mercredis après-midi, les élèves participent à
+
+différentes activités sportives comme le football, le basket-ball, le volley-ball et la course à pied. Les professeurs
+
+expliquent que le sport aide les jeunes a rester en bonne sante, a travailler en equipe et à developper un esprit de
+
+discipline.
+
+Cette année, l'école a organisé un tournoi interscolaire auquel plusieurs établissements ont participé. Même si l'équipe
+
+de Sophie n'a pas remporté le championnat, les élèves étaient heureux d'avoir appris l'importance du fair-play et du
+
+respect de leurs adversaires.
+
+Selon le texte, pourquoi le sport est-il important à l'école ?
+    A. Il remplace les cours de français
+    B. Il permet d'éviter les examens
+    C. Il est obligatoire uniquement pour les professeurs
+    D. Il favorise la santé, l'esprit d'équipe et la discipline
+    Answer: D - Il favorise la santé, l'esprit d'équipe et la discipline
+    Type: obj
+    Explanation:
+      The passage explains that sport promotes good health, teamwork, and discipline among students.
+
+Q56. [ID 79451] Passage 3
+
+Comprehension in Topic
+
+Lisez le texte et repondez aux questions.
+
+Le sport à l'école
+
+Dans le collège de Sophie, le sport occupe une place importante. Tous les mercredis après-midi, les élèves participent à
+
+différentes activités sportives comme le football, le basket-ball, le volley-ball et la course à pied. Les professeurs
+
+expliquent que le sport aide les jeunes à rester en bonne santé, à travailler en équipe et à développer un esprit de
+
+discipline.
+
+Cette année, l'école a organisé un tournoi interscolaire auquel plusieurs établissements ont participé. Même si l'équipe
+
+de Sophie n'a pas remporté le championnat, les élèves étaient heureux d'avoir appris l'importance du fair-play et du
+
+respect de leurs adversaires. Quelle valeur les eleves ont-ils surtout apprise pendant le tournoi ?
+    A. Le fair-play et le respect des adversaires
+    B. Le refus de coopérer
+    C. La compétition sans règles
+    D. L'individualisme
+    Answer: A - Le fair-play et le respect des adversaires
+    Type: obj
+    Explanation:
+      Although Sophie's team did not win, the students learned the importance of sportsmanship and respecting opponents.
+
+Q57. [ID 79454] Complétez : Il faut ____ les règles de l'école.
+    A. respectons
+    B. respecter
+    C. respecte
+    D. respecté
+    Answer: B - respecter
+    Type: obj
+    Explanation:
+      After the expression il faut, the infinitive form of the verb is required. Therefore, respecter is correct.
+
+Q58. [ID 79461] Complétez : Hier, nous ____ un film très intéressant.
+    A. avons regardé
+    B. regardons
+    C. regarderons
+    D. regardions
+    Answer: A - avons regardé
+    Type: obj
+    Explanation:
+      The adverb hier indicates a completed past action, so the passé composé (avons regardé) is the correct tense.
+
+Q59. [ID 79465] En France, le repas pris le soir s'appelle
+    A. le petit déjeuner
+    B. le dejeuner
+    C. le gouter
+    D. le dîner
+    Answer: D - le dîner
+    Type: obj
+    Explanation:
+      Le dîner is the evening meal in France, while le dejeuner is eaten around midday.
+
+Q60. [ID 79469] PASSAGE 1
+
+Written Comprehension in French
+
+Lisez attentivement le texte suivant et répondez aux questions.
+
+Les bienfaits de la lecture
+
+Depuis son enfance, Amina aime les livres. Ses parents lui ont appris très tôt qu'une bonne habitude de lecture ouvre la
+
+porte à la connaissance. Chaque samedi, elle se rend à la bibliothèque municipale où elle emprunte des romans, des
+
+journaux et des ouvrages scientifiques. Au debut, elle lisait seulement pour reussir ses examens, mais avec le temps,
+
+elle a découvert que la lecture developpait aussi son imagination, enrichissait son vocabulaire et améliorait sa capacité
+
+à communiquer.
+
+Un jour, son professeur de français demanda aux élèves de préparer un exposé sur la protection de l'environnement.
+
+Grace aux nombreux livres qu'elle avait consultes, Amina fut capable de presenter un travail tres complet. Son exposé
+
+impressionna non seulement son professeur mais aussi ses camarades. Après cette expérience, plusieurs élèves
+
+décidèrent de fréquenter régulièrement la bibliothèque.
+
+Aujourd'hui, Amina pense que les nouvelles technologies ne doivent pas remplacer complètement les livres. Selon elle,
+
+les ordinateurs et les téléphones facilitent l'accès à l'information, mais les livres permettent une lecture plus calme,
+
+plus profonde et plus réfléchie. Elle conseille donc à tous les jeunes de consacrer quelques heures chaque semaine à la
+
+lecture.
+
+Pourquoi Amina allait-elle à la bibliothèque chaque samedi ?
+    A. Pour jouer aux jeux vidéo
+    B. Pour emprunter des livres
+    C. Pour rencontrer ses amis
+    D. Pour acheter des vetements
+    Answer: B - Pour emprunter des livres
+    Type: obj
+    Explanation:
+      The passage clearly states that Amina visited the library every Saturday to borrow books, newspapers, and scientific
+      works.
+
+Q61. [ID 79488] PASSAGE 1
+
+Written Comprehension in French
+
+Lisez attentivement le texte suivant et répondez aux questions.
+
+Les bienfaits de la lecture
+
+Depuis son enfance, Amina aime les livres. Ses parents lui ont appris très tôt qu'une bonne habitude de lecture ouvre la
+
+porte a la connaissance. Chaque samedi, elle se rend a la bibliotheque municipale ou elle emprunte des romans, des
+
+journaux et des ouvrages scientifiques. Au debut, elle lisait seulement pour reussir ses examens, mais avec le temps,
+
+elle a decouvert que la lecture developpait aussi son imagination, enrichissait son vocabulaire et améliorait sa capacité
+
+à communiquer.
+
+Un jour, son professeur de français demanda aux élèves de préparer un exposé sur la protection de l'environnement.
+
+Grâce aux nombreux livres qu'elle avait consultés, Amina fut capable de présenter un travail très complet. Son exposé
+
+impressionna non seulement son professeur mais aussi ses camarades. Après cette expérience, plusieurs élèves
+
+décidèrent de fréquenter régulièrement la bibliothèque.
+
+Aujourd'hui, Amina pense que les nouvelles technologies ne doivent pas remplacer complètement les livres. Selon elle,
+
+les ordinateurs et les téléphones facilitent l'acces a l'information, mais les livres permettent une lecture plus calme,
+
+plus profonde et plus réfléchie. Elle conseille donc a tous les jeunes de consacrer quelques heures chaque semaine à la
+
+lecture.
+
+Au début, Amina lisait principalement
+    A. pour voyager
+    B. pour écrire des romans
+    C. pour enseigner le français
+    D. pour reussir ses examens
+    Answer: D - pour reussir ses examens
+    Type: obj
+    Explanation:
+      The passage explains that she initially read mainly to succeed in her examinations before discoveringiother benefits/vv
+
+Q62. [ID 79597] PASSAGE 1
+
+Written Comprehension in French
+
+Lisez attentivement le texte suivant et repondez aux questions.
+
+Les bienfaits de la lecture
+
+Depuis son enfance, Amina aime les livres. Ses parents lui ont appris très tôt qu'une bonne habitude de lecture ouvre la
+
+porte à la connaissance. Chaque samedi, elle se rend à la bibliothèque municipale où elle emprunte des romans, des
+
+journaux et des ouvrages scientifiques. Au début, elle lisait seulement pour reussir ses examens, mais avec le temps,
+
+elle a decouvert que la lecture developpait aussi son imagination, enrichissait son vocabulaire et ameliorait sa capacité
+
+à communiquer.
+
+Un jour, son professeur de français demanda aux élèves de préparer un exposé sur la protection de l'environnement.
+
+Grâce aux nombreux livres qu'elle avait consultés, Amina fut capable de présenter un travail très complet. Son exposé
+
+impressionna non seulement son professeur mais aussi ses camarades. Après cette expérience, plusieurs élèves
+
+décidèrent de fréquenter régulièrement la bibliothèque.
+
+Aujourd'hui, Amina pense que les nouvelles technologies ne doivent pas remplacer complètement les livres. Selon elle,
+
+les ordinateurs et les téléphones facilitent l'accès à l'information, mais les livres permettent une lecture plus calme,
+
+plus profonde et plus réfléchie. Elle conseille donc à tous les jeunes de consacrer quelques heures chaque semaine à la
+
+lecture.
+
+Quel sujet le professeur demanda-t-il aux élèves de présenter
+    A. La santé publique
+    B. La protection de l'environnement
+    C. La musique africaine
+    D. Le tourisme en France
+    Answer: B - La protection de l'environnement
+    Type: obj
+    Explanation:
+      Amina prepared a presentation on environmental protection because that was the assignment giventby her French
+      teacher.
+
+Q63. [ID 79598] PASSAGE 1
+
+Written Comprehension in French
+
+Lisez attentivement le texte suivant et répondez aux questions.
+
+Les bienfaits de la lecture
+
+Depuis son enfance, Amina aime les livres. Ses parents lui ont appris très tôt qu'une bonne habitude de lecture ouvre la
+
+porte à la connaissance. Chaque samedi, elle se rend à la bibliothèque municipale où elle emprunte des romans, des
+
+journaux et des ouvrages scientifiques. Au début, elle lisait seulement pour réussir ses examens, mais avec le temps,
+
+elle a decouvert que la lecture developpait aussi son imagination, enrichissait son vocabulaire et améliorait sa capacité
+
+à communiquer.
+
+Un jour, son professeur de français demanda aux élèves de préparer un exposé sur la protection de l'environnement.
+
+Grace aux nombreux livres qu'elle avait consultes, Amina fut capable de presenter un travail tres complet. Son exposé
+
+impressionna non seulement son professeur mais aussi ses camarades. Après cette expérience, plusieurs élèves
+
+décidèrent de fréquenter régulièrement la bibliothèque.
+
+Aujourd'hui, Amina pense que les nouvelles technologies ne doivent pas remplacer complètement les livres. Selon elle,
+
+les ordinateurs et les téléphones facilitent l'accès à l'information, mais les livres permettent une lecture plus calme,
+
+plus profonde et plus réfléchie. Elle conseille donc à tous les jeunes de consacrer quelques heures chaque semaine à la
+
+lecture.
+
+Selon Amina, quel est l'avantage principal des livres ?
+    A. Ils permettent une lecture plus profonde
+    B. Ils sont moins chers que les ordinateurs
+    C. Ils rendent les examens inutiles
+    D. Ils remplacent completement Internet
+    Answer: A - Ils permettent une lecture plus profonde
+    Type: obj
+    Explanation:
+      Amina believes books encourage calm, reflective, and deeper reading compared with digital devicestting
+
+Q64. [ID 79600] PASSAGE 1
+
+Written Comprehension in French
+
+Lisez attentivement le texte suivant et répondez aux questions.
+
+Les bienfaits de la lecture
+
+Depuis son enfance, Amina aime les livres. Ses parents lui ont appris très tôt qu'une bonne habitude de lecture ouvre la
+
+porte à la connaissance. Chaque samedi, elle se rend à la bibliothèque municipale où elle emprunte des romans, des
+
+journaux et des ouvrages scientifiques. Au debut, elle lisait seulement pour reussir ses examens, mais avec le temps,
+
+elle a decouvert que la lecture developpait aussi son imagination, enrichissait son vocabulaire et ameliorait sa capacité
+
+à communiquer.
+
+Un jour, son professeur de français demanda aux élèves de préparer un exposé sur la protection de l'environnement.
+
+Grâce aux nombreux livres qu'elle avait consultés, Amina fut capable de présenter un travail très complet. Son exposé
+
+impressionna non seulement son professeur mais aussi ses camarades. Après cette expérience, plusieurs élèves
+
+déciderent de fréquenter régulièrement la bibliothèque.
+
+Aujourd'hui, Amina pense que les nouvelles technologies ne doivent pas remplacer complètement les livres. Selon elle,
+
+les ordinateurs et les telephones facilitent l'acces a l'information, mais les livres permettent une lecture plus calme,
+
+plus profonde et plus réflechie. Elle conseille donc a tous les jeunes de consacrer quelques heures chaque semaine à la
+
+lecture.
+
+Quelle leçon peut-on tirer du texte ?
+    A. Les bibliothèques devraient être fermees
+    B. Les livres sont inutiles aujourd'hui
+    C. Les élèves ne doivent utiliser que des téléphones
+    D. La lecture favorise le developpement intellectuel
+    Answer: D - La lecture favorise le developpement intellectuel
+    Type: obj
+    Explanation:
+      The passage emphasizes that regular reading develops knowledge, vocabulary, imagination, andtcommunication
+
+Q65. [ID 79602] Quel pays africain a le plus grand nombre de francophones ?
+    A. Le Bénin
+    B. La République démocratique du Congo
+
+C
+
+La Côte d'Ivoire
+
+D
+
+Le Sénégal
+    C. La République démocratique du Congo
+
+C
+
+La Côte d'Ivoire
+    D. Le Sénégal
+    Answer: B - La République démocratique du Congo
+
+C
+
+La Côte d'Ivoire
+
+D
+
+Le Sénégal
+    Type: obj
+    Explanation:
+      The Democratic Republic of the Congo has the largest French-speaking population in Africa.
+
+Q66. [ID 79603] Choisissez le pronom qui remplace Marie et moi.
+    A. Elles
+    B. Nous
+    C. Vous
+    D. Ils
+    Answer: B - Nous
+    Type: obj
+    Explanation:
+      Marie et moi refers to the first person plural, so the correct pronoun is nous.
+
+Q67. [ID 79609] Dans le mot garçon, la lettre ç indique que le c se prononce comme
+    A. /g/
+    B. /S/
+    C. /k/
+    D. /s/
+    Answer: D - /s/
+    Type: obj
+    Explanation:
+      The cedilla (c) changes the pronunciation of c before a, o, or u to the /s/ sound.
+
+Q68. [ID 79611] Le mot heureusement est
+    A. un adjectif
+    B. un nom
+    C. un pronom
+    D. un adverbe
+    Answer: D - un adverbe
+    Type: obj
+    Explanation:
+      Words ending in -ment are commonly adverbs in French. Heureusement modifies a verb or a sentence.
+
+Q69. [ID 79613] La monnaie utilisee en France est
+    A. le franc CFA
+    B. l'euro
+    C. le dollar
+    D. la livre sterling
+    Answer: B - l'euro
+    Type: obj
+    Explanation:
+      France is a member of the Eurozone and uses the euro (€) as its official currency.
+
+Q70. [ID 79621] Le Canada est un pays ou l'on parle principalement
+    A. l'allemand seulement
+    B. l'espagnol seulement
+    C. le français et l'anglais
+    D. le portugais seulement
+    Answer: C - le français et l'anglais
+    Type: obj
+    Explanation:
+      Canada has two official languages: French and English. French is predominantly spoken in Québec.
+
+Q71. [ID 79624] La fête nationale de la France est célébrée le
+    A. 14 juillet
+    B. 25 décembre
+    C. 1er janvier
+    D. 11 novembre
+    Answer: A - 14 juillet
+    Type: obj
+    Explanation:
+      France celebrates La Fete Nationale on 14 July, commemorating the Storming of the Bastille in 1789.
+
+Q72. [ID 79629] Le pluriel de journal est
+    A. journals
+    B. journales
+    C. journails
+    D. journaux
+    Answer: D - journaux
+    Type: obj
+    Explanation:
+      Nouns ending in -al often change to -aux in the plural. Thus, journal becomes journaux.
+
+Q73. [ID 79631] Choisissez la bonne réponse : Demain, nous ____ à Lagos pour une conference.
+    A. irons
+    B. allions
+    C. irions
+    D. allons
+    Answer: A - irons
+    Type: obj
+    Explanation:
+      The adverb demain requires the future tense. The correct future form of aller with nous is irons.
+
+Q74. [ID 79634] Choisissez l'article correct : ____ eau est très froide.
+    A. Le
+    B. La
+    C. L'
+    D. Un
+    Answer: C - L'
+    Type: obj
+    Explanation:
+      Eau begins with a vowel, so the definite article is l' (L'eau est très froide).
+
+Q75. [ID 79636] Le célèbre musée qui abrite La Joconde est
+    A. Le Château de Versailles
+    B. Le Louvre
+    C. Le Centre Pompidou
+    D. Le Musee d'Orsay
+    Answer: B - Le Louvre
+    Type: obj
+    Explanation:
+      The Louvre Museum in Paris houses La Joconde (Mona Lisa) painted by Leonardo da Vinci.
+
+Q76. [ID 79638] Complétez : "Bien que Pierre____ fatigué, il continue de travailler."
+    A. est
+    B. était
+    C. sera
+    D. soit
+    Answer: D - soit
+    Type: obj
+    Explanation:
+      The conjunction bien que requires the subjonctif. Therefore, the correct form is soit.
+
+Q77. [ID 79639] Le son représenté par gn dans le mot montagne est
+    A. /n/
+    B. /n/
+    C. /n/
+    D. /g/
+    Answer: A - /n/
+    Type: obj
+    Explanation:
+      In French, gn is pronounced /n/, similar to the ny sound in canyon. Example: montagne, campagne.
+
+Q78. [ID 79644] Je nꞌai ___ argent aujourdʼhui.
+    A. jamais
+    B. plus
+    C. aucun
+    D. rien
+    Answer: B - plus
+    Type: obj
+    Explanation:
+      « Je n'ai aucun argent aujourd'hui » signifie « I have no money today ». « Aucun » peut directement determiner le nom «
+      argent »
+
+Q79. [ID 79645] Le contraire de rapide est
+    A. propre
+    B. heureux
+    C. lent
+    D. fort
+    Answer: C - lent
+    Type: obj
+    Explanation:
+      Lent is the opposite of rapide and describes something that moves slowly.
+
+Q80. [ID 79648] Complétez : "Elles ___ déjà terminé leur travail."
+    A. avoir
+    B. ont
+    C. est
+    D. sont
+    Answer: B - ont
+    Type: obj
+    Explanation:
+      The verb terminer takes avoir in the passe compose. With elles, the correct auxiliary is ont.

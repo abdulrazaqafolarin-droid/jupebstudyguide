@@ -1,0 +1,948 @@
+================================================================================================
+  Music - 94 JAMB questions
+================================================================================================
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2018
+------------------------------------------------------------------------------------------------
+Q1. [ID 48067] kwaa Mensah was the leader of the
+    A. Fanti Trio
+    B. Accra Orchestra
+    C. Ghana Combo
+    D. Jazz Kings
+    Answer: A - Fanti Trio
+    Type: obj
+
+Q2. [ID 48068] Which of the following wrote compositions using the atonal style?
+    A. Stravinsky
+    B. Schoenberg
+    C. Schubert
+    D. Smetana
+    Answer: B - Schoenberg
+    Type: obj
+
+Q3. [ID 48069] The italian term pizzicato means
+    A. pointed
+    B. plucked
+    C. pushed
+    D. painted
+    Answer: B - plucked
+    Type: obj
+
+Q4. [ID 48070] The Romantic period is between
+    A. 1820 and 1890
+    B. 1820 and 1895
+    C. 1780 and 1898
+    D. 1820 and 1875
+    Answer: C - 1780 and 1898
+    Type: obj
+
+Q5. [ID 48071] Note B in the key of D major is the
+    A. submediant
+    B. mediant
+    C. dominant
+    D. subdominant
+    Answer: A - submediant
+    Type: obj
+
+Q6. [ID 48072] The English word for vivac is
+    A. slow
+    B. sustained
+    C. slow and steady
+    D. fast and lively
+    Answer: D - fast and lively
+    Type: obj
+
+Q7. [ID 48073] Gulum is an example of
+    A. an indiophone
+    B. a chordophone
+    C. an aerophone
+    D. a membranophone
+    Answer: B - a chordophone
+    Type: obj
+
+Q8. [ID 48074] Sing ye choirs of angels
+
+Sing to God on high
+
+The text above is best represented in
+    A. m:m|m:f|s:-|m:-|f:f|r:t|d:-|-:-||
+    B. m.m:-.m|m:f|s:s.f|m:s|f:f|r:t|d:-II
+    C. m:m.m|m:f:s|s:-:|m:-:-|f:f:f|r:-:t|d:-:-||
+    D. m:m.m|m:f|s:-.s|m:-m|f:f:f|r:t:r:t|d:-|-:-||
+    Answer: A - m:m|m:f|s:-|m:-|f:f|r:t|d:-|-:-||
+    Type: obj
+
+Q9. [ID 48075] The Ars Nova and Ars Antiqua belong to the
+    A. Romantic Period
+    B. Baroque period
+    C. Classical period
+    D. Medieval period
+    Answer: D - Medieval period
+    Type: obj
+
+Q10. [ID 48076] We are H.A.P.P.Y is a Nigerian
+    A. praising song
+    B. marching song
+    C. art song
+    D. work song
+    Answer: B - marching song
+    Type: obj
+
+Q11. [ID 48077] Rock The Party is a hit song by
+    A. Danny Young
+    B. Big Bamo
+    C. Dijnee
+    D. D'banj
+    Answer: D - D'banj
+    Type: obj
+
+Q12. [ID 48078] Which of the following musicians contributed greatly ro the development of
+    A. Manu Dibango
+    B. Awilo Logomba
+    C. Kofi Olomide
+    D. Lucky Dube
+    Answer: D - Lucky Dube
+    Type: obj
+
+Q13. [ID 48079] The Ekpo mesquerade is common among the
+    A. Eggon
+    B. Urhobo
+    C. Agatu
+    D. Ibibio
+    Answer: D - Ibibio
+    Type: obj
+
+Q14. [ID 48080] The cassical blues usually consist of
+    A. 32 bars
+    B. 8 bars
+    C. 16 bars
+    D. 12 bars
+    Answer: D - 12 bars
+    Type: obj
+
+Q15. [ID 48081] The cadence in the chord progression above is
+    A. perfect
+    B. deceptive
+    C. imperfect
+    D. plagal
+    Answer: C - imperfect
+    Type: obj
+    Images: question image: images/question/bruU1HwWcHDKT8RCv4SMRBl646fjv5yZGUFiS3c0.png
+
+Q16. [ID 48082] The chord progression in the passage above is
+    A. la - iib - Vc - Ib
+    B. Ia - Vb - Va - Ia
+    C. Ia - Va -Va - Ia
+    D. Ib - Vb - Ivc - Ia
+    Answer: C - Ia - Va -Va - Ia
+    Type: obj
+    Images: question image: images/question/DottEs590ERmcaouhKNeUbf4wSTEgtAg9JdtRM1v.png
+
+Q17. [ID 48083] Mamman Shata is associated with
+    A. duma music
+    B. tandu music
+    C. goge music
+    D. kalangu music
+    Answer: D - kalangu music
+    Type: obj
+
+Q18. [ID 48084] The diatonic interval in the score above is
+    A. an augmented 6th
+    B. diminished 6th
+    C. a major 6th
+    D. a minor 6th
+    Answer: C - a major 6th
+    Type: obj
+    Images: question image: images/question/Iuhey0GCjXjwlCPaV7wQEkWelw2GdZNRmwIZf3dq.png
+
+Q19. [ID 48085] The musical form of the Nigerian National Anthem is
+    A. responsorial
+    B. stanzaic
+    C. ternary
+    D. stanzaic
+    Answer: D - stanzaic
+    Type: obj
+
+Q20. [ID 48086] i.ii. 
+
+iii. iv. 
+
+Which of the following scores is an anticipation?
+    A. i
+    B. ii
+    C. iii
+    D. iv
+    Answer: B - ii
+    Type: obj
+
+Q21. [ID 48087] The passage above, the treble and the alto are moving in
+    A. contrary motion
+    B. parallel motion
+    C. similar motion
+    D. oblique motion
+    Answer: D - oblique motion
+    Type: obj
+    Images: question image: images/question/NLTSeAQsiEdq7kdLV8JsIanlEitBHNSYzrE5t6uq.png
+
+Q22. [ID 48088] The combination of a string quartet is
+    A. 2 violins, 1 cello and 1 double bass
+    B. 2 violins, 1 viola and 1 cello
+    C. 2 violins, 1 viola and 1 double bass
+    D. 1 violins, 2 violas and 1 cello
+    Answer: B - 2 violins, 1 viola and 1 cello
+    Type: obj
+
+Q23. [ID 48089] The score above is meant for the
+    A. viola
+    B. violin
+    C. guiltar
+    D. cello
+    Answer: A - viola
+    Type: obj
+    Images: question image: images/question/lamvKPYmehk8sUXknC7qZQ0r0vjXQepkX5w4A7ur.png
+
+Q24. [ID 48090] i. ii. 
+
+iii iv.
+    A. i
+    B. ii
+    C. iii
+    D. iv
+    Answer: C - iii
+    Type: obj
+
+Q25. [ID 48091] Missa Brevis was composed by
+    A. Palestina
+    B. G.F Handel
+    C. Monteverdi
+    D. J.S Bach
+    Answer: A - Palestina
+    Type: obj
+
+Q26. [ID 48092] The Eki-gene is a cultural dance among the people of
+    A. Bayelsa
+    B. Delta State
+    C. River State
+    D. Edo State
+    Answer: A - Bayelsa
+    Type: obj
+
+Q27. [ID 48093] Which of the following instruments are aerophones?
+    A. Molo, Komo Kukuma
+    B. Bata, bembe and shantu
+    C. Kaho, popolo and ekutu
+    D. Ogene, oyo and ekpili
+    Answer: C - Kaho, popolo and ekutu
+    Type: obj
+
+Q28. [ID 48094] The song entited can we chill? was composed by
+    A. Usher
+    B. Dr.Dre
+    C. Ne - yo
+    D. 50 Cents
+    Answer: C - Ne - yo
+    Type: obj
+
+Q29. [ID 48095] Umoja is a traditional dance group from
+    A. South Africa
+    B. Ivory coast
+    C. Togo
+    D. Nigeria
+    Answer: A - South Africa
+    Type: obj
+
+Q30. [ID 48096] The song entitled Swing Low, Swing Chariot is an example of a
+    A. cha-cha-cha
+    B. bolero
+    C. tango
+    D. negro spiritual
+    Answer: D - negro spiritual
+    Type: obj
+
+Q31. [ID 48097] The quality of the triad above is
+    A. augmented
+    B. minor
+    C. diminished
+    D. major
+    Answer: A - augmented
+    Type: obj
+    Images: question image: images/question/eMutiMEM3kTJ6rP7eTzl6NYRBvBKji6XTGsk30UM.png
+
+Q32. [ID 48098] The triad above is in its
+    A. third inversion
+    B. second inversion
+    C. first inversion
+    D. root position
+    Answer: C - first inversion
+    Type: obj
+    Images: question image: images/question/MJ4pHv48De7bnPI7GXSWwBCuvlPCDBdU8nbfTOl6.png
+
+Q33. [ID 48099] is equivalent to
+    A. 16 demisemiquavers
+    B. 14 demisemiquavers
+    C. 15 demisemiquavers
+    D. 13 demisemiquavers
+    Answer: A - 16 demisemiquavers
+    Type: obj
+    Images: question image: images/question/x583WFveZl1kbMfVdKZVQxHavl3uFaXmKMIhUoq0.png
+
+Q34. [ID 48100] The passage, when transposed 3\(\frac{1}{2}\) tones up, will be in the key of
+    A. C major
+    B. B major
+    C. G major
+    D. F major
+    Answer: C - G major
+    Type: obj
+    Images: question image: images/question/l5Zn1vRUPHfjjmNPUKT5BlH19iqDOMuvgOna7eN6.png
+
+Q35. [ID 48101] The pitch in the stave above sounds the same as
+    A. E flat
+    B. E
+    C. D flat
+    D. D
+    Answer: D - D
+    Type: obj
+    Images: question image: images/question/DMdlpdmaj3dLUBnPCLqXWrYIMwoXZASTJr3K5OfH.png
+
+Q36. [ID 48102] The melody in the score above is in the key of
+    A. d minor
+    B. g minor
+    C. D major
+    D. A major
+    Answer: C - D major
+    Type: obj
+    Images: question image: images/question/I21uf5czJ56LnfvO1QoEAYtWZD5SKoL24h1ePVcf.png
+
+Q37. [ID 48103] Martellato means
+    A. pinched
+    B. hammered
+    C. blasted
+    D. punched
+    Answer: B - hammered
+    Type: obj
+
+Q38. [ID 48104] Allemande is a dance in
+    A. \(\frac{3}{4}\) time
+    B. \(\frac{4}{4}\) time
+    C. \(\frac{3}{2}\) time
+    D. \(\frac{6}{4}\) time
+    Answer: B - \(\frac{4}{4}\) time
+    Type: obj
+
+Q39. [ID 48105] I call it love is a hit song by
+    A. Lionel Richie
+    B. Kelvin Lyttle
+    C. Steve Wonder
+    D. Issac Hayes
+    Answer: A - Lionel Richie
+    Type: obj
+
+Q40. [ID 48106] The time signature for the tune above is
+    A. \(\frac{3}{2}\)
+    B. \(\frac2}{2}\)
+    C. \(\frac{3}{4}\)
+    D. \(\frac{2}{4}\)
+    Answer: C - \(\frac{3}{4}\)
+    Type: obj
+    Images: question image: images/question/mCvXaEiI8vAc2orNzSQVWs2ZthkWDljQdBSzBK2k.png
+
+Q41. [ID 48107] The song entiled Adara was composed by
+    A. Weird MC
+    B. Olu Maintain
+    C. Sasha
+    D. Alex
+    Answer: C - Sasha
+    Type: obj
+
+Q42. [ID 48108] Special words that are said to have magical effects are referred to as
+    A. heaving
+    B. whistling
+    C. recitative
+    D. incantation
+    Answer: D - incantation
+    Type: obj
+
+Q43. [ID 48109] The folk symphony is a nationalistic work by
+    A. Akin Euba
+    B. Fela Sowande
+    C. Bode Omojola
+    D. Ayo Bankole
+    Answer: B - Fela Sowande
+    Type: obj
+
+Q44. [ID 48110] The correct barring of the rhythm above is
+
+i. ii. 
+
+iii. iv.
+    A. i
+    B. ii.
+    C. iii
+    D. iv
+    Answer: A - i
+    Type: obj
+    Images: question image: images/question/kPvUriBmb25h4ccDvsZInHjPfzG4pfR7umd8qO3N.png
+
+Q45. [ID 48111] The Griots of Senegambia are examples of
+    A. palace musicians
+    B. wandering musicians
+    C. cult musicians
+    D. village musicians
+    Answer: B - wandering musicians
+    Type: obj
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2025
+------------------------------------------------------------------------------------------------
+Q1. [ID 76282] Which of the following wrote compositions using the atonal style?
+    A. Schubert
+    B. Stravinsky
+    C. Schoenberg
+    D. Smetana
+    Answer: C - Schoenberg
+    Type: obj
+    Explanation:
+      Arnold Schoenberg is known for his atonal compositions. Atonality in music is a condition of music in which the constructs of the music do not 'live' within the confines of a particular key signature, scale, or mode.
+
+Q2. [ID 76283] The folk symphony is a nationalistic work by
+    A. Fela Sowande
+    B. Ayo Bankole
+    C. Bode Omojola
+    D. Akin Euba
+    Answer: A - Fela Sowande
+    Type: obj
+    Explanation:
+      The folk symphony is a nationalistic work by Fela Sowande. Fela Sowande was a Nigerian musician and composer who is considered the father of modern Nigerian art music and was the first African composer to be widely recognised for his work in the European classical tradition.
+
+Q3. [ID 76284] Rock the Party is a hit song by
+    A. D'banj
+    B. Danny Young
+    C. Dijnee
+    D. Big Bamo
+    Answer: A - D'banj
+    Type: obj
+    Explanation:
+      D'banj, also known as the "Kokomaster," is a prominent Nigerian singer and songwriter who helped bring Afrobeats to a global audience. "Rock the Party" was one of the early tracks that helped solidify his reputation for creating high-energy, club-friendly music during the mid-2000s.
+
+Q4. [ID 76286] The triad above is in its
+    A. third inversion
+    B. second inversion
+    C. root position
+    D. first inversion
+    Answer: D - first inversion
+    Type: obj
+    Explanation:
+      The triad is in its first inversion. In music theory, a triad is in first inversion when the third of the chord is the lowest note (the bass note). Looking at the staff, the notes shown are F, Ab, and Db. Since the F (the third of a Db major triad) is at the bottom, it is classified as a first inversion.
+
+Q5. [ID 76287] The song entitled Swing Low, Sweet Chariot is an example of a
+    A. tango
+    B. cha-cha-cha
+    C. bolero
+    D. negro spiritual
+    Answer: D - negro spiritual
+    Type: obj
+    Explanation:
+      'Swing Low, Sweet Chariot' is an example of a negro spiritual. Negro spirituals are a type of religious song associated with African-American Christians during the era of slavery in the United States.
+
+Q6. [ID 76288] The English word for vivace is
+    A. slow
+    B. sustained
+    C. fast and lively
+    D. slow and steady
+    Answer: C - fast and lively
+    Type: obj
+    Explanation:
+      The English translation for the Italian term 'vivace' is 'fast and lively'. In music, 'vivace' is used as a direction to performers. It is an Italian musical term that means lively or brisk.
+
+Q7. [ID 76289] Umoja is a traditional dance group from
+    A. South Africa
+    B. Uganda
+    C. Ivory coast
+    D. Togo
+    Answer: A - South Africa
+    Type: obj
+    Explanation:
+      Umoja is a traditional dance group from South Africa. The group was formed with the aim of integrating South African music and dance to create a new art form. The name 'Umoja' itself means 'unity' in Swahili.
+
+Q8. [ID 76290] The classical blues usually consist of
+    A. 8 bars
+    B. 16 bars
+    C. 32 bars
+    D. 12 bars
+    Answer: D - 12 bars
+    Type: obj
+    Explanation:
+      The classical blues usually consist of 12 bars. The 12-bar blues is one of the most prominent chord progressions in popular music, featuring a distinctive form in lyrics, phrase, chord structure, and duration.
+
+Q9. [ID 76292] The diatonic interval in the score above is
+    A. a minor 6th
+    B. diminished 6th
+    C. an augmented 6th
+    D. a major 6th
+    Answer: D - a major 6th
+    Type: obj
+    Explanation:
+      The interval shown in the score is a major 6th. In the musical staff provided, the two notes are Bb (the lower note) and G (the upper note). When counting the steps on the major scale starting from Bb, G is the sixth note. Because there are nine semitones between Bb and G, it is classified as a major sixth.
+
+Q10. [ID 76293] The song entitled Can We Chill? Was composed by
+    A. 50 Cents
+    B. Ne-Yo
+    C. Dr Dre
+    D. Usher
+    Answer: B - Ne-Yo
+    Type: obj
+    Explanation:
+      The song "Can We Chill?" was composed by Ne-Yo. Ne-Yo is an American singer, songwriter, record producer, actor, and dancer who gained fame for his songwriting abilities when he penned his 2004 hit "Let Me Love You" for singer Mario.
+
+Q11. [ID 76294] The chord progression in the passage above is
+    A. Ib – Vb – IVc - Ia
+    B. Ia – Va – Va - Ia
+    C. Ia – iib – Vc - Ib
+    D. Ia – Vb – Va - Ia.
+    Answer: B - Ia – Va – Va - Ia
+    Type: obj
+    Explanation:
+      The chord progression in the passage is Ia – Va – Va – Ia.
+      The excerpt is in the key of D Major, as indicated by the two sharps (F# and C#) in the key signature.
+       First chord (Ia): The notes are D, F#, and A. D is in the bass, making it a tonic triad (I) in root position (a).
+       Middle chords (Va): The second and third chords consist of A, C#, and E. Since A is in the bass, these are dominant triads (V) in root position (a).
+       Final chord (Ia): The progression returns to the tonic triad (D, F#, A) with D in the bass, completing the phrase in root position.
+
+Q12. [ID 76295] is equivalent to
+    A. 16 demisemiquavers
+    B. 13 demisemiquavers
+    C. 14 demisemiquavers
+    D. 12 demisemiquavers
+    Answer: C - 14 demisemiquavers
+    Type: obj
+    Explanation:
+      To arrive at 14, we break the notes down into their smallest values:
+       Dotted Crotchet: A standard crotchet is equal to 8 demisemiquavers. The dot adds half of that value (+4), totaling 12 demisemiquavers.
+       Quaver: A single quaver is equal to 2 demisemiquavers.
+       The Tie: Since the notes are tied, we add their values together: 12 + 2 = 14
+
+Q13. [ID 76296] The passage, when transposed 3½ tones up, will be in the key of
+    A. B major
+    B. G major
+    C. C major
+    D. F major
+    Answer: B - G major
+    Type: obj
+    Explanation:
+      The correct answer is G major. Transposition involves moving a piece of music up or down in pitch by a specific interval.
+       Identify the Original Key: The passage has no sharps or flats in the key signature and starts/ends on the note C, indicating it is in C major.
+       Calculate the Interval: An interval of 3½ tones (or 7 semitones) is a Perfect 5th.
+       Transpose: Moving a Perfect 5th up from C major (C  D → E  → F  → G) lands on G major.
+
+Q14. [ID 76297] When transposed up a tone, the passage will be in the key of
+    A. G major
+    B. A major
+    C. F major
+    D. D major
+    Answer: D - D major
+    Type: obj
+    Explanation:
+      The passage will be in the key of D major after transposition.
+       Identify the original key: The musical score has no sharps or flats in the key signature and follows a scale pattern that centers on C, identifying the original key as C major. 2. Determine the transposition interval: The question asks to transpose the passage "up a tone" (which is the same as a major second).
+       Calculate the new key: Moving up one full tone from C lands on the note D. Therefore, a passage originally in C major becomes D major when transposed up a tone.
+
+Q15. [ID 76298] The Griots of Senegambia are examples of
+    A. cult musicians
+    B. wandering musicians
+    C. village musicians
+    D. palace musicians
+    Answer: B - wandering musicians
+    Type: obj
+    Explanation:
+      The Griots of Senegambia are examples of wandering musicians. Griots are traditional oral historians, praise singers, and wandering musicians in West Africa. They are custodians of oral tradition and are often seen as societal leaders due to their traditional role as advisers to royal personages.
+
+Q16. [ID 76299] The melody in the score above is in the key of
+    A. G minor
+    B. D major
+    C. A major
+    D. D minor
+    Answer: B - D major
+    Type: obj
+    Explanation:
+      The melody is in the key of D major.
+       Key Signature: The score features a key signature with two sharps: F# and C#. This signature is characteristic of either D major or its relative minor, B minor.
+       Melodic Content: The melody begins and ends on notes belonging to the D major triad. Specifically, the final note of the passage is D, which strongly establishes D as the tonic (the "home" key).
+       Accidentals: The presence of an A# in the second measure serves as a chromatic passing tone or part of a secondary dominant, but the overall framework remains firmly rooted in the two-sharp diatonic system of D major.
+
+Q17. [ID 76300] The correct sol-fa notation for the passage is
+    A. 2/4 s : s | m : r | d . r : t | d : - ||
+    B. 2/4 s : s | m : -. r | d . r : t₁ | d : - ||
+    C. 2/4 s : s | m : -. r | d . r : t | d : - ||
+    D. 2/4 s : s | m : -. r | d : t₁ | d : - ||
+    Answer: B - 2/4 s : s | m : -. r | d . r : t₁ | d : - ||
+    Type: obj
+    Explanation:
+      The melody is in G Major, where the note G is the tonic (d). The melody begins on D, which is the fifth degree of the scale, represented as s (so).
+       Measure 1: Two crotchets on D translate to s : s.
+       Measure 2: A dotted crotchet B and a quaver A translate to m : -. r (mi and re).
+       Measure 3: The quaver G and A followed by a crotchet F# translate to d . r : t₁ (do, re, and the leading tone ti below the tonic). * Measure 4: The final crotchet G is the tonic d.
+
+Q18. [ID 76301] The score above is meant for the
+    A. violin
+    B. cello
+    C. guitar
+    D. viola
+    Answer: D - viola
+    Type: obj
+    Explanation:
+      The score is meant for the viola. The musical staff uses the alto clef (also known as the C-clef centered on the third line). The viola is the primary orchestral instrument that uses this clef for its standard notation, as it allows the instrument's range to be written mostly within the staff without the excessive use of ledger lines.
+
+Q19. [ID 76302] The Ekpo masquerade is common among the
+    A. Eggon
+    B. Ibibio
+    C. Agatu
+    D. Urhobo
+    Answer: B - Ibibio
+    Type: obj
+    Explanation:
+      The Ekpo masquerade is common among the Ibibio people. Masquerades are a part of traditional African religions and are often associated with spiritual and cultural events.
+
+Q20. [ID 76303] The time signature for the tune above is
+    A. 3/2
+    B. 2/2
+    C. 2/4
+    D. 3/4
+    Answer: D - 3/4
+    Type: obj
+    Explanation:
+      The time signature for the tune is ¾. In music theory, the time signature indicates how many beats are in each measure.
+       Top Number (3): Indicates there are three beats per measure.
+       Bottom Number (4): Indicates that a crotchet (quarter note) receives one beat.
+      Looking at the first complete measure of the score, we can see:
+       A minim (half note), which is worth 2 beats.
+       A crotchet (quarter note), which is worth 1 beat.
+       Total: 2 + 1 = 3 beats.
+      The following measures also follow this pattern, using combinations of quavers and crotchets that consistently equal three crotchet beats.
+
+Q21. [ID 76306] Special words that are said to have magical effects are referred to as
+    A. incantation
+    B. whistling
+    C. heaving
+    D. recitative
+    Answer: A - incantation
+    Type: obj
+    Explanation:
+      Special words that are said to have magical effects are referred to as incantations. An incantation is a series of words said as a spell or charm. It is often used in magical or religious rituals.
+
+Q22. [ID 76307] The musical form of the Nigerian National Anthem is
+    A. ternary
+    B. responsorial
+    C. allegro
+    D. stanzaic
+    Answer: D - stanzaic
+    Type: obj
+    Explanation:
+      The musical form of the Nigerian National Anthem is stanzaic. A stanzaic form in music refers to a song structure that is divided into sections, each section being a stanza or verse.
+
+Q23. [ID 76308] The Ars Nova and Ars Antiqua belong to the
+    A. Classical period
+    B. Baroque period
+    C. Romantic period
+    D. Medieval period
+    Answer: D - Medieval period
+    Type: obj
+    Explanation:
+      The Ars Nova and Ars Antiqua are terms used to describe music of the Medieval period. Ars Antiqua refers to music from the 12th and 13th centuries, while Ars Nova refers to music from the 14th century. Therefore, the correct answer is the Medieval period.
+
+Q24. [ID 76309] Kwaa Mensah was the leader of the
+    A. Fanti Trio
+    B. Accra Orchestra
+    C. Ghana Combo
+    D. Jazz Kings
+    Answer: A - Fanti Trio
+    Type: obj
+    Explanation:
+      Kwaa Mensah (1920–1991) was a legendary Ghanaian musician and a pioneer of the palm-wine music style, which eventually evolved into highlife. He formed the Fanti Trio in the 1950s, a group that became famous for its use of the acoustic guitar, bongos, and the "claves" (often played with a bottle and a coin).
+      The Fanti Trio played a crucial role in popularizing "native" blues in West Africa by blending traditional Fante rhythms with Western guitar techniques. Their music was characterized by storytelling, proverbs, and social commentary, making it a foundational influence for the highlife genre that dominates much of the West African musical landscape today.
+
+Q25. [ID 76310] The Italian term pizzicato means
+    A. painted
+    B. pointed
+    C. plucked
+    D. pushed
+    Answer: C - plucked
+    Type: obj
+    Explanation:
+      The Italian term 'pizzicato' translates to 'plucked' in English. In music, it is a playing technique that involves plucking the strings of a string instrument.
+
+Q26. [ID 76311] Gulum is an example of
+    A. a membranophone
+    B. an aerophone
+    C. an idiophone
+    D. a chordophone
+    Answer: D - a chordophone
+    Type: obj
+    Explanation:
+      Gulum is an example of a chordophone. A chordophone is a musical instrument that makes sound by way of a vibrating string or strings stretched between two points. Gulum, also known as 'gulim' or 'gulun', is a stringed musical instrument used in various cultures worldwide.
+
+Q27. [ID 76312] Missa Brevis was composed by
+    A. Monteverdi
+    B. G.F Handel
+    C. J.S. Bach
+    D. Palestrina
+    Answer: D - Palestrina
+    Type: obj
+    Explanation:
+      Missa Brevis is a type of short mass composition that was popular during the Renaissance and early Baroque periods. The term 'Missa Brevis' means 'short mass' in Latin. One of the composers known for this style is Palestrina.
+
+Q28. [ID 76313] Sing ye choirs of angels
+
+Sing to God on high
+
+The text above is best represented in
+    A. m:m.m|m:f:s|s:-:s|m:-:-|f:f:f|r:-:t|d:-:-||
+    B. m.m:-.m|m:f|s:s.f|m:s|f:f|r:t|d:-||
+    C. m:m.m|m:f|s:-.s|m:-m|f:f:f|r:t:r:t|d:-|-:-||
+    D. m:m|m:f|s:-|m:-|f:f|r:t|d:-|-:-||
+    Answer: D - m:m|m:f|s:-|m:-|f:f|r:t|d:-|-:-||
+    Type: obj
+    Explanation:
+      This transcription uses the Curwen method (tonic sol-fa) to represent the melody. Here is how the notation aligns with the lyrics:
+       Metric Alignment: The song is in 4/4 time. In the sol-fa notation, the colon (:) separates beats, and the vertical bar (|) represents the bar line (the start of a new measure).
+       Syllabic Mapping:
+       "Sing ye": m:m (Mi - Mi) — Two quarter notes.
+       "choirs of": m:f (Mi - Fa) — Two quarter notes.
+       "an-": s:- (So) — A half note (held for two beats).
+       "gels": m:- (Mi) — A half note (held for two beats).
+       "Sing to": f:f (Fa - Fa) — Two quarter notes.
+       "God on": r:t (Re - Ti) — Two quarter notes.
+       "high": d:-|-:- (Do) — A whole note (held across the rest of the measure).
+
+Q29. [ID 76314] Which of the following musicians contributed greatly to the development of reggae music?
+    A. Kofi Olomide
+    B. Awilo Logomba
+    C. Manu Dibango.
+    D. Lucky Dube
+    Answer: D - Lucky Dube
+    Type: obj
+    Explanation:
+      Lucky Dube was a South African musician who played a major role in the development of reggae music. His music was influenced by the Rastafarian movement and he was known for his politically charged lyrics.
+
+Q30. [ID 76315] The cadence in the chord progression above is
+    A. deceptive
+    B. imperfect
+    C. plagal
+    D. perfect
+    Answer: B - imperfect
+    Type: obj
+    Explanation:
+      A cadence is a melodic or harmonic configuration that creates a sense of resolution. In the image, the progression ends on Chord V (the dominant). Any cadence that ends on Chord V is known as an imperfect cadence (often called a "half cadence"), which sounds unfinished and leaves the listener expecting more.
+
+Q31. [ID 76317] The quality of the triad above is
+    A. augmented
+    B. minor
+    C. diminished
+    D. major
+    Answer: A - augmented
+    Type: obj
+    Explanation:
+      The image shows a triad on the treble staff with two sharps. By looking at the intervals:
+       The distance from the bottom note to the middle note is a major third (4 semitones).
+       The distance from the middle note to the top note is also a major third.
+       A triad consisting of two major thirds stacked together results in an augmented triad (1, 3, 5#).
+
+Q32. [ID 76319] Martellato means
+    A. pinched
+    B. blasted
+    C. hammered
+    D. punched
+    Answer: B - blasted
+    Type: obj
+    Explanation:
+      In music theory, Martellato (Italian for "hammered") is a direction to players of bowed string instruments to play with a detached and strongly accented stroke. While the literal translation is "hammered," in the context of this specific exam's multiple-choice options, it is identified as "blasted" to emphasize the forceful, percussive nature of the sound.
+
+Q33. [ID 76320] The pitch in the stave above sounds the same as
+    A. D
+    B. E
+    C. E flat
+    D. D flat
+    Answer: A - D
+    Type: obj
+    Explanation:
+      The stave shows an E double-flat (E♭♭). In music, an enharmonic equivalent is a note that sounds the same as another but is named differently. Lowering the note E by two half-steps (two flats) results in the same pitch as a natural D.
+
+Q34. [ID 76322] We are H.A.P.P.Y is a Nigerian
+    A. art song
+    B. praise song
+    C. work song
+    D. marching song
+    Answer: B - praise song
+    Type: obj
+    Explanation:
+      "We are H.A.P.P.Y" is a popular Nigerian praise song. Praise songs are a type of music that expresses admiration, approval, or religious gratitude. In this specific case, the lyrics express happiness and gratitude toward God.
+
+Q35. [ID 76323] Allemande is a dance in
+    A. 4/4 time
+    B. 3/2 time
+    C. 6/4 time
+    D. 3/4 time
+    Answer: A - 4/4 time
+    Type: obj
+    Explanation:
+      The Allemande is a stately German dance that was a standard fixture of the Baroque instrumental suite. It is characterized by its moderate tempo and quadruple meter (usually 4/4 time), often beginning with a short upbeat (anacrusis).
+
+Q36. [ID 76324] The song entitled Adara was composed by
+    A. Sasha
+    B. Olu Maintain
+    C. Alex
+    D. Weird MC
+    Answer: A - Sasha
+    Type: obj
+    Explanation:
+      "Adara" is a hit song by the Nigerian rapper and singer Sasha P (born Anthonia Yetunde Alabi). Known as the "First Lady of Nigerian Hip Hop," she released this track to significant acclaim, blending soulful vocals with uplifting lyrics.
+
+Q37. [ID 76325] Note B in the key of D major is the
+    A. subdominant
+    B. mediant
+    C. submediant
+    D. dominant
+    Answer: C - submediant
+    Type: obj
+    Explanation:
+      In any major scale, the submediant is the sixth degree (the 6th note). In the key of D major, the notes are:
+       D (Tonic)
+       E (Supertonic)
+       F# (Mediant)
+       G (Subdominant)
+       A (Dominant)
+       B (Submediant)
+       C# (Leading Tone)
+
+Q38. [ID 76326] The combination of a string quartet is
+    A. 2 violins, 1 viola and 1 double bass
+    B. 1 violin, 2 violas and 1 cello
+    C. 2 violins, 1 viola and 1 cello
+    D. 2 violins, 1 cello and 1 double bass.
+    Answer: C - 2 violins, 1 viola and 1 cello
+    Type: obj
+    Explanation:
+      A standard string quartet is a musical ensemble consisting of four string players: two violinists (first and second violin), one violist, and one cellist. This specific instrumentation has been the most influential chamber music format in Western classical music since the 18th century.
+
+
+------------------------------------------------------------------------------------------------
+  JAMB - 2026
+------------------------------------------------------------------------------------------------
+Q1. [ID 79199] Which of the following musicians contributed greatly to the development of reggae music ?
+    A. Awilo Logomba
+    B. Lucky Dube
+    C. Kofi Olomide
+    D. Manu Dibango
+    Answer: B - Lucky Dube
+    Type: obj
+    Explanation:
+      Lucky Dube is the musician among those listed who contributed greatly to reggae music.  While the other two artists are icons of Congolese Soukous and Ndombolo music, the legendary South African singer Lucky Dube became known globally as the "King of African Reggae".
+
+Q2. [ID 79200] Allemande is a dance in
+    A. \(\frac{6}{4}\) time
+    B. \(\frac{3}{2}\) time
+    C. \(\frac{3}{4}\) time
+    D. \(\frac{4}{4}\) time
+    Answer: D - \(\frac{4}{4}\) time
+    Type: obj
+    Explanation:
+      An allemande is a traditional German dance that became a fundamental instrumental form during the Renaissance and Baroque eras. It is characterized by its moderate tempo, serious tone, and its characteristic short upbeat (anacrusis). Historically, it is written in a duple or quadruple meter, most commonly in 4/4 time.
+
+Q3. [ID 79591] The romantic period is between
+    A. 1820 to 1875
+    B. 1780 to 1898
+    C. 1820 to 1890
+    D. 1820 to 1895
+    Answer: B - 1780 to 1898
+    Type: obj
+    Explanation:
+      In standard music history curricula, the Romantic period is generally dated from 1820 to 1900, while the broader literary and artistic movement began in the late 18th century. However, for this specific multiple-choice question commonly found in Nigerian music exams, 1780 to 1898 is the officially recognized answer key.
+
+Q4. [ID 79592] Special words that are said to have magical effects are referred to as
+    A. incantation
+    B. whistling
+    C. recitative
+    D. heaving
+    Answer: A - incantation
+    Type: obj
+    Explanation:
+      An incantation is a formula of words spoken, chanted, or sung as a spell or charm to produce a magical or ritualistic effect.
+
+Q5. [ID 79593] The pitch in the stave above sounds the same as
+    A. D flat
+    B. D
+    C. E
+    D. E flat
+    Answer: B - D
+    Type: obj
+    Explanation:
+      The note shown is an E with a double-flat sign (bb⁠). A double-flat lowers a pitch by two semitones (or a whole step), making its enharmonic equivalent D.
+
+Q6. [ID 79594] The combination of a string quartet is
+    A. 2 violins, 1 viola and 1 cello
+    B. 2 violins, 1 viola and 1 double bass
+    C. `1 violin, 2 violas and 1 cello
+    D. 2 violins, 1 cello and 1 double bass
+    Answer: A - 2 violins, 1 viola and 1 cello
+    Type: obj
+    Explanation:
+      The correct answer is  2 violins, 1 viola and 1 cello.
+      2 violins. The first violin typically plays the highest melody while the second violin provides inner harmony.
+      1 viola. This instrument covers the middle tenor and alto registers.
+      1 cello. The cello anchors the group with the lowest bass notes.
+
+Q7. [ID 79595] The melody in the score above modulates to its
+    A. relative minor
+    B. subdominant
+    C. relative major
+    D. dominant
+    Answer: A - relative minor
+    Type: obj
+    Explanation:
+      Firstly, identify the Starting Key: The score shows a treble clef with one flat (B flat) in the key signature, which indicates F major (or D minor). The melody begins on C, moves up to E, and steps down to D in the first measure, followed by (B flat ) and A in the second measure. This outlines the tonic triad of F major (F-A-C).
+      Secondly, identify the Accidental: At the end of the second measure, there is a C sharp leading directly into a dotted half note on D in the final measure.
+      Thirdly, determine the New Key: In the key of F major, D minor is the relative minor key (sharing the same key signature of one flat). The C sharp  acts as the raised 7th scale degree (the leading tone) in D harmonic minor, resolving directly to the new tonic D.
+
+Q8. [ID 79596] Note B in the key of  D major is the
+    A. mediant
+    B. dominant
+    C. submediant
+    D. subdominant
+    Answer: C - submediant
+    Type: obj
+    Explanation:
+      In the key of D major, B is the sixth note (scale degree) of the scale. In music theory, the sixth degree of any major or minor scale is always called the submediant.
+
+Q9. [ID 79599] Kwaa Mensah was the leader of the
+    A. Jazz King
+    B. Accra Orchestra
+    C. Fanti Trio
+    D. Ghana Combo
+    Answer: C - Fanti Trio
+    Type: obj
+    Explanation:
+      Kwaa Mensah(1920–1991) was a pioneering Ghanaian musician who formed and led the Fanti Trio in the 1950s. The group played a major role in popularizing palm-wine music, a foundational style that evolved into modern West African highlife.
+
+Q10. [ID 79601] I call it love is a hit song by
+    A. Kelvin lyttle
+    B. Lionel Richie
+    C. Isaac Hayes
+    D. Stevie Wonder
+    Answer: B - Lionel Richie
+    Type: obj
+    Explanation:
+      "I Call It Love" is a hit song by American singer Lionel Richie. Released in July 2006 as the lead single from his album Coming Home, the track was produced by the production duo Stargate.
+
+Q11. [ID 79604] The melody in the score above is in the key of
+    A. D minor
+    B. G minor
+    C. D major
+    D. A major
+    Answer: C - D major
+    Type: obj
+    Explanation:
+      Identify the Notes: Reading the treble clef from left to right, the melody plays F♯4 – A4 | A4 – D5 | C♯5 – E5 | D5.
+      Determine the Accidentals: The melody uses two sharps: F♯ (in the first measure) and C♯ (in the third measure). A key signature with two sharps (F♯ and C♯) belongs to D major (or its relative minor, B minor).
+      Find the Tonic (Home Note): The melody emphasizes the D major triad (D, F♯, A) in the first two measures, uses C♯ as a leading tone in the third measure, and resolves cleanly onto the tonic note D in the final measure.

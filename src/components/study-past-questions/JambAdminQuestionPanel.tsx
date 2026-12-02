@@ -18,8 +18,8 @@ interface JambAdminQuestionPanelProps {
   subject: JambQuestion["subject"];
   year: number;
   category: "objective";
-  onQuestionUpdated: (question: JambQuestion) => void;
-  onQuestionDeleted: (id: string) => void;
+  onQuestionUpdated: (question: JambQuestion, wasPreviouslyPublished?: boolean) => void;
+  onQuestionDeleted: (id: string, wasPublished?: boolean) => void;
   onQuestionAdded: (question: JambQuestion) => void;
   onQuestionsReordered?: (questions: JambQuestion[]) => void;
   isOpen: boolean;
@@ -575,7 +575,7 @@ export function JambAdminQuestionPanel({
 
       if (mode === "edit" && editingQuestion) {
         setManagerQuestions((previous) => previous.map((item) => item.id === saved.id ? saved : item));
-        onQuestionUpdated(saved);
+        onQuestionUpdated(saved, editingQuestion.reviewStatus === "published");
         // Older CBT snapshots and admin audit records may still reference these files.
         // Keep prior image objects; only newly uploaded, unsaved files are cleaned up on failure.
       } else {
@@ -622,7 +622,7 @@ export function JambAdminQuestionPanel({
       // Keep image assets for historical CBT attempts and review records.
       setSaving(false);
       setManagerQuestions((previous) => previous.filter((item) => item.id !== editingQuestion.id));
-      onQuestionDeleted(editingQuestion.id);
+      onQuestionDeleted(editingQuestion.id, editingQuestion.reviewStatus === "published");
       setMode(null);
       onClose();
     } catch (deleteError) {

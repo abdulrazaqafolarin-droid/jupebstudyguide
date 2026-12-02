@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { AITutor } from "@/components/AITutor";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Bookmark, BookmarkCheck, RotateCcw, Check, Bot, Sparkles,
+  ChevronLeft, Bookmark, BookmarkCheck, RotateCcw, Check, Bot, Sparkles,
 } from "lucide-react";
 import type { StudyQuestion, StudyCategory } from "@/types/study-questions";
 import type { Subject, Question } from "@/types/question";
@@ -261,7 +261,7 @@ export function QuestionViewer({
         onSelect={(index) => goTo(index, index > current ? 1 : -1)}
       />
 
-      <div ref={scrollRef}      <div ref={scrollRef} className="space-y-4 pb-24 overflow-y-auto">
+      <div ref={scrollRef} className="space-y-4 pb-24 overflow-y-auto">
         <div className="flex items-center gap-2 sm:gap-3">
           {onBack && (
             <button
@@ -277,7 +277,7 @@ export function QuestionViewer({
             progress={total > 0 ? (answeredCount / total) * 100 : 0}
             onJump={() => setShowJumpGrid(true)}
           />
-          {onToggleBookmark && (          {onToggleBookmark && (
+          {onToggleBookmark && (
             <button
               onClick={() => onToggleBookmark(question.id)}
               className="flex-shrink-0 p-2 rounded-lg hover:bg-accent transition-colors active:scale-[0.97]"
@@ -392,7 +392,7 @@ export function QuestionViewer({
                       options={question.options}
                       selectedOption={answers[question.id]}
                       feedback={{
-                        gradable: isAnswerGradable,
+                        gradable: Boolean(answers[question.id]) && isAnswerGradable,
                         isCorrect: isAnswerCorrect,
                         correctOption: question.correctAnswer,
                       }}

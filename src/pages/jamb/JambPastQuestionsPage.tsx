@@ -46,7 +46,7 @@ const JAMB_SUBJECT_CARD_ITEMS = JAMB_QUESTION_BANK_SUBJECTS.map((subject) => ({
   description: JAMB_SUBJECT_INFO[subject].description,
 }));
 
-function isJambSubject(value: string | null | undefined): value is JambSubject {function isJambSubject(value: string | null | undefined): value is JambSubject {
+function isJambSubject(value: string | null | undefined): value is JambSubject {
   return Boolean(value && JAMB_QUESTION_BANK_SUBJECTS.includes(value as JambSubject));
 }
 
@@ -881,7 +881,6 @@ export default function JambPastQuestionsPage() {
                     onClose={() => setShowQuestionGrid(false)}
                     onSelect={goToQuestion}
                   />
-                  </AnimatePresence>
                   <QuestionStudyProgress
                     questionLabel={`Question ${offset + activeQuestionIndex + 1} of ${count.toLocaleString()}`}
                     answeredLabel={`${answeredOnPage}/${questions.length} on this page`}
@@ -912,7 +911,8 @@ export default function JambPastQuestionsPage() {
                     previousDisabled={activeQuestionIndex === 0 && offset === 0}
                     nextDisabled={activeQuestionIndex === questions.length - 1 && offset + JAMB_INITIAL_QUESTION_PAGE_SIZE >= count}
                     progressLabel={`${answeredOnPage}/${questions.length}`}
-                  />                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  />
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>{answeredOnPage} of {questions.length} loaded questions answered</span>
                     <span>Page {pageNumber}/{totalPages}</span>
                   </div>

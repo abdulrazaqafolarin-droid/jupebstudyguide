@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { QuestionOptions } from "./QuestionOptions";
@@ -8,13 +9,23 @@ const options = [
 ];
 
 describe("QuestionOptions", () => {
-  it("keeps an unanswered choice neutral and reports the selected option", () => {
+  it("tracks a selected choice through its controlled parent", () => {
     const onSelect = vi.fn();
-    render(<QuestionOptions options={options} onSelect={onSelect} />);
+    function ControlledOptions() {
+      const [selectedOption, setSelectedOption] = useState<string>();
+      return (
+        <QuestionOptions
+          options={options}
+          selectedOption={selectedOption}
+          onSelect={(label) => { onSelect(label); setSelectedOption(label); }}
+        />
+      );
+    }
+    render(<ControlledOptions />);
 
     fireEvent.click(screen.getByText("Second answer"));
     expect(onSelect).toHaveBeenCalledWith("B");
-    expect(screen.getByText("Second answer").closest("button")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Second answer").closest("button")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows correctness only when verified feedback is supplied", () => {

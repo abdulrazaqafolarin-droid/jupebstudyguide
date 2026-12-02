@@ -971,6 +971,7 @@ export default function JambPastQuestionsPage() {
           onQuestionAdded={handleAdminQuestionAdded}
           onQuestionsReordered={handleAdminQuestionsReordered}
           isOpen={adminPanelOpen}
+          allowReviewQueueToggle
           onClose={() => setAdminPanelOpen(false)}
         />
       )}

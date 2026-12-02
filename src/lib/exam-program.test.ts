@@ -46,8 +46,9 @@ describe("separate JAMB workspace configuration", () => {
     expect(isNavigationPathActive("/settings/profile", "/")).toBe(false);
   });
 
-  it("limits the initial pack to the three supplied science subjects", () => {
-    expect(JAMB_SUBJECTS).toEqual(["physics", "chemistry", "biology"]);
+  it("publishes the full verified UTME subject pack", () => {
+    expect(JAMB_SUBJECTS).toHaveLength(24);
+    expect(JAMB_SUBJECTS).not.toContain("use_of_english");
   });
 
   it("keeps the practice presets bounded and the full mock disabled", () => {
@@ -55,8 +56,8 @@ describe("separate JAMB workspace configuration", () => {
     expect(JAMB_FULL_MOCK_ENABLED).toBe(false);
   });
 
-  it("does not claim an unverified syllabus or mix the JUPEB curriculum into JAMB", () => {
-    expect(JAMB_SYLLABUS_VERIFIED).toBe(false);
+  it("uses the verified syllabus and keeps the JUPEB curriculum out of JAMB", () => {
+    expect(JAMB_SYLLABUS_VERIFIED).toBe(true);
     expect(JAMB_TUTOR_PROMPT).toContain("Do not use JUPEB curriculum");
     expect(JAMB_TUTOR_PROMPT).toContain("ungraded");
   });

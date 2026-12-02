@@ -60,7 +60,7 @@ export function StepJambStudySetup({
           <span className="text-2xl">📘</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">Use of English</p>
-            <p className="text-[10px] text-muted-foreground">Compulsory paper · Rutex question content pending</p>
+            <p className="text-[10px] text-muted-foreground">Compulsory paper · included in your question bank</p>
           </div>
           <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </div>
@@ -84,7 +84,7 @@ export function StepJambStudySetup({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{info.label}</span>
                   <span className="block text-[10px] text-muted-foreground">
-                    {selected ? "Pinned to your focus" : "Add to your focus"}
+                    {info.compulsory ? "Compulsory paper" : selected ? "Pinned to your focus" : "Add to your focus"}
                   </span>
                 </span>
                 {selected && (
@@ -100,17 +100,9 @@ export function StepJambStudySetup({
               </motion.button>
             );
           })}
-          <div className="flex items-center gap-2.5 rounded-xl border-2 border-dashed border-border bg-secondary/20 p-3 opacity-80" aria-disabled="true">
-            <span className="text-2xl">{JAMB_SUBJECT_INFO.math.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{JAMB_SUBJECT_INFO.math.label}</span>
-              <span className="block text-[10px] text-muted-foreground">Rutex question content pending review</span>
-            </span>
-            <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          </div>
         </div>
         <p className="text-[10px] leading-relaxed text-muted-foreground">
-          Select any of the science subjects currently available in Rutex. Your preferences do not change your official UTME subject combination. More subjects will appear when their question content has been reviewed and published.
+          Pin the subjects you are preparing for. Your preferences organise your dashboard and daily missions; they do not change your official UTME subject combination.
         </p>
       </section>
       <section className="space-y-2.5">
@@ -177,7 +169,7 @@ export function StepJambStudySetup({
       </section>
       <div className="rounded-xl border border-border bg-secondary/20 p-3">
         <p className="text-xs leading-relaxed text-muted-foreground">
-          JAMB syllabus topics and daily lessons are still being verified. Unreviewed content will not be used to mark answers correct.
+          Every subject in this catalogue has a verified JAMB syllabus and reviewed past questions. Ungraded items stay unmarked until a reviewed answer key exists.
         </p>
       </div>
     </div>

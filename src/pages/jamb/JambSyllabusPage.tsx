@@ -1,31 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen, BarChart3, ChevronDown, CircleCheck, CircleDashed,
-  ExternalLink, GraduationCap, PlayCircle, Search, ShieldAlert, Sparkles,
+  ExternalLink, GraduationCap, Loader2, PlayCircle, RefreshCw,
+  Search, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  JAMB_SYLLABUS,
-  JAMB_SYLLABUS_REVIEW_NOTICE,
-  JAMB_SYLLABUS_SUBJECTS,
-  type JambSyllabusSubjectId,
-} from "@/lib/jamb-syllabus";
+import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import { useJambSyllabusProgress } from "@/hooks/useJambSyllabusProgress";
 import type { JambSyllabusTopicState } from "@/lib/jamb-syllabus-progress";
-import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
-
-const SUBJECT_ENTRIES = JAMB_SYLLABUS_SUBJECTS.map((id) => JAMB_SYLLABUS[id]);
-
-const SUBJECT_META: Record<JambSyllabusSubjectId, { gradient: string; border: string }> = {
-  physics: { gradient: "from-physics/10 to-physics/5", border: "border-physics/30" },
-  chemistry: { gradient: "from-chemistry/10 to-chemistry/5", border: "border-chemistry/30" },
-  biology: { gradient: "from-biology/10 to-biology/5", border: "border-biology/30" },
-  math: { gradient: "from-math/10 to-math/5", border: "border-math/30" },
-  use_of_english: { gradient: "from-primary/10 to-primary/5", border: "border-primary/30" },
-};
+import {
+  loadJambSyllabusCatalogue,
+  type JambSyllabusCatalogue,
+  type JambSyllabusSubject,
+} from "@/lib/jamb-syllabus-service";
+import { JAMB_SUBJECT_TONE_CLASSES, getJambSubjectInfo } from "@/lib/jamb-config";
+import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<JambSyllabusTopicState, string> = {
   not_started: "Not started",
@@ -41,45 +33,75 @@ const STATUS_STYLE: Record<JambSyllabusTopicState, string> = {
 
 const stagger = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.04 } },
+  show: { opacity: 1, transition: { staggerChildren: 0.03 } },
 };
 const itemAnim = {
   hidden: { opacity: 0, y: 12 },
   show: { opacity: 1, y: 0 },
 };
 
+function matchesQuery(subject: JambSyllabusSubject, query: string): boolean {
+  if (!query) return true;
+  if (subject.label.toLowerCase().includes(query)) return true;
+  if (subject.description.toLowerCase().includes(query)) return true;
+  if (subject.generalObjectives.some((objective) => objective.toLowerCase().includes(query))) return true;
+  return subject.sections.some((section) =>
+    section.title.toLowerCase().includes(query) ||
+    section.objectives.some((objective) => objective.toLowerCase().includes(query)) ||
+    section.topics.some((topic) =>
+      topic.title.toLowerCase().includes(query) ||
+      topic.content.toLowerCase().includes(query) ||
+      topic.objectives.some((objective) => objective.toLowerCase().includes(query)),
+    ),
+  );
+}
+
 export default function JambSyllabusPage() {
   const navigate = useNavigate();
-  const [expandedSubject, setExpandedSubject] = useState<JambSyllabusSubjectId | null>(null);
+  const [catalogue, setCatalogue] = useState<JambSyllabusCatalogue | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [expandedSubject, setExpandedSubject] = useState<string | null>(null);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const { setTopicState, getTopicState, getSummary, isReady } = useJambSyllabusProgress();
 
+  const load = () => {
+    setLoading(true);
+    setLoadError(null);
+    loadJambSyllabusCatalogue(true)
+      .then((data) => setCatalogue(data))
+      .catch((reason: unknown) => {
+        setLoadError(reason instanceof Error ? reason.message : "Could not load the verified JAMB syllabus.");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    loadJambSyllabusCatalogue()
+      .then((data) => { if (active) setCatalogue(data); })
+      .catch((reason: unknown) => {
+        if (active) setLoadError(reason instanceof Error ? reason.message : "Could not load the verified JAMB syllabus.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const subjects = catalogue?.subjects ?? [];
   const allTopicIds = useMemo(
-    () => SUBJECT_ENTRIES.flatMap((subject) =>
+    () => subjects.flatMap((subject) =>
       subject.sections.flatMap((section) => section.topics.map((topic) => topic.id)),
     ),
-    [],
+    [subjects],
   );
   const overall = getSummary(allTopicIds);
-
-  const filteredSubjects = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return SUBJECT_ENTRIES;
-    return SUBJECT_ENTRIES.filter((subject) =>
-      subject.label.toLowerCase().includes(query) ||
-      subject.description.toLowerCase().includes(query) ||
-      subject.generalObjectives.some((objective) => objective.toLowerCase().includes(query)) ||
-      subject.sections.some((section) =>
-        section.title.toLowerCase().includes(query) ||
-        section.topics.some((topic) =>
-          topic.title.toLowerCase().includes(query) ||
-          topic.outline.some((line) => line.toLowerCase().includes(query)) ||
-          topic.objectives?.some((objective) => objective.toLowerCase().includes(query)),
-        ),
-      ),
-    );
-  }, [search]);
+  const query = search.trim().toLowerCase();
+  const filteredSubjects = useMemo(
+    () => subjects.filter((subject) => matchesQuery(subject, query)),
+    [subjects, query],
+  );
 
   const toggleTopic = (id: string) => {
     setExpandedTopics((previous) => {
@@ -102,7 +124,7 @@ export default function JambSyllabusPage() {
     <div className="min-h-screen bg-background">
       <WorkspacePageHeader
         title="JAMB Syllabus"
-        subtitle={`${overall.completed}/${overall.total} topics complete · ${overall.percentage}%`}
+        subtitle={loading ? "Loading verified syllabus…" : `${overall.completed}/${overall.total} topics complete · ${overall.percentage}%`}
         onBack={() => navigate(-1)}
         backLabel="Go back"
         icon={GraduationCap}
@@ -110,7 +132,7 @@ export default function JambSyllabusPage() {
         animated
         wide
         rightContent={
-          <div className="w-12 h-12 rounded-full border-2 border-primary/20 flex items-center justify-center text-xs font-bold text-primary tabular-nums">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary/20 text-xs font-bold tabular-nums text-primary">
             {overall.percentage}%
           </div>
         }
@@ -125,299 +147,283 @@ export default function JambSyllabusPage() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className="max-w-4xl mx-auto px-4 py-6 space-y-6"
+        className="mx-auto max-w-4xl space-y-6 px-4 py-6"
       >
         <motion.section
           variants={itemAnim}
           initial="hidden"
           animate="show"
-          className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
+          className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4"
         >
           <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xs font-semibold">Syllabus source and version review</h2>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                  Review pending
+                <h2 className="text-xs font-semibold">Verified JAMB syllabus</h2>
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  {catalogue?.version ? `UTME ${catalogue.version.examYear} · v${catalogue.version.version}` : "Published"}
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{JAMB_SYLLABUS_REVIEW_NOTICE}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {subjects.length} subjects · {allTopicIds.length} topics. This is the same verified catalogue the AI tutor uses for
+                JAMB answers, so syllabus guidance and past-question practice stay in sync.
+              </p>
               <a
                 href="https://ibass.jamb.gov.ng/e-syllabus"
                 target="_blank"
                 rel="noreferrer"
                 className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                Check JAMB IBASS syllabus <ExternalLink className="h-3 w-3" />
+                Check the official JAMB IBASS syllabus <ExternalLink className="h-3 w-3" />
               </a>
             </div>
           </div>
         </motion.section>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search topics, subjects, or subtopics..."
-            className="pl-9 bg-secondary/30 border-border/50"
+            placeholder="Search subjects, topics or objectives…"
+            className="border-border/50 bg-secondary/30 pl-9"
+            aria-label="Search the JAMB syllabus"
           />
         </div>
 
-        <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
-          {filteredSubjects.map((subject) => {
-            const meta = SUBJECT_META[subject.id];
-            const topics = subject.sections.flatMap((section) => section.topics);
-            const topicIds = topics.map((topic) => topic.id);
-            const summary = getSummary(topicIds);
-            const isExpanded = expandedSubject === subject.id;
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground" role="status">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading the verified syllabus…
+          </div>
+        ) : loadError ? (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-center">
+            <p className="text-sm font-medium">The syllabus could not be loaded.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
+            <Button size="sm" variant="outline" className="mt-3" onClick={load}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Try again
+            </Button>
+          </div>
+        ) : subjects.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
+            <BookOpen className="mx-auto mb-2 h-9 w-9 opacity-30" />
+            <p className="text-sm font-medium">No published syllabus yet</p>
+            <p className="mt-1 text-xs text-muted-foreground">The verified JAMB catalogue has not been published to this workspace.</p>
+          </div>
+        ) : (
+          <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
+            {filteredSubjects.map((subject) => {
+              const tone = JAMB_SUBJECT_TONE_CLASSES[getJambSubjectInfo(subject.id).tone];
+              const topicIds = subject.sections.flatMap((section) => section.topics.map((topic) => topic.id));
+              const summary = getSummary(topicIds);
+              const isExpanded = expandedSubject === subject.id;
 
-            return (
-              <motion.div key={subject.id} variants={itemAnim} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={isExpanded}
-                  onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}
-                  className={[
-                    "w-full text-left p-4 rounded-xl border transition-all hover:shadow-sm",
-                    isExpanded
-                      ? meta.gradient + " " + meta.border + " shadow-sm"
-                      : "bg-card border-border/50 hover:border-border",
-                  ].join(" ")}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-2xl shrink-0">{subject.icon}</span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-semibold">{subject.label}</h2>
-                          {subject.compulsory && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                              Compulsory
-                            </span>
-                          )}
-                          {!subject.questionBankAvailable && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground border border-border/50">
-                              {subject.questionSourcePackAvailable ? "Source awaiting review" : "Question bank pending"}
-                            </span>
-                          )}
+              return (
+                <motion.div key={subject.id} variants={itemAnim} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedSubject(isExpanded ? null : subject.id)}
+                    className={cn(
+                      "w-full rounded-xl border p-4 text-left transition-all hover:shadow-sm",
+                      isExpanded ? cn(tone.border, tone.hoverBackground, "shadow-sm") : "border-border/50 bg-card hover:border-border",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-2xl", tone.iconBackground)} aria-hidden="true">
+                          {subject.icon}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-semibold">{subject.label}</h2>
+                            {subject.compulsory && (
+                              <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                                Compulsory
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {subject.topicCount} topics · {subject.description}
+                          </p>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {topics.length} topics · {subject.description}
-                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
+                          {summary.completed}/{summary.total} complete
+                        </span>
+                        <motion.div animate={{ rotate: isExpanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
+                          <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                        </motion.div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">
-                        {summary.completed}/{summary.total} complete
-                      </span>
-                      <motion.div animate={{ rotate: isExpanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-                        <ChevronDown className="w-5 h-5 text-muted-foreground" />
-                      </motion.div>
+                    <div className="mt-3 flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+                        <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: summary.percentage + "%" }} />
+                      </div>
+                      <span className="text-[10px] tabular-nums text-muted-foreground">{summary.percentage}%</span>
                     </div>
-                  </div>
-                  <div className="mt-3 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 rounded-full bg-secondary overflow-hidden">
-                      <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: summary.percentage + "%" }} />
-                    </div>
-                    <span className="text-[10px] text-muted-foreground tabular-nums">{summary.percentage}%</span>
-                  </div>
-                </button>
+                  </button>
 
-                <AnimatePresence>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className="mt-2 space-y-4 pl-4">
-                        <div className="rounded-xl border border-border/50 bg-card p-4">
-                          <div className="flex items-center gap-2 mb-2">
-                            <BookOpen className="w-4 h-4 text-primary" />
-                            <h3 className="text-xs font-semibold">General objectives</h3>
-                          </div>
-                          <ul className="space-y-1.5">
-                            {subject.generalObjectives.map((objective) => (
-                              <li key={objective} className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
-                                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-                                {objective}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
+                  <AnimatePresence>
+                    {isExpanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-2 space-y-4 pl-4">
+                          {subject.generalObjectives.length > 0 && (
+                            <div className="rounded-xl border border-border/50 bg-card p-4">
+                              <div className="mb-2 flex items-center gap-2">
+                                <BookOpen className="h-4 w-4 text-primary" />
+                                <h3 className="text-xs font-semibold">General objectives</h3>
+                              </div>
+                              <ul className="space-y-1.5">
+                                {subject.generalObjectives.map((objective) => (
+                                  <li key={objective} className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
+                                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                    {objective}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
 
-                        {subject.examinationStructure && (
-                          <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-                            <h3 className="text-xs font-semibold text-primary">Examination structure in JAMB IBASS</h3>
-                            <ul className="mt-2 space-y-1.5">
-                              {subject.examinationStructure.map((item) => (
-                                <li key={item} className="text-xs leading-relaxed text-muted-foreground">{item}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {subject.sourceComparisonNote && (
-                          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
-                            <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-300">Source comparison</h3>
-                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{subject.sourceComparisonNote}</p>
-                          </div>
-                        )}
-
-                        {subject.sections.map((section) => (
-                          <div key={section.id} className="space-y-2">
-                            <h3 className="text-sm font-semibold border-b border-border/50 pb-2">{section.title}</h3>
-                            {section.topics.map((topic, index) => {
-                              const state = getTopicState(topic.id);
-                              const topicOpen = expandedTopics.has(topic.id);
-                              return (
-                                <motion.div
-                                  key={topic.id}
-                                  initial={{ opacity: 0, x: -10 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  transition={{ delay: index * 0.02 }}
-                                  className={[
-                                    "rounded-xl border transition-all",
-                                    topicOpen ? "bg-secondary/20 border-border/80" : "bg-card/50 border-border/30 hover:bg-secondary/10",
-                                  ].join(" ")}
-                                >
-                                  <button
-                                    type="button"
-                                    aria-expanded={topicOpen}
-                                    onClick={() => toggleTopic(topic.id)}
-                                    className="w-full flex items-center justify-between gap-3 p-3.5 text-left"
+                          {subject.sections.map((section) => (
+                            <div key={section.id} className="space-y-2">
+                              <h3 className="border-b border-border/50 pb-2 text-sm font-semibold">{section.title}</h3>
+                              {section.topics.map((topic, index) => {
+                                const state = getTopicState(topic.id);
+                                const topicOpen = expandedTopics.has(topic.id);
+                                return (
+                                  <motion.div
+                                    key={topic.id}
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: Math.min(index * 0.02, 0.2) }}
+                                    className={cn(
+                                      "rounded-xl border transition-all",
+                                      topicOpen ? "border-border/80 bg-secondary/20" : "border-border/30 bg-card/50 hover:bg-secondary/10",
+                                    )}
                                   >
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-medium text-sm">{topic.number}. {topic.title}</span>
-                                        <span className={"text-[10px] font-medium px-1.5 py-0.5 rounded-full border " + STATUS_STYLE[state]}>
-                                          {STATUS_LABEL[state]}
-                                        </span>
+                                    <button
+                                      type="button"
+                                      aria-expanded={topicOpen}
+                                      onClick={() => toggleTopic(topic.id)}
+                                      className="flex w-full items-center justify-between gap-3 p-3.5 text-left"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className="text-sm font-medium">
+                                            {topic.number ? `${topic.number} ` : ""}{topic.title}
+                                          </span>
+                                          <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px] font-medium", STATUS_STYLE[state])}>
+                                            {STATUS_LABEL[state]}
+                                          </span>
+                                        </div>
+                                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                                          {topic.outline[0] || "Open for the full topic outline"}
+                                        </p>
                                       </div>
-                                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                                        {topic.outline[0] || "Topic outline"}
-                                      </p>
-                                    </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                                        {state === "completed" ? <CircleCheck className="w-3 h-3 text-emerald-500" /> :
-                                          state === "in_progress" ? <PlayCircle className="w-3 h-3 text-primary" /> :
-                                            <CircleDashed className="w-3 h-3" />}
-                                        {topic.sourcePages.length ? "p. " + topic.sourcePages.join(", ") : "Topic"}
-                                      </span>
-                                      <ChevronDown className={"w-4 h-4 text-muted-foreground transition-transform duration-200 " + (topicOpen ? "rotate-180" : "")} />
-                                    </div>
-                                  </button>
+                                      <div className="flex shrink-0 items-center gap-2">
+                                        <span className="hidden items-center gap-1 text-[10px] text-muted-foreground sm:inline-flex">
+                                          {state === "completed" ? <CircleCheck className="h-3 w-3 text-emerald-500" /> :
+                                            state === "in_progress" ? <PlayCircle className="h-3 w-3 text-primary" /> :
+                                              <CircleDashed className="h-3 w-3" />}
+                                          {topic.objectives.length} objectives
+                                        </span>
+                                        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform duration-200", topicOpen && "rotate-180")} />
+                                      </div>
+                                    </button>
 
-                                  <AnimatePresence>
-                                    {topicOpen && (
-                                      <motion.div
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: "auto", opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        transition={{ duration: 0.2 }}
-                                        className="overflow-hidden"
-                                      >
-                                        <div className="px-3.5 pb-3.5 space-y-3">
-                                          <p className="text-sm text-muted-foreground">
-                                            {topic.outline.join(" · ")}
-                                          </p>
-                                          <div>
-                                            <p className="text-xs font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
-                                              <BarChart3 className="w-3 h-3" /> Topics / contents / notes:
-                                            </p>
-                                            <div className="flex flex-wrap gap-1.5">
-                                              {topic.outline.map((line) => (
-                                                <span key={line} className="rounded-full bg-secondary/50 px-2 py-1 text-xs text-muted-foreground border border-border/30">
-                                                  {line}
-                                                </span>
-                                              ))}
-                                            </div>
-                                          </div>
-                                          {topic.objectives && topic.objectives.length > 0 && (
-                                            <div>
-                                              <p className="text-xs font-medium text-muted-foreground mb-1.5">Candidates should be able to:</p>
-                                              <ul className="space-y-1.5">
-                                                {topic.objectives.map((objective) => (
-                                                  <li key={objective} className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
-                                                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
-                                                    {objective}
-                                                  </li>
-                                                ))}
-                                              </ul>
-                                            </div>
-                                          )}
-                                          <div className="flex flex-wrap gap-2">
-                                            <Button
-                                              size="sm"
-                                              variant={state === "completed" ? "outline" : "default"}
-                                              onClick={() => cycleTopicState(topic.id)}
-                                              disabled={!isReady}
-                                            >
-                                              {state === "not_started" ? "Start topic" : state === "in_progress" ? "Mark complete" : "Reopen topic"}
-                                            </Button>
-                                            <Button asChild size="sm" variant="outline">
-                                              <Link to={"/jamb/ai?subject=" + subject.id + "&topic=" + topic.id}>
-                                                <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Study this topic with AI
-                                              </Link>
-                                            </Button>
-                                            {subject.questionBankAvailable ? (
+                                    <AnimatePresence>
+                                      {topicOpen && (
+                                        <motion.div
+                                          initial={{ height: 0, opacity: 0 }}
+                                          animate={{ height: "auto", opacity: 1 }}
+                                          exit={{ height: 0, opacity: 0 }}
+                                          transition={{ duration: 0.2 }}
+                                          className="overflow-hidden"
+                                        >
+                                          <div className="space-y-3 px-3.5 pb-3.5">
+                                            {topic.outline.length > 0 && (
+                                              <div>
+                                                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                                  <BarChart3 className="h-3 w-3" /> Topics / contents
+                                                </p>
+                                                <ul className="space-y-1">
+                                                  {topic.outline.map((line) => (
+                                                    <li key={line} className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
+                                                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                                      {line}
+                                                    </li>
+                                                  ))}
+                                                </ul>
+                                              </div>
+                                            )}
+                                            {topic.objectives.length > 0 && (
+                                              <div>
+                                                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Candidates should be able to:</p>
+                                                <ul className="space-y-1.5">
+                                                  {topic.objectives.map((objective) => (
+                                                    <li key={objective} className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
+                                                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                                                      {objective}
+                                                    </li>
+                                                  ))}
+                                                </ul>
+                                              </div>
+                                            )}
+                                            <div className="flex flex-wrap gap-2">
+                                              <Button
+                                                size="sm"
+                                                variant={state === "completed" ? "outline" : "default"}
+                                                onClick={() => cycleTopicState(topic.id)}
+                                                disabled={!isReady}
+                                              >
+                                                {state === "not_started" ? "Start topic" : state === "in_progress" ? "Mark complete" : "Reopen topic"}
+                                              </Button>
+                                              <Button asChild size="sm" variant="outline">
+                                                <Link to={"/jamb/ai?subject=" + subject.id + "&topic=" + encodeURIComponent(topic.title)}>
+                                                  <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Study this topic with AI
+                                                </Link>
+                                              </Button>
                                               <Button asChild size="sm" variant="ghost">
                                                 <Link to={"/jamb/past-questions?subject=" + subject.id}>
                                                   <BookOpen className="mr-1.5 h-3.5 w-3.5" /> Practice questions
                                                 </Link>
                                               </Button>
-                                            ) : (
-                                              <span className="self-center text-[10px] text-muted-foreground">
-                                                Practice bank not yet available for this subject.
-                                              </span>
+                                            </div>
+                                            {topic.sourceRef && (
+                                              <p className="text-[10px] text-muted-foreground">Source: {topic.sourceRef}</p>
                                             )}
                                           </div>
-                                        </div>
-                                      </motion.div>
-                                    )}
-                                  </AnimatePresence>
-                                </motion.div>
-                              );
-                            })}
-                          </div>
-                        ))}
-
-                        <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
-                          {subject.officialSourceUrl && (
-                            <a href={subject.officialSourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                              Open JAMB-hosted IBASS PDF <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                          <a
-                            href={"https://github.com/abdulrazaqafolarin-droid/jupebstudyguide/blob/feat/rutex-jamb-workspace/" + encodeURIComponent(subject.sourceFile)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                          >
-                            Open uploaded source PDF <ExternalLink className="w-3 h-3" />
-                          </a>
-                          <span className="text-[10px] text-muted-foreground">{subject.sourcePageCount} source pages · {subject.sourceFile}</span>
+                                        </motion.div>
+                                      )}
+                                    </AnimatePresence>
+                                  </motion.div>
+                                );
+                              })}
+                            </div>
+                          ))}
                         </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            );
-          })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              );
+            })}
 
-          {filteredSubjects.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">No subjects match "{search}"</p>
-            </div>
-          )}
-        </motion.div>
+            {filteredSubjects.length === 0 && (
+              <div className="py-12 text-center text-muted-foreground">
+                <BookOpen className="mx-auto mb-2 h-10 w-10 opacity-30" />
+                <p className="text-sm">No subjects match "{search}"</p>
+              </div>
+            )}
+          </motion.div>
+        )}
       </motion.main>
     </div>
   );

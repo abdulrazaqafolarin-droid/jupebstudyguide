@@ -24,6 +24,8 @@ export interface RAGContext {
 
 export interface RetrieveOptions {
   subject?: string;
+  /** Restrict to textbook subjects sharing this prefix (e.g. "jamb:"). */
+  subjectPrefix?: string;
   maxChunks?: number;
   similarityThreshold?: number;
   /** Resolved Gemini key(s) — vault first. Falls back to env when omitted. */
@@ -79,6 +81,7 @@ export async function retrieveRelevantChunks(
         match_threshold: threshold,
         match_count: maxChunks,
         filter_subject: options.subject || null,
+        filter_subject_prefix: options.subjectPrefix || null,
       }),
       signal: AbortSignal.timeout(10_000),
     });

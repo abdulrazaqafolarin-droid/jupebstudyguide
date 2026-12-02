@@ -98,7 +98,10 @@ interface SearchCacheEntry {
 
 const jambQuestionSearchCache = new Map<string, SearchCacheEntry>();
 const JAMB_QUESTION_SEARCH_CACHE_TTL_MS = 60_000;
-const JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES = 16;
+const JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES = 48;
+
+let subjectSummaryCache: { loadedAt: number; rows: JambSubjectSummary[] } | null = null;
+const SUBJECT_SUMMARY_TTL_MS = 60_000;
 
 function getSourceQuestionSequence(value?: string): { number: number; suffix: string } | null {
   const sourceNumber = String(value ?? "").trim();
@@ -138,6 +141,7 @@ export function compareJambQuestionOrder(a: JambQuestion, b: JambQuestion): numb
 /** Clear cached learner question lists after the admin manager changes a bank. */
 export function invalidateJambQuestionSearchCache(): void {
   jambQuestionSearchCache.clear();
+  subjectSummaryCache = null;
 }
 
 function mapQuestion(row: QuestionRow): JambQuestion {
@@ -184,6 +188,9 @@ export class JambSchemaUnavailableError extends Error {
 }
 
 export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
+  if (subjectSummaryCache && Date.now() - subjectSummaryCache.loadedAt < SUBJECT_SUMMARY_TTL_MS) {
+    return subjectSummaryCache.rows;
+  }
   const subjects: readonly JambSubject[] = JAMB_QUESTION_BANK_SUBJECTS;
   const results = await Promise.all(subjects.map(async (subject) => {
     const { data, error, count } = await supabase
@@ -202,6 +209,7 @@ export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
     const years = [...new Set((data ?? []).map((row) => row.year))].sort((a, b) => b - a);
     return { subject, count: count ?? data?.length ?? 0, years };
   }));
+  subjectSummaryCache = { loadedAt: Date.now(), rows: results };
   return results;
 }
 

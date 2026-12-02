@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
     }
 
     let systemMsg = systemPrompt || (programme === "jamb" ? "You are a helpful JAMB/UTME subject tutor." : "You are a helpful assistant for JUPEB exam preparation.");
-    if (programme === "jamb") systemMsg += "\n\nJAMB/UTME workspace active. Use only JAMB-tagged question references. No verified official JAMB syllabus is loaded; do not invent syllabus claims, past-question years, answer keys or official exam rules. When no JAMB source is retrieved, clearly state that you are using general subject knowledge. Never cite or use JUPEB question-bank content.";
+    if (programme === "jamb") systemMsg += "\n\nJAMB/UTME workspace active. Use only JAMB-tagged question references. A verified JAMB syllabus catalogue is indexed alongside the reviewed JAMB question bank; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. Do not invent past-question years, answer keys or official exam rules. When no JAMB source is retrieved, clearly state that you are using general subject knowledge. Never cite or use JUPEB question-bank content.";
     let referencesEvent = "";
     let questionRefsEvent = "";
 
@@ -133,9 +133,12 @@ Deno.serve(async (req) => {
       // Hard deadline: retrieval must never stall the chat. If embedding or
       // vector search misbehaves we drop RAG and still stream an answer.
       const ragPromise: Promise<RagOutcome> = Promise.all([
-        programme === "jamb" ? Promise.resolve([]) : retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
-          subject: subject || undefined,
-          maxChunks: 3,
+        retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
+          subject: programme === "jamb"
+            ? (subject ? (String(subject).startsWith("jamb:") ? String(subject) : "jamb:" + subject) : undefined)
+            : subject || undefined,
+          subjectPrefix: programme === "jamb" ? "jamb:" : undefined,
+          maxChunks: programme === "jamb" ? 4 : 3,
           embedKeys,
         }),
         retrieveRelevantQuestions(supabaseUrl, supabaseKey, questionSearchQuery, {

@@ -74,6 +74,110 @@ export async function generateEmbeddings(
   return Promise.all(texts.map((t) => generateEmbedding(t, apiKey, taskType)));
 }
 
+/**
+ * Batch document embeddings for backfills. Uses Gemini's batch endpoint so a
+ * 40-chunk page costs one request instead of forty, then fails over across
+ * keys when a key is rate-limited.
+ */
+export async function generateEmbeddingBatch(
+  texts: string[],
+  apiKey?: string | string[],
+  taskType: EmbedTaskType = "RETRIEVAL_DOCUMENT",
+  chunkSize = 20,
+): Promise<(number[] | null)[]> {
+  const keys = Array.isArray(apiKey) ? apiKey : apiKey ? [apiKey] : [];
+  if (keys.length === 0) {
+    const envKey = Deno.env.get("GEMINI_API_KEY");
+    if (envKey) keys.push(envKey);
+  }
+  if (keys.length === 0) {
+    console.warn("[Embed] No Gemini key available — embeddings unavailable");
+    return texts.map(() => null);
+  }
+
+  const results: (number[] | null)[] = texts.map(() => null);
+  for (let start = 0; start < texts.length; start += chunkSize) {
+    const chunk = texts.slice(start, start + chunkSize);
+    let vectors: (number[] | null)[] | null = null;
+    for (const key of keys) {
+      vectors = await geminiEmbedBatch(chunk, key, taskType);
+      if (vectors) break;
+    }
+    if (!vectors) continue;
+    for (let index = 0; index < vectors.length; index += 1) {
+      results[start + index] = vectors[index];
+    }
+  }
+  return results;
+}
+
+// Batches run for hours and one exhausted key should not add a 15 second
+// backoff to every page. Park a key briefly after a 429, then try it again.
+const batchKeyCooldowns = new Map<string, number>();
+
+async function geminiEmbedBatch(
+  texts: string[],
+  key: string,
+  taskType: EmbedTaskType,
+): Promise<(number[] | null)[] | null> {
+  if ((batchKeyCooldowns.get(key) ?? 0) > Date.now()) return null;
+
+  const body = JSON.stringify({
+    requests: texts.map((text) => ({
+      model: `models/${EMBED_MODEL}`,
+      content: { parts: [{ text }] },
+      taskType,
+      outputDimensionality: EMBED_DIMS,
+    })),
+  });
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const res = await fetch(
+        `${EMBED_BASE}/models/${EMBED_MODEL}:batchEmbedContents?key=${key}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          signal: AbortSignal.timeout(60_000),
+        },
+      );
+      if (!res.ok) {
+        const err = await res.text().catch(() => "unknown");
+        lastEmbedError = `Gemini batch error (${res.status}): ${err.slice(0, 900)}`;
+        console.error(`[Embed] ${lastEmbedError}`);
+        if (res.status === 429) {
+          // A quota/rate-limited key is the common case during a backfill.
+          // Fail over immediately instead of blocking the page for seconds.
+          batchKeyCooldowns.set(key, Date.now() + 60_000);
+          return null;
+        }
+        if (res.status >= 500) {
+          await new Promise((resolve) => setTimeout(resolve, 1_000 * 2 ** attempt));
+          continue;
+        }
+        return null;
+      }
+      const data = await res.json();
+      const embeddings = Array.isArray(data.embeddings) ? data.embeddings : [];
+      const vectors = embeddings.map((entry: { values?: number[] }) =>
+        Array.isArray(entry.values) && entry.values.length === EMBED_DIMS ? entry.values : null
+      );
+      if (vectors.length !== texts.length) {
+        lastEmbedError = `batch returned ${vectors.length} vectors for ${texts.length} inputs`;
+        return null;
+      }
+      batchKeyCooldowns.delete(key);
+      lastEmbedError = null;
+      return vectors;
+    } catch (err) {
+      lastEmbedError = `Gemini batch request failed: ${String(err).slice(0, 160)}`;
+      console.error(`[Embed] ${lastEmbedError}`);
+      await new Promise((resolve) => setTimeout(resolve, 1_000 * 2 ** attempt));
+    }
+  }
+  return null;
+}
+
 async function geminiEmbed(
   text: string,
   key: string,

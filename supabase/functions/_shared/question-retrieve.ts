@@ -43,7 +43,7 @@ export interface QuestionChatMessage {
 /** Expand on-demand retrieval when the student explicitly requests a question set. */
 export function getRequestedQuestionCount(query: string, defaultCount = 6): number {
   const clean = query.trim().toLowerCase();
-  const explicitCount = clean.match(/\b(\d{1,2})\s+(?:(?:physics|chemistry|biology|math(?:ematics)?|objective|theory|practical|past|jupeb|201[4-9]|202[0-6])\s+){0,6}questions?\b/);
+  const explicitCount = clean.match(/\b(\d{1,2})\s+(?:(?:[a-z][a-z.'-]*|20[0-2]\d)\s+){0,6}questions?\b/);
   if (explicitCount) {
     return Math.min(Math.max(Number(explicitCount[1]), 1), 12);
   }
@@ -104,14 +104,37 @@ export function formatQuestionForEmbedding(q: {
 
 export function detectQuestionFilters(query: string, subject?: string, year?: number, category?: string) {
   const lower = query.toLowerCase();
-  const subjects = [
+  const subjectPatterns: ReadonlyArray<readonly [string, RegExp]> = [
+    ["literature_in_english", /\bliterature(?:\s+in\s+english)?\b/],
+    ["use_of_english", /\b(?:use\s+of\s+english|english\s+language|english)\b/],
+    ["mathematics", /\b(?:mathematics|maths|math)\b/],
     ["physics", /\bphysics\b/],
     ["chemistry", /\bchemistry\b/],
     ["biology", /\bbiology\b/],
-    ["math", /\b(?:math|mathematics)\b/],
-  ] as const;
-  const foundSubjects = subjects.filter(([, pattern]) => pattern.test(lower)).map(([name]) => name);
-  const yearMatch = lower.match(/\b(201[4-9]|202[0-6])\b/);
+    ["agricultural_science", /\b(?:agricultural\s+science|agriculture|agric)\b/],
+    ["geography", /\bgeography\b/],
+    ["economics", /\beconomics\b/],
+    ["commerce", /\bcommerce\b/],
+    ["accounts", /\b(?:principles\s+of\s+accounts|accounts|accounting)\b/],
+    ["government", /\bgovernment\b/],
+    ["history", /\bhistory\b/],
+    ["crk", /\b(?:crk|christian\s+religious\s+knowledge)\b/],
+    ["irk", /\b(?:irk|islamic\s+religious\s+knowledge)\b/],
+    ["fine_arts", /\b(?:fine\s+arts|fine\s+art)\b/],
+    ["music", /\bmusic\b/],
+    ["french", /\bfrench\b/],
+    ["yoruba", /\byoruba\b/],
+    ["igbo", /\bigbo\b/],
+    ["hausa", /\bhausa\b/],
+    ["arabic", /\barabic\b/],
+    ["home_economics", /\bhome\s+economics\b/],
+    ["computer_studies", /\b(?:computer\s+studies|computer\s+science|computing)\b/],
+    ["physical_education", /\b(?:physical\s+education|p\.?\s?e\.?)\b/],
+  ];
+  const foundSubjects = subjectPatterns
+    .filter(([, pattern]) => pattern.test(lower))
+    .map(([name]) => name);
+  const yearMatch = lower.match(/\b(19[7-9]\d|20[0-2]\d)\b/);
   const foundCategory = /\bpractical\b/.test(lower)
     ? "practical"
     : /\b(?:theory|essay)\b/.test(lower)

@@ -24,6 +24,7 @@ import { QuestionJumpGrid } from "@/components/study-past-questions/QuestionJump
 import { QuestionStudyProgress } from "@/components/study-past-questions/QuestionStudyProgress";
 import { QuestionStudyNavigation } from "@/components/study-past-questions/QuestionStudyNavigation";
 import { QuestionMath } from "@/components/QuestionMath";
+import { ExplanationImages } from "@/components/ExplanationImages";
 import { QuestionPrompt } from "@/components/QuestionPrompt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,7 +85,8 @@ export default function JambPastQuestionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [schemaUnavailable, setSchemaUnavailable] = useState(false);
   const [feedbacks, setFeedbacks] = useState<Record<string, {
-    gradable: boolean; isCorrect?: boolean; correctOption?: string; explanation?: string; message?: string;
+    gradable: boolean; isCorrect?: boolean; correctOption?: string; explanation?: string;
+    explanationImages?: string[]; message?: string;
   }>>({});
   const [checking, setChecking] = useState<Record<string, boolean>>({});
   const { bookmarks, toggle: toggleJambBookmark, isReady: bookmarksReady } = useJambBookmarks();
@@ -366,6 +368,9 @@ export default function JambPastQuestionsPage() {
           isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
           correctOption: data?.gradable === true ? data.correct_option : undefined,
           explanation: data?.gradable === true ? data.explanation : undefined,
+          explanationImages: data?.gradable === true && Array.isArray(data.explanation_images)
+            ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
+            : undefined,
           message: data?.message,
         },
       }));
@@ -486,6 +491,7 @@ export default function JambPastQuestionsPage() {
               <div className={feedback.isCorrect ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
                 <strong>{feedback.isCorrect ? "Correct!" : "Not quite. Correct option: " + feedback.correctOption}</strong>
                 {feedback.explanation && <p className="mt-1 text-foreground"><QuestionMath content={feedback.explanation} /></p>}
+                <ExplanationImages urls={feedback.explanationImages} />
               </div>
             ) : (
               <span className="text-muted-foreground">

@@ -4,6 +4,7 @@ import { scoreAttempt } from "../_shared/exam-scoring.ts";
 import { CORS_HEADERS } from "../_shared/jamb-http.ts";
 import { hasActiveStudyAccess } from "../_shared/exam-access.ts";
 import { getGradableJambPracticeQuestionIds } from "../_shared/jamb-practice-questions.ts";
+import { isJambSubject, JAMB_SUBJECTS } from "../_shared/jamb-subjects.ts";
 
 type JsonRecord = Record<string, unknown>;
 type Option = { label: string; text: string };
@@ -82,33 +83,12 @@ async function fetchApprovedGradableJambQuestions(
   supabase: AdminSupabase,
   subject: string,
 ): Promise<JambPracticeQuestionRow[]> {
-  const approvedAnswerKeys: JambPracticeAnswerKeyRow[] = [];
-  const answerKeyPageSize = 1000;
-
-  for (let offset = 0; ; offset += answerKeyPageSize) {
-    const { data, error } = await supabase
-      .from("study_question_answer_keys")
-      .select("question_id,correct_answer,review_status")
-      .eq("review_status", "approved")
-      .order("question_id", { ascending: true })
-      .range(offset, offset + answerKeyPageSize - 1);
-    if (error) throw new Error(error.message);
-
-    const page = data ?? [];
-    approvedAnswerKeys.push(...page);
-    if (page.length < answerKeyPageSize) break;
-  }
-
-  if (approvedAnswerKeys.length === 0) return [];
-
-  const uniqueQuestionIds = [...new Set(
-    approvedAnswerKeys.map((key) => String(key.question_id).trim()).filter(Boolean),
-  )];
+  // Read the published candidates for this subject first, then resolve only
+  // their answer keys. This keeps the request count proportional to one
+  // subject instead of paginating the entire 37k-key bank for every call.
   const candidates: JambPracticeQuestionRow[] = [];
-  const questionIdChunkSize = 250;
-
-  for (let offset = 0; offset < uniqueQuestionIds.length; offset += questionIdChunkSize) {
-    const questionIdChunk = uniqueQuestionIds.slice(offset, offset + questionIdChunkSize);
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase
       .from("study_questions")
       .select("id,subject,year,question,options,course,image_url,image_urls")
@@ -117,12 +97,32 @@ async function fetchApprovedGradableJambQuestions(
       .eq("hidden", false)
       .eq("subject", subject)
       .eq("category", "objective")
-      .in("id", questionIdChunk);
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
     if (error) throw new Error(error.message);
-    candidates.push(...(data ?? []));
+    const page = (data ?? []) as JambPracticeQuestionRow[];
+    candidates.push(...page);
+    if (page.length < pageSize) break;
   }
 
   const validCandidates = candidates.filter(isJambPracticeQuestionCandidate);
+  if (validCandidates.length === 0) return [];
+
+  const approvedAnswerKeys: JambPracticeAnswerKeyRow[] = [];
+  const questionIdChunkSize = 200;
+  for (let offset = 0; offset < validCandidates.length; offset += questionIdChunkSize) {
+    const questionIdChunk = validCandidates
+      .slice(offset, offset + questionIdChunkSize)
+      .map((candidate) => String(candidate.id));
+    const { data, error } = await supabase
+      .from("study_question_answer_keys")
+      .select("question_id,correct_answer,review_status")
+      .eq("review_status", "approved")
+      .in("question_id", questionIdChunk);
+    if (error) throw new Error(error.message);
+    approvedAnswerKeys.push(...((data ?? []) as JambPracticeAnswerKeyRow[]));
+  }
+
   const optionsByQuestionId = new Map(
     validCandidates.map((candidate) => [String(candidate.id), optionsOf(candidate.options)] as const),
   );
@@ -237,7 +237,7 @@ Deno.serve(async (request: Request) => {
     const action = String(body.action ?? "");
 
     if (action === "quick-practice-availability") {
-      const subjects = ["physics", "chemistry", "biology", "use_of_english"] as const;
+      const subjects = JAMB_SUBJECTS;
       const { data: config, error: configError } = await supabase
         .from("exam_configurations")
         .select("settings,full_mock_enabled")
@@ -261,14 +261,22 @@ Deno.serve(async (request: Request) => {
         Number(durationMap["10"]) <= 240;
 
       const availableCounts: Record<string, number> = {};
-      for (const subject of subjects) {
-        if (!quickPracticeEnabled || !allowedSubjects.includes(subject)) {
-          availableCounts[subject] = 0;
-          continue;
+      const gradableBySubject = new Map<string, number>();
+      if (quickPracticeEnabled) {
+        const { data: countRows, error: countError } = await (
+          supabase as unknown as SupabaseClient
+        ).rpc("jamb_gradable_question_counts");
+        if (countError) return reply({ error: "Could not count reviewed JAMB answer keys." }, 503);
+        for (const row of (countRows ?? []) as Array<{ subject?: unknown; gradable_count?: unknown }>) {
+          if (typeof row.subject === "string") {
+            gradableBySubject.set(row.subject, Number(row.gradable_count) || 0);
+          }
         }
-
-        const gradableCandidates = await fetchApprovedGradableJambQuestions(supabase, subject);
-        availableCounts[subject] = gradableCandidates.length;
+      }
+      for (const subject of subjects) {
+        availableCounts[subject] = quickPracticeEnabled && allowedSubjects.includes(subject)
+          ? gradableBySubject.get(subject) ?? 0
+          : 0;
       }
 
       return reply({ available_counts: availableCounts, required_count: 10 });
@@ -277,7 +285,7 @@ Deno.serve(async (request: Request) => {
     if (action === "create") {
       const subject = String(body.subject ?? "");
       const questionCount = Number(body.question_count);
-      if (!["physics", "chemistry", "biology", "use_of_english"].includes(subject)) return reply({ error: "Choose Physics, Chemistry, Biology or Use of English." }, 400);
+      if (!isJambSubject(subject)) return reply({ error: "Choose a published JAMB UTME subject." }, 400);
       const { data: config, error: configError } = await supabase
         .from("exam_configurations")
         .select("exam_year,config_version,settings,full_mock_enabled")

@@ -35,7 +35,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: question, error: questionError } = await supabase
       .from("study_questions")
-      .select("id,options")
+      .select("id,options,explanation_image_urls")
       .eq("id", questionId)
       .eq("exam_program_id", "jamb")
       .eq("review_status", "published")
@@ -60,11 +60,18 @@ Deno.serve(async (request: Request) => {
     if (!answerKey) {
       return reply({ gradable: false, message: "This question is ungraded because a reviewed answer key has not been published." });
     }
+    const explanationImages = Array.isArray(question.explanation_image_urls)
+      ? (question.explanation_image_urls as unknown[]).filter(
+        (url): url is string => typeof url === "string" && /^https?:\/\//.test(url),
+      )
+      : [];
+
     return reply({
       gradable: true,
       is_correct: String(answerKey.correct_answer).toUpperCase() === selected,
       correct_option: String(answerKey.correct_answer).toUpperCase(),
       explanation: answerKey.explanation ?? null,
+      explanation_images: explanationImages,
     });
   } catch (error) {
     console.error("[exam-practice]", String(error).slice(0, 300));

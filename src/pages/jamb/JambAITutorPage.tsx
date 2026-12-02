@@ -29,6 +29,9 @@ export default function JambAITutorPage() {
   const syllabusTopic = requestedSubject && requestedTopicId
     ? getJambSyllabusTopic(requestedSubject, requestedTopicId)
     : undefined;
+  // The 25-subject catalogue is database-backed, so links from it pass the
+  // topic title rather than an id from the legacy five-subject file.
+  const requestedTopicTitle = requestedTopicId && !syllabusTopic ? requestedTopicId : null;
   const questionId = searchParams.get("questionId");
   const tutorSubjectValue = subject ?? (syllabusSubject ? syllabusSubject.id : undefined);
 
@@ -52,8 +55,12 @@ export default function JambAITutorPage() {
     if (contextTopic && contextSubject) {
       parts.push(`The student selected the syllabus topic "${contextTopic.title}" in ${contextSubject.label}. Use these uploaded-source outline points as a study scope: ${contextTopic.outline.join("; ")}. Source pages: ${contextTopic.sourcePages.join(", ")}. IMPORTANT: ${JAMB_SYLLABUS_REVIEW_NOTICE} Explain the material helpfully, but do not claim this source copy is the verified current official syllabus.`);
     }
+    if (requestedTopicTitle && requestedSubject) {
+      const subjectLabel = subject ? JAMB_SUBJECT_INFO[subject].label : requestedSubject;
+      parts.push(`The student opened this JAMB tutor from the published syllabus topic "${requestedTopicTitle}" in ${subjectLabel}. Use that topic as the study scope, explain it step by step, and connect it to past-question practice where useful.`);
+    }
     return parts.length ? "\n\n" + parts.join("\n\n") : "";
-  }, [questionContext]);
+  }, [questionContext, requestedTopicTitle, requestedSubject, subject]);
 
   const {
     chats,

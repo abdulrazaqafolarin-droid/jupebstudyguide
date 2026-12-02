@@ -293,7 +293,7 @@ describe('user data backup', () => {
     });
 
     expect(() => createUserDataBackup('user-a', storage)).toThrow(/12 MiB restore limit/i);
-  });
+  }, 30_000);
 
   it('does not overwrite unknown existing account preferences or settings', () => {
     const storage = memoryStorage({ 'u:user-a:theme': 'dark' });

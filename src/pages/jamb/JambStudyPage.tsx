@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { QuestionImage } from "@/components/QuestionImage";
 import { QuestionMath } from "@/components/QuestionMath";
+import { ExplanationImages } from "@/components/ExplanationImages";
 import { StudyFlashcardSurface } from "@/components/StudyFlashcardSurface";
 import { SelectableSubjectCard } from "@/components/SelectableSubjectCard";
 import { getJambActivityStats } from "@/lib/jamb-analytics";
@@ -34,6 +35,7 @@ type AnswerFeedback = {
   isCorrect?: boolean;
   correctOption?: string;
   explanation?: string;
+  explanationImages?: string[];
   message?: string;
 };
 
@@ -198,6 +200,9 @@ export default function JambStudyPage() {
         isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
         correctOption: typeof data?.correct_option === "string" ? data.correct_option : undefined,
         explanation: typeof data?.explanation === "string" ? data.explanation : undefined,
+        explanationImages: Array.isArray(data?.explanation_images)
+          ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
+          : undefined,
         message: typeof data?.message === "string" ? data.message : undefined,
       });
     } catch (reason) {
@@ -501,6 +506,7 @@ export default function JambStudyPage() {
                             <QuestionMath content={feedback.explanation} />
                           </div>
                         )}
+                        <ExplanationImages urls={feedback.explanationImages} />
                       </div>
                     </div>
                     <p className="text-sm font-medium mb-3">How well did you know this?</p>

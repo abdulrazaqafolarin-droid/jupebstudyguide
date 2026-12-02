@@ -1,4 +1,6 @@
-export type JambMissionSubject = "physics" | "chemistry" | "biology";
+import type { JambSubject } from "@/lib/jamb-config";
+
+export type JambMissionSubject = JambSubject;
 export type JambMissionStatus = "in_progress" | "completed";
 
 export interface JambMissionAnswer {
@@ -171,6 +173,6 @@ export function getJambMissionQuestionOffset(
   const safePageSize = Math.min(Math.max(1, pageSize), questionCount);
   const maximumOffset = Math.max(0, questionCount - safePageSize);
   const dateSeed = Number(localDate.replace(/-/g, "")) || 0;
-  const subjectOffset = subject === "physics" ? 0 : subject === "chemistry" ? 37 : 73;
+  const subjectOffset = [...subject].reduce((total, character) => total + character.charCodeAt(0), 0);
   return maximumOffset === 0 ? 0 : (dateSeed + subjectOffset) % (maximumOffset + 1);
 }

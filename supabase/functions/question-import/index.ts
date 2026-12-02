@@ -11,10 +11,11 @@ import {
   getJambQuestionManagerVisibility,
   JAMB_STUDENT_QUESTION_REVIEW_STATUS,
 } from "../_shared/jamb-question-visibility.ts";
+import { JAMB_SUBJECTS } from "../_shared/jamb-subjects.ts";
 
 type AdminSupabase = SupabaseClient<Database>;
 
-const SUBJECTS = new Set(["physics", "chemistry", "biology", "use_of_english"]);
+const SUBJECTS = new Set<string>(JAMB_SUBJECTS);
 const MAX_ITEMS_PER_REQUEST = 50;
 
 type JsonObject = { [key: string]: Json | undefined };

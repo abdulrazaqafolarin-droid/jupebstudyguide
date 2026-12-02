@@ -69,7 +69,7 @@ const SYLLABUS_TEACHING_PROMPT = `You are teaching a JUPEB A-level student as pa
 
 Remember: Your job is to make this student TRULY understand. Use proper LaTeX formatting for ALL mathematical expressions!`;
 
-const JAMB_TUTOR_SYSTEM_PROMPT = "You are Rutex Master’s JAMB/UTME study tutor. Teach Nigerian UTME candidates accurately and patiently. Use Feynman-style explanations, short learning chunks, worked examples, active recall and clear exam tips. Format mathematics with LaTeX. Do not claim that a topic is in the current official JAMB syllabus unless a verified JAMB syllabus source is present in retrieved material. Do not invent question years, answer keys or exam rules. Distinguish verified JAMB question-bank references from general subject knowledge. If a question has no reviewed answer key, say it is ungraded and reason transparently. Never use JUPEB curriculum or JUPEB question references as JAMB sources.";
+const JAMB_TUTOR_SYSTEM_PROMPT = "You are Rutex Master’s JAMB/UTME study tutor. Teach Nigerian UTME candidates accurately and patiently. Use Feynman-style explanations, short learning chunks, worked examples, active recall and clear exam tips. Format mathematics with LaTeX. A verified JAMB syllabus catalogue is available in retrieved material: when you use it, name the subject and topic it came from. Do not invent question years, answer keys or exam rules. Distinguish verified JAMB question-bank references from general subject knowledge. If a question has no reviewed answer key, say it is ungraded and reason transparently. Never use JUPEB curriculum or JUPEB question references as JAMB sources.";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     let systemContent = programme === "jamb" ? JAMB_TUTOR_SYSTEM_PROMPT : TUTOR_SYSTEM_PROMPT;
 
     if (programme === "jamb") {
-      systemContent += "\n\nJAMB/UTME context is active. Never use JUPEB curriculum, syllabuses, assessment rules or question references. No verified official JAMB syllabus is loaded in this workspace; qualify syllabus claims accordingly.";
+      systemContent += "\n\nJAMB/UTME context is active. Never use JUPEB curriculum, syllabuses, assessment rules or question references. The verified JAMB syllabus catalogue and the reviewed JAMB question bank are both indexed; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. If neither is retrieved, say you are using general subject knowledge.";
     }
 
     if (programme === "jupeb" && syllabusTeaching && topic) {
@@ -156,17 +156,20 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
     if (questionSearchQuery) {
       const ragPromise = (async () => {
         const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
-        const chunkPromise = programme === "jamb"
-          ? Promise.resolve([])
-          : retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
-              subject: subject || undefined,
-              maxChunks: 3,
-              embedKeys,
-            });
+        const rawSubject = typeof subject === "string" ? subject.trim() : "";
+        const syllabusSubject = programme === "jamb"
+          ? (rawSubject ? (rawSubject.startsWith("jamb:") ? rawSubject : "jamb:" + rawSubject) : undefined)
+          : rawSubject || undefined;
+        const chunkPromise = retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
+          subject: syllabusSubject,
+          subjectPrefix: programme === "jamb" ? "jamb:" : undefined,
+          maxChunks: programme === "jamb" ? 4 : 3,
+          embedKeys,
+        });
         return await Promise.all([
           chunkPromise,
           retrieveRelevantQuestions(supabaseUrl, supabaseKey, questionSearchQuery, {
-            subject: subject || undefined,
+            subject: rawSubject || undefined,
             examProgramId: programme,
             maxQuestions: getRequestedQuestionCount(questionSearchQuery),
             embedKey: embedKeys,

@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
 import StreakDisplay from "@/components/StreakDisplay";
-import { SubjectCard } from "@/components/SubjectCard";
 import AchievementsPanel from "@/components/AchievementsPanel";
 import { LeaderboardPanelFrame } from "@/components/LeaderboardPanelFrame";
 import type { Achievement, AchievementStats } from "@/hooks/useAchievements";
@@ -24,7 +23,8 @@ import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
 import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { useJambDailyMissions } from "@/hooks/useJambDailyMissions";
 import {
-  JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR,
+  JAMB_SUBJECT_INFO, JAMB_SUBJECT_TONE_CLASSES, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR,
+  getJambSubjectInfo,
   type JambSubject,
 } from "@/lib/jamb-config";
 import { getJambMissionSummary, jambLocalDateKey } from "@/lib/jamb-daily-mission";
@@ -135,6 +135,65 @@ function JambMilestonesPanel({ metrics, ready }: { metrics: JambAchievementMetri
       stats={stats}
       loading={!ready}
     />
+  );
+}
+
+function JambSubjectGridCard({
+  subject,
+  questionCount,
+  studiedCount,
+  learnedCount,
+  questionCountReady,
+  statsReady,
+  onClick,
+}: {
+  subject: JambSubject;
+  questionCount: number;
+  studiedCount: number;
+  learnedCount: number;
+  questionCountReady: boolean;
+  statsReady: boolean;
+  onClick: () => void;
+}) {
+  const info = JAMB_SUBJECT_INFO[subject];
+  const tone = JAMB_SUBJECT_TONE_CLASSES[info.tone];
+  const progressPercent = questionCount > 0 ? Math.min(100, (learnedCount / questionCount) * 100) : 0;
+
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ y: -4, transition: { type: "spring", stiffness: 320, damping: 18 } }}
+      whileTap={{ scale: 0.98 }}
+      className={cn(
+        "group relative w-full overflow-hidden rounded-xl border bg-card p-4 text-left transition-colors chalk-texture",
+        tone.border, tone.hoverBorder, tone.hoverBackground,
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl", tone.iconBackground)} aria-hidden="true">
+          {info.icon}
+        </span>
+        {info.compulsory ? (
+          <span className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary">Compulsory</span>
+        ) : (
+          <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+        )}
+      </div>
+      <p className="mt-3 truncate text-sm font-semibold">{info.label}</p>
+      <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">{info.description}</p>
+      <p className="mt-2 text-xs font-medium tabular-nums text-muted-foreground">
+        {questionCountReady ? `${questionCount.toLocaleString()} questions` : "Loading…"}
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-secondary">
+          <div className={cn("h-full rounded-full transition-all duration-500", tone.bg)} style={{ width: progressPercent + "%" }} />
+        </div>
+        <span className="text-[10px] tabular-nums text-muted-foreground">
+          {statsReady ? `${studiedCount} studied` : "—"}
+        </span>
+      </div>
+    </motion.button>
   );
 }
 
@@ -398,7 +457,7 @@ export default function JambHomePage() {
               <span className="text-gradient-gold block mt-2">Spaced Repetition</span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-in-up stagger-4">
-              Study reviewed Physics, Chemistry & Biology past questions with spaced-repetition revision and timed CBT practice. Build confidence one question at a time.
+              Study verified past questions across all 25 JAMB UTME subjects with spaced-repetition revision and timed CBT practice. Build confidence one question at a time.
             </p>
             <div className="flex flex-wrap justify-center gap-4 animate-in-up stagger-5">
               <Button
@@ -681,7 +740,7 @@ export default function JambHomePage() {
             </motion.span>
           </div>
           <motion.div
-            className="grid gap-4 md:grid-cols-2 lg:grid-cols-4"
+            className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
             variants={containerVariants}
             initial="hidden"
             whileInView="show"
@@ -689,33 +748,15 @@ export default function JambHomePage() {
           >
             {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => (
               <motion.div key={subject} variants={cardVariants}>
-                {subject === "use_of_english" ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate("/jamb/study?subject=use_of_english")}
-                    className="w-full rounded-xl border border-primary/30 bg-card p-4 text-left transition-all hover:-translate-y-1 hover:border-primary hover:bg-primary/5 hover:shadow-lg"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-2xl" aria-hidden="true">{JAMB_SUBJECT_INFO.use_of_english.icon}</span>
-                      <span className="rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium text-primary">Compulsory</span>
-                    </div>
-                    <p className="mt-3 text-sm font-semibold">{JAMB_SUBJECT_INFO.use_of_english.label}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {summaries.find((row) => row.subject === "use_of_english")?.count ?? 0} published questions
-                    </p>
-                  </button>
-                ) : (
-                  <SubjectCard
-                    subject={subject}
-                    infoOverride={{ name: JAMB_SUBJECT_INFO[subject].label, icon: JAMB_SUBJECT_INFO[subject].icon }}
-                    questionCount={summaries.find((row) => row.subject === subject)?.count ?? 0}
-                    questionCountReady={!loading}
-                    studiedCount={subjectReviewStats.find((row) => row.subject === subject)?.studiedCount ?? 0}
-                    learnedCount={subjectReviewStats.find((row) => row.subject === subject)?.learnedCount ?? 0}
-                    statsReady={reviewProgressReady && reviewMetadataReady && !reviewMetadataError}
-                    onClick={() => navigate(`/jamb/study?subject=${subject}`)}
-                  />
-                )}
+                <JambSubjectGridCard
+                  subject={subject}
+                  questionCount={summaries.find((row) => row.subject === subject)?.count ?? 0}
+                  studiedCount={subjectReviewStats.find((row) => row.subject === subject)?.studiedCount ?? 0}
+                  learnedCount={subjectReviewStats.find((row) => row.subject === subject)?.learnedCount ?? 0}
+                  questionCountReady={!loading}
+                  statsReady={reviewProgressReady && reviewMetadataReady && !reviewMetadataError}
+                  onClick={() => navigate(`/jamb/study?subject=${subject}`)}
+                />
               </motion.div>
             ))}
           </motion.div>
@@ -725,7 +766,7 @@ export default function JambHomePage() {
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Quick Actions</h2>
           <motion.div
-            className="grid gap-4 md:grid-cols-2 lg:grid-cols-5"
+            className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
             variants={containerVariants}
             initial="hidden"
             whileInView="show"
@@ -733,6 +774,7 @@ export default function JambHomePage() {
           >
             {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
               const info = JAMB_SUBJECT_INFO[subject];
+              const tone = JAMB_SUBJECT_TONE_CLASSES[getJambSubjectInfo(subject).tone];
               const availableCount = quickPracticeAvailableCounts[subject] ?? 0;
               const canStartQuickPractice = !quickPracticeAvailabilityLoading &&
                 !quickPracticeAvailabilityError &&
@@ -747,15 +789,12 @@ export default function JambHomePage() {
                   className={cn(
                     'p-4 rounded-xl border transition-all duration-300',
                     'hover:-translate-y-1 hover:shadow-lg',
-                    subject === 'physics' && 'border-physics/30 hover:border-physics hover:bg-physics/5',
-                    subject === 'chemistry' && 'border-chemistry/30 hover:border-chemistry hover:bg-chemistry/5',
-                    subject === 'biology' && 'border-biology/30 hover:border-biology hover:bg-biology/5',
-                    subject === 'use_of_english' && 'border-primary/30 hover:border-primary hover:bg-primary/5',
+                    tone.border, tone.hoverBorder, tone.hoverBackground,
                     startingQuizSubject !== null && 'cursor-not-allowed opacity-60',
                   )}
                   variants={cardVariants}
-                  whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-                  whileTap={{ scale: 0.95, transition: fastSpring }}
+                  whileHover={{ scale: 1.03, y: -3, transition: fastSpring }}
+                  whileTap={{ scale: 0.97, transition: fastSpring }}
                 >
                   <span className="text-2xl">{info.icon}</span>
                   <p className="font-medium mt-2">
@@ -770,7 +809,7 @@ export default function JambHomePage() {
                           ? "Could not verify reviewed answer keys"
                           : availableCount < JAMB_QUICK_PRACTICE_QUESTION_COUNT
                             ? `${availableCount} gradable questions · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT} needed to unlock`
-                            : `${availableCount} gradable questions available · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT}-question practice`}
+                            : `${availableCount} gradable questions · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT}-question practice`}
                   </p>
                 </motion.button>
               );

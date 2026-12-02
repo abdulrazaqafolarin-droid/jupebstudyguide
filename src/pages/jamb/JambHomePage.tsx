@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { Link, useNavigate } from "react-router-dom";
@@ -8,6 +8,9 @@ import {
   CheckCircle2, Flame, GraduationCap, Library, ShieldAlert, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
 import StreakDisplay from "@/components/StreakDisplay";
 import { SubjectCard } from "@/components/SubjectCard";
@@ -22,6 +25,7 @@ import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { useJambDailyMissions } from "@/hooks/useJambDailyMissions";
 import {
   JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR,
+  type JambSubject,
 } from "@/lib/jamb-config";
 import { getJambMissionSummary, jambLocalDateKey } from "@/lib/jamb-daily-mission";
 import {
@@ -34,7 +38,10 @@ import { getJambReviewStats } from "@/lib/jamb-review";
 import { DashboardPanelShell } from "@/components/DashboardPanelShell";
 import { fetchOnboardingStatus, getCachedOnboardingStatus } from "@/lib/onboardingStatus";
 import rutexLogo from "@/assets/rutex-logo.jpg";
-import { SUBJECT_INFO, type Subject, getQuizQuestionsBySubject } from "@/lib/quiz-question-filter";
+import {
+  buildJambQuickPracticeRequest,
+  JAMB_QUICK_PRACTICE_QUESTION_COUNT,
+} from "@/lib/jamb-quick-practice";
 
 const springBounce: Transition = { type: "spring", stiffness: 300, damping: 12, mass: 0.8 };
 const fastSpring: Transition = { type: "spring", stiffness: 400, damping: 15, mass: 0.6 };
@@ -134,9 +141,52 @@ function JambMilestonesPanel({ metrics, ready }: { metrics: JambAchievementMetri
 export default function JambHomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const [quickPracticeAvailableCounts, setQuickPracticeAvailableCounts] = useState<Partial<Record<JambSubject, number>>>({});
+  const [quickPracticeAvailabilityLoading, setQuickPracticeAvailabilityLoading] = useState(true);
+  const [quickPracticeAvailabilityError, setQuickPracticeAvailabilityError] = useState(false);
   const [programmeOnboarding, setProgrammeOnboarding] = useState<{ completedAt: string | null; finalized: boolean } | null>(null);
   const [nudgeDismissed, setNudgeDismissed] = useUserStorage<boolean>("onboarding-nudge-dismissed:jamb", false);
   const showSetupNudge = !nudgeDismissed && Boolean(programmeOnboarding?.completedAt) && !programmeOnboarding?.finalized;
+
+  useEffect(() => {
+    let cancelled = false;
+    setQuickPracticeAvailabilityLoading(true);
+    setQuickPracticeAvailabilityError(false);
+    if (!user?.id) {
+      setQuickPracticeAvailableCounts({});
+      setQuickPracticeAvailabilityLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    void supabase.functions.invoke("exam-attempts", {
+      body: { action: "quick-practice-availability", exam_program_id: "jamb" },
+    }).then(({ data, error: invokeError }) => {
+      if (invokeError) throw invokeError;
+      const counts = data?.available_counts as Record<string, unknown> | undefined;
+      if (!counts || typeof counts !== "object") {
+        throw new Error("Quick-practice availability response is invalid.");
+      }
+
+      const nextCounts: Partial<Record<JambSubject, number>> = {};
+      for (const subject of JAMB_QUESTION_BANK_SUBJECTS) {
+        const count = counts[subject];
+        if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+          throw new Error("Quick-practice availability count is invalid.");
+        }
+        nextCounts[subject] = count;
+      }
+      if (!cancelled) setQuickPracticeAvailableCounts(nextCounts);
+    }).catch((reason) => {
+      if (!cancelled) {
+        setQuickPracticeAvailabilityError(true);
+        console.error("[JAMB quick practice] availability check failed:", reason);
+      }
+    }).finally(() => {
+      if (!cancelled) setQuickPracticeAvailabilityLoading(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) { setProgrammeOnboarding(null); return; }
@@ -166,45 +216,43 @@ export default function JambHomePage() {
   const [reviewMetadataReady, setReviewMetadataReady] = useState(false);
   const [reviewMetadataError, setReviewMetadataError] = useState(false);
   const [showAllPreviousMissions, setShowAllPreviousMissions] = useState(false);
+  const [startingQuizSubject, setStartingQuizSubject] = useState<JambSubject | null>(null);
+  const startingQuizSubjectRef = useRef<JambSubject | null>(null);
+  const quickPracticeRequestRef = useRef<{ subject: JambSubject; idempotencyKey: string } | null>(null);
   const { history: dailyMissionHistory, ready: missionHistoryReady } = useJambDailyMissions();
-  const handleStartQuiz = (subject: JambSubject) => {
-    const pool = JAMB_QUESTION_BANK_SUBJECTS.includes(subject)
-      ? // simple count-based approach: use the available summaries count
-        (summaries.find((row) => row.subject === subject)?.count ?? 0)
-        : 0;
-    if (pool === 0) {
-      toast.error('No objective multiple-choice questions are available for this subject yet.');
-      return;
+
+  /**
+   * Start a real server-created JAMB practice attempt. The server chooses
+   * reviewed, published questions, keeps answer keys private, and scores only
+   * approved keys. The dashboard must never synthesize quiz questions.
+   */
+  const handleStartQuiz = async (subject: JambSubject) => {
+    if (startingQuizSubjectRef.current) return;
+    startingQuizSubjectRef.current = subject;
+    setStartingQuizSubject(subject);
+    const previousRequest = quickPracticeRequestRef.current;
+    const idempotencyKey = previousRequest?.subject === subject
+      ? previousRequest.idempotencyKey
+      : crypto.randomUUID();
+    quickPracticeRequestRef.current = { subject, idempotencyKey };
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("exam-attempts", {
+        body: buildJambQuickPracticeRequest(subject, idempotencyKey),
+      });
+      if (invokeError) throw invokeError;
+      if (typeof data?.attempt_id !== "string" || !data.attempt_id) {
+        throw new Error(typeof data?.error === "string"
+          ? data.error
+          : "The JAMB quick-practice session could not be created.");
+      }
+      quickPracticeRequestRef.current = null;
+      navigate(`/jamb/cbt/${data.attempt_id}`);
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "Unable to start JAMB quick practice.");
+    } finally {
+      startingQuizSubjectRef.current = null;
+      setStartingQuizSubject(null);
     }
-    const count = Math.min(10, pool);
-    setSelectedSubject(subject);
-    setQuizPlan({ perSubject: { [subject]: count }, uniform: false });
-    setCurrentQuizQuestions([...Array(count).keys()].map((_, i) => ({
-      id: `q-${subject}-${i}`,
-      subject,
-      year: new Date().getFullYear(),
-      category: "objective",
-      question: `Sample question ${i + 1} for ${subject}`,
-      options: [
-        { label: "A", text: "Option A" },
-        { label: "B", text: "Option B" },
-        { label: "C", text: "Option C" },
-        { label: "D", text: "Option D" },
-        { label: "E", text: "Option E" },
-      ],
-      correctAnswer: "A",
-      explanation: "This is a sample question placeholder.",
-      topic: "",
-      sortOrder: i,
-      imageUrl: undefined,
-      imageUrls: [],
-      imagePosition: undefined,
-      sourceReference: "",
-      sourcePage: null,
-      sourceQuestionNumber: "",
-      difficulty: "medium",
-    })));
-    setCurrentView('quiz');
   };
 
   const achievementMetrics = useMemo<JambAchievementMetrics>(() => ({
@@ -685,12 +733,17 @@ export default function JambHomePage() {
           >
             {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
               const info = JAMB_SUBJECT_INFO[subject];
-              const subjectSummary = summaries.find((row) => row.subject === subject);
-              const objectiveCount = subjectSummary ? subjectSummary.count : 0;
+              const availableCount = quickPracticeAvailableCounts[subject] ?? 0;
+              const canStartQuickPractice = !quickPracticeAvailabilityLoading &&
+                !quickPracticeAvailabilityError &&
+                availableCount >= JAMB_QUICK_PRACTICE_QUESTION_COUNT;
               return (
                 <motion.button
                   key={subject}
-                  onClick={() => handleStartQuiz(subject)}
+                  type="button"
+                  onClick={() => void handleStartQuiz(subject)}
+                  disabled={startingQuizSubject !== null || !canStartQuickPractice}
+                  aria-busy={startingQuizSubject === subject || quickPracticeAvailabilityLoading}
                   className={cn(
                     'p-4 rounded-xl border transition-all duration-300',
                     'hover:-translate-y-1 hover:shadow-lg',
@@ -698,19 +751,33 @@ export default function JambHomePage() {
                     subject === 'chemistry' && 'border-chemistry/30 hover:border-chemistry hover:bg-chemistry/5',
                     subject === 'biology' && 'border-biology/30 hover:border-biology hover:bg-biology/5',
                     subject === 'use_of_english' && 'border-primary/30 hover:border-primary hover:bg-primary/5',
+                    startingQuizSubject !== null && 'cursor-not-allowed opacity-60',
                   )}
                   variants={cardVariants}
                   whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
                   whileTap={{ scale: 0.95, transition: fastSpring }}
                 >
                   <span className="text-2xl">{info.icon}</span>
-                  <p className="font-medium mt-2">{info.label} Quiz</p>
-                  <p className="text-xs text-muted-foreground">{objectiveCount} objective available · up to 10 per quiz</p>
+                  <p className="font-medium mt-2">
+                    {startingQuizSubject === subject ? "Preparing quiz…" : `${info.label} Quiz`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {startingQuizSubject === subject
+                      ? "Preparing a secure, scored practice session"
+                      : quickPracticeAvailabilityLoading
+                        ? "Checking approved answer keys…"
+                        : quickPracticeAvailabilityError
+                          ? "Could not verify reviewed answer keys"
+                          : availableCount < JAMB_QUICK_PRACTICE_QUESTION_COUNT
+                            ? `${availableCount} gradable questions · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT} needed to unlock`
+                            : `${availableCount} gradable questions available · ${JAMB_QUICK_PRACTICE_QUESTION_COUNT}-question practice`}
+                  </p>
                 </motion.button>
               );
             })}
             <motion.button
-              onClick={() => toast("Textbook upload coming soon!")}
+              type="button"
+              onClick={() => navigate("/jamb/ai?textbooks=1")}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
               whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
@@ -718,7 +785,7 @@ export default function JambHomePage() {
             >
               <Library className="w-7 h-7 mx-auto text-primary" />
               <p className="font-medium mt-2">Upload Textbook</p>
-              <p className="text-xs text-muted-foreground">PDF for AI reference</p>
+              <p className="text-xs text-muted-foreground">Add PDFs to your JAMB AI library</p>
             </motion.button>
           </motion.div>
         </section>

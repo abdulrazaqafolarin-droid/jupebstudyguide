@@ -3,18 +3,18 @@ import { motion, type Variants } from "framer-motion";
 import type { Subject } from "@/types/question";
 import { STUDY_SUBJECT_INFO } from "@/types/study-questions";
 
-interface SubjectCardGridItem {
-  subject: Subject;
+export interface SubjectCardGridItem<TSubject extends string = Subject> {
+  subject: TSubject;
   label: string;
   icon: string;
   description: string;
 }
 
-interface SubjectCardGridProps {
-  onSelect: (subject: Subject) => void;
-  counts?: Partial<Record<Subject, number>>;
+interface SubjectCardGridProps<TSubject extends string = Subject> {
+  onSelect: (subject: TSubject) => void;
+  counts?: Partial<Record<TSubject, number>>;
   countsReady?: boolean;
-  items?: SubjectCardGridItem[];
+  items?: SubjectCardGridItem<TSubject>[];
 }
 
 const container: Variants = {
@@ -29,20 +29,33 @@ const item: Variants = {
   show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] } },
 };
 
-const SUBJECT_COLORS: Record<Subject, { gradient: string; light: string; accent: string }> = {
+const SUBJECT_COLORS: Partial<Record<string, { gradient: string; light: string; accent: string }>> = {
   physics: { gradient: "from-blue-600/40 to-cyan-400/40", light: "bg-blue-500/10", accent: "border-blue-500/30" },
   chemistry: { gradient: "from-emerald-600/40 to-teal-400/40", light: "bg-emerald-500/10", accent: "border-emerald-500/30" },
   biology: { gradient: "from-green-600/40 to-lime-400/40", light: "bg-green-500/10", accent: "border-green-500/30" },
   math: { gradient: "from-purple-600/40 to-pink-400/40", light: "bg-purple-500/10", accent: "border-purple-500/30" },
+  use_of_english: { gradient: "from-primary/30 to-accent/30", light: "bg-primary/10", accent: "border-primary/30" },
 };
 
-export function SubjectCardGrid({ onSelect, counts, countsReady = true, items }: SubjectCardGridProps) {
-  const cards = items ?? (Object.keys(STUDY_SUBJECT_INFO) as Subject[]).map((subject) => ({
-    subject,
+const FALLBACK_SUBJECT_COLORS = {
+  gradient: "from-primary/30 to-accent/30",
+  light: "bg-primary/10",
+  accent: "border-primary/30",
+};
+
+export function SubjectCardGrid<TSubject extends string = Subject>({
+  onSelect,
+  counts,
+  countsReady = true,
+  items,
+}: SubjectCardGridProps<TSubject>) {
+  const defaultCards: SubjectCardGridItem<TSubject>[] = (Object.keys(STUDY_SUBJECT_INFO) as Subject[]).map((subject) => ({
+    subject: subject as TSubject,
     label: subject.charAt(0).toUpperCase() + subject.slice(1),
     icon: STUDY_SUBJECT_INFO[subject].icon,
     description: STUDY_SUBJECT_INFO[subject].description,
   }));
+  const cards = items ?? defaultCards;
 
   return (
     <motion.div
@@ -53,7 +66,7 @@ export function SubjectCardGrid({ onSelect, counts, countsReady = true, items }:
     >
       {cards.map(({ subject, label, icon, description }) => {
         const count = counts?.[subject];
-        const colors = SUBJECT_COLORS[subject] ?? { gradient: "", light: "", accent: "" };
+        const colors = SUBJECT_COLORS[subject] ?? FALLBACK_SUBJECT_COLORS;
 
         return (
           <motion.button

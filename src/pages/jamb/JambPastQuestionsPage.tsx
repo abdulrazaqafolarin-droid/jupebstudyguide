@@ -3,8 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Bot,
-  CalendarDays, Check, ChevronLeft, ChevronRight, FileCheck2,
-  Grid3X3, Loader2, Search, Shield, ShieldAlert, X,
+  CalendarDays, FileCheck2, Loader2, Search, Shield, ShieldAlert, X,
 } from "lucide-react";
 import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
 import { useJambBookmarks } from "@/hooks/useJambBookmarks";
@@ -19,6 +18,11 @@ import {
   type JambQuestion, type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
 import { YearAccordion } from "@/components/study-past-questions/YearAccordion";
+import { SubjectCardGrid } from "@/components/study-past-questions/SubjectCardGrid";
+import { QuestionOptions } from "@/components/study-past-questions/QuestionOptions";
+import { QuestionJumpGrid } from "@/components/study-past-questions/QuestionJumpGrid";
+import { QuestionStudyProgress } from "@/components/study-past-questions/QuestionStudyProgress";
+import { QuestionStudyNavigation } from "@/components/study-past-questions/QuestionStudyNavigation";
 import { QuestionMath } from "@/components/QuestionMath";
 import { QuestionPrompt } from "@/components/QuestionPrompt";
 import { Button } from "@/components/ui/button";
@@ -35,20 +39,12 @@ const PAGE_VARIANTS = {
 };
 const PAGE_TRANSITION = { duration: 0.2, ease: [0.23, 1, 0.32, 1] as const };
 
-const SUBJECT_GRID_VARIANTS = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08 } },
-};
-const SUBJECT_CARD_VARIANTS = {
-  hidden: { opacity: 0, y: 24, scale: 0.95 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] as const } },
-};
-const SUBJECT_CARD_COLORS: Record<JambSubject, { gradient: string; light: string; accent: string }> = {
-  physics: { gradient: "from-blue-600/40 to-cyan-400/40", light: "bg-blue-500/10", accent: "border-blue-500/30" },
-  chemistry: { gradient: "from-emerald-600/40 to-teal-400/40", light: "bg-emerald-500/10", accent: "border-emerald-500/30" },
-  biology: { gradient: "from-green-600/40 to-lime-400/40", light: "bg-green-500/10", accent: "border-green-500/30" },
-  use_of_english: { gradient: "from-primary/30 to-accent/30", light: "bg-primary/10", accent: "border-primary/30" },
-};
+const JAMB_SUBJECT_CARD_ITEMS = JAMB_QUESTION_BANK_SUBJECTS.map((subject) => ({
+  subject,
+  label: JAMB_SUBJECT_INFO[subject].label,
+  icon: JAMB_SUBJECT_INFO[subject].icon,
+  description: JAMB_SUBJECT_INFO[subject].description,
+}));
 
 function isJambSubject(value: string | null | undefined): value is JambSubject {
   return Boolean(value && JAMB_QUESTION_BANK_SUBJECTS.includes(value as JambSubject));
@@ -64,6 +60,7 @@ export default function JambPastQuestionsPage() {
     isJambSubject(requestedSubject) ? (requestedYear ? "questions" : "years") : "subjects",
   );
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
+  const [loadingSummaries, setLoadingSummaries] = useState(true);
   const [years, setYears] = useState<number[]>([]);
   const [yearCounts, setYearCounts] = useState<Record<number, number>>({});
   const [year, setYear] = useState<number | null>(requestedYear);
@@ -130,7 +127,13 @@ export default function JambPastQuestionsPage() {
     invalidateJambQuestionSearchCache();
     setQuestions((previous) => [...previous, added].sort(compareJambQuestionOrder));
     setCount((previous) => previous + 1);
-    setActiveQuestionIndex(Math.min(questions.length, JAMB_INITIAL_QUESTION_PAGE_SIZE - 1));
+    setSubject(added.subject);
+    setYear(added.year);
+    setExpandedYear(added.year);
+    setSearch("");
+    setOffset(0);
+    setActiveQuestionIndex(0);
+    setView("questions");
     setSelectedAdminQuestion(added);
   };
 
@@ -151,7 +154,8 @@ export default function JambPastQuestionsPage() {
         if (!active) return;
         setSchemaUnavailable(reason instanceof JambSchemaUnavailableError);
         setError(reason instanceof Error ? reason.message : "Unable to load JAMB subject coverage.");
-      });
+      })
+      .finally(() => { if (active) setLoadingSummaries(false); });
     return () => { active = false; };
   }, []);
 
@@ -275,6 +279,10 @@ export default function JambPastQuestionsPage() {
   const pageNumber = Math.floor(offset / JAMB_INITIAL_QUESTION_PAGE_SIZE) + 1;
   const totalPages = Math.max(1, Math.ceil(count / JAMB_INITIAL_QUESTION_PAGE_SIZE));
   const totalPublished = summaries.reduce((sum, row) => sum + row.count, 0);
+  const subjectCounts = JAMB_QUESTION_BANK_SUBJECTS.reduce<Partial<Record<JambSubject, number>>>((counts, item) => {
+    counts[item] = summaries.find((row) => row.subject === item)?.count ?? 0;
+    return counts;
+  }, {});
   const visibleQuestions = view === "bookmarks" ? bookmarkQuestions : questions;
   const empty = !loading && visibleQuestions.length === 0;
   const activeQuestion = questions[activeQuestionIndex];
@@ -462,50 +470,13 @@ export default function JambPastQuestionsPage() {
           className="mb-4"
           textClassName="text-base font-medium leading-relaxed"
         />
-        <div className="space-y-2">
-          {question.options.map((option) => {
-            const isSelected = current === option.label;
-            const isApproved = feedback?.gradable === true && feedback.correctOption === option.label;
-            const isWrongSelection = feedback?.gradable === true && isSelected && feedback.isCorrect === false;
-            return (
-              <button
-                key={option.label}
-                type="button"
-                aria-pressed={isSelected}
-                disabled={Boolean(checking[question.id])}
-                onClick={() => void saveAnswer(question.id, option.label)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm text-left transition-all active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 ${
-                  isApproved
-                    ? "border-green-500/50 bg-green-50/50 dark:bg-green-950/20 text-green-700 dark:text-green-300 font-medium"
-                    : isWrongSelection
-                      ? "border-red-500/50 bg-red-50/50 dark:bg-red-950/20 text-red-700 dark:text-red-300 font-medium"
-                      : isSelected
-                        ? "border-primary/50 bg-primary/5 text-primary font-medium"
-                        : "border-border bg-card hover:bg-accent/50"
-                }`}
-              >
-                <span
-                  className={`flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                    isApproved
-                      ? "bg-green-600 text-white"
-                      : isWrongSelection
-                        ? "bg-red-600 text-white"
-                        : isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {option.label}
-                </span>
-                <span className="text-pretty break-words flex-1 min-w-0">
-                  <QuestionMath content={option.text} inline />
-                </span>
-                {isApproved && <span className="ml-auto text-xs font-medium text-green-600 dark:text-green-400">Correct</span>}
-                {isWrongSelection && <span className="ml-auto text-xs font-medium text-red-600 dark:text-red-400">Wrong</span>}
-              </button>
-            );
-          })}
-        </div>
+        <QuestionOptions
+          options={question.options}
+          selectedOption={current}
+          feedback={feedback}
+          disabled={Boolean(checking[question.id])}
+          onSelect={(optionLabel) => void saveAnswer(question.id, optionLabel)}
+        />
 
         {current && (
           <div className="mt-3 rounded-xl border border-border bg-muted/50 p-3 text-xs leading-relaxed" aria-live="polite">
@@ -757,57 +728,12 @@ export default function JambPastQuestionsPage() {
                 <h2 className="text-2xl font-bold">Subjects</h2>
                 <span className="text-xs text-muted-foreground">{totalPublished.toLocaleString()} questions total</span>
               </div>
-              <motion.div
-                variants={SUBJECT_GRID_VARIANTS}
-                initial="hidden"
-                animate="show"
-                className="grid grid-cols-2 gap-4 md:grid-cols-4"
-              >
-                {JAMB_QUESTION_BANK_SUBJECTS.map((item) => {
-                  const info = JAMB_SUBJECT_INFO[item];
-                  const colors = SUBJECT_CARD_COLORS[item];
-                  const count = summaries.find((row) => row.subject === item)?.count;
-                  return (
-                    <motion.button
-                      type="button"
-                      key={item}
-                      variants={SUBJECT_CARD_VARIANTS}
-                      whileHover={{ y: -6, transition: { duration: 0.2 } }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => chooseSubject(item)}
-                      className="relative group flex flex-col items-start overflow-hidden rounded-2xl border border-border/60 bg-card p-5 text-left"
-                    >
-                      <div className={"absolute inset-0 bg-gradient-to-br " + colors.gradient + " opacity-20 transition-opacity duration-500 group-hover:opacity-30"} />
-                      <div className={"absolute inset-0 " + colors.light + " opacity-0 transition-opacity duration-500 group-hover:opacity-100"} />
-                      <div className={"absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r " + colors.gradient + " origin-left scale-x-0 transition-transform duration-500 group-hover:scale-x-100"} />
-                      <div className="relative z-10">
-                        <div className={"mb-3 flex h-12 w-12 items-center justify-center rounded-xl border text-2xl " + colors.light + " " + colors.accent}>
-                          {info.icon}
-                        </div>
-                        <h3 className="text-base font-semibold">{info.label}</h3>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{info.description}</p>
-                        {count !== undefined ? (
-                          <span className="mt-3 block text-xs tabular-nums text-muted-foreground/60">
-                            {count} question{count !== 1 ? "s" : ""}
-                          </span>
-                        ) : !loading ? (
-                          <span className="mt-3 block text-xs text-muted-foreground/60">0 questions</span>
-                        ) : (
-                          <span className="mt-3 block text-xs text-muted-foreground/60">Loading question coverage…</span>
-                        )}
-                      </div>
-                      <div className="relative z-10 mt-4 flex w-full items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                          <BookOpen className="h-3.5 w-3.5" /> Start Practice
-                        </span>
-                        <span className="text-[10px] text-muted-foreground/40 group-hover:text-muted-foreground/70">
-                          {count ? `${Math.ceil(count / 10)} min` : "—"}
-                        </span>
-                      </div>
-                    </motion.button>
-                  );
-                })}
-              </motion.div>
+              <SubjectCardGrid
+                items={JAMB_SUBJECT_CARD_ITEMS}
+                counts={subjectCounts}
+                countsReady={!loadingSummaries}
+                onSelect={chooseSubject}
+              />
 
             </motion.section>
           )}
@@ -950,98 +876,23 @@ export default function JambPastQuestionsPage() {
                 </div>
               ) : activeQuestion ? (
                 <>
-                  <AnimatePresence>
-                    {showQuestionGrid && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-                        onClick={() => setShowQuestionGrid(false)}
-                      >
-                        <motion.div
-                          initial={{ scale: 0.94, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={{ scale: 0.94, opacity: 0 }}
-                          transition={PAGE_TRANSITION}
-                          role="dialog"
-                          aria-modal="true"
-                          aria-label="Jump to question"
-                          onClick={(event) => event.stopPropagation()}
-                          className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-xl"
-                        >
-                          <div className="mb-4 flex items-center justify-between">
-                            <h3 className="text-sm font-semibold">Jump to Question</h3>
-                            <button
-                              type="button"
-                              onClick={() => setShowQuestionGrid(false)}
-                              aria-label="Close question navigator"
-                              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-5 gap-2">
-                            {questions.map((item, index) => {
-                              const isAnswered = Boolean(selected[item.id] ?? savedAnswers[item.id]?.selected);
-                              return (
-                                <button
-                                  key={item.id}
-                                  type="button"
-                                  onClick={() => goToQuestion(index)}
-                                  aria-label={"Jump to question " + (offset + index + 1)}
-                                  aria-current={activeQuestionIndex === index ? "step" : undefined}
-                                  className={[
-                                    "flex aspect-square items-center justify-center rounded-lg border text-xs font-semibold transition-all",
-                                    activeQuestionIndex === index
-                                      ? "border-primary bg-primary text-primary-foreground ring-2 ring-primary/20"
-                                      : isAnswered
-                                        ? "border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-300"
-                                        : "border-border bg-secondary/40 text-muted-foreground hover:border-primary/50",
-                                  ].join(" ")}
-                                >
-                                  {offset + index + 1}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Current</span>
-                            <span className="inline-flex items-center gap-1"><Check className="h-3 w-3 text-green-600" /> Answered</span>
-                            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm border border-border bg-secondary/40" /> Unanswered</span>
-                          </div>
-                        </motion.div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="truncate text-xs tabular-nums text-muted-foreground">
-                          Question {offset + activeQuestionIndex + 1} of {count.toLocaleString()}
-                        </span>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                          {answeredOnPage}/{questions.length} on this page
-                        </span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-muted/50">
-                        <motion.div
-                          className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
-                          initial={false}
-                          animate={{ width: count > 0 ? ((offset + activeQuestionIndex + 1) / count) * 100 + "%" : "0%" }}
-                          transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowQuestionGrid(true)}
-                      className="shrink-0 rounded-lg p-2 transition-colors hover:bg-accent active:scale-95"
-                      aria-label="Jump to question"
-                    >
-                      <Grid3X3 className="h-5 w-5 text-muted-foreground" />
-                    </button>
-                  </div>
+                  <QuestionJumpGrid
+                    isOpen={showQuestionGrid}
+                    items={questions.map((item, index) => ({
+                      id: item.id,
+                      label: String(offset + index + 1),
+                      answered: Boolean(selected[item.id] ?? savedAnswers[item.id]?.selected),
+                    }))}
+                    currentIndex={activeQuestionIndex}
+                    onClose={() => setShowQuestionGrid(false)}
+                    onSelect={goToQuestion}
+                  />
+                  <QuestionStudyProgress
+                    questionLabel={`Question ${offset + activeQuestionIndex + 1} of ${count.toLocaleString()}`}
+                    answeredLabel={`${answeredOnPage}/${questions.length} on this page`}
+                    progress={count > 0 ? ((offset + activeQuestionIndex + 1) / count) * 100 : 0}
+                    onJump={() => setShowQuestionGrid(true)}
+                  />
 
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>{count.toLocaleString()} published questions</span>
@@ -1060,34 +911,13 @@ export default function JambPastQuestionsPage() {
                     </motion.div>
                   </AnimatePresence>
 
-                  <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 border-t border-border bg-background/95 backdrop-blur-lg">
-                    <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={goToPreviousQuestion}
-                        disabled={activeQuestionIndex === 0 && offset === 0}
-                        className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                        Previous
-                      </button>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          {answeredOnPage}/{questions.length}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={goToNextQuestion}
-                          disabled={activeQuestionIndex === questions.length - 1 && offset + JAMB_INITIAL_QUESTION_PAGE_SIZE >= count}
-                          className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          Next
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
+                  <QuestionStudyNavigation
+                    onPrevious={goToPreviousQuestion}
+                    onNext={goToNextQuestion}
+                    previousDisabled={activeQuestionIndex === 0 && offset === 0}
+                    nextDisabled={activeQuestionIndex === questions.length - 1 && offset + JAMB_INITIAL_QUESTION_PAGE_SIZE >= count}
+                    progressLabel={`${answeredOnPage}/${questions.length}`}
+                  />
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>{answeredOnPage} of {questions.length} loaded questions answered</span>
                     <span>Page {pageNumber}/{totalPages}</span>

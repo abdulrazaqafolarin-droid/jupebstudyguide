@@ -1,22 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { JambAdminQuestionPanel } from "@/components/study-past-questions/JambAdminQuestionPanel";
-import type { JambQuestion } from "@/lib/jamb-question-service";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CloudUpload, FileCheck2, ImagePlus, Loader2, RefreshCw, ShieldCheck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR, type JambSubject } from "@/lib/jamb-config";
+import { JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, type JambSubject } from "@/lib/jamb-config";
 import { supportsResumableJambImport } from "@/lib/jamb-import-client";
 import { getQuestionEmbeddingQueueStatus, processPendingQuestionEmbeddings, type QuestionEmbeddingQueueStatus } from "@/lib/question-rag-indexer";
-
-const JAMB_REVIEW_DEFAULT_YEAR: Record<JambSubject, number> = {
-  physics: 2018,
-  chemistry: 2015,
-  biology: 2014,
-  use_of_english: 2020,
-};
 
 interface ImportPackage {
   schema_version: number;
@@ -98,11 +89,6 @@ function toEditState(payload: Record<string, unknown>): EditState {
 
 export default function JambQuestionBankAdminPage() {
   const { user } = useAuth();
-  const [activeAdminView, setActiveAdminView] = useState<"manager" | "source-review">("manager");
-  const [managerSubject, setManagerSubject] = useState<JambSubject>("physics");
-  const [managerYear, setManagerYear] = useState(JAMB_TARGET_EXAM_YEAR);
-  const [includeReviewQueue, setIncludeReviewQueue] = useState(false);
-  const [managerPanelOpen, setManagerPanelOpen] = useState(false);
   const [jsonFile, setJsonFile] = useState<File | null>(null);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
@@ -418,120 +404,16 @@ export default function JambQuestionBankAdminPage() {
   return (
     <main className="min-h-screen bg-background px-4 pb-24 pt-5">
       <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="JAMB administration tools">
-          <Button
-            type="button"
-            variant={activeAdminView === "manager" ? "default" : "outline"}
-            size="sm"
-            role="tab"
-            aria-selected={activeAdminView === "manager"}
-            onClick={() => { setManagerPanelOpen(false); setActiveAdminView("manager"); }}
-          >
-            Question Manager
-          </Button>
-          <Button
-            type="button"
-            variant={activeAdminView === "source-review" ? "default" : "outline"}
-            size="sm"
-            role="tab"
-            aria-selected={activeAdminView === "source-review"}
-            onClick={() => { setManagerPanelOpen(false); setActiveAdminView("source-review"); }}
-          >
-            Source Import & Review
-          </Button>
-        </div>
 
-        {activeAdminView === "manager" ? (
-          <section className="rounded-2xl border border-border bg-card p-5 space-y-5">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Rutex Master · JAMB</p>
-                <h1 className="text-2xl font-bold">JAMB Question Manager</h1>
-                <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                  Manage published questions or open the hidden review queue to inspect saved draft answers and explanations. Pending questions stay unavailable to learners until source rights, answers and explanations are verified.
-                </p>
-              </div>
-              <span className="rounded-full border border-border bg-secondary/50 px-3 py-1 text-xs text-muted-foreground">Admin only</span>
-            </header>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1.5 text-sm">
-                <span className="font-medium">Subject</span>
-                <select
-                  value={managerSubject}
-                  onChange={(event) => {
-                    const nextSubject = event.target.value as JambSubject;
-                    setManagerSubject(nextSubject);
-                    if (includeReviewQueue) setManagerYear(JAMB_REVIEW_DEFAULT_YEAR[nextSubject]);
-                  }}
-                  className="w-full rounded-xl border border-border bg-background p-3 text-sm"
-                >
-                  {JAMB_QUESTION_BANK_SUBJECTS.map((item) => (
-                    <option key={item} value={item}>{JAMB_SUBJECT_INFO[item].label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1.5 text-sm">
-                <span className="font-medium">Exam year</span>
-                <input
-                  type="number"
-                  min={1970}
-                  max={2100}
-                  step={1}
-                  value={managerYear}
-                  onChange={(event) => setManagerYear(Number(event.target.value))}
-                  className="w-full rounded-xl border border-border bg-background p-3 text-sm"
-                />
-              </label>
-            </div>
-
-            <label className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed">
-              <input
-                type="checkbox"
-                checked={includeReviewQueue}
-                onChange={(event) => {
-                  const enabled = event.target.checked;
-                  setIncludeReviewQueue(enabled);
-                  setManagerYear(enabled ? JAMB_REVIEW_DEFAULT_YEAR[managerSubject] : JAMB_TARGET_EXAM_YEAR);
-                }}
-                className="mt-0.5 accent-primary"
-              />
-              <span>
-                Include hidden questions needing review. Enabling this selects the latest imported year for the chosen subject; it opens the administrator-only queue and does not make questions visible to students.
-              </span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                onClick={() => setManagerPanelOpen(true)}
-                disabled={!Number.isInteger(managerYear) || managerYear < 1970 || managerYear > 2100}
-              >
-                {includeReviewQueue ? "Open Pending Review Queue" : "Open Question Manager"}
-              </Button>
-              <Link
-                to={"/jamb/past-questions?subject=" + encodeURIComponent(managerSubject) + "&year=" + managerYear}
-                className="text-sm font-medium text-primary hover:underline"
-              >
-                Open student view
-              </Link>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {includeReviewQueue
-                ? "The review queue loads hidden, unapproved JAMB questions and their protected draft answer keys for administrator review. Saving a question requires a new source-rights confirmation and an independently checked answer and explanation."
-                : "The manager loads published questions for the selected subject and year, including their protected answer keys. Source intake and staged review remain in the separate Source Import & Review tab."}
-            </p>
-          </section>
-        ) : (
-          <>
         <header className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Rutex Master · JAMB</p>
-            <h1 className="text-2xl font-bold">Question bank review</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Stage, verify, correct and publish JAMB source questions.</p>
+            <h1 className="text-2xl font-bold">JAMB Source Import &amp; Review</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Import source collections, verify question quality, and publish approved batches. Use the shield button on JAMB Past Questions to manage existing questions.</p>
           </div>
           <div className="flex items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to={"/jamb/past-questions?subject=" + encodeURIComponent(selectedBatch?.subject_code || "physics")}>Manage published questions</Link>
+              <Link to={"/jamb/past-questions?subject=" + encodeURIComponent(selectedBatch?.subject_code || "physics")}>Open JAMB Past Questions</Link>
             </Button>
             <Button variant="outline" size="icon" onClick={() => void refreshBatches()} aria-label="Refresh batches"><RefreshCw className="h-4 w-4" /></Button>
           </div>
@@ -703,23 +585,7 @@ export default function JambQuestionBankAdminPage() {
             )}
           </section>
         )}
-          </>
-        )}
       </div>
-
-      <JambAdminQuestionPanel
-        question={null}
-        questions={[]}
-        subject={managerSubject}
-        year={managerYear}
-        category="objective"
-        onQuestionUpdated={(_question: JambQuestion) => {}}
-        onQuestionDeleted={(_id: string) => {}}
-        onQuestionAdded={(_question: JambQuestion) => {}}
-        isOpen={managerPanelOpen}
-        includeReviewQueue={includeReviewQueue}
-        onClose={() => setManagerPanelOpen(false)}
-      />
     </main>
   );
 }

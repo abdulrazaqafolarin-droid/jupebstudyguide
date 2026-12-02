@@ -775,9 +775,8 @@ Deno.serve(async (request: Request) => {
         const explanation = asText(payload.explanation);
         const sourceReference = asText(payload.source_reference);
         const sourceDocument = asText(payload.source_document);
-        const rightsConfirmed = payload.rights_confirmed === true;
         const rightsNote = asText(payload.rights_note);
-        const parsedReference = parseJambSourceReference(sourceReference);
+        const parsedReference = sourceReference ? parseJambSourceReference(sourceReference) : null;
         const difficulty = ["easy", "medium", "hard"].includes(asText(payload.difficulty))
           ? asText(payload.difficulty)
           : "medium";
@@ -792,12 +791,8 @@ Deno.serve(async (request: Request) => {
           return respond({ error: "A valid source year is required" }, 400);
         }
         if (questionText.length < 8) return respond({ error: "Question text must contain at least 8 characters" }, 400);
-        if (!parsedReference || parsedReference.year !== year) {
-          return respond({ error: "Source reference must be a single verified citation in YYYY:Qnumber format matching the selected year" }, 400);
-        }
-        if (!sourceDocument) return respond({ error: "Source document name is required" }, 400);
-        if (!rightsConfirmed || rightsNote.length < 12) {
-          return respond({ error: "Confirm your right to use this source and enter a source-rights note" }, 400);
+        if (sourceReference && (!parsedReference || parsedReference.year !== year)) {
+          return respond({ error: "Optional source reference must use YYYY:Qnumber and match the selected year" }, 400);
         }
         if (options.length !== expectedLabels.length || labels.some((label, index) => label !== expectedLabels[index]) ||
             options.some((option) => !option.text || option.text.length > 2000)) {
@@ -809,9 +804,6 @@ Deno.serve(async (request: Request) => {
         }
         if (explanation.length < 12) {
           return respond({ error: "Enter a meaningful explanation for the verified correct answer" }, 400);
-        }
-        if (payload.answer_key_verified !== true) {
-          return respond({ error: "The administrator must attest that the answer key and explanation were independently verified" }, 400);
         }
         if (imageUrls.length > 8 || imageUrls.some((url) => {
           try {
@@ -848,10 +840,21 @@ Deno.serve(async (request: Request) => {
           : { data: null, error: null };
         if (beforeKeyError) return respond({ error: beforeKeyError.message }, 500);
 
+        const effectiveSourceReference = parsedReference?.canonical ??
+          (operation === "update" ? asText(beforeQuestion?.source_ref) : "");
+        const effectiveSourceDocument = sourceDocument ||
+          (operation === "update" ? asText(beforeQuestion?.source_document) : "");
+        const effectiveSourceQuestionNumber = parsedReference?.questionNumber ??
+          (operation === "update" ? asText(beforeQuestion?.source_question_number) : "");
+        const effectiveRightsNote = rightsNote.length >= 12
+          ? rightsNote
+          : "Admin-managed question manager change";
+
         const now = new Date().toISOString();
         const canonicalPayload = {
           subject, year, question: questionText, options, correct_answer: correctAnswer,
-          explanation, source_reference: parsedReference.canonical, source_document: sourceDocument,
+          explanation, source_reference: effectiveSourceReference || null,
+          source_document: effectiveSourceDocument || null,
           difficulty, topic, image_urls: imageUrls, image_position: imagePosition,
         };
         const digest = await crypto.subtle.digest(
@@ -878,10 +881,10 @@ Deno.serve(async (request: Request) => {
           image_position: imagePosition,
           hidden: false,
           review_status: "published",
-          source_ref: parsedReference.canonical,
-          source_document: sourceDocument,
+          source_ref: effectiveSourceReference || null,
+          source_document: effectiveSourceDocument || null,
           source_page: sourcePage,
-          source_question_number: parsedReference.questionNumber,
+          source_question_number: effectiveSourceQuestionNumber || null,
           content_hash: payloadSha256,
           reviewed_by: user.id,
           reviewed_at: now,
@@ -908,7 +911,7 @@ Deno.serve(async (request: Request) => {
           correct_answer: correctAnswer,
           explanation,
           review_status: "approved",
-          source_ref: parsedReference.canonical,
+          source_ref: effectiveSourceReference || null,
           reviewed_by: user.id,
           reviewed_at: now,
           created_at: beforeKey?.created_at ?? now,
@@ -929,10 +932,10 @@ Deno.serve(async (request: Request) => {
           question_id: questionId,
           actor_id: user.id,
           operation,
-          source_reference: parsedReference.canonical,
-          source_document: sourceDocument,
+          source_reference: effectiveSourceReference || null,
+          source_document: effectiveSourceDocument || null,
           rights_confirmed: true,
-          rights_note: rightsNote,
+          rights_note: effectiveRightsNote,
           payload_sha256: payloadSha256,
           before_payload: operation === "update"
             ? serializeAuditPayload({ question: beforeQuestion, answer_key: beforeKey })
@@ -967,21 +970,19 @@ Deno.serve(async (request: Request) => {
           imageUrl: imageUrl || undefined,
           imageUrls,
           imagePosition,
-          sourceReference: parsedReference.canonical,
-          sourceDocument,
+          sourceReference: effectiveSourceReference || undefined,
+          sourceDocument: effectiveSourceDocument || undefined,
           sourcePage: sourcePage ?? undefined,
-          sourceQuestionNumber: parsedReference.questionNumber,
-          rightsNote,
+          sourceQuestionNumber: effectiveSourceQuestionNumber || undefined,
+          rightsNote: effectiveRightsNote,
         };
         return respond({ question: result }, operation === "create" ? 201 : 200);
       }
 
       if (operation === "delete") {
         const questionId = asText(body.question_id);
-        const rightsConfirmed = body.rights_confirmed === true;
-        const rightsNote = asText(body.rights_note);
-        if (!questionId || !rightsConfirmed || rightsNote.length < 12) {
-          return respond({ error: "question_id, source-rights confirmation and a short note are required to delete" }, 400);
+        if (!questionId) {
+          return respond({ error: "question_id is required to remove a question" }, 400);
         }
         const { data: row, error: rowError } = await questionTable
           .select("*")
@@ -1003,7 +1004,7 @@ Deno.serve(async (request: Request) => {
           source_reference: sourceReference || null,
           source_document: sourceDocument || null,
           rights_confirmed: true,
-          rights_note: rightsNote,
+          rights_note: "Admin-initiated question removal from active bank.",
           payload_sha256: null,
           before_payload: serializeAuditPayload({ question: row, answer_key: key }),
           after_payload: { hidden: true, review_status: "rejected", removed_from_active_bank: true },

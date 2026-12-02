@@ -3,6 +3,7 @@ import type { Database } from "../_shared/rutex-database.types.ts";
 import { scoreAttempt } from "../_shared/exam-scoring.ts";
 import { CORS_HEADERS } from "../_shared/jamb-http.ts";
 import { hasActiveStudyAccess } from "../_shared/exam-access.ts";
+import { getGradableJambPracticeQuestionIds } from "../_shared/jamb-practice-questions.ts";
 
 type JsonRecord = Record<string, unknown>;
 type Option = { label: string; text: string };
@@ -27,6 +28,13 @@ function optionsOf(value: unknown): Option[] {
     return /^[A-E]$/.test(label) && text.trim() ? [{ label, text }] : [];
   });
 }
+function isJambPracticeQuestionCandidate(candidate: { question: unknown; options: unknown }): boolean {
+  const options = optionsOf(candidate.options);
+  return String(candidate.question ?? "").trim().length >= 8 &&
+    ((options.length === 4 && options.map((option) => option.label).join(",") === "A,B,C,D") ||
+      (options.length === 5 && options.map((option) => option.label).join(",") === "A,B,C,D,E"));
+}
+
 function shuffle<T>(values: T[]): T[] {
   const output = [...values];
   const random = new Uint32Array(1);
@@ -55,6 +63,75 @@ type AdminSupabase = SupabaseClient<Database>;
 type AttemptRecord = Pick<Database["public"]["Tables"]["exam_attempts"]["Row"], "id" | "user_id" | "exam_program_id" | "exam_year" | "config_version" | "subject_code" | "attempt_kind" | "status" | "duration_minutes" | "started_at" | "expires_at" | "submitted_at" | "score_summary">;
 type AuthenticatedContext = { supabase: AdminSupabase; user: { id: string } };
 type AuthenticationResult = AuthenticatedContext | { error: Response };
+type JambPracticeQuestionRow = Pick<
+  Database["public"]["Tables"]["study_questions"]["Row"],
+  "id" | "subject" | "year" | "question" | "options" | "course" | "image_url" | "image_urls"
+>;
+type JambPracticeAnswerKeyRow = Pick<
+  Database["public"]["Tables"]["study_question_answer_keys"]["Row"],
+  "question_id" | "correct_answer" | "review_status"
+>;
+
+/**
+ * Resolve every approved answer key to its published JAMB question before
+ * reporting readiness or constructing a Quick Practice attempt. Paginate the
+ * key table and query questions in bounded ID chunks so a large bank cannot
+ * hide approved items beyond an arbitrary first-page limit.
+ */
+async function fetchApprovedGradableJambQuestions(
+  supabase: AdminSupabase,
+  subject: string,
+): Promise<JambPracticeQuestionRow[]> {
+  const approvedAnswerKeys: JambPracticeAnswerKeyRow[] = [];
+  const answerKeyPageSize = 1000;
+
+  for (let offset = 0; ; offset += answerKeyPageSize) {
+    const { data, error } = await supabase
+      .from("study_question_answer_keys")
+      .select("question_id,correct_answer,review_status")
+      .eq("review_status", "approved")
+      .order("question_id", { ascending: true })
+      .range(offset, offset + answerKeyPageSize - 1);
+    if (error) throw new Error(error.message);
+
+    const page = data ?? [];
+    approvedAnswerKeys.push(...page);
+    if (page.length < answerKeyPageSize) break;
+  }
+
+  if (approvedAnswerKeys.length === 0) return [];
+
+  const uniqueQuestionIds = [...new Set(
+    approvedAnswerKeys.map((key) => String(key.question_id).trim()).filter(Boolean),
+  )];
+  const candidates: JambPracticeQuestionRow[] = [];
+  const questionIdChunkSize = 250;
+
+  for (let offset = 0; offset < uniqueQuestionIds.length; offset += questionIdChunkSize) {
+    const questionIdChunk = uniqueQuestionIds.slice(offset, offset + questionIdChunkSize);
+    const { data, error } = await supabase
+      .from("study_questions")
+      .select("id,subject,year,question,options,course,image_url,image_urls")
+      .eq("exam_program_id", "jamb")
+      .eq("review_status", "published")
+      .eq("hidden", false)
+      .eq("subject", subject)
+      .eq("category", "objective")
+      .in("id", questionIdChunk);
+    if (error) throw new Error(error.message);
+    candidates.push(...(data ?? []));
+  }
+
+  const validCandidates = candidates.filter(isJambPracticeQuestionCandidate);
+  const optionsByQuestionId = new Map(
+    validCandidates.map((candidate) => [String(candidate.id), optionsOf(candidate.options)] as const),
+  );
+  const gradableQuestionIds = getGradableJambPracticeQuestionIds(
+    optionsByQuestionId,
+    approvedAnswerKeys,
+  );
+  return validCandidates.filter((candidate) => gradableQuestionIds.has(String(candidate.id)));
+}
 
 async function authenticate(request: Request): Promise<AuthenticationResult> {
   const authorization = request.headers.get("Authorization") ?? "";
@@ -159,6 +236,44 @@ Deno.serve(async (request: Request) => {
     }
     const action = String(body.action ?? "");
 
+    if (action === "quick-practice-availability") {
+      const subjects = ["physics", "chemistry", "biology", "use_of_english"] as const;
+      const { data: config, error: configError } = await supabase
+        .from("exam_configurations")
+        .select("settings,full_mock_enabled")
+        .eq("exam_program_id", "jamb")
+        .eq("status", "published")
+        .order("exam_year", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (configError || !config) return reply({ error: "No published JAMB practice configuration is available." }, 503);
+
+      const settings = (config.settings ?? {}) as Record<string, unknown>;
+      const allowedSubjects = Array.isArray(settings.allowed_subjects) ? settings.allowed_subjects.map(String) : [];
+      const allowedCounts = Array.isArray(settings.allowed_question_counts) ? settings.allowed_question_counts.map(Number) : [];
+      const durationMap = settings.duration_by_question_count && typeof settings.duration_by_question_count === "object"
+        ? settings.duration_by_question_count as Record<string, unknown>
+        : {};
+      const quickPracticeEnabled = !config.full_mock_enabled &&
+        allowedCounts.includes(10) &&
+        Number.isInteger(Number(durationMap["10"])) &&
+        Number(durationMap["10"]) >= 1 &&
+        Number(durationMap["10"]) <= 240;
+
+      const availableCounts: Record<string, number> = {};
+      for (const subject of subjects) {
+        if (!quickPracticeEnabled || !allowedSubjects.includes(subject)) {
+          availableCounts[subject] = 0;
+          continue;
+        }
+
+        const gradableCandidates = await fetchApprovedGradableJambQuestions(supabase, subject);
+        availableCounts[subject] = gradableCandidates.length;
+      }
+
+      return reply({ available_counts: availableCounts, required_count: 10 });
+    }
+
     if (action === "create") {
       const subject = String(body.subject ?? "");
       const questionCount = Number(body.question_count);
@@ -206,30 +321,42 @@ Deno.serve(async (request: Request) => {
         return reply({ attempt_id: existingAttempt.id, exam_year: existingAttempt.exam_year, config_version: existingAttempt.config_version, question_count: count ?? 0, idempotent_replay: true });
       }
 
-      const { data: candidates, error: candidateError } = await supabase
-        .from("study_questions")
-        .select("id,subject,year,question,options,course,image_url,image_urls")
-        .eq("exam_program_id", "jamb")
-        .eq("review_status", "published")
-        .eq("hidden", false)
-        .eq("subject", subject)
-        .eq("category", "objective")
-        .limit(500);
-      if (candidateError) return reply({ error: candidateError.message }, 500);
-      const validCandidates = (candidates ?? []).filter((candidate) => {
-        const options = optionsOf(candidate.options);
-        return String(candidate.question ?? "").trim().length >= 8 &&
-          ((options.length === 4 && options.map((option) => option.label).join(",") === "A,B,C,D") ||
-            (options.length === 5 && options.map((option) => option.label).join(",") === "A,B,C,D,E"));
-      });
-      if (validCandidates.length < questionCount) {
-        return reply({
-          error: "Not enough reviewed JAMB " + subject + " questions are available yet.",
-          available: validCandidates.length,
-          required: questionCount,
-        }, 409);
+      let selectionPool: JambPracticeQuestionRow[];
+      if (body.require_gradable_questions === true) {
+        // Quick Actions explicitly require scoreable items. Resolve all matching
+        // approved keys across the full question bank; never rely on a truncated
+        // first page or permit ungradable questions into this attempt.
+        selectionPool = await fetchApprovedGradableJambQuestions(supabase, subject);
+        if (selectionPool.length < questionCount) {
+          return reply({
+            error: "Quick practice is unavailable until enough reviewed JAMB " + subject + " answer keys are approved.",
+            available: selectionPool.length,
+            required: questionCount,
+            reason: "approved_answer_keys_required",
+          }, 409);
+        }
+      } else {
+        // Preserve the established selection behavior for standard CBT setup.
+        const { data: candidates, error: candidateError } = await supabase
+          .from("study_questions")
+          .select("id,subject,year,question,options,course,image_url,image_urls")
+          .eq("exam_program_id", "jamb")
+          .eq("review_status", "published")
+          .eq("hidden", false)
+          .eq("subject", subject)
+          .eq("category", "objective")
+          .limit(500);
+        if (candidateError) return reply({ error: candidateError.message }, 500);
+        selectionPool = (candidates ?? []).filter(isJambPracticeQuestionCandidate);
+        if (selectionPool.length < questionCount) {
+          return reply({
+            error: "Not enough published JAMB " + subject + " objective questions are available yet.",
+            available: selectionPool.length,
+            required: questionCount,
+          }, 409);
+        }
       }
-      const selected = shuffle(validCandidates).slice(0, questionCount);
+      const selected = shuffle(selectionPool).slice(0, questionCount);
       const now = new Date();
       const expiresAt = new Date(now.getTime() + durationMinutes * 60_000);
       const { data: attempt, error: insertError } = await supabase

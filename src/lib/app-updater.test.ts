@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Capacitor } from "@capacitor/core";
-import { downloadApk, getReleaseApkUrl, installDownloadedApk, isNewer, parseReleaseInfo, RELEASE_APK_URL } from "./app-updater";
+import { downloadApk, fetchLatestRelease, getReleaseApkUrl, installDownloadedApk, isNewer, parseReleaseInfo, RELEASE_APK_URL, VERSION_URL } from "./app-updater";
 
 describe("isAndroidApp", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -60,6 +60,61 @@ describe("getReleaseApkUrl", () => {
   it("rejects invalid version codes", () => {
     expect(getReleaseApkUrl(0, "https://example.supabase.co/app-releases/rutex-master-next", "rutex-master-next.apk"))
       .toBe("");
+  });
+});
+
+
+describe("fetchLatestRelease", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("uses a unique cache-busting query so the CDN cannot hide a newer manifest", async () => {
+    const payload = {
+      versionCode: 321101,
+      versionName: "2.0.1211.1",
+      url: getReleaseApkUrl(321101),
+      sha256: "d".repeat(64),
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const release = await fetchLatestRelease();
+
+    expect(release?.versionCode).toBe(321101);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const requestedUrl = new URL(String(fetchSpy.mock.calls[0]?.[0]));
+    const manifestUrl = new URL(VERSION_URL);
+    expect(requestedUrl.origin + requestedUrl.pathname).toBe(
+      manifestUrl.origin + manifestUrl.pathname,
+    );
+    expect(requestedUrl.searchParams.get("cacheNonce")).toBeTruthy();
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
+  it("changes the cache-busting value on every manifest check", async () => {
+    const payload = {
+      versionCode: 321101,
+      url: getReleaseApkUrl(321101),
+      sha256: "e".repeat(64),
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await fetchLatestRelease();
+    await fetchLatestRelease();
+
+    const first = new URL(String(fetchSpy.mock.calls[0]?.[0])).searchParams.get("cacheNonce");
+    const second = new URL(String(fetchSpy.mock.calls[1]?.[0])).searchParams.get("cacheNonce");
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
   });
 });
 

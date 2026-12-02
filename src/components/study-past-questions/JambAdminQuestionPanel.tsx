@@ -112,8 +112,9 @@ export function JambAdminQuestionPanel({
       setConfirmDelete(false);
       setError(null);
       setReviewQueueMode(false);
+      setManagerYear(year);
     }
-  }, [isOpen]);
+  }, [isOpen, year]);
 
   useEffect(() => {
     setManagerYear(year);

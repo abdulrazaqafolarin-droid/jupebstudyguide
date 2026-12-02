@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02  
 **Repository:** `C:\Users\HP\Projects\jupebstudyguide`  
-**Branch / commit:** `main` · `b9b57d1 Add complete JAMB question bank, syllabus and RAG support`  
+**Branch / commit:** `main` · `b9b57d1` + `494c33f` + `f36f9d3` (local only)  
 **Status:** Code complete, database loaded, edge functions deployed, production build passing. **Not pushed to GitHub.** One external quota limitation remains on semantic question embeddings (details below).
 
 ---
@@ -317,7 +317,7 @@ Do not put the keystore or passwords in the repo.
 
 ### 8.4 Repository
 
-- Commit `b9b57d1` is **local only**. Push when ready:
+- Commits `b9b57d1`, `494c33f` and `f36f9d3` are **local only**. Push when ready:
   ```bash
   git push origin main
   ```

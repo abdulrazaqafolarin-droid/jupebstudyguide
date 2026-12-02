@@ -173,9 +173,9 @@ All of these were redeployed after the final code changes:
 ### Embedding status and the one external limitation
 
 - **Syllabus embeddings are complete:** 739/739 chunks, 0 pending.
-- **Question embeddings are partial:** 4,224 total embeddings exist, of which **1,240 are JAMB** (currently Mathematics because that was the first claim order). **36,234 JAMB question-embedding jobs remain queued.**
-- Reason: the Gemini free tier returns `RESOURCE_EXHAUSTED` with `embed_content_free_tier_requests, limit: 1000` and `retry in ~11h50m`. The keys are **not** broken; they hit the daily embedding quota.
-- **This does not block question answering.** `match_study_questions_text` covers all 37,474 published questions with full-text search over the question and options, and is always used alongside vector search. The 36,234 jobs are resumable and will fill in semantic recall once quota resets (or when a paid key is supplied).
+- **Question embeddings are partial:** 4,324 total embeddings exist, of which **1,340 are JAMB** (currently Mathematics because that was the first claim order). **36,134 JAMB question-embedding jobs remain queued.**
+- Reason: the Gemini free tier returns `RESOURCE_EXHAUSTED` with `embed_content_free_tier_requests, limit: 1000` and `retry in ~9h52m`. The newly added keys still share the same free-tier quota bucket, so they do not add daily capacity. The keys are **not** broken; they hit the per-project daily embedding quota.
+- **This does not block question answering.** `match_study_questions_text` covers all 37,474 published questions with full-text search over the question and options, and is always used alongside vector search. The 36,134 jobs are resumable and will fill in semantic recall once quota resets (or when a billed/separate-project key is supplied).
 - The internal worker now **releases** a claimed page when every key is rate-limited instead of burning retries, and exits cleanly so a daily run can resume from the same questions.
 
 ---
@@ -186,7 +186,10 @@ All of these were redeployed after the final code changes:
 |---|---|
 | TypeScript (`tsconfig.app.json`, 6 GB heap) | **Exit 0** |
 | Production build (`vite build`) | **Exit 0**, `dist/` generated |
-| Full test suite | **563 passed / 564**; one unrelated flaky `InstallPrompt` test failed under full-suite load and **passes in isolation** |
+| Full test suite | **564 passed / 564** (73 files) |
+| Lint | **Exit 0** (71 existing warnings, 0 errors) |
+| `InstallPrompt` test | Stabilized with an effect-flush + `act` around timer advance; passes repeatedly |
+| QuestionMath lint | Control-character regex replaced with a private-use marker; lint error fixed |
 | Targeted JAMB + backup tests | **48 passed** (5 files) |
 | Syllabus vector probe | `match_textbook_chunks` with a Mathematics vector returned the exact topic chunk at similarity `1.0` and related geometry/mensuration chunks at `0.90`/`0.89`, all prefixed `jamb:` |
 | Gradable counts | All 25 subjects returned non-zero counts matching the loaded questions |
@@ -245,12 +248,70 @@ No new secret is required by the learner-facing functions. `SUPABASE_URL` and `S
 
 Storage buckets `question-images` and `answer-images` are public; explanation images are only **sent** to the client after grading.
 
-### 8.3 Android / APK
+### 8.3 Android / APK updater
 
-The GitHub Actions APK workflow is still blocked by the exposed Android signing key. The user declined rotating the key and updating `ANDROID_KEYSTORE_*` secrets. Two viable options:
+The in-app updater reads a strict JSON manifest from Supabase Storage. The public manifest URL is:
 
-1. **Manual release (no key rotation):** build locally with the existing keystore and upload the APK plus the updater `version.json` to the `app-releases` storage bucket.
-2. **Rotate the signing key** and update the GitHub secrets (the safer long-term option).
+```
+https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/version.json
+```
+
+The manifest must contain:
+
+```json
+{
+  "versionCode": 123,
+  "versionName": "1.1.123",
+  "commit": "<git sha>",
+  "builtAt": "2026-12-02T23:00:00Z",
+  "url": "https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/jupeb-master.apk",
+  "sha256": "<64 lowercase hex characters>",
+  "requiresReinstall": false
+}
+```
+
+`src/lib/app-updater.ts` rejects the manifest unless:
+
+- `versionCode` is a safe integer ≥ 1 and **greater than the installed version**;
+- `url` exactly matches the URL the app computes;
+- `sha256` is 64 hex characters and matches the downloaded APK;
+- `requiresReinstall` is a boolean.
+
+There are two release channels. **Do not mix them.**
+
+| Channel | Package | Workflow | APK path | Manifest path |
+|---|---|---|---|---|
+| Legacy | `com.jupeb.master` | `build-apk.yml` | `app-releases/jupeb-master.apk` | `app-releases/version.json` |
+| Successor (recommended) | `com.rutex.jupebmaster` | `build-rutex-master-next.yml` | `app-releases/rutex-master-next/rutex-master-next-<versionCode>.apk` | `app-releases/rutex-master-next/version.json` |
+
+The successor workflow already sets `VITE_ENABLE_JAMB=true`, uses immutable versioned APK paths and has its own permanent signing key. `build-apk.yml` was also updated to set `VITE_ENABLE_JAMB=true`. The legacy workflow still rejects the publicly exposed certificate fingerprint; it is not usable until that key is rotated or a manual safe-key build is supplied.
+
+**Copy-paste brief for ChatGPT:**
+
+> Publish a new Android APK to the in-app updater for the Rutex Master project.
+>
+> Repository: `https://github.com/abdulrazaqafolarin-droid/jupebstudyguide`
+> Supabase project: `gzyczowqqywesqhqqpdi`
+> Manifest contract: read `src/lib/app-updater.ts` first. The manifest must have `versionCode` (integer, strictly greater than the installed code), `versionName`, `commit`, `builtAt`, `url`, `sha256` (64 lowercase hex), and `requiresReinstall` (boolean). A malformed manifest is ignored by the app.
+>
+> Use the **successor release channel** unless the installed app is specifically the legacy `com.jupeb.master` build:
+> - Workflow: `.github/workflows/build-rutex-master-next.yml`
+> - Package: `com.rutex.jupebmaster`
+> - APK: `app-releases/rutex-master-next/rutex-master-next-<versionCode>.apk`
+> - Manifest: `app-releases/rutex-master-next/version.json`
+> - The workflow sets `VITE_ENABLE_JAMB=true` and computes the version code as `200000 + run_number*100 + run_attempt`.
+>
+> Steps:
+> 1. Confirm the repository has these secrets: `ANDROID_NEXT_KEYSTORE_BASE64`, `ANDROID_NEXT_KEYSTORE_PASSWORD`, `ANDROID_NEXT_KEY_ALIAS`, `ANDROID_NEXT_KEY_PASSWORD`, `ANDROID_NEXT_GOOGLE_SERVICES_JSON_BASE64`, and `SUPABASE_SERVICE_ROLE_KEY`.
+> 2. Push the current `main` branch first.
+> 3. Run the workflow manually with `publish_release=true` (`gh workflow run build-rutex-master-next.yml -f publish_release=true --ref main`). Do not use a debug/fresh-install APK for the updater.
+> 4. The workflow runs tests and lint, builds and signs the APK, verifies package/version/signing certificate, uploads the immutable APK, writes `version.json`, and verifies the public manifest and APK SHA-256.
+> 5. Verify the published manifest has the new `versionCode`, the exact APK URL and the exact SHA-256; verify the APK URL returns HTTP 200.
+> 6. Install the previous build on a test device, open the app, and confirm the update prompt appears and the downloaded APK checksum passes.
+>
+> Never publish an APK signed with a different key unless `requiresReinstall` is set to `true` and users have been warned that a reinstall can erase device-only data. Never put the keystore or passwords in the repository.
+
+If the installed app is the legacy `com.jupeb.master` package, use `build-apk.yml` instead, set `publish_release=true`, and keep the APK name at `jupeb-master.apk`. That path is currently blocked by the exposed signing key unless a safe key is supplied.
 
 Do not put the keystore or passwords in the repo.
 
@@ -268,11 +329,11 @@ Do not put the keystore or passwords in the repo.
 
 | Item | Status | Action |
 |---|---|---|
-| 36,234 question embeddings | Queued | Run the backfill after the Gemini daily quota resets (see below). Not required for lexical question retrieval to work. |
+| 36,134 question embeddings | Queued | Run the backfill after the Gemini daily quota resets (see below). Not required for lexical question retrieval to work. |
 | Push / PR | Not done | `git push origin main` after review |
 | Authenticated browser smoke test | Not run in this session | Sign in to the JAMB workspace and walk home → study → past questions → CBT → syllabus → AI → daily mission |
-| `InstallPrompt` test under full-suite load | Flaky | Passes alone; needs a test-level wait fix if it keeps failing in CI |
-| Android APK publish | Blocked | Manual APK upload or rotate the exposed key |
+| `InstallPrompt` test under full-suite load | Fixed | Added an effect flush and `act` around timer advance; full suite now passes |
+| Android APK publish | Actionable | Use the successor workflow; see §8.3 |
 | Full JAMB mock | Intentionally disabled | Keep `full_mock_enabled=false` until a multi-subject snapshot flow is built |
 | Semantic recall outside Mathematics | Partial | Lexical retrieval covers all subjects today; embeddings will even out as the queue drains |
 
@@ -351,6 +412,6 @@ The runner stops cleanly when the provider reports daily quota exhaustion. Re-ru
 The JAMB workspace is functionally complete: all 25 subjects, all verified syllabus topics, 37,474 reviewed questions with answer keys, image/diagram support, 25-subject UI parity, daily missions, and AI retrieval over the full bank. The database and functions are already live. Two things must be done outside this repository before calling it fully published:
 
 1. Set `VITE_ENABLE_JAMB=true` in Vercel (and keep the Supabase env vars) and redeploy.
-2. Push commit `b9b57d1` and decide how to ship the APK given the exposed signing key.
+2. Push the current commits and follow the APK release brief in §8.3.
 
 Question-embedding backfill is the only unfinished data job; it is resumable, quota-bound, and does not prevent the AI or practice features from working today.

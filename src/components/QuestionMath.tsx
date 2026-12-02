@@ -71,7 +71,7 @@ function renderInlineText(rawText: string, startKey: number, images: ImageEntry[
   // renderer can show them without exposing them in the question stem.
   const text = rawText.replace(/\[\[answer-image\]\]/g, "").trimEnd();
   let key = startKey;
-  const re = /\u0001IMG(\d+)\u0001|!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(\*\*|__)(.*?)\4|(\*|_)([^*_]+?)\6|`([^`]+)`/g;
+  const re = /\uE000IMG(\d+)\uE000|!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(\*\*|__)(.*?)\4|(\*|_)([^*_]+?)\6|`([^`]+)`/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
@@ -124,7 +124,7 @@ export const QuestionMath: React.FC<QuestionMathProps> = ({ content, className =
       /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g,
       (_match, alt: string, url: string) => {
         images.push({ alt, url });
-        return `\u0001IMG${images.length - 1}\u0001`;
+        return `\uE000IMG${images.length - 1}\uE000`;
       },
     );
     // Mask math spans first so prose transforms can never corrupt LaTeX,

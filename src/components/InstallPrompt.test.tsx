@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Capacitor } from "@capacitor/core";
 import { MemoryRouter } from "react-router-dom";
 import InstallPrompt from "./InstallPrompt";
@@ -48,6 +48,10 @@ describe("InstallPrompt platform behavior", () => {
 
     renderInstallPrompt();
 
+    // The listener is attached inside useEffect; flush it before dispatching so
+    // a slow CI worker cannot race the event against React's effect flush.
+    await act(async () => { await Promise.resolve(); });
+
     const browserInstallEvent = Object.assign(
       new Event("beforeinstallprompt", { cancelable: true }),
       {
@@ -56,7 +60,7 @@ describe("InstallPrompt platform behavior", () => {
       },
     );
     fireEvent(window, browserInstallEvent);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
 
     expect(screen.getByText("Install App")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Install Now/i })).toBeInTheDocument();

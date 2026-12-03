@@ -265,6 +265,10 @@ export default function JambPastQuestionsPage() {
   }, [showGlobalSearch, globalSearchTerm]);
 
   useEffect(() => {
+    if (view === "questions" && year === null) setView("years");
+  }, [view, year]);
+
+  useEffect(() => {
     const next = new URLSearchParams(searchParams);
     if (view === "subjects") {
       next.delete("subject");

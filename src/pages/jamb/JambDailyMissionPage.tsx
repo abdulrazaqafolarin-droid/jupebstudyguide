@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SelectableSubjectCard } from "@/components/SelectableSubjectCard";
 import { QuestionMath } from "@/components/QuestionMath";
 import { QuestionImage } from "@/components/QuestionImage";
+import { ExplanationImages } from "@/components/ExplanationImages";
 import { QuestionOptionButton } from "@/components/QuestionOptionButton";
 import { useJambDailyMissions } from "@/hooks/useJambDailyMissions";
 import { useJambBookmarks } from "@/hooks/useJambBookmarks";
@@ -176,6 +177,9 @@ export default function JambDailyMissionPage() {
         isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
         correctOption: typeof data?.correct_option === "string" ? data.correct_option : undefined,
         explanation: typeof data?.explanation === "string" ? data.explanation : undefined,
+        explanationImages: Array.isArray(data?.explanation_images)
+          ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
+          : undefined,
       }));
       if (data?.gradable !== true && data?.message) {
         setAnswerErrors((previous) => ({ ...previous, [questionId]: String(data.message) }));
@@ -408,6 +412,7 @@ export default function JambDailyMissionPage() {
                               <QuestionMath inline content={answer.explanation} />
                             </p>
                           )}
+                          <ExplanationImages urls={answer.explanationImages ?? undefined} />
                         </div>
                       )}
                       {answer?.checked && !answer.gradable && (

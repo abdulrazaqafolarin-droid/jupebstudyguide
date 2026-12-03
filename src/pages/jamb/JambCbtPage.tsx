@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { QuestionMath } from "@/components/QuestionMath";
 import { QuestionOptionButton } from "@/components/QuestionOptionButton";
 import { QuestionImage } from "@/components/QuestionImage";
+import { ExplanationImages } from "@/components/ExplanationImages";
 import { Button } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ProgressRing";
 
@@ -37,6 +38,7 @@ interface ReviewQuestion {
   correct_answer: string | null;
   is_correct: boolean | null;
   explanation: string | null;
+  explanation_images?: string[];
 }
 
 export default function JambCbtPage() {
@@ -352,6 +354,7 @@ export default function JambCbtPage() {
                 <div className="mt-4 rounded-xl border border-border/50 bg-secondary/30 p-3">
                   <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Explanation</p>
                   <div className="text-sm leading-relaxed"><QuestionMath content={item.explanation} /></div>
+                  <ExplanationImages urls={item.explanation_images} />
                 </div>
               )}
               {!item.gradable && <p className="mt-3 text-xs text-muted-foreground">No independently reviewed answer key is available for this question.</p>}

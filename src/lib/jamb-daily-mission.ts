@@ -11,6 +11,7 @@ export interface JambMissionAnswer {
   checkedAt: string | null;
   correctOption?: string | null;
   explanation?: string | null;
+  explanationImages?: string[] | null;
 }
 
 export interface JambDailyMissionRecord {
@@ -99,7 +100,7 @@ export function selectJambMissionAnswer(
 export function applyJambMissionAnswerCheck(
   mission: JambDailyMissionRecord,
   questionId: string,
-  result: { gradable: boolean; isCorrect?: boolean; correctOption?: string | null; explanation?: string | null },
+  result: { gradable: boolean; isCorrect?: boolean; correctOption?: string | null; explanation?: string | null; explanationImages?: string[] | null },
   now = new Date(),
 ): JambDailyMissionRecord {
   const existing = mission.answers[questionId];
@@ -114,6 +115,7 @@ export function applyJambMissionAnswerCheck(
       isCorrect: result.gradable ? result.isCorrect === true : null,
       correctOption: result.gradable ? result.correctOption ?? null : null,
       explanation: result.gradable ? result.explanation ?? null : null,
+      explanationImages: result.gradable ? result.explanationImages ?? null : null,
       checkedAt: now.toISOString(),
     },
   };

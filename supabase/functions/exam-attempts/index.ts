@@ -476,8 +476,21 @@ Deno.serve(async (request: Request) => {
         : { data: [], error: null };
       if (keyError) throw new Error(keyError.message);
 
+      const { data: questionImages, error: imageError } = questionIds.length
+        ? await supabase.from("study_questions")
+            .select("id,explanation_image_urls")
+            .in("id", questionIds)
+        : { data: [], error: null };
+      if (imageError) throw new Error(imageError.message);
+
       const answerBySequence = new Map((answers ?? []).map((answer) => [answer.question_sequence, answer]));
       const keyByQuestionId = new Map((answerKeys ?? []).map((key) => [key.question_id, key]));
+      const imagesByQuestionId = new Map((questionImages ?? []).map((question) => [
+        question.id,
+        Array.isArray(question.explanation_image_urls)
+          ? question.explanation_image_urls.filter((url): url is string => typeof url === "string")
+          : [],
+      ]));
       const review = (questions ?? []).map((item) => {
         const answer = answerBySequence.get(item.sequence);
         const key = keyByQuestionId.get(item.question_id);
@@ -493,6 +506,7 @@ Deno.serve(async (request: Request) => {
           correct_answer: correctAnswer,
           is_correct: correctAnswer ? selectedAnswer === correctAnswer : null,
           explanation: key?.explanation ?? null,
+          explanation_images: imagesByQuestionId.get(item.question_id) ?? [],
         };
       });
       return reply({

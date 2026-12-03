@@ -304,7 +304,7 @@ export default function JambPastQuestionsPage() {
     setView("years");
   };
 
-  const chooseYear = (nextYear: number | null) => {
+  const chooseYear = (nextYear: number) => {
     setYear(nextYear);
     setSearch("");
     setOffset(0);
@@ -798,7 +798,7 @@ export default function JambPastQuestionsPage() {
 
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-muted-foreground">Select Year</h2>
-                <button type="button" onClick={() => chooseYear(null)} className="text-xs font-semibold text-primary hover:underline">All available years</button>
+                <span className="text-xs text-muted-foreground">{years.length} year{years.length === 1 ? "" : "s"}</span>
               </div>
 
               {loadingYears ? (
@@ -814,8 +814,8 @@ export default function JambPastQuestionsPage() {
                 <YearAccordion
                   years={years}
                   counts={yearCounts}
-                  selectedYear={expandedYear}
-                  onSelectYear={setExpandedYear}
+                  selectedYear={null}
+                  onSelectYear={(nextYear) => { if (nextYear !== null) chooseYear(nextYear); }}
                   onViewYear={chooseYear}
                 />
               )}

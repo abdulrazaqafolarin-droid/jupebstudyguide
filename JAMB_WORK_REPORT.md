@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 **Repository:** `C:\Users\HP\Projects\jupebstudyguide`
 **Branch / commit:** `main` · full-source import and reference ordering
-**Status:** Code complete, database loaded with the full 37,724-row source, edge functions deployed, production build passing. **Pushed to GitHub; Vercel/APK republish pending.** One external quota limitation remains on semantic question embeddings (details below).
+**Status:** Code complete, database loaded with the full 37,724-row source, edge functions deployed, production build passing. **Pushed to GitHub and deployed to Vercel; APK republish pending.** One external quota limitation remains on semantic question embeddings (details below).
 
 ---
 
@@ -205,6 +205,7 @@ All of these were redeployed after the final code changes:
 | Answer separation | `leaked_answers = 0` |
 | Student visibility | All **37,724** rows published and visible; `not_student_visible = 0` |
 | Images | **1,752** question-image URLs and **282** explanation-diagram URLs linked |
+| Production deployment | Vercel serves the new bundle: Mathematics-first subject array, ascending year sorting in `jamb-question-service`, and the `Needs answer` admin badge |
 | Build warnings | Only Git LF→CRLF notices; no build or type errors |
 
 The `local-data-backup` test was given a 30-second timeout because serializing a 12 MiB string genuinely takes ~11 seconds on this Windows machine; it now passes reliably.

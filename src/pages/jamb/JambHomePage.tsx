@@ -22,6 +22,7 @@ import { useJambBookmarks } from "@/hooks/useJambBookmarks";
 import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
 import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { useJambDailyMissions } from "@/hooks/useJambDailyMissions";
+import { useJamb30DaySessions } from "@/hooks/useJamb30DaySessions";
 import {
   JAMB_SUBJECT_INFO, JAMB_SUBJECT_TONE_CLASSES, JAMB_QUESTION_BANK_SUBJECTS, JAMB_TARGET_EXAM_YEAR,
   getJambSubjectInfo,
@@ -200,6 +201,7 @@ function JambSubjectGridCard({
 export default function JambHomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { sessions: jambStudySessions } = useJamb30DaySessions();
   const [quickPracticeAvailableCounts, setQuickPracticeAvailableCounts] = useState<Partial<Record<JambSubject, number>>>({});
   const [quickPracticeAvailabilityLoading, setQuickPracticeAvailabilityLoading] = useState(true);
   const [quickPracticeAvailabilityError, setQuickPracticeAvailabilityError] = useState(false);
@@ -462,11 +464,20 @@ export default function JambHomePage() {
             <div className="flex flex-wrap justify-center gap-4 animate-in-up stagger-5">
               <Button
                 size="lg"
-                onClick={() => navigate("/jamb/syllabus")}
+                onClick={() => navigate("/jamb/30-day-syllabus")}
                 className="bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow shadow-lg shadow-primary/25"
               >
                 <CalendarDays className="w-5 h-5 mr-2" />
-                JAMB Syllabus
+                {jambStudySessions.length > 0 ? "Continue 30-Day Syllabus" : "30-Day Syllabus Plan"}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => navigate("/jamb/syllabus")}
+                className="border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200"
+              >
+                <BookOpen className="w-5 h-5 mr-2" />
+                Browse Syllabus
               </Button>
               <Button
                 size="lg"

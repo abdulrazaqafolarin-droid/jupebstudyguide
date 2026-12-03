@@ -1922,6 +1922,7 @@ export type Database = {
           difficulty: string | null
           exam_program_id: string
           explanation: string | null
+          explanation_image_urls: Json
           hidden: boolean
           id: string
           image_position: string | null
@@ -1953,6 +1954,7 @@ export type Database = {
           difficulty?: string | null
           exam_program_id?: string
           explanation?: string | null
+          explanation_image_urls?: Json
           hidden?: boolean
           id: string
           image_position?: string | null
@@ -1984,6 +1986,7 @@ export type Database = {
           difficulty?: string | null
           exam_program_id?: string
           explanation?: string | null
+          explanation_image_urls?: Json
           hidden?: boolean
           id?: string
           image_position?: string | null
@@ -2019,6 +2022,38 @@ export type Database = {
             columns: ["source_batch_id"]
             isOneToOne: false
             referencedRelation: "question_import_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_user_study_sessions: {
+        Row: {
+          created_at: string
+          exam_program_id: string
+          sessions: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          exam_program_id: string
+          sessions?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          exam_program_id?: string
+          sessions?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_user_study_sessions_exam_program_id_fkey"
+            columns: ["exam_program_id"]
+            isOneToOne: false
+            referencedRelation: "exam_programs"
             referencedColumns: ["id"]
           },
         ]

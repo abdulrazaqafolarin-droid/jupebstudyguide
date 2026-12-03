@@ -843,6 +843,7 @@ export type Database = {
             difficulty: string | null
             exam_program_id: string
             explanation: string | null
+            explanation_image_urls: Json
             hidden: boolean
             id: string
             image_position: string | null
@@ -874,6 +875,7 @@ export type Database = {
             difficulty?: string | null
             exam_program_id?: string
             explanation?: string | null
+            explanation_image_urls?: Json
             hidden?: boolean
             id: string
             image_position?: string | null
@@ -905,6 +907,7 @@ export type Database = {
             difficulty?: string | null
             exam_program_id?: string
             explanation?: string | null
+            explanation_image_urls?: Json
             hidden?: boolean
             id?: string
             image_position?: string | null

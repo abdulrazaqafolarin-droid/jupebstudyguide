@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link, useSearchParams } from "react-router-dom";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import {
-  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Bot, Brain, Check, Flame,
+  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Bot, Brain, CalendarDays, Check, Flame,
   Loader2, RefreshCw, Shuffle, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { supabase } from "@/integrations/supabase/client";
 import { JAMB_QUESTION_BANK_SUBJECTS, JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
 import {
+  getJambQuestionYearSummaries,
   getJambSubjectSummaries,
   searchJambQuestions,
   JambSchemaUnavailableError,
@@ -58,6 +59,9 @@ export default function JambStudyPage() {
   const initialSubject = isJambSubject(requestedSubject) ? requestedSubject : null;
   const [selectedSubject, setSelectedSubject] = useState<JambSubject | null>(initialSubject);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [yearPickerOpen, setYearPickerOpen] = useState(true);
+  const [yearCounts, setYearCounts] = useState<Record<number, number>>({});
+  const [loadingYears, setLoadingYears] = useState(false);
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [questions, setQuestions] = useState<JambQuestion[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -89,6 +93,18 @@ export default function JambStudyPage() {
       })
       .finally(() => { if (active) setLoadingSubjects(false); });
     return () => { active = false; };
+  }, []);
+
+  const loadYearCounts = useCallback(async (subject: JambSubject) => {
+    setLoadingYears(true);
+    try {
+      const { counts } = await getJambQuestionYearSummaries(subject);
+      setYearCounts(counts);
+    } catch {
+      setYearCounts({});
+    } finally {
+      setLoadingYears(false);
+    }
   }, []);
 
   const loadQuestions = useCallback(async (
@@ -134,8 +150,8 @@ export default function JambStudyPage() {
   useEffect(() => {
     if (!initialSubject || initialLoadStarted.current) return;
     initialLoadStarted.current = true;
-    void loadQuestions(initialSubject, null);
-  }, [initialSubject, loadQuestions]);
+    void loadYearCounts(initialSubject);
+  }, [initialSubject, loadYearCounts]);
 
   const queue = useMemo(() => {
     if (mode === "learn") return questions;
@@ -162,14 +178,19 @@ export default function JambStudyPage() {
   const selectSubject = (subject: JambSubject) => {
     setSelectedSubject(subject);
     setSelectedYear(null);
+    setYearPickerOpen(true);
+    setYearCounts({});
+    setQuestions([]);
+    setTotalCount(0);
     setMode("learn");
     initialLoadStarted.current = true;
-    void loadQuestions(subject, null);
+    void loadYearCounts(subject);
   };
 
   const selectYear = (year: number | null) => {
-    if (!selectedSubject || year === selectedYear) return;
+    if (!selectedSubject || (!yearPickerOpen && year === selectedYear)) return;
     setSelectedYear(year);
+    setYearPickerOpen(false);
     setMode("learn");
     setReviewQueueIds([]);
     initialLoadStarted.current = true;
@@ -267,9 +288,22 @@ export default function JambStudyPage() {
               <button
                 type="button"
                 onClick={() => {
+                  if (!yearPickerOpen) {
+                    setYearPickerOpen(true);
+                    setQuestions([]);
+                    setTotalCount(0);
+                    setMode("learn");
+                    setCurrentIndex(0);
+                    setReviewQueueIds([]);
+                    setSelectedOption(null);
+                    setFeedback(null);
+                    return;
+                  }
                   setSelectedSubject(null);
                   setSelectedYear(null);
+                  setYearPickerOpen(true);
                   setQuestions([]);
+                  setTotalCount(0);
                   setMode("learn");
                   setCurrentIndex(0);
                   setReviewQueueIds([]);
@@ -344,6 +378,52 @@ export default function JambStudyPage() {
                 })}
               </div>
             </section>
+          </>
+        ) : yearPickerOpen ? (
+          <>
+            <section className="rounded-2xl border border-border bg-card p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <CalendarDays className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Choose a year</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Study {subjectInfo?.label ?? "JAMB"} past questions one year at a time, or open the full bank.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {loadingYears && subjectYears.length === 0 ? (
+              <div className="flex justify-center py-12"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
+            ) : (
+              <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => selectYear(null)}
+                  className="rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-primary/10 active:translate-y-0 active:scale-[0.98]"
+                >
+                  <span className="block text-base font-bold text-primary">All years</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {Object.values(yearCounts).reduce((sum, count) => sum + count, 0).toLocaleString()} questions
+                  </span>
+                </button>
+                {subjectYears.map((availableYear) => (
+                  <button
+                    key={availableYear}
+                    type="button"
+                    onClick={() => selectYear(availableYear)}
+                    className="rounded-2xl border border-border bg-card p-4 text-left transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/5 active:translate-y-0 active:scale-[0.98]"
+                  >
+                    <span className="block text-2xl font-bold tabular-nums">{availableYear}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {(yearCounts[availableYear] ?? 0).toLocaleString()} questions
+                    </span>
+                  </button>
+                ))}
+              </section>
+            )}
           </>
         ) : (
           <>

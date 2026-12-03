@@ -1,9 +1,9 @@
 # JAMB Completion — Work Report and Publishing Runbook
 
-**Date:** 2026-12-02  
-**Repository:** `C:\Users\HP\Projects\jupebstudyguide`  
-**Branch / commit:** `main` · `b9b57d1` + `494c33f` + `f36f9d3` (local only)  
-**Status:** Code complete, database loaded, edge functions deployed, production build passing. **Not pushed to GitHub.** One external quota limitation remains on semantic question embeddings (details below).
+**Date:** 2026-12-03
+**Repository:** `C:\Users\HP\Projects\jupebstudyguide`
+**Branch / commit:** `main` · full-source import and reference ordering
+**Status:** Code complete, database loaded with the full 37,724-row source, edge functions deployed, production build passing. **Pushed to GitHub; Vercel/APK republish pending.** One external quota limitation remains on semantic question embeddings (details below).
 
 ---
 
@@ -14,11 +14,12 @@ The JAMB side now has the same depth as JUPEB:
 | Area | Delivered |
 |---|---|
 | Subjects | All **25 JAMB UTME subjects** in the catalogue, onboarding, home, study, practice, CBT, syllabus, daily missions and admin import |
-| Questions | **37,474 published objective questions**, each with an approved answer key |
+| Questions | **37,724 published objective questions**, exactly matching the reference sheet; **37,686** have approved answer keys and **38** are published ungraded for manual correction |
+| Source repeats | **212 intentional duplicate source rows** are kept; the source-reference unique index keeps imports idempotent |
 | Syllabus | **714 topics** across 25 subjects, plus 25 “General objectives” overviews |
 | Syllabus RAG | **739 syllabus chunks**, all embedded and retrievable by the AI tutor |
-| Question RAG | Hybrid retrieval: pgvector semantic search + Postgres full-text search over all 37,474 questions |
-| Images | **1,744** question-image rows and **281** explanation-diagram rows linked and rendered at the right time |
+| Question RAG | Hybrid retrieval: pgvector semantic search + Postgres full-text search over all 37,724 questions |
+| Images | **1,752** question-image URLs (1,748 questions) and **282** explanation-diagram URLs linked and rendered at the right time |
 | UI | 25-subject home grid, 25 Quick Action quiz cards + Upload Textbook, 25-subject syllabus browser, revision cards, past questions, CBT setup, daily missions |
 | Database | New migrations for syllabus RLS, JAMB RAG retrieval, bulk embedding claims and explanation images |
 | Edge functions | `ai-tutor`, `chat-proxy`, `exam-attempts`, `exam-practice`, `question-import` and new `jamb-embed-backfill` deployed |
@@ -43,22 +44,24 @@ Source: `C:\Users\HP\Downloads\confirmed questions and syllabus` (already verifi
 |---|---|
 | Raw question records from 25 files | 37,724 |
 | Ready after normalization | 37,686 |
-| Excluded / quarantined | 38 |
+| Intentional duplicate source rows kept | 212 |
+| Excluded / quarantined for manual repair | 38 |
 | — 3 options only | 7 |
 | — missing answer | 28 |
 | — 0 options | 3 |
 | Answers recovered from answer keys | 32 |
 | Explanations synthesized from answer keys | 14,358 |
-| Rows uploaded after dedupe | **37,474** |
-| Approved answer keys | **37,474** |
+| Rows uploaded to the bank | **37,724** |
+| Approved answer keys | **37,686** |
+| Published but ungraded (awaiting manual correction) | **38** |
 | Syllabus topics | **714** |
 | Section rows + overview rows | 117 (92 sections + 25 overviews) |
 | Syllabus RAG chunks embedded | **739** |
-| Images uploaded | **2,027** |
-| Question-image rows | **1,744** |
-| Explanation-diagram rows | **281** |
+| Images uploaded | **2,028** (2,027 ready-bank images + 1 quarantined answer diagram) |
+| Question-image URLs | **1,752** |
+| Explanation-diagram URLs | **282** |
 
-> Two image rows were lost to the live `(exam_program_id, subject, content_hash)` dedupe rule. They are not missing answers or questions.
+> The source-reference unique index replaces the old content-hash unique index. Repeated questions can now coexist, and re-running the importer updates the same source row instead of creating duplicates. The 38 ungraded rows are visible in the bank and in the admin manager; they are intentionally not gradable until an administrator supplies a valid answer key.
 
 ### Per-subject database state
 
@@ -66,38 +69,39 @@ Verified directly against Supabase (`gzyczowqqywesqhqqpdi`):
 
 | Subject | Questions | Approved keys | Syllabus topics | Question images | Explanation diagrams |
 |---|---:|---:|---:|---:|---:|
-| accounts | 1,698 | 1,698 | 18 | 77 | 8 |
-| agricultural_science | 708 | 708 | 48 | 4 | 0 |
+| accounts | 1,702 | 1,701 | 18 | 77 | 9 |
+| agricultural_science | 711 | 710 | 48 | 4 | 0 |
 | arabic | 80 | 80 | 6 | 0 | 0 |
-| biology | 2,660 | 2,660 | 23 | 310 | 61 |
-| chemistry | 2,599 | 2,599 | 18 | 167 | 22 |
-| commerce | 1,785 | 1,785 | 17 | 32 | 0 |
-| computer_studies | 370 | 370 | 43 | 0 | 1 |
-| crk | 2,596 | 2,596 | 54 | 0 | 0 |
-| economics | 2,614 | 2,614 | 23 | 189 | 10 |
-| fine_arts | 125 | 125 | 14 | 3 | 0 |
-| french | 338 | 338 | 4 | 20 | 0 |
-| geography | 2,562 | 2,562 | 25 | 374 | 0 |
-| government | 2,536 | 2,536 | 32 | 0 | 1 |
-| hausa | 476 | 476 | 78 | 0 | 0 |
-| history | 822 | 822 | 45 | 0 | 0 |
-| home_economics | 475 | 475 | 25 | 0 | 0 |
-| igbo | 364 | 364 | 37 | 0 | 0 |
-| irk | 1,307 | 1,307 | 32 | 31 | 0 |
-| literature_in_english | 2,508 | 2,508 | 6 | 0 | 0 |
-| mathematics | 2,655 | 2,655 | 23 | 291 | 113 |
+| biology | 2,662 | 2,662 | 23 | 310 | 61 |
+| chemistry | 2,602 | 2,601 | 18 | 167 | 22 |
+| commerce | 1,793 | 1,791 | 17 | 35 | 0 |
+| computer_studies | 371 | 371 | 43 | 0 | 1 |
+| crk | 2,601 | 2,601 | 54 | 0 | 0 |
+| economics | 2,617 | 2,616 | 23 | 189 | 10 |
+| fine_arts | 130 | 130 | 14 | 3 | 0 |
+| french | 341 | 339 | 4 | 23 | 0 |
+| geography | 2,574 | 2,567 | 25 | 374 | 0 |
+| government | 2,544 | 2,544 | 32 | 0 | 1 |
+| hausa | 480 | 477 | 78 | 0 | 0 |
+| history | 825 | 825 | 45 | 0 | 0 |
+| home_economics | 480 | 477 | 25 | 0 | 0 |
+| igbo | 365 | 364 | 37 | 0 | 0 |
+| irk | 1,319 | 1,313 | 32 | 31 | 0 |
+| literature_in_english | 2,639 | 2,637 | 6 | 0 | 0 |
+| mathematics | 2,663 | 2,661 | 23 | 293 | 113 |
 | music | 94 | 94 | 29 | 13 | 0 |
-| physical_education | 409 | 409 | 34 | 0 | 0 |
-| physics | 2,624 | 2,624 | 39 | 233 | 64 |
-| use_of_english | 4,914 | 4,914 | 17 | 0 | 1 |
-| yoruba | 155 | 155 | 24 | 0 | 0 |
-| **Total** | **37,474** | **37,474** | **714** | **1,744** | **281** |
+| physical_education | 413 | 410 | 34 | 0 | 0 |
+| physics | 2,631 | 2,629 | 39 | 233 | 64 |
+| use_of_english | 4,929 | 4,929 | 17 | 0 | 1 |
+| yoruba | 158 | 157 | 24 | 0 | 0 |
+| **Total** | **37,724** | **37,686** | **714** | **1,752** | **282** |
 
 ### Safety checks
 
 - JAMB answer separation is intact: **0** JAMB rows expose `correct_answer` or `explanation` on the student question row. All reviewed answers live in `study_question_answer_keys`.
-- Student visibility is clean: **0** JAMB rows are non-published or hidden.
-- `jamb_gradable_question_counts()` agrees with the question/answer totals for every subject.
+- Student visibility is clean: all **37,724** JAMB rows are published and not hidden; **38** intentionally have no answer key yet.
+- All **639** subject/year pairs match the reference sheet exactly: **37,724** total questions, **0** differences.
+- `jamb_gradable_question_counts()` agrees with the **37,686** approved answer keys; the 38 ungraded rows are excluded from CBT/daily-mission eligibility until corrected.
 - Syllabus version `d1c973cd-e90b-4842-92b0-718105d8b59c` is published (2027.1).
 - JAMB RAG uses the `jamb:<subject>` textbook prefix, so it cannot retrieve JUPEB textbook chunks.
 
@@ -113,6 +117,9 @@ Migrations added to the repo and applied to the live project:
 | `20261202150000_jamb_rag_and_practice_support.sql` | Adds `filter_subject_prefix` to `match_textbook_chunks`; adds `jamb_gradable_question_counts()` |
 | `20261202152000_jamb_bulk_embedding_claim.sql` | Raises the internal embedding claim ceiling from 5 to 200 |
 | `20261202154000_jamb_explanation_images.sql` | Adds `study_questions.explanation_image_urls jsonb NOT NULL DEFAULT '[]'` |
+| `20261203120000_jamb_allow_source_duplicates.sql` | Drops the content-hash unique index; adds a unique `(exam_program_id, source_ref)` index and a non-unique content-hash index |
+| `20261203121000_jamb_reference_order.sql` | Recreates the summary RPCs with ascending year arrays and ascending year counts |
+| `20261203122000_jamb_publish_duplicates_and_subjects.sql` | Batch publication accepts all 25 subjects, intentional repeats, and `approved_ungraded` items |
 
 The old 4-argument `match_textbook_chunks` overload was dropped. The current signature is:
 
@@ -149,7 +156,8 @@ All of these were redeployed after the final code changes:
 
 ## 5. Frontend changes
 
-- `src/lib/jamb-config.ts` — complete 25-subject catalogue with labels, icons, descriptions, tones and compulsory English.
+- `src/lib/jamb-config.ts` — complete 25-subject catalogue in reference order (Mathematics first, English second), with labels, icons, descriptions, tones and compulsory English.
+- `src/lib/jamb-question-service.ts` / JAMB pages — years now sort ascending **1978 → 2026** everywhere, matching the reference sheet.
 - `src/lib/jamb-syllabus-service.ts` — new database-backed syllabus loader; groups section rows and topic rows, cleans duplicate numbering, caches for 5 minutes.
 - `src/pages/jamb/JambSyllabusPage.tsx` — rewritten for all 25 subjects: search across subjects/topics/objectives, expandable sections, topic progress, “Study with AI” and “Practice questions” links.
 - `src/pages/jamb/JambHomePage.tsx` — 25-subject grid + 25 Quick Action quiz cards + Upload Textbook; 60-second caches for summaries.
@@ -173,9 +181,9 @@ All of these were redeployed after the final code changes:
 ### Embedding status and the one external limitation
 
 - **Syllabus embeddings are complete:** 739/739 chunks, 0 pending.
-- **Question embeddings are partial:** 4,324 total embeddings exist, of which **1,340 are JAMB** (currently Mathematics because that was the first claim order). **36,134 JAMB question-embedding jobs remain queued.**
+- **Question embeddings are partial:** 4,324 total embeddings exist, of which **1,340 are JAMB** (currently Mathematics because that was the first claim order). **36,384 JAMB question-embedding jobs remain queued** for the 37,724-row bank.
 - Reason: the Gemini free tier returns `RESOURCE_EXHAUSTED` with `embed_content_free_tier_requests, limit: 1000` and `retry in ~9h52m`. The newly added keys still share the same free-tier quota bucket, so they do not add daily capacity. The keys are **not** broken; they hit the per-project daily embedding quota.
-- **This does not block question answering.** `match_study_questions_text` covers all 37,474 published questions with full-text search over the question and options, and is always used alongside vector search. The 36,134 jobs are resumable and will fill in semantic recall once quota resets (or when a billed/separate-project key is supplied).
+- **This does not block question answering.** `match_study_questions_text` covers all 37,724 published questions with full-text search over the question and options, and is always used alongside vector search. The 36,384 jobs are resumable and will fill in semantic recall once quota resets (or when a billed/separate-project key is supplied).
 - The internal worker now **releases** a claimed page when every key is rate-limited instead of burning retries, and exits cleanly so a daily run can resume from the same questions.
 
 ---
@@ -186,15 +194,17 @@ All of these were redeployed after the final code changes:
 |---|---|
 | TypeScript (`tsconfig.app.json`, 6 GB heap) | **Exit 0** |
 | Production build (`vite build`) | **Exit 0**, `dist/` generated |
-| Full test suite | **564 passed / 564** (73 files) |
+| Full test suite | **566 passed / 566** (74 files) |
 | Lint | **Exit 0** (71 existing warnings, 0 errors) |
 | `InstallPrompt` test | Stabilized with an effect-flush + `act` around timer advance; passes repeatedly |
 | QuestionMath lint | Control-character regex replaced with a private-use marker; lint error fixed |
 | Targeted JAMB + backup tests | **48 passed** (5 files) |
 | Syllabus vector probe | `match_textbook_chunks` with a Mathematics vector returned the exact topic chunk at similarity `1.0` and related geometry/mensuration chunks at `0.90`/`0.89`, all prefixed `jamb:` |
-| Gradable counts | All 25 subjects returned non-zero counts matching the loaded questions |
+| Reference parity | All **639** subject/year pairs match the reference sheet; **37,724** total, **0** differences |
+| Gradable counts | **37,686** approved answer keys; 38 ungraded rows intentionally excluded from CBT/daily-mission eligibility |
 | Answer separation | `leaked_answers = 0` |
-| Student visibility | `not_student_visible = 0` |
+| Student visibility | All **37,724** rows published and visible; `not_student_visible = 0` |
+| Images | **1,752** question-image URLs and **282** explanation-diagram URLs linked |
 | Build warnings | Only Git LF→CRLF notices; no build or type errors |
 
 The `local-data-backup` test was given a 30-second timeout because serializing a 12 MiB string genuinely takes ~11 seconds on this Windows machine; it now passes reliably.
@@ -329,7 +339,7 @@ Do not put the keystore or passwords in the repo.
 
 | Item | Status | Action |
 |---|---|---|
-| 36,134 question embeddings | Queued | Run the backfill after the Gemini daily quota resets (see below). Not required for lexical question retrieval to work. |
+| 36,384 question embeddings | Queued | Run the backfill after the Gemini daily quota resets (see below). Not required for lexical question retrieval to work. |
 | Push / PR | Not done | `git push origin main` after review |
 | Authenticated browser smoke test | Not run in this session | Sign in to the JAMB workspace and walk home → study → past questions → CBT → syllabus → AI → daily mission |
 | `InstallPrompt` test under full-suite load | Fixed | Added an effect flush and `act` around timer advance; full suite now passes |
@@ -409,7 +419,7 @@ The runner stops cleanly when the provider reports daily quota exhaustion. Re-ru
 
 ## 12. Bottom line for the publisher
 
-The JAMB workspace is functionally complete: all 25 subjects, all verified syllabus topics, 37,474 reviewed questions with answer keys, image/diagram support, 25-subject UI parity, daily missions, and AI retrieval over the full bank. The database and functions are already live. Two things must be done outside this repository before calling it fully published:
+The JAMB workspace is functionally complete: all 25 subjects, all verified syllabus topics, the full 37,724-question source bank (37,686 graded, 38 awaiting manual answers), image/diagram support, 25-subject UI parity, daily missions, and AI retrieval over the full bank. The database and functions are already live. Two things must be done outside this repository before calling it fully published:
 
 1. Set `VITE_ENABLE_JAMB=true` in Vercel (and keep the Supabase env vars) and redeploy.
 2. Push the current commits and follow the APK release brief in §8.3.

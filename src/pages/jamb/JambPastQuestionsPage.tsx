@@ -976,7 +976,7 @@ export default function JambPastQuestionsPage() {
           question={selectedAdminQuestion}
           questions={questions}
           subject={subject}
-          year={year ?? selectedAdminQuestion?.year ?? expandedYear ?? years[0] ?? JAMB_TARGET_EXAM_YEAR}
+          year={year ?? selectedAdminQuestion?.year ?? expandedYear ?? years[years.length - 1] ?? JAMB_TARGET_EXAM_YEAR}
           category="objective"
           onQuestionUpdated={handleAdminQuestionUpdated}
           onQuestionDeleted={handleAdminQuestionDeleted}

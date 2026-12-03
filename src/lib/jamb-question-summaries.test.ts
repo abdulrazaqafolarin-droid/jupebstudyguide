@@ -27,7 +27,7 @@ describe("JAMB bank summaries", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("get_jamb_question_year_summaries", {
       p_subject: "use_of_english",
     });
-    expect(summary.years).toEqual([2026, 2025, 1978]);
+    expect(summary.years).toEqual([1978, 2025, 2026]);
     expect(summary.counts).toEqual({ 2026: 161, 2025: 257, 1978: 76 });
   });
 
@@ -56,12 +56,12 @@ describe("JAMB bank summaries", () => {
     expect(english).toEqual({
       subject: "use_of_english",
       count: 4914,
-      years: [2026, 2025, 1978],
+      years: [1978, 2025, 2026],
     });
     expect(physics).toEqual({
       subject: "physics",
       count: 2624,
-      years: [2026, 2025, 1978],
+      years: [1978, 2025, 2026],
     });
   });
 });

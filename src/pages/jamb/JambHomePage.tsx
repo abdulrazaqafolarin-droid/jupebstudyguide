@@ -421,7 +421,7 @@ export default function JambHomePage() {
     ? Math.min(100, Math.round((totalAnswered / totalQuestions) * 100))
     : 0;
   const availableYears = useMemo(
-    () => [...new Set(summaries.flatMap((row) => row.years))].sort((a, b) => b - a),
+    () => [...new Set(summaries.flatMap((row) => row.years))].sort((a, b) => a - b),
     [summaries],
   );
   const jambActivity = useMemo(() => getJambActivityStats(savedAnswers), [savedAnswers]);

@@ -232,7 +232,7 @@ WHERE q.exam_program_id = 'jamb'
   AND q.subject = i.subject
   AND q.content_hash = i.digest
   AND (
-    (jsonb_array_length(i.question_urls) > 0 AND (q.image_url IS NULL OR q.image_url <> i.question_urls ->> 0))
+    (jsonb_array_length(i.question_urls) > 0 AND q.image_urls IS DISTINCT FROM i.question_urls)
     OR (jsonb_array_length(i.answer_urls) > 0 AND q.explanation_image_urls IS DISTINCT FROM i.answer_urls)
   );
 """

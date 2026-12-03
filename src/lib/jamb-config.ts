@@ -1,29 +1,32 @@
 // Complete JAMB UTME subject catalogue. Every subject below has verified
 // syllabus content and a reviewed question bank in the JAMB workspace.
+// This order mirrors the verified JAMB reference sheet and source folder:
+// Mathematics first, then English, followed by the remaining subjects in the
+// same order as the reference table.
 export const JAMB_QUESTION_BANK_SUBJECTS = [
-  "use_of_english",
   "mathematics",
-  "physics",
+  "use_of_english",
   "chemistry",
+  "physics",
   "biology",
-  "agricultural_science",
   "geography",
+  "literature_in_english",
   "economics",
   "commerce",
   "accounts",
   "government",
-  "literature_in_english",
-  "history",
   "crk",
+  "agricultural_science",
   "irk",
+  "history",
   "fine_arts",
   "music",
   "french",
   "yoruba",
   "igbo",
-  "hausa",
   "arabic",
   "home_economics",
+  "hausa",
   "computer_studies",
   "physical_education",
 ] as const;

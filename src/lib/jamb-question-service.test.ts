@@ -24,7 +24,7 @@ describe("compareJambQuestionOrder", () => {
     sourceQuestionNumber,
   });
 
-  it("sorts by year descending and printed question number numerically", () => {
+  it("sorts by year ascending and printed question number numerically", () => {
     const ordered = [
       question("q10", 2024, "10"),
       question("q2", 2024, "2"),
@@ -32,7 +32,7 @@ describe("compareJambQuestionOrder", () => {
       question("q1-new", 2024, "1"),
     ].sort(compareJambQuestionOrder);
 
-    expect(ordered.map((item) => item.id)).toEqual(["q1-new", "q2", "q10", "q1-old"]);
+    expect(ordered.map((item) => item.id)).toEqual(["q1-old", "q1-new", "q2", "q10"]);
   });
 
   it("keeps repeated printed question numbers and lettered variants adjacent", () => {

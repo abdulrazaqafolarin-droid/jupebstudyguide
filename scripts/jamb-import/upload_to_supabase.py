@@ -158,8 +158,6 @@ def build_question_rows(records: list[dict], reviewed_at: str) -> list[dict]:
                 "difficulty": None,
                 "sort_order": sort_order,
                 "hidden": False,
-                "image_position": "text-only",
-                "image_urls": [],
                 "exam_program_id": "jamb",
                 "source_ref": source_ref,
                 "source_document": source_file,
@@ -210,23 +208,9 @@ def upload_questions(
     if limit:
         records = records[:limit]
 
-    # The live table has a unique (exam_program_id, subject, content_hash)
-    # constraint. The verified export repeats a small number of questions
-    # across years; keep the first occurrence so the load is deterministic.
-    seen: set[tuple[str, str]] = set()
-    deduped: list[dict] = []
-    duplicates = 0
-    for record in records:
-        key = (record["subject"], content_hash(record))
-        if key in seen:
-            duplicates += 1
-            continue
-        seen.add(key)
-        deduped.append(record)
-    records = deduped
-    if duplicates:
-        print(f"Skipped {duplicates} duplicate question(s) already represented by identical content.")
-
+    # JAMB intentionally repeats some questions. Keep every source row and
+    # rely on the source-reference unique index plus the stable row id for
+    # idempotent re-runs.
     reviewed_at = now_iso()
     total = len(records)
     print(f"Uploading {total:,} questions in batches of {batch_size}")

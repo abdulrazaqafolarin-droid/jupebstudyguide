@@ -7,15 +7,21 @@ the Supabase project. They are not part of the learner app build.
 
 1. `parse_questions.py` — parse the verified JAMB question exports into
    normalized JSONL.
-2. `prepare_questions.py` — deduplicate, validate answer labels, recover missing
-   keys, and emit `questions.ready.jsonl` plus a quarantine report.
+2. `prepare_questions.py` — validate answer labels, recover missing keys, and
+   emit `questions.ready.jsonl` plus a quarantine report. The ready file keeps
+   intentional source repeats; it does not collapse them by content hash.
 3. `parse_syllabus.py` — parse the 25 verified syllabus files into
    `syllabus.json` (714 topics plus per-subject overview rows).
 4. `upload_to_supabase.py` — upsert subjects, syllabus versions/topics, questions
-   and answer keys through PostgREST with the service-role key.
-5. `upload_images.py` — upload referenced question images and explanation
-   diagrams, then link them by content hash.
-6. `run_backfill.py` — drive the `jamb-embed-backfill` Edge Function until the
+   and answer keys through PostgREST with the service-role key. Every source row
+   is kept; the source-reference unique index keeps re-runs idempotent.
+5. `import_excluded_questions.py` — insert the quarantined source rows as
+   published, ungraded questions so administrators can correct them in the
+   question manager. Existing rows are never overwritten.
+6. `upload_images.py` — upload referenced question images and explanation
+   diagrams, then link them by content hash. A repeated question resolves to
+   every matching source row.
+7. `run_backfill.py` — drive the `jamb-embed-backfill` Edge Function until the
    embedding queue is empty.
 
 ## Secrets
@@ -42,7 +48,7 @@ python scripts/jamb-import/run_backfill.py --action questions --limit 40 --max-c
 The worker releases the claimed page when every key is rate-limited instead of
 burning retries, so the same questions are picked up on the next run. Question
 retrieval is hybrid: `match_study_questions_text` (Postgres full text over all
-37,474 published questions) works even when no embedding quota is available.
+37,724 published questions) works even when no embedding quota is available.
 
 ## Notes
 

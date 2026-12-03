@@ -1015,6 +1015,12 @@ export function JambAdminQuestionPanel({
                               )}
                               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                                 <span className="capitalize">{q.category}</span>
+                                {q.answerKeyStatus === "missing" && (
+                                  <>
+                                    <span className="text-muted-foreground/40">&middot;</span>
+                                    <span className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-400">Needs answer</span>
+                                  </>
+                                )}
                                 {q.correctAnswer && (
                                   <>
                                     <span className="text-muted-foreground/40">&middot;</span>

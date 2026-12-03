@@ -118,7 +118,7 @@ function getSourceQuestionSequence(value?: string): { number: number; suffix: st
  * This prevents IDs from deciding question order and keeps Q29/Q29b together.
  */
 export function compareJambQuestionOrder(a: JambQuestion, b: JambQuestion): number {
-  if (a.year !== b.year) return b.year - a.year;
+  if (a.year !== b.year) return a.year - b.year;
 
   const aSequence = getSourceQuestionSequence(a.sourceQuestionNumber);
   const bSequence = getSourceQuestionSequence(b.sourceQuestionNumber);
@@ -213,7 +213,7 @@ async function getJambSubjectSummariesByPaging(
       .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
       .eq("category", "objective")
       .order("subject", { ascending: true })
-      .order("year", { ascending: false })
+      .order("year", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
 
@@ -239,7 +239,7 @@ async function getJambSubjectSummariesByPaging(
     return {
       subject,
       count: entry?.count ?? 0,
-      years: [...(entry?.years ?? [])].sort((a, b) => b - a),
+      years: [...(entry?.years ?? [])].sort((a, b) => a - b),
     };
   });
 }
@@ -266,7 +266,7 @@ export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
         count: Number(row?.question_count ?? 0),
         years: [...new Set((row?.years ?? []).map(Number))]
           .filter(Number.isFinite)
-          .sort((a, b) => b - a),
+          .sort((a, b) => a - b),
       };
     });
     subjectSummaryCache = { loadedAt: Date.now(), rows: results };
@@ -383,7 +383,7 @@ export async function getJambPublishedQuestionMetadata(): Promise<JambQuestionMe
         .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
         .eq("subject", subject)
         .eq("category", "objective")
-        .order("year", { ascending: false })
+        .order("year", { ascending: true })
         .order("id", { ascending: true })
         .range(offset, offset + pageSize - 1);
 
@@ -427,7 +427,7 @@ async function getJambQuestionYearSummariesByPaging(
       .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
       .eq("subject", subject)
       .eq("category", "objective")
-      .order("year", { ascending: false })
+      .order("year", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1);
 
@@ -441,7 +441,7 @@ async function getJambQuestionYearSummariesByPaging(
     offset += pageSize;
   }
 
-  return { years: Object.keys(counts).map(Number).sort((a, b) => b - a), counts };
+  return { years: Object.keys(counts).map(Number).sort((a, b) => a - b), counts };
 }
 
 export async function getJambQuestionYearSummaries(
@@ -458,7 +458,7 @@ export async function getJambQuestionYearSummaries(
       const count = Number(row.question_count);
       if (Number.isFinite(year) && Number.isFinite(count)) counts[year] = count;
     }
-    return { years: Object.keys(counts).map(Number).sort((a, b) => b - a), counts };
+    return { years: Object.keys(counts).map(Number).sort((a, b) => a - b), counts };
   }
 
   if (!isMissingJambSummaryFunction(error)) {

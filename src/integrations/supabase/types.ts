@@ -2348,6 +2348,21 @@ export type Database = {
           friend_id: string
         }[]
       }
+      get_jamb_question_year_summaries: {
+        Args: { p_subject: string }
+        Returns: {
+          question_count: number
+          year: number
+        }[]
+      }
+      get_jamb_subject_summaries: {
+        Args: never
+        Returns: {
+          question_count: number
+          subject: string
+          years: number[]
+        }[]
+      }
       get_last_seen: { Args: { p_target_user_id: string }; Returns: string }
       get_mutual_friends: {
         Args: { user_a: string; user_b: string }

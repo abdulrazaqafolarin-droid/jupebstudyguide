@@ -187,28 +187,98 @@ export class JambSchemaUnavailableError extends Error {
   }
 }
 
+function isMissingJambSummaryFunction(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "PGRST202" ||
+    /could not find the function .*get_jamb_(?:subject|question_year)_summaries/i.test(error.message ?? "");
+}
+
+/**
+ * Fallback for environments where the summary RPC has not been applied yet.
+ * PostgREST caps a single response at 1,000 rows, so this must page.
+ */
+async function getJambSubjectSummariesByPaging(
+  subjects: readonly JambSubject[],
+): Promise<JambSubjectSummary[]> {
+  const pageSize = 1000;
+  const totals = new Map<JambSubject, { count: number; years: Set<number> }>();
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("study_questions")
+      .select("subject,year")
+      .eq("exam_program_id", "jamb")
+      .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
+      .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
+      .eq("category", "objective")
+      .order("subject", { ascending: true })
+      .order("year", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
+    if (error) throw error;
+
+    const page = data ?? [];
+    for (const row of page) {
+      const subject = row.subject as JambSubject;
+      if (!subjects.includes(subject)) continue;
+      const entry = totals.get(subject) ?? { count: 0, years: new Set<number>() };
+      entry.count += 1;
+      entry.years.add(row.year);
+      totals.set(subject, entry);
+    }
+
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  return subjects.map((subject) => {
+    const entry = totals.get(subject);
+    return {
+      subject,
+      count: entry?.count ?? 0,
+      years: [...(entry?.years ?? [])].sort((a, b) => b - a),
+    };
+  });
+}
+
 export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
   if (subjectSummaryCache && Date.now() - subjectSummaryCache.loadedAt < SUBJECT_SUMMARY_TTL_MS) {
     return subjectSummaryCache.rows;
   }
-  const subjects: readonly JambSubject[] = JAMB_QUESTION_BANK_SUBJECTS;
-  const results = await Promise.all(subjects.map(async (subject) => {
-    const { data, error, count } = await supabase
-      .from("study_questions")
-      .select("year", { count: "exact" })
-      .eq("exam_program_id", "jamb")
-      .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
-      .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
-      .eq("subject", subject)
-      .eq("category", "objective")
-      .order("year", { ascending: false })
-      .limit(5000);
 
+  const subjects: readonly JambSubject[] = JAMB_QUESTION_BANK_SUBJECTS;
+  const { data, error } = await supabase.rpc("get_jamb_subject_summaries");
+
+  if (!error) {
+    const rows = (data ?? []) as Array<{
+      subject: string;
+      question_count: number | string;
+      years: number[] | null;
+    }>;
+    const bySubject = new Map(rows.map((row) => [row.subject, row]));
+    const results = subjects.map((subject) => {
+      const row = bySubject.get(subject);
+      return {
+        subject,
+        count: Number(row?.question_count ?? 0),
+        years: [...new Set((row?.years ?? []).map(Number))]
+          .filter(Number.isFinite)
+          .sort((a, b) => b - a),
+      };
+    });
+    subjectSummaryCache = { loadedAt: Date.now(), rows: results };
+    return results;
+  }
+
+  if (!isMissingJambSummaryFunction(error)) {
     if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
-    if (error) throw error;
-    const years = [...new Set((data ?? []).map((row) => row.year))].sort((a, b) => b - a);
-    return { subject, count: count ?? data?.length ?? 0, years };
-  }));
+    throw error;
+  }
+
+  const results = await getJambSubjectSummariesByPaging(subjects);
   subjectSummaryCache = { loadedAt: Date.now(), rows: results };
   return results;
 }
@@ -341,26 +411,62 @@ export interface JambQuestionYearSummaries {
   counts: Record<number, number>;
 }
 
+async function getJambQuestionYearSummariesByPaging(
+  subject: JambSubject,
+): Promise<JambQuestionYearSummaries> {
+  const pageSize = 1000;
+  const counts: Record<number, number> = {};
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("study_questions")
+      .select("year")
+      .eq("exam_program_id", "jamb")
+      .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
+      .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
+      .eq("subject", subject)
+      .eq("category", "objective")
+      .order("year", { ascending: false })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+
+    if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
+    if (error) throw error;
+
+    const page = data ?? [];
+    for (const row of page) counts[row.year] = (counts[row.year] ?? 0) + 1;
+
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+
+  return { years: Object.keys(counts).map(Number).sort((a, b) => b - a), counts };
+}
+
 export async function getJambQuestionYearSummaries(
   subject: JambSubject,
 ): Promise<JambQuestionYearSummaries> {
-  const { data, error } = await supabase
-    .from("study_questions")
-    .select("year")
-    .eq("exam_program_id", "jamb")
-    .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
-    .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
-    .eq("subject", subject)
-    .eq("category", "objective")
-    .order("year", { ascending: false })
-    .limit(5000);
+  const { data, error } = await supabase.rpc("get_jamb_question_year_summaries", {
+    p_subject: subject,
+  });
 
-  if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
-  if (error) throw error;
+  if (!error) {
+    const counts: Record<number, number> = {};
+    for (const row of (data ?? []) as Array<{ year: number | string; question_count: number | string }>) {
+      const year = Number(row.year);
+      const count = Number(row.question_count);
+      if (Number.isFinite(year) && Number.isFinite(count)) counts[year] = count;
+    }
+    return { years: Object.keys(counts).map(Number).sort((a, b) => b - a), counts };
+  }
 
-  const counts: Record<number, number> = {};
-  for (const row of data ?? []) counts[row.year] = (counts[row.year] ?? 0) + 1;
-  return { years: Object.keys(counts).map(Number).sort((a, b) => b - a), counts };
+  if (!isMissingJambSummaryFunction(error)) {
+    if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
+    throw error;
+  }
+
+  return getJambQuestionYearSummariesByPaging(subject);
 }
 
 export async function getJambQuestionYears(subject: JambSubject): Promise<number[]> {

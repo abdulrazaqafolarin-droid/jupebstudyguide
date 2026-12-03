@@ -265,10 +265,6 @@ export default function JambPastQuestionsPage() {
   }, [showGlobalSearch, globalSearchTerm]);
 
   useEffect(() => {
-    if (view === "questions" && year === null) setView("years");
-  }, [view, year]);
-
-  useEffect(() => {
     const next = new URLSearchParams(searchParams);
     if (view === "subjects") {
       next.delete("subject");
@@ -308,7 +304,7 @@ export default function JambPastQuestionsPage() {
     setView("years");
   };
 
-  const chooseYear = (nextYear: number) => {
+  const chooseYear = (nextYear: number | null) => {
     setYear(nextYear);
     setSearch("");
     setOffset(0);
@@ -802,7 +798,7 @@ export default function JambPastQuestionsPage() {
 
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-muted-foreground">Select Year</h2>
-                <span className="text-xs text-muted-foreground">{years.length} year{years.length === 1 ? "" : "s"}</span>
+                <button type="button" onClick={() => chooseYear(null)} className="text-xs font-semibold text-primary hover:underline">All available years</button>
               </div>
 
               {loadingYears ? (
@@ -818,8 +814,8 @@ export default function JambPastQuestionsPage() {
                 <YearAccordion
                   years={years}
                   counts={yearCounts}
-                  selectedYear={null}
-                  onSelectYear={(nextYear) => { if (nextYear !== null) chooseYear(nextYear); }}
+                  selectedYear={expandedYear}
+                  onSelectYear={setExpandedYear}
                   onViewYear={chooseYear}
                 />
               )}

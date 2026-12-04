@@ -56,32 +56,6 @@ BEGIN
     WHERE c.used_by IS NOT NULL
       AND c.exam_program_id IN ('jupeb', 'jamb')
   ),
-  programme_summary AS (
-    SELECT
-      pl.program_id,
-      pg_catalog.count(DISTINCT pm.user_id)::integer AS total_users,
-      pg_catalog.count(DISTINCT pm.user_id) FILTER (
-        WHERE e.subscription_expires_at > pg_catalog.now()
-      )::integer AS activated_users,
-      pg_catalog.count(DISTINCT pm.user_id) FILTER (
-        WHERE e.trial_expires_at > pg_catalog.now()
-          AND (e.subscription_expires_at IS NULL OR e.subscription_expires_at <= pg_catalog.now())
-      )::integer AS trial_users,
-      pg_catalog.count(DISTINCT pm.user_id) FILTER (
-        WHERE e.subscription_expires_at IS NOT NULL
-          AND e.subscription_expires_at <= pg_catalog.now()
-          AND (e.trial_expires_at IS NULL OR e.trial_expires_at <= pg_catalog.now())
-      )::integer AS expired_users,
-      pg_catalog.count(c.id)::integer AS total_codes,
-      pg_catalog.count(c.id) FILTER (WHERE c.is_used)::integer AS used_codes,
-      pg_catalog.count(c.id) FILTER (WHERE NOT c.is_used)::integer AS available_codes
-    FROM programme_list AS pl
-    LEFT JOIN programme_members AS pm ON pm.programme_id = pl.program_id
-    LEFT JOIN public.exam_program_entitlements AS e
-      ON e.user_id = pm.user_id AND e.exam_program_id = pl.program_id
-    LEFT JOIN public.activation_codes AS c ON c.exam_program_id = pl.program_id
-    GROUP BY pl.program_id
-  ),
   -- Aggregate codes separately to avoid multiplying code counts by member rows.
   code_summary AS (
     SELECT

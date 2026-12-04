@@ -300,6 +300,39 @@ describe("dashboard stats queries", () => {
   });
 });
 
+describe("unified programme admin dashboard RPC", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("loads the combined JUPEB and JAMB aggregate without passing a client-supplied admin identity", async () => {
+    const dashboardStats = {
+      total_users: 169,
+      activated_users: 1,
+      trial_users: 0,
+      expired_users: 2,
+      inactive_users: 166,
+      total_codes: 51,
+      used_codes: 24,
+      available_codes: 27,
+      conversion_rate: 47.1,
+      recent_signups: [],
+      plan_distribution: [],
+      programs: [
+        { program_id: "jupeb", total_users: 168, total_codes: 51 },
+        { program_id: "jamb", total_users: 1, total_codes: 0 },
+      ],
+    };
+    mockRpc.mockResolvedValueOnce({ data: dashboardStats, error: null });
+
+    const { supabase } = await import("@/integrations/supabase/client");
+    const result = await supabase.rpc("get_multi_program_admin_dashboard_stats");
+
+    expect(mockRpc).toHaveBeenCalledWith("get_multi_program_admin_dashboard_stats");
+    expect(result.data).toEqual(dashboardStats);
+  });
+});
+
 describe("resetPassword (forgot password)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -2,7 +2,7 @@ import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: process.env.CAPACITOR_APP_ID?.trim() || 'com.jupeb.master',
-  appName: process.env.CAPACITOR_APP_NAME?.trim() || 'Rutex Master(Jupeb)',
+  appName: process.env.CAPACITOR_APP_NAME?.trim() || 'Rutex Master',
   webDir: 'dist',
   // NOTE: no server.url — the app bundles dist locally so it opens instantly
   // without depending on a remote URL (Supabase data still needs internet).

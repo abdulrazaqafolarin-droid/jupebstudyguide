@@ -96,7 +96,7 @@ BEGIN
       pu.activated_users,
       pu.trial_users,
       pu.expired_users,
-      pg_catalog.greatest(
+      GREATEST(
         0,
         pu.total_users - pu.activated_users - pu.trial_users - pu.expired_users
       )::integer AS inactive_users,
@@ -177,7 +177,7 @@ BEGIN
     'activated_users', (SELECT activated_users FROM global_activation),
     'trial_users', (SELECT trial_users FROM global_activation),
     'expired_users', (SELECT expired_users FROM global_activation),
-    'inactive_users', pg_catalog.greatest(
+    'inactive_users', GREATEST(
       0,
       (SELECT pg_catalog.count(*)::integer FROM public.profiles)
         - (SELECT activated_users FROM global_activation)

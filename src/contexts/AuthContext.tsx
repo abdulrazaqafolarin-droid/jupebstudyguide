@@ -227,6 +227,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
       if (isNativePlatform) {
         if (!data.url) {
+          try { window.sessionStorage.removeItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY); } catch { /* optional storage */ }
           return { error: new Error('Google sign-in did not return an authorization URL.') };
         }
         await Browser.open({ url: data.url });

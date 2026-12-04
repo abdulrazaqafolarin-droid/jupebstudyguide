@@ -43,7 +43,7 @@ export function QuestionOptions({
             aria-pressed={isSelected}
             disabled={disabled}
             onClick={() => onSelect(option.label)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm text-left transition-all active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 ${
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm text-left transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 motion-reduce:active:scale-100 ${
               isApproved
                 ? "border-green-500/50 bg-green-50/50 dark:bg-green-950/20 text-green-700 dark:text-green-300 font-medium"
                 : isWrongSelection

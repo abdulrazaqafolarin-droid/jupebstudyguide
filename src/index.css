@@ -264,15 +264,29 @@
     transition: width 0.4s var(--ease-out);
   }
 
-  /* Card hover effect */
-  .card-hover {
-    @apply transition-transform duration-200;
-    transition-timing-function: var(--ease-out);
+  /* Card hover effect — gated to hover-capable pointers so touch devices
+     never get stuck in the lifted state after a tap (Tailwind's
+     hoverOnlyWhenSupported does not cover this raw-CSS class). */
+  @media (hover: hover) and (pointer: fine) {
+    .card-hover {
+      @apply transition-transform duration-200;
+      transition-timing-function: var(--ease-out);
+    }
+
+    .card-hover:hover {
+      @apply -translate-y-1;
+      box-shadow: var(--shadow-card);
+    }
   }
 
-  .card-hover:hover {
-    @apply -translate-y-1;
-    box-shadow: var(--shadow-card);
+  /* Reduced motion: keep color/opacity cues that aid comprehension, drop
+     movement-based feedback like the press-down scale. */
+  @media (prefers-reduced-motion: reduce) {
+    .card-hover,
+    .card-hover:hover {
+      transform: none;
+      transition: none;
+    }
   }
 
   /* Chalk texture overlay */

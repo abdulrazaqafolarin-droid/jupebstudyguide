@@ -83,8 +83,8 @@ const EMPTY_STATS: DashboardStats = {
 };
 
 const PROGRAMME_META: Record<ExamProgramId, { name: string; short: string; color: string; tint: string }> = {
-  jupeb: { name: "JUPEB", short: "JUPEB", color: "#8b5cf6", tint: "violet" },
-  jamb: { name: "JAMB / UTME", short: "JAMB", color: "#06b6d4", tint: "cyan" },
+  jupeb: { name: "JUPEB", short: "JUPEB", color: "#8b5cf6" },
+  jamb: { name: "JAMB / UTME", short: "JAMB", color: "#06b6d4" },
 };
 
 const PLAN_COLORS = ["#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#f97316", "#64748b"];
@@ -137,7 +137,7 @@ function StatCard({
             <p className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl tabular-nums">{value}</p>
             <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
           </div>
-          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background/80 ring-1 ring-border/60", tones[tone].split(" ").at(-1))}>
+          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background/80 ring-1 ring-border/60", tones[tone].split(" ")[3])}>
             <Icon className="h-5 w-5" />
           </div>
         </CardContent>
@@ -255,11 +255,7 @@ export default function AdminDashboard() {
     }
   };
 
-  const selectedProgramme = scope === "all"
-    ? null
-    : stats.programs.find((programme) => programme.program_id === scope) ?? null;
-
-  const visibleMetrics = selectedProgramme ?? {
+    const visibleMetrics = selectedProgramme ?? {
     total_users: stats.total_users,
     activated_users: stats.activated_users,
     trial_users: stats.trial_users,

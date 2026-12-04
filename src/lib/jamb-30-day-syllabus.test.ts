@@ -172,6 +172,34 @@ describe("JAMB 30-day syllabus plan", () => {
       },
     };
     expect(isJambStudySession(session)).toBe(true);
+    const savedStudentWork = {
+      ...session,
+      progress: {
+        ...session.progress,
+        dailyTasks: tasks.map((task, index) => index === 0
+          ? { ...task, notes: "Revise the key definitions.", completedObjectiveIndexes: [0, 1] }
+          : task),
+      },
+    };
+    expect(isJambStudySession(savedStudentWork)).toBe(true);
+    expect(isJambStudySession({
+      ...savedStudentWork,
+      progress: {
+        ...savedStudentWork.progress,
+        dailyTasks: savedStudentWork.progress.dailyTasks.map((task, index) => index === 0
+          ? { ...task, completedObjectiveIndexes: [task.learningObjectives.length] }
+          : task),
+      },
+    })).toBe(false);
+    expect(isJambStudySession({
+      ...savedStudentWork,
+      progress: {
+        ...savedStudentWork.progress,
+        dailyTasks: savedStudentWork.progress.dailyTasks.map((task, index) => index === 0
+          ? { ...task, notes: "x".repeat(5001) }
+          : task),
+      },
+    })).toBe(false);
     expect(isJambStudySession({ ...session, subjects: ["physics"] })).toBe(false);
     expect(isJambStudySession({ ...session, progress: { ...session.progress, dailyTasks: [] } })).toBe(false);
   });

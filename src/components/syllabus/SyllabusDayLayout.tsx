@@ -23,6 +23,10 @@ interface SyllabusDayLayoutProps {
   onBack: () => void;
   fullScreenOverlay?: ReactNode;
   markAllObjectivesComplete?: boolean;
+  notesValue?: string;
+  onNotesChange?: (notes: string) => void;
+  completedObjectiveIndexes?: number[];
+  onObjectivesChange?: (indexes: number[]) => void;
 }
 
 /**
@@ -46,21 +50,42 @@ export function SyllabusDayLayout({
   onBack,
   fullScreenOverlay,
   markAllObjectivesComplete = false,
+  notesValue,
+  onNotesChange,
+  completedObjectiveIndexes,
+  onObjectivesChange,
 }: SyllabusDayLayoutProps) {
-  const [selfAssessment, setSelfAssessment] = useState<Record<string, boolean>>({});
-  const [notes, setNotes] = useState("");
+  const [localAssessment, setLocalAssessment] = useState<Record<string, boolean>>({});
+  const [localNotes, setLocalNotes] = useState("");
   const [showMasteryCheck, setShowMasteryCheck] = useState(false);
+  const selfAssessment = completedObjectiveIndexes !== undefined
+    ? Object.fromEntries(completedObjectiveIndexes.map((index) => [`obj-${index}`, true]))
+    : localAssessment;
+  const notes = notesValue ?? localNotes;
   const checkedCount = Object.values(selfAssessment).filter(Boolean).length;
-  const allObjectivesChecked = learningObjectives.length > 0 &&
-    learningObjectives.every((_, index) => selfAssessment[`obj-${index}`]);
+  const requiredObjectives = Math.ceil(learningObjectives.length * 0.7);
+  const masteryThresholdMet = learningObjectives.length === 0 || checkedCount >= requiredObjectives;
+
+  const toggleObjective = (index: number) => {
+    const key = `obj-${index}`;
+    const next = { ...selfAssessment, [key]: !selfAssessment[key] };
+    setLocalAssessment(next);
+    onObjectivesChange?.(
+      Object.entries(next)
+        .filter(([entry, checked]) => entry.startsWith("obj-") && checked)
+        .map(([entry]) => Number(entry.slice(4)))
+        .sort((left, right) => left - right),
+    );
+    setShowMasteryCheck(false);
+  };
 
   useEffect(() => {
     if (markAllObjectivesComplete) {
-      setSelfAssessment(Object.fromEntries(
-        learningObjectives.map((_, index) => ["obj-" + index, true]),
-      ));
+      const indexes = learningObjectives.map((_, index) => index);
+      setLocalAssessment(Object.fromEntries(indexes.map((index) => [`obj-${index}`, true])));
+      onObjectivesChange?.(indexes);
     }
-  }, [markAllObjectivesComplete, learningObjectives]);
+  }, [markAllObjectivesComplete, learningObjectives, onObjectivesChange]);
 
   const complete = () => {
     const score = learningObjectives.length > 0
@@ -154,10 +179,7 @@ export function SyllabusDayLayout({
                   <input
                     type="checkbox"
                     checked={Boolean(selfAssessment[`obj-${index}`])}
-                    onChange={() => setSelfAssessment((previous) => ({
-                      ...previous,
-                      [`obj-${index}`]: !previous[`obj-${index}`],
-                    }))}
+                    onChange={() => toggleObjective(index)}
                     className="mt-1 rounded border-border"
                   />
                   <span className={cn(
@@ -178,7 +200,7 @@ export function SyllabusDayLayout({
                 className="h-2"
               />
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                {checkedCount} of {learningObjectives.length} objectives completed
+                {checkedCount} of {learningObjectives.length} objectives checked · {requiredObjectives} needed to complete this day
               </p>
             </div>
           </CardContent>
@@ -210,9 +232,17 @@ export function SyllabusDayLayout({
             <CardTitle className="text-lg">Your Notes</CardTitle>
           </CardHeader>
           <CardContent>
+            {notesValue !== undefined && (
+              <p className="text-xs text-muted-foreground mb-2">Saved automatically to this study session.</p>
+            )}
             <Textarea
               value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (onNotesChange) onNotesChange(value);
+                else setLocalNotes(value);
+              }}
+              maxLength={5000}
               placeholder="Write your notes, key insights, or questions here..."
               className="min-h-[120px]"
             />
@@ -222,16 +252,16 @@ export function SyllabusDayLayout({
         {!isCompleted && (
           <div className="sticky bottom-4">
             <Button
-              onClick={() => allObjectivesChecked ? complete() : setShowMasteryCheck(true)}
-              disabled={checkedCount === 0}
+              onClick={() => masteryThresholdMet ? complete() : setShowMasteryCheck(true)}
+              disabled={learningObjectives.length > 0 && checkedCount === 0}
               className="w-full py-6 text-lg gap-2"
             >
               <CheckCircle className="w-5 h-5" />
               Complete Day {day}
             </Button>
-            {showMasteryCheck && !allObjectivesChecked && (
+            {showMasteryCheck && !masteryThresholdMet && (
               <p className="text-center text-sm text-destructive mt-2">
-                Please complete all learning objectives before marking this day as complete.
+                Mark at least {requiredObjectives} of {learningObjectives.length} objectives ({Math.round((requiredObjectives / Math.max(1, learningObjectives.length)) * 100)}%) to complete this day.
               </p>
             )}
           </div>

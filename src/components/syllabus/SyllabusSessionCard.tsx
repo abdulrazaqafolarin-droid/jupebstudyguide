@@ -33,6 +33,7 @@ interface SyllabusSessionCardProps {
   status: SyllabusSessionStatus;
   currentDay: number;
   totalDays?: number;
+  dateRangeInclusive?: boolean;
   startDate: string;
   completedDays: number;
   streak: number;
@@ -57,6 +58,7 @@ export function SyllabusSessionCard({
   status,
   currentDay,
   totalDays = 30,
+  dateRangeInclusive = false,
   startDate,
   completedDays,
   streak,
@@ -84,7 +86,7 @@ export function SyllabusSessionCard({
 
   const start = new Date(startDate);
   const end = new Date(start);
-  end.setDate(end.getDate() + totalDays);
+  end.setDate(end.getDate() + Math.max(0, totalDays - (dateRangeInclusive ? 1 : 0)));
 
   const handleRename = () => {
     if (newName.trim() && newName.trim() !== name) onRename(id, newName.trim());
@@ -270,6 +272,7 @@ export function SyllabusSessionCard({
                 onClick={() => (task.canAccess || task.isCompleted) && setSelectedDay(task.day)}
                 disabled={!task.canAccess && !task.isCompleted}
                 title={`Day ${task.day}: ${task.subjectName}`}
+                aria-label={`Day ${task.day}, ${task.subjectName}, ${task.isCompleted ? "completed" : task.canAccess ? "available" : "locked"}`}
                 className={cn(
                   "aspect-square rounded-lg flex flex-col items-center justify-center p-0.5",
                   "text-[10px] font-medium transition-all duration-200 border min-w-0",

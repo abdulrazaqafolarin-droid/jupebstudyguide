@@ -19,6 +19,8 @@ interface ProgrammeSyllabusSetupProps<T extends string> {
   initialOptionalSubjects?: T[];
   minimumOptionalSelections?: number;
   maximumOptionalSelections?: number;
+  howItWorksItems?: string[];
+  optionalSubjectsHeading?: string;
   onStart: (subjects: T[]) => void;
   onCancel: () => void;
 }
@@ -36,6 +38,13 @@ export function ProgrammeSyllabusSetup<T extends string>({
   initialOptionalSubjects = [],
   minimumOptionalSelections = 0,
   maximumOptionalSelections = optionalSubjects.length,
+  howItWorksItems = [
+    "Your selected syllabus topics are arranged into daily lessons.",
+    "Each day has specific learning objectives.",
+    "Show your understanding before advancing.",
+    "The AI tutor can help explain difficult concepts.",
+  ],
+  optionalSubjectsHeading,
   onStart,
   onCancel,
 }: ProgrammeSyllabusSetupProps<T>) {
@@ -88,10 +97,12 @@ export function ProgrammeSyllabusSetup<T extends string>({
           <div className="text-sm">
             <p className="font-medium text-foreground">How it works:</p>
             <ul className="text-muted-foreground mt-1 space-y-1">
-              <li>• AI divides topics into 30 daily lessons</li>
-              <li>• Each day has specific learning objectives</li>
-              <li>• You must demonstrate understanding before advancing</li>
-              <li>• AI tutor helps you master each concept</li>
+              {howItWorksItems.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <span className="text-primary" aria-hidden="true">•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
@@ -124,10 +135,19 @@ export function ProgrammeSyllabusSetup<T extends string>({
 
         {optionalSubjects.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <Calendar className="w-4 h-4" />
-              Elective Subjects (Select if applicable)
-            </h4>
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                {optionalSubjectsHeading ?? (
+                  minimumOptionalSelections === maximumOptionalSelections && minimumOptionalSelections > 0
+                    ? `Choose exactly ${minimumOptionalSelections} additional subjects`
+                    : "Elective Subjects (Select if applicable)"
+                )}
+              </h4>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                {selected.length}/{maximumOptionalSelections} selected
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               {optionalSubjects.map((subject) => {
                 const isSelected = selected.includes(subject.id);
@@ -152,7 +172,7 @@ export function ProgrammeSyllabusSetup<T extends string>({
                     <span className="text-2xl">{subject.icon}</span>
                     <div>
                       <p className="font-medium">{subject.name}</p>
-                      <p className="text-xs text-muted-foreground">Optional</p>
+                      <p className="text-xs text-muted-foreground">{isSelected ? "Selected" : "Tap to select"}</p>
                     </div>
                   </button>
                 );

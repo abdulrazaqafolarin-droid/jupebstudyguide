@@ -255,7 +255,11 @@ export default function AdminDashboard() {
     }
   };
 
-    const visibleMetrics = selectedProgramme ?? {
+  const selectedProgramme = scope === "all"
+    ? null
+    : stats.programs.find((programme) => programme.program_id === scope) ?? null;
+
+  const visibleMetrics = selectedProgramme ?? {
     total_users: stats.total_users,
     activated_users: stats.activated_users,
     trial_users: stats.trial_users,

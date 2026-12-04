@@ -26,6 +26,8 @@ export interface JambDailyTask {
   topics: JambPlanTopic[];
   learningObjectives: string[];
   checkpointQuestions: string[];
+  notes?: string;
+  completedObjectiveIndexes?: number[];
   isCompleted: boolean;
   completedAt?: string;
   masteryScore?: number;
@@ -264,13 +266,22 @@ export function mergeJambStudySessions(
     const olderByDay = new Map(older.progress.dailyTasks.map((task) => [task.day, task]));
     const tasks = preferred.progress.dailyTasks.map((task) => {
       const other = olderByDay.get(task.day);
-      if (!other || (!task.isCompleted && !other.isCompleted)) return task;
+      if (!other) return task;
+      if (!task.isCompleted && !other.isCompleted) {
+        return {
+          ...task,
+          notes: task.notes ?? other.notes,
+          completedObjectiveIndexes: task.completedObjectiveIndexes ?? other.completedObjectiveIndexes,
+        };
+      }
       const completed = task.isCompleted ? task : other;
       return {
         ...task,
-        isCompleted: true,
+        isCompleted: task.isCompleted || other.isCompleted,
         completedAt: completed.completedAt,
         masteryScore: Math.max(task.masteryScore ?? 0, other.masteryScore ?? 0) || undefined,
+        notes: task.notes ?? other.notes,
+        completedObjectiveIndexes: task.completedObjectiveIndexes ?? other.completedObjectiveIndexes,
       };
     });
     const completedDays = tasks.filter((task) => task.isCompleted).length;
@@ -386,6 +397,14 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
       Array.isArray(task.topics) && task.topics.every(isValidPlanTopic) &&
       Array.isArray(task.learningObjectives) && task.learningObjectives.every((item) => typeof item === "string") &&
       Array.isArray(task.checkpointQuestions) && task.checkpointQuestions.every((item) => typeof item === "string") &&
+      (task.notes === undefined || (typeof task.notes === "string" && task.notes.length <= 5000)) &&
+      (task.completedObjectiveIndexes === undefined || (
+        Array.isArray(task.completedObjectiveIndexes) &&
+        task.completedObjectiveIndexes.every((objectiveIndex) =>
+          Number.isInteger(objectiveIndex) && objectiveIndex >= 0 && objectiveIndex < task.learningObjectives.length,
+        ) &&
+        new Set(task.completedObjectiveIndexes).size === task.completedObjectiveIndexes.length
+      )) &&
       typeof task.isCompleted === "boolean" &&
       (completedAt === undefined || (typeof completedAt === "string" && Number.isFinite(Date.parse(completedAt)))) &&
       (masteryScore === undefined || (typeof masteryScore === "number" &&

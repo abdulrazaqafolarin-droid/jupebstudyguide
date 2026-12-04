@@ -1,7 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { ExternalLink, ShieldAlert } from "lucide-react";
 import { ProgrammeSyllabusSetup } from "@/components/syllabus/ProgrammeSyllabusSetup";
 import { ProgrammeNewSessionModal } from "@/components/syllabus/ProgrammeNewSessionModal";
 import { SyllabusSessionCard, type SyllabusSessionDayView, type SyllabusSessionSubjectView } from "@/components/syllabus/SyllabusSessionCard";
@@ -10,11 +9,7 @@ import { SyllabusDayLayout } from "@/components/syllabus/SyllabusDayLayout";
 import { SyllabusTopicAccordion } from "@/components/syllabus/SyllabusTopicAccordion";
 import { useJamb30DaySessions } from "@/hooks/useJamb30DaySessions";
 import JambAITutorPage from "@/pages/jamb/JambAITutorPage";
-import {
-  JAMB_SYLLABUS,
-  JAMB_SYLLABUS_REVIEW_NOTICE,
-  JAMB_SYLLABUS_VERIFIED,
-} from "@/lib/jamb-syllabus";
+import { JAMB_SYLLABUS } from "@/lib/jamb-syllabus";
 import {
   JAMB_PLAN_DAYS,
   getJambStudySessionProgress,
@@ -24,28 +19,6 @@ import {
   type JambStudySession,
 } from "@/lib/jamb-30-day-syllabus";
 import type { SyllabusSubjectChoice } from "@/components/syllabus/ProgrammeSyllabusSetup";
-
-function JambSyllabusReviewNotice() {
-  if (JAMB_SYLLABUS_VERIFIED) return null;
-
-  return (
-    <div
-      role="note"
-      className="flex w-full max-w-lg flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
-    >
-      <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-      <span>{JAMB_SYLLABUS_REVIEW_NOTICE}</span>
-      <a
-        href="https://ibass.jamb.gov.ng/e-syllabus"
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-      >
-        IBASS <ExternalLink className="h-3 w-3" />
-      </a>
-    </div>
-  );
-}
 
 const JAMB_SUBJECT_CHOICES: SyllabusSubjectChoice<JambPlanSubject>[] =
   (Object.keys(JAMB_SYLLABUS) as JambPlanSubject[]).map((id) => ({
@@ -89,16 +62,35 @@ function calculateStreak(tasks: JambDailyTask[]) {
 }
 
 interface JambDayLessonProps {
+  sessionId: string;
   task: JambDailyTask;
   canAdvance: boolean;
   onBack: () => void;
   onComplete: (masteryScore: number) => void;
+  updateDayNotes: (sessionId: string, day: number, notes: string) => void;
+  updateDayObjectives: (sessionId: string, day: number, indexes: number[]) => void;
 }
 
-function JambDayLesson({ task, canAdvance, onBack, onComplete }: JambDayLessonProps) {
+function JambDayLesson({
+  sessionId,
+  task,
+  canAdvance,
+  onBack,
+  onComplete,
+  updateDayNotes,
+  updateDayObjectives,
+}: JambDayLessonProps) {
   const [teachingTopic, setTeachingTopic] = useState<JambPlanTopic | null>(null);
   const [teachingCompleted, setTeachingCompleted] = useState(false);
   const syllabusSubject = JAMB_SYLLABUS[task.subject];
+  const persistNotes = useCallback(
+    (notes: string) => updateDayNotes(sessionId, task.day, notes),
+    [sessionId, task.day, updateDayNotes],
+  );
+  const persistObjectives = useCallback(
+    (indexes: number[]) => updateDayObjectives(sessionId, task.day, indexes),
+    [sessionId, task.day, updateDayObjectives],
+  );
 
   const topicsContent = task.topics.length > 0 ? (
     <div className="space-y-4">
@@ -154,6 +146,10 @@ function JambDayLesson({ task, canAdvance, onBack, onComplete }: JambDayLessonPr
       onBack={onBack}
       fullScreenOverlay={tutorOverlay}
       markAllObjectivesComplete={teachingCompleted}
+      notesValue={task.notes ?? ""}
+      onNotesChange={persistNotes}
+      completedObjectiveIndexes={task.completedObjectiveIndexes ?? []}
+      onObjectivesChange={persistObjectives}
     />
   );
 }
@@ -166,6 +162,8 @@ interface JambPlanCardProps {
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onDelete: (id: string) => void;
+  updateDayNotes: (sessionId: string, day: number, notes: string) => void;
+  updateDayObjectives: (sessionId: string, day: number, indexes: number[]) => void;
 }
 
 function JambPlanCard({
@@ -176,6 +174,8 @@ function JambPlanCard({
   onPause,
   onResume,
   onDelete,
+  updateDayNotes,
+  updateDayObjectives,
 }: JambPlanCardProps) {
   const { completedDays, percentage } = getJambStudySessionProgress(session.progress.dailyTasks);
 
@@ -212,11 +212,15 @@ function JambPlanCard({
       onPause={onPause}
       onResume={onResume}
       onDelete={onDelete}
+      dateRangeInclusive
       renderDay={(day, onBack) => {
         const task = session.progress.dailyTasks.find((item) => item.day === day);
         if (!task) return null;
         return (
           <JambDayLesson
+            sessionId={session.id}
+            updateDayNotes={updateDayNotes}
+            updateDayObjectives={updateDayObjectives}
             task={task}
             canAdvance={canAdvanceToDay(session.id, day)}
             onBack={onBack}
@@ -243,6 +247,8 @@ export default function Jamb30DaySyllabusPage() {
     renameSession,
     pauseSession,
     resumeSession,
+    updateDayNotes,
+    updateDayObjectives,
     isLoaded,
   } = useJamb30DaySessions();
 
@@ -288,9 +294,16 @@ export default function Jamb30DaySyllabusPage() {
   if (sessions.length === 0) {
     return (
       <div className="min-h-screen bg-background p-4 md:p-8 flex flex-col items-center justify-center gap-4">
-        <JambSyllabusReviewNotice />
         <ProgrammeSyllabusSetup<JambPlanSubject>
           title="30-Day JAMB Syllabus"
+          description="Build a focused 30-day revision plan around your four JAMB subjects."
+          howItWorksItems={[
+            "Use of English is included automatically.",
+            "Choose exactly three additional JAMB subjects.",
+            "Your selected syllabus topics are arranged across 30 daily lessons.",
+            "Use the learning objectives and AI tutor to guide each study day.",
+          ]}
+          optionalSubjectsHeading="Choose 3 additional subjects"
           requiredSubjects={REQUIRED_SUBJECTS}
           optionalSubjects={OPTIONAL_SUBJECTS}
           minimumOptionalSelections={3}
@@ -329,7 +342,6 @@ export default function Jamb30DaySyllabusPage() {
         />
       )}
     >
-      <JambSyllabusReviewNotice />
       {sortedSessions.map((session) => (
         <JambPlanCard
           key={session.id}
@@ -340,6 +352,8 @@ export default function Jamb30DaySyllabusPage() {
           onPause={pauseSession}
           onResume={resumeSession}
           onDelete={deleteSession}
+          updateDayNotes={updateDayNotes}
+          updateDayObjectives={updateDayObjectives}
         />
       ))}
     </SyllabusSessionListLayout>

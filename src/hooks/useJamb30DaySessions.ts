@@ -197,6 +197,42 @@ export function useJamb30DaySessions() {
     setStored((previous) => previous.filter((session) => session.id !== id));
   }, [setStored]);
 
+  const updateDayNotes = useCallback((sessionId: string, day: number, notes: string) => {
+    const safeNotes = notes.slice(0, 5000);
+    const updatedAt = new Date().toISOString();
+    setStored((previous) => previous.map((session) => session.id !== sessionId ? session : ({
+      ...session,
+      updatedAt,
+      progress: {
+        ...session.progress,
+        dailyTasks: session.progress.dailyTasks.map((task) =>
+          task.day === day ? { ...task, notes: safeNotes } : task,
+        ),
+      },
+    })));
+  }, [setStored]);
+
+  const updateDayObjectives = useCallback((sessionId: string, day: number, indexes: number[]) => {
+    const updatedAt = new Date().toISOString();
+    setStored((previous) => previous.map((session) => session.id !== sessionId ? session : ({
+      ...session,
+      updatedAt,
+      progress: {
+        ...session.progress,
+        dailyTasks: session.progress.dailyTasks.map((task) =>
+          task.day === day
+            ? {
+                ...task,
+                completedObjectiveIndexes: [...new Set(indexes)]
+                  .filter((index) => Number.isInteger(index) && index >= 0 && index < task.learningObjectives.length)
+                  .sort((left, right) => left - right),
+              }
+            : task,
+        ),
+      },
+    })));
+  }, [setStored]);
+
   const completeDay = useCallback((sessionId: string, day: number, masteryScore: number) => {
     if (!Number.isFinite(masteryScore) || masteryScore < 70 || masteryScore > 100) return;
     const now = new Date().toISOString();
@@ -268,6 +304,8 @@ export function useJamb30DaySessions() {
     updateSession,
     deleteSession,
     completeDay,
+    updateDayNotes,
+    updateDayObjectives,
     canAdvanceToDay,
     reorderSubjects,
     renameSession,

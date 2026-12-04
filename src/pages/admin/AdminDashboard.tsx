@@ -82,7 +82,7 @@ const EMPTY_STATS: DashboardStats = {
   programs: [],
 };
 
-const PROGRAMME_META: Record<ExamProgramId, { name: string; short: string; color: string; tint: string }> = {
+const PROGRAMME_META: Record<ExamProgramId, { name: string; short: string; color: string }> = {
   jupeb: { name: "JUPEB", short: "JUPEB", color: "#8b5cf6" },
   jamb: { name: "JAMB / UTME", short: "JAMB", color: "#06b6d4" },
 };
@@ -137,7 +137,7 @@ function StatCard({
             <p className="mt-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl tabular-nums">{value}</p>
             <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
           </div>
-          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background/80 ring-1 ring-border/60", tones[tone].split(" ")[3])}>
+          <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background/80 ring-1 ring-border/60", tones[tone].split(" ")[4])}>
             <Icon className="h-5 w-5" />
           </div>
         </CardContent>

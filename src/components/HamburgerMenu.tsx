@@ -87,9 +87,8 @@ const HamburgerMenu = forwardRef<HamburgerMenuHandle, HamburgerMenuProps>(({ str
     fetchProfile();
   }, [fetchProfile]);
 
-  // The menu has the same structure in JUPEB and JAMB. Workspace-specific
-  // study destinations are remapped, while shared account/social destinations
-  // remain shared. JAMB question review remains a separate admin destination.
+  // The admin entry is shared across programmes. JAMB-specific question
+  // import/review remains available as a tool inside the universal dashboard.
   const workspaceLinks = isJambWorkspace
     ? navLinks
         .map((item) => {
@@ -112,7 +111,7 @@ const HamburgerMenu = forwardRef<HamburgerMenuHandle, HamburgerMenuProps>(({ str
     ...workspaceLinks,
     ...(isAdmin
       ? [{
-          path: isJambWorkspace ? "/admin/jamb-questions" : "/admin",
+          path: "/admin",
           label: "Admin",
           icon: Shield,
         }]

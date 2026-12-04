@@ -259,7 +259,7 @@ export function SyllabusDayLayout({
               <CheckCircle className="w-5 h-5" />
               Complete Day {day}
             </Button>
-            {showMasteryCheck && !allObjectivesChecked && (
+            {showMasteryCheck && !masteryThresholdMet && (
               <p className="text-center text-sm text-destructive mt-2">
                 Mark at least {requiredObjectives} of {learningObjectives.length} objectives ({Math.round((requiredObjectives / Math.max(1, learningObjectives.length)) * 100)}%) to complete this day.
               </p>

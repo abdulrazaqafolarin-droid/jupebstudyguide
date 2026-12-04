@@ -2366,6 +2366,10 @@ export type Database = {
         Args: { p_admin_email?: string }
         Returns: Json
       }
+      get_multi_program_admin_dashboard_stats: {
+        Args: never
+        Returns: Json
+      }
       get_ai_usage_summary: { Args: { p_admin_email: string }; Returns: Json }
       get_blocked_users: {
         Args: never

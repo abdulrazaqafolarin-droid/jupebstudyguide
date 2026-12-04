@@ -66,7 +66,7 @@ export function AppUpdateSettings() {
 
       const allowed = await canInstallPackages();
       if (!allowed) {
-        toast.info('Allow Rutex Master Next to install updates, then return here and check again.');
+        toast.info('Allow Rutex Master to install updates, then return here and check again.');
         await openInstallSettings();
         return;
       }
@@ -99,7 +99,7 @@ export function AppUpdateSettings() {
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">App updates</h3>
           <p className="text-xs text-muted-foreground">
-            {installed ? `Installed version ${installed.versionName}` : 'Check for the latest Rutex Master Next version'}
+            {installed ? `Installed version ${installed.versionName}` : 'Check for the latest Rutex Master version'}
           </p>
         </div>
       </div>

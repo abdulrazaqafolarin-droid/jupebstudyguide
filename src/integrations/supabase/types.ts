@@ -2362,6 +2362,7 @@ export type Database = {
         Returns: { code: string; duration_days: number; expires_at: string; plan_type: string }[]
       }
       select_exam_program: { Args: { p_exam_program_id: string }; Returns: Json }
+      should_offer_multi_programme_oauth_selection: { Args: never; Returns: Json }
       get_admin_dashboard_stats: {
         Args: { p_admin_email?: string }
         Returns: Json

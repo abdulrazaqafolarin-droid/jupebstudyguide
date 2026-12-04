@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { User, Session } from '@supabase/supabase-js';
 import { Capacitor } from '@capacitor/core';
 import { NATIVE_AUTH_REDIRECT_URI } from '@/lib/native-app-config';
+import { MULTI_PROGRAMME_OAUTH_PENDING_KEY } from '@/lib/exam-program';
 
 interface AuthContextType {
   user: User | null;
@@ -173,7 +174,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             emailRedirectTo: Capacitor.isNativePlatform()
               ? NATIVE_AUTH_REDIRECT_URI
               : window.location.origin,
-            data: { display_name: email.split('@')[0] },
+            // The multi-programme trigger must leave the workspace unset. The
+            // learner chooses JUPEB or JAMB before either trial begins.
+            data: {
+              display_name: email.split('@')[0],
+              exam_program_flow: 'multi-programme-v1',
+            },
           },
         }),
         "Sign up",
@@ -186,6 +192,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const signInWithGoogle = async (redirectPath = '/') => {
     const isNativePlatform = Capacitor.getPlatform() !== 'web';
+    // OAuth cannot attach raw_user_meta_data before the auth trigger runs.
+    // Mark this session so the protected entry route can safely recognise a
+    // brand-new legacy-defaulted OAuth signup and offer programme selection.
+    try {
+      window.sessionStorage.setItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY, '1');
+    } catch {
+      // The email/password signup path still carries the trigger metadata.
+    }
     const safeRedirectPath = redirectPath.startsWith('/') && !redirectPath.startsWith('//')
       ? redirectPath
       : '/';
@@ -207,15 +221,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }),
         'Starting Google sign in',
       );
-      if (error) return { error };
+      if (error) {
+        try { window.sessionStorage.removeItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY); } catch { /* optional storage */ }
+        return { error };
+      }
       if (isNativePlatform) {
         if (!data.url) {
+          try { window.sessionStorage.removeItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY); } catch { /* optional storage */ }
           return { error: new Error('Google sign-in did not return an authorization URL.') };
         }
         await Browser.open({ url: data.url });
       }
       return { error: null };
     } catch (error) {
+      try { window.sessionStorage.removeItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY); } catch { /* optional storage */ }
       return { error: error as Error };
     }
   };

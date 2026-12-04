@@ -180,13 +180,13 @@ const Auth = () => {
         } else if (needsEmailConfirmation) {
           toast({
             title: "Confirm your email",
-            description: `We sent a confirmation link to ${email}. Open it to finish signing up and start your 1-day free trial.`,
+            description: `We sent a confirmation link to ${email}. Confirm your email, then choose JUPEB or JAMB/UTME. Your one-day trial starts in the programme you select.`,
           });
           setMode('login');
         } else {
           toast({
             title: "Account created!",
-            description: "Your 1-day free trial is ready. Let's start studying.",
+            description: "Your account is ready. Choose JUPEB or JAMB/UTME next; your one-day trial starts in that programme.",
           });
           navigate('/');
         }
@@ -265,7 +265,7 @@ const Auth = () => {
                 <CardDescription>
                   {isRecovery ? 'Set a new password for your Rutex Master account'
                     : isLogin ? 'Sign in to continue your learning journey'
-                    : isSignup ? 'Create your account and get a 1-day free trial to start your JUPEB preparation'
+                    : isSignup ? 'Create your account, then choose JUPEB or JAMB / UTME for your study workspace'
                     : 'Enter your email and we\'ll send you a reset link'}
                 </CardDescription>
               </motion.div>

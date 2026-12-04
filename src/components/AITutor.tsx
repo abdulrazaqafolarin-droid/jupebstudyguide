@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Question } from '@/types/question';
+import type { MCQOption } from '@/types/question';
+import type { ExamProgramId } from '@/lib/exam-program';
 import { Textarea } from './ui/textarea';
 import MathRenderer from './MathRenderer';
 import { useAttachment } from '@/hooks/useAttachment';
@@ -15,6 +16,7 @@ import { streamChat } from '@/lib/ai-service';
 import type { QuestionRef } from '@/lib/ai-service';
 import QuestionRefChips from './QuestionRefChips';
 import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
+import { JAMB_TUTOR_PROMPT } from '@/lib/jamb-prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
 import { searchRelevantChunks } from '@/lib/rag';
 
@@ -25,10 +27,25 @@ interface Message {
   questionRefs?: QuestionRef[];
 }
 
+export interface AITutorQuestion {
+  id: string;
+  subject: string;
+  year: number;
+  topic?: string;
+  question: string;
+  options?: MCQOption[];
+  /** Only pass an answer when the JAMB answer service confirms it is approved. */
+  correctAnswer: string;
+  /** Only pass an explanation when the JAMB answer service confirms it is approved. */
+  explanation: string;
+}
+
 interface AITutorProps {
-  question: Question;
+  question: AITutorQuestion;
   isOpen: boolean;
   onClose: () => void;
+  /** Uses the same JUPEB tutor interface with programme-isolated JAMB context. */
+  examProgramId?: ExamProgramId;
 }
 
 const QUICK_PROMPTS = [
@@ -55,7 +72,7 @@ const messageVariants = {
 
 const springMessage = { type: "spring" as const, stiffness: 400, damping: 28, mass: 0.5 };
 
-export const AITutor = ({ question, isOpen, onClose }: AITutorProps) => {
+export const AITutor = ({ question, isOpen, onClose, examProgramId = "jupeb" }: AITutorProps) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -66,7 +83,7 @@ export const AITutor = ({ question, isOpen, onClose }: AITutorProps) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const assistantContentRef = useRef('');
-  const prevQuestionId = useRef(question.id);
+  const prevQuestionKey = useRef(`${examProgramId}:${question.id}`);
   /** Controller for the in-flight AI response — aborted by the stop button. */
   const abortRef = useRef<AbortController | null>(null);
   
@@ -93,16 +110,17 @@ export const AITutor = ({ question, isOpen, onClose }: AITutorProps) => {
   }, [isOpen]);
 
   useEffect(() => {
-    if (prevQuestionId.current !== question.id) {
+    const questionKey = `${examProgramId}:${question.id}`;
+    if (prevQuestionKey.current !== questionKey) {
       abortRef.current?.abort();
       abortRef.current = null;
       setIsLoading(false);
       setMessages([]);
       setInput('');
       setEditingIndex(null);
-      prevQuestionId.current = question.id;
+      prevQuestionKey.current = questionKey;
     }
-  }, [question.id]);
+  }, [question.id, examProgramId]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -138,11 +156,14 @@ export const AITutor = ({ question, isOpen, onClose }: AITutorProps) => {
     abortRef.current = ac;
 
     const questionContext = `\n\n--- Current Question Being Studied ---\nSubject: ${question.subject}\nTopic: ${question.topic}\nQuestion: ${question.question}\n${question.options ? `Options: ${JSON.stringify(question.options)}` : ''}\nCorrect Answer: ${question.correctAnswer}\nExplanation: ${question.explanation}`;
-    const systemPrompt = TUTOR_SYSTEM_PROMPT + questionContext + getSyllabusContext();
+    const programmePrompt = examProgramId === "jamb" ? JAMB_TUTOR_PROMPT : TUTOR_SYSTEM_PROMPT;
+    // JUPEB syllabus context must never leak into the JAMB tutor.
+    const syllabusContext = examProgramId === "jamb" ? "" : getSyllabusContext();
+    const systemPrompt = programmePrompt + questionContext + syllabusContext;
 
     let ragContext = "";
     try {
-      if (user?.id) ragContext = await searchRelevantChunks(userMessage, 'jupeb', user.id);
+      if (user?.id) ragContext = await searchRelevantChunks(userMessage, examProgramId, user.id);
     } catch (e) { console.warn("RAG unavailable, continuing without it:", e); }
 
     if (ac.signal.aborted) return;
@@ -184,8 +205,8 @@ export const AITutor = ({ question, isOpen, onClose }: AITutorProps) => {
       question.question,
       question.options?.map((option) => option.text).join(" ") || "",
       userMessage,
-    ].filter(Boolean).join("\n"));
-  }, [question, attachment, clearAttachment, messages, editingIndex, user?.id]);
+    ].filter(Boolean).join("\n"), examProgramId);
+  }, [question, attachment, clearAttachment, messages, editingIndex, user?.id, examProgramId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

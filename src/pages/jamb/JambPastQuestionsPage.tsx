@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Bot,
+  ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Bot, Sparkles,
   CalendarDays, FileCheck2, Loader2, Search, Shield, ShieldAlert, X,
 } from "lucide-react";
 import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
@@ -27,6 +27,7 @@ import { QuestionMath } from "@/components/QuestionMath";
 import { ExplanationImages } from "@/components/ExplanationImages";
 import { QuestionPrompt } from "@/components/QuestionPrompt";
 import { Button } from "@/components/ui/button";
+import { AITutor, type AITutorQuestion } from "@/components/AITutor";
 import { Input } from "@/components/ui/input";
 import { JambAdminQuestionPanel } from "@/components/study-past-questions/JambAdminQuestionPanel";
 
@@ -89,6 +90,8 @@ export default function JambPastQuestionsPage() {
     explanationImages?: string[]; message?: string;
   }>>({});
   const [checking, setChecking] = useState<Record<string, boolean>>({});
+  const [tutorQuestion, setTutorQuestion] = useState<AITutorQuestion | null>(null);
+  const [showTutor, setShowTutor] = useState(false);
   const { bookmarks, toggle: toggleJambBookmark, isReady: bookmarksReady } = useJambBookmarks();
   const { savedAnswers, saveAnswer: savePracticeAnswer } = useJambPracticeProgress();
   const { status: activationStatus } = useActivation();
@@ -502,14 +505,27 @@ export default function JambPastQuestionsPage() {
         )}
 
         <div className="mt-4 flex justify-end">
-          <Link
-            to={"/jamb/ai?subject=" + question.subject + "&questionId=" + encodeURIComponent(question.id)}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
+          <button
+            type="button"
+            onClick={() => {
+              setTutorQuestion({
+                id: question.id,
+                subject: question.subject,
+                year: question.year,
+                topic: question.topic,
+                question: question.question,
+                options: question.options,
+                correctAnswer: feedback?.gradable ? feedback.correctOption ?? "" : "",
+                explanation: feedback?.gradable ? feedback.explanation ?? "" : "",
+              });
+              setShowTutor(true);
+            }}
+            className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 transition-colors font-medium bg-primary/5 hover:bg-primary/10 px-3 py-1.5 rounded-lg"
           >
             <Bot className="h-4 w-4" />
-            Need a deeper explanation?
-            <span aria-hidden="true">✦</span>
-          </Link>
+            <span>Need a deeper explanation?</span>
+            <Sparkles className="h-3 w-3 text-accent" />
+          </button>
         </div>
       </article>
     );
@@ -984,6 +1000,14 @@ export default function JambPastQuestionsPage() {
           onQuestionsReordered={handleAdminQuestionsReordered}
           isOpen={adminPanelOpen}
           onClose={() => setAdminPanelOpen(false)}
+        />
+      )}
+      {tutorQuestion && (
+        <AITutor
+          question={tutorQuestion}
+          isOpen={showTutor}
+          onClose={() => setShowTutor(false)}
+          examProgramId="jamb"
         />
       )}
     </div>

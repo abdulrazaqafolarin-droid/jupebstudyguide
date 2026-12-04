@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 import {
   ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BookOpen, Bot, Brain, CalendarDays, Check, Flame,
@@ -12,6 +12,7 @@ import { QuestionImage } from "@/components/QuestionImage";
 import { QuestionMath } from "@/components/QuestionMath";
 import { ExplanationImages } from "@/components/ExplanationImages";
 import { StudyFlashcardSurface } from "@/components/StudyFlashcardSurface";
+import { AITutor, type AITutorQuestion } from "@/components/AITutor";
 import { SelectableSubjectCard } from "@/components/SelectableSubjectCard";
 import { getJambActivityStats } from "@/lib/jamb-analytics";
 import { useJambBookmarks } from "@/hooks/useJambBookmarks";
@@ -74,6 +75,7 @@ export default function JambStudyPage() {
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [checking, setChecking] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [showAITutor, setShowAITutor] = useState(false);
   const requestSequence = useRef(0);
   const answerCheckSequence = useRef(0);
   const initialLoadStarted = useRef(false);
@@ -159,6 +161,16 @@ export default function JambStudyPage() {
     return reviewQueueIds.map((id) => byId.get(id)).filter((question): question is JambQuestion => Boolean(question));
   }, [mode, questions, reviewQueueIds]);
   const question = queue[currentIndex] ?? null;
+  const tutorQuestion: AITutorQuestion | null = question ? {
+    id: question.id,
+    subject: question.subject,
+    year: question.year,
+    topic: question.topic,
+    question: question.question,
+    options: question.options,
+    correctAnswer: feedback?.gradable ? feedback.correctOption ?? "" : "",
+    explanation: feedback?.gradable ? feedback.explanation ?? "" : "",
+  } : null;
   const subjectYears = useMemo(() => {
     if (!selectedSubject) return [] as number[];
     return summaries.find((row) => row.subject === selectedSubject)?.years ?? [];
@@ -519,15 +531,14 @@ export default function JambStudyPage() {
               <>
                 <div className="mx-auto mb-4 flex w-full max-w-2xl justify-end">
                   <Button
-                    asChild
+                    type="button"
+                    onClick={() => setShowAITutor(true)}
                     variant="outline"
                     className="gap-2 bg-gradient-to-r from-primary/10 to-accent/10 border-primary/30 hover:border-primary hover:bg-primary/20 transition-all"
                   >
-                    <Link to={`/jamb/ai?subject=${question.subject}&questionId=${encodeURIComponent(question.id)}`}>
-                      <Bot className="h-4 w-4 text-primary" />
-                      <span>Ask AI Tutor</span>
-                      <Sparkles className="h-3 w-3 text-accent" />
-                    </Link>
+                    <Bot className="h-4 w-4 text-primary" />
+                    <span>Ask AI Tutor</span>
+                    <Sparkles className="h-3 w-3 text-accent" />
                   </Button>
                 </div>
                 <AnimatePresence mode="wait">
@@ -716,6 +727,14 @@ export default function JambStudyPage() {
         )}
         {pageError && !selectedSubject && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{pageError}</p>}
       </main>
+      {tutorQuestion && (
+        <AITutor
+          question={tutorQuestion}
+          isOpen={showAITutor}
+          onClose={() => setShowAITutor(false)}
+          examProgramId="jamb"
+        />
+      )}
     </div>
   );
 }

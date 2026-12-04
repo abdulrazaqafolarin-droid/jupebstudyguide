@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXAM_PROGRAMS, getExamProgramRoute, getExamProgramStorageKey, getWorkspacePath, isExamProgramId, isJambWorkspacePath, isNavigationPathActive } from "./exam-program";
+import { EXAM_PROGRAMS, getExamProgramRoute, getExamProgramStorageKey, getWorkspacePath, isExamProgramId, isJambWorkspacePath, isNavigationPathActive, MULTI_PROGRAMME_OAUTH_PENDING_KEY } from "./exam-program";
 import { JAMB_CBT_PRACTICE_PRESETS, JAMB_FULL_MOCK_ENABLED, JAMB_SUBJECTS, JAMB_SYLLABUS_VERIFIED } from "./jamb-config";
 import { JAMB_TUTOR_PROMPT } from "./jamb-prompts";
 
@@ -9,6 +9,10 @@ describe("separate JAMB workspace configuration", () => {
     expect(isExamProgramId("jupeb")).toBe(true);
     expect(isExamProgramId("utme")).toBe(false);
     expect(isExamProgramId(null)).toBe(false);
+  });
+
+  it("uses a dedicated session marker for the first-login Google programme chooser", () => {
+    expect(MULTI_PROGRAMME_OAUTH_PENDING_KEY).toBe("rutex.multi-programme-oauth-pending");
   });
 
   it("keeps the JAMB route and storage namespace separate from JUPEB", () => {

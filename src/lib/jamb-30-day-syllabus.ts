@@ -392,6 +392,7 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
     const subject = task.subject;
     const completedAt = task.completedAt;
     const masteryScore = task.masteryScore;
+    const objectiveCount = Array.isArray(task.learningObjectives) ? task.learningObjectives.length : -1;
     return typeof day === "number" && Number.isInteger(day) && day === index + 1 &&
       typeof subject === "string" && SUBJECT_ORDER.includes(subject as JambPlanSubject) &&
       Array.isArray(task.topics) && task.topics.every(isValidPlanTopic) &&
@@ -401,7 +402,7 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
       (task.completedObjectiveIndexes === undefined || (
         Array.isArray(task.completedObjectiveIndexes) &&
         task.completedObjectiveIndexes.every((objectiveIndex) =>
-          Number.isInteger(objectiveIndex) && objectiveIndex >= 0 && objectiveIndex < task.learningObjectives.length,
+          Number.isInteger(objectiveIndex) && objectiveIndex >= 0 && objectiveIndex < objectiveCount,
         ) &&
         new Set(task.completedObjectiveIndexes).size === task.completedObjectiveIndexes.length
       )) &&

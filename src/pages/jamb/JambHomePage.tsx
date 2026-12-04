@@ -473,15 +473,6 @@ export default function JambHomePage() {
               <Button
                 size="lg"
                 variant="outline"
-                onClick={() => navigate("/jamb/syllabus")}
-                className="border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200"
-              >
-                <BookOpen className="w-5 h-5 mr-2" />
-                Browse Syllabus
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
                 onClick={() => navigate("/jamb/cbt/setup")}
                 className="border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200"
               >

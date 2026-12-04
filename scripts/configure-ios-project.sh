@@ -22,7 +22,7 @@ path = Path(sys.argv[1])
 with path.open("rb") as source:
     info = plistlib.load(source)
 
-info["CFBundleDisplayName"] = "Rutex Master(Jupeb)"
+info["CFBundleDisplayName"] = "Rutex Master"
 info["NSCameraUsageDescription"] = "Rutex Master uses the camera when you choose to capture a question or study image."
 info["NSPhotoLibraryUsageDescription"] = "Rutex Master accesses photos you choose to attach to questions, answers and your profile."
 info["NSPhotoLibraryAddUsageDescription"] = "Rutex Master saves an image only when you choose to save or export it."
@@ -320,7 +320,7 @@ fi
 
 plutil -lint "$INFO_PLIST"
 plutil -lint "$ENTITLEMENTS"
-/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$INFO_PLIST" | grep -Fx "Rutex Master(Jupeb)" >/dev/null
+/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$INFO_PLIST" | grep -Fx "Rutex Master" >/dev/null
 /usr/libexec/PlistBuddy -c "Print :NSCameraUsageDescription" "$INFO_PLIST" >/dev/null
 /usr/libexec/PlistBuddy -c "Print :NSPhotoLibraryUsageDescription" "$INFO_PLIST" >/dev/null
 /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$INFO_PLIST" >/dev/null

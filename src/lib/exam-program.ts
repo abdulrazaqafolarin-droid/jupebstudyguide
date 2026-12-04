@@ -74,3 +74,6 @@ export function isNavigationPathActive(pathname: string, route: string): boolean
   if (route === "/" || route === "/jamb") return pathname === route;
   return pathname === route || pathname.startsWith(`${route}/`);
 }
+
+/** Session marker used to finish the programme chooser after a Google OAuth callback. */
+export const MULTI_PROGRAMME_OAUTH_PENDING_KEY = "rutex.multi-programme-oauth-pending";

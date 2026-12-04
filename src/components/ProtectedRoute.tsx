@@ -7,7 +7,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { SUPER_ADMIN_EMAIL } from '@/lib/adminEmail';
 import { useTheme } from 'next-themes';
 import { fetchOnboardingStatus, getCachedOnboardingStatus, type OnboardingStatus } from '@/lib/onboardingStatus';
-import { getExamProgramRoute, isJambWorkspacePath, type ExamProgramId } from '@/lib/exam-program';
+import {
+  getExamProgramRoute,
+  isJambWorkspacePath,
+  MULTI_PROGRAMME_OAUTH_PENDING_KEY,
+  type ExamProgramId,
+} from '@/lib/exam-program';
 
 interface ProtectedRouteProps { children: React.ReactNode; }
 
@@ -91,7 +96,35 @@ function RequireProgrammeSelection({ children }: { children: React.ReactNode }) 
           .select('selected_exam_program').eq('user_id', user.id).maybeSingle();
         if (cancelled) return;
         if (error) { setLoadError(true); return; }
-        const value = data?.selected_exam_program;
+
+        let value = data?.selected_exam_program;
+        let oauthChoicePending = false;
+        try {
+          oauthChoicePending = window.sessionStorage.getItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY) === '1';
+        } catch {
+          oauthChoicePending = false;
+        }
+
+        // New Google accounts are created by the legacy trigger because
+        // Supabase OAuth has no signup metadata option. A protected, read-only
+        // RPC distinguishes that untouched first-login trial from returning
+        // users who should keep their saved programme.
+        if (oauthChoicePending && value === 'jupeb') {
+          const { data: selectionData, error: selectionError } = await supabase.rpc(
+            'should_offer_multi_programme_oauth_selection'
+          );
+          if (cancelled) return;
+          if (selectionError) { setLoadError(true); return; }
+          const result = selectionData as { selection_required?: boolean } | null;
+          if (result?.selection_required === true) value = null;
+        }
+
+        try {
+          window.sessionStorage.removeItem(MULTI_PROGRAMME_OAUTH_PENDING_KEY);
+        } catch {
+          // Selection is already resolved; a blocked session store is harmless.
+        }
+
         setSelected(value === 'jamb' || value === 'jupeb' ? value : null);
       } catch {
         if (!cancelled) setLoadError(true);

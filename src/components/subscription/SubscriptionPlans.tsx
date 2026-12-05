@@ -284,7 +284,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
                   aria-pressed={exampleIndex === index}
                   onClick={() => setExampleIndex(index)}
                   className={cn(
-                    "ai-tutor-prompt-chip rounded-full border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                    "ai-tutor-prompt-chip rounded-full border px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                     exampleIndex === index
                       ? "border-primary/60 bg-primary text-primary-foreground shadow-lg shadow-primary/20"
                       : "border-border/70 bg-background/55 text-foreground/80 hover:border-primary/45 hover:bg-background/80",
@@ -463,7 +463,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             disabled={reduceMotion}
             aria-label={reduceMotion ? "Automatic slideshow motion disabled by reduced motion preference" : isPlaying ? "Pause slideshow" : "Play slideshow"}
             aria-pressed={isPlaying && !reduceMotion}
-            className="ai-tutor-prompt-chip inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-colors hover:border-primary/40 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="ai-tutor-prompt-chip inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100"
           >
             {isPlaying && !reduceMotion ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           </button>
@@ -564,7 +564,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5" role="group" aria-label="Choose a study tool slide">
+        <div className="-my-2 flex items-center" role="group" aria-label="Choose a study tool slide">
           {benefits.map((benefit, index) => (
             <button
               key={benefit.id}
@@ -572,11 +572,17 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
               onClick={() => setActiveIndex(index)}
               aria-label={`Go to slide ${index + 1}: ${benefit.title}`}
               aria-pressed={activeIndex === index}
-              className={cn(
-                "h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                activeIndex === index ? "w-7 bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.4)]" : "w-2 bg-border hover:bg-primary/50",
-              )}
-            />
+              className="group flex h-9 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <span
+                className={cn(
+                  "block h-2 rounded-full transition-[width,background-color,box-shadow] duration-300 ease-out",
+                  activeIndex === index
+                    ? "w-7 bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.4)]"
+                    : "w-2 bg-border group-hover:bg-primary/50",
+                )}
+              />
+            </button>
           ))}
         </div>
 
@@ -585,7 +591,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             type="button"
             onClick={goToPrevious}
             aria-label="Previous study tool"
-            className="ai-tutor-prompt-chip inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary"
+            className="ai-tutor-prompt-chip inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -593,7 +599,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             type="button"
             onClick={goToNext}
             aria-label="Next study tool"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -641,20 +647,37 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
-        {PLANS.map((plan) => (
-          <article
+        {PLANS.map((plan, index) => (
+          <motion.article
             key={plan.id}
+            initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              delay: reduceMotion ? 0 : 0.05 * index,
+              duration: 0.26,
+              ease: [0.23, 1, 0.32, 1],
+            }}
             className={cn(
-              "relative flex min-w-0 flex-col rounded-2xl border bg-background/80 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+              "relative flex min-w-0 flex-col rounded-2xl border p-4 transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-lg motion-reduce:hover:translate-y-0",
               plan.featured
-                ? "border-primary/60 shadow-md shadow-primary/10 ring-1 ring-primary/20"
-                : "border-border/80 hover:border-primary/30",
+                ? "border-primary/60 bg-gradient-to-b from-primary/[0.07] to-background/80 shadow-md shadow-primary/10 ring-1 ring-primary/20"
+                : "border-border/80 bg-background/80 hover:border-primary/30",
             )}
           >
             {plan.featured && (
-              <span className="absolute -top-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-accent px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-sm">
+              <motion.span
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{
+                  delay: reduceMotion ? 0 : 0.18,
+                  type: "spring",
+                  duration: 0.45,
+                  bounce: 0.2,
+                }}
+                className="absolute -top-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-accent px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-sm"
+              >
                 <BadgeCheck className="h-3 w-3" /> BEST VALUE
-              </span>
+              </motion.span>
             )}
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{plan.name}</h3>
@@ -673,22 +696,24 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
                 Save ₦500 compared with three 1-month plans
               </p>
             )}
-            <a
-              href={getWhatsAppLink(programId, plan)}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Get ${plan.name} ${programme} access for ₦${plan.price.toLocaleString("en-NG")}`}
-              className={cn(
-                "mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                plan.featured
-                  ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20 hover:brightness-105 active:scale-[0.98]"
-                  : "border border-border bg-secondary/50 text-foreground hover:border-primary/40 hover:bg-primary/5 active:scale-[0.98]",
-              )}
-            >
-              <MessageCircle className="h-4 w-4" />
-              Get this plan
-            </a>
-          </article>
+            <div className="mt-auto pt-4">
+              <a
+                href={getWhatsAppLink(programId, plan)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Get ${plan.name} ${programme} access for ₦${plan.price.toLocaleString("en-NG")}`}
+                className={cn(
+                  "inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-[transform,box-shadow,color,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                  plan.featured
+                    ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20 hover:brightness-105 active:scale-[0.98] motion-reduce:active:scale-100"
+                    : "border border-border bg-secondary/50 text-foreground hover:border-primary/40 hover:bg-primary/5 active:scale-[0.98] motion-reduce:active:scale-100",
+                )}
+              >
+                <MessageCircle className="h-4 w-4" />
+                Get this plan
+              </a>
+            </div>
+          </motion.article>
         ))}
       </div>
 
@@ -733,10 +758,32 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         </div>
       </section>
 
-      <div className="mt-5 rounded-2xl border border-primary/15 bg-primary/5 p-3.5">
-        <p className="text-xs font-semibold">How to activate your plan</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Choose a plan and message our team on WhatsApp. We’ll guide you through payment and issue an activation code for {programme}. JAMB and JUPEB access are separate, so make sure you choose the right programme. Enter your code in the app to unlock your subscription.
+      <div className="mt-5 overflow-hidden rounded-2xl border border-primary/15 bg-primary/5">
+        <div className="flex items-center gap-2.5 border-b border-primary/10 px-4 py-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary">
+            <MessageCircle className="h-3.5 w-3.5" />
+          </span>
+          <p className="text-xs font-semibold">How to activate your plan</p>
+        </div>
+        <ol className="grid gap-3 p-4 text-xs sm:grid-cols-3">
+          {[
+            { title: "Choose your plan", detail: "Pick the access period that fits your preparation pace." },
+            { title: "Message us on WhatsApp", detail: "Tap any plan above to start your request and payment." },
+            { title: "Enter your code", detail: "Redeem the activation code in the app to unlock access." },
+          ].map((step, index) => (
+            <li key={step.title} className="flex items-start gap-2">
+              <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                {index + 1}
+              </span>
+              <span>
+                <span className="block font-semibold text-foreground">{step.title}</span>
+                <span className="mt-0.5 block leading-relaxed text-muted-foreground">{step.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="border-t border-primary/10 px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          JAMB and JUPEB access are separate, so choose the right programme. An activation code for {programme} unlocks your subscription.
         </p>
       </div>
     </section>

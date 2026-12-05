@@ -23,7 +23,7 @@ describe("SubscriptionPlans", () => {
     const weekly = screen.getByRole("link", { name: /get 7 days jamb \/ utme access for ₦500/i });
     const quarterly = screen.getByRole("link", { name: /get 3 months jamb \/ utme access for ₦2,500/i });
 
-    expect(weekly).toHaveAttribute("href", expect.stringContaining("wa.me/2348124504552"));
+    expect(weekly.getAttribute("href")).toContain("https://wa.me/2348124504552");
     expect(weekly.getAttribute("href")).toContain(encodeURIComponent("Programme: JAMB / UTME"));
     expect(weekly.getAttribute("href")).toContain(encodeURIComponent("Plan: 7 Days (7 days)"));
     expect(quarterly.getAttribute("href")).toContain(encodeURIComponent("Price: ₦2,500"));

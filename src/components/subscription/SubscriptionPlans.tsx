@@ -2,7 +2,7 @@ import {
   BadgeCheck,
   BookOpen,
   Brain,
-  ChartNoAxesCombined,
+  TrendingUp,
   Check,
   Clock3,
   MessageCircle,
@@ -58,7 +58,7 @@ const BENEFITS = [
     description: "Ask questions, request clearer explanations and learn concepts step by step.",
   },
   {
-    icon: ChartNoAxesCombined,
+    icon: TrendingUp,
     title: "Study progress tracking",
     description: "Keep track of your learning, revision and areas that need more attention.",
   },
@@ -142,7 +142,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{plan.name}</h3>
               {plan.id === "weekly" ? <Clock3 className="h-4 w-4 text-muted-foreground" /> : null}
-              {plan.id === "monthly" ? <ChartNoAxesCombined className="h-4 w-4 text-muted-foreground" /> : null}
+              {plan.id === "monthly" ? <TrendingUp className="h-4 w-4 text-muted-foreground" /> : null}
               {plan.id === "quarterly" ? <Sparkles className="h-4 w-4 text-primary" /> : null}
             </div>
             <div className="mt-3 flex items-end gap-1">
@@ -152,7 +152,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
             <p className="mt-0.5 text-xs font-medium text-primary">{plan.duration}</p>
             <p className="mt-2 min-h-9 text-xs leading-relaxed text-muted-foreground">{plan.description}</p>
             {plan.featured && (
-              <p className="mt-2 rounded-lg bg-primary/8 px-2.5 py-1.5 text-[11px] font-semibold text-primary">
+              <p className="mt-2 rounded-lg bg-primary/10 px-2.5 py-1.5 text-[11px] font-semibold text-primary">
                 Save ₦500 compared with three 1-month plans
               </p>
             )}
@@ -206,7 +206,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
       <div className="mt-5 rounded-2xl border border-primary/15 bg-primary/5 p-3.5">
         <p className="text-xs font-semibold">How to activate your plan</p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Choose a plan and message our team on WhatsApp. We’ll guide you through payment and issue an activation code for {programme}. Enter that code in the app to unlock your subscription.
+          Choose a plan and message our team on WhatsApp. We’ll guide you through payment and issue an activation code for {programme}. JAMB and JUPEB access are separate, so make sure you choose the right programme. Enter your code in the app to unlock your subscription.
         </p>
       </div>
     </section>

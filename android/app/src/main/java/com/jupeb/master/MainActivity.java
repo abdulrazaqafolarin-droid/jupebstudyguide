@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -23,6 +24,9 @@ public class MainActivity extends BridgeActivity {
         }
         registerPlugin(WindowAppearancePlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Prevent screenshots, screen recording, and non-secure display capture.
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
 
         final int initialSurface = Color.parseColor("#14171c");
         getWindow().getDecorView().setBackgroundColor(initialSurface);
@@ -75,6 +79,8 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isAppForeground = true;
+        // Reassert capture protection after returning from external activities.
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             View appContent = findViewById(android.R.id.content);
             if (appContent != null) {

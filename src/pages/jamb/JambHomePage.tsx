@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
+import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
 import StreakDisplay from "@/components/StreakDisplay";
 import AchievementsPanel from "@/components/AchievementsPanel";
 import { LeaderboardPanelFrame } from "@/components/LeaderboardPanelFrame";
@@ -533,6 +534,17 @@ export default function JambHomePage() {
             </div>
           </section>
         )}
+
+        {/* Study toolkit — reuses the five-slide showcase from the subscription screen. */}
+        <StudyToolkitCarousel
+          compact
+          headingLevel="h2"
+          eyebrow="Study toolkit"
+          title="More ways to prepare"
+          description="Swipe or use the arrows to explore your study tools."
+          ariaLabel="Study toolkit"
+          className="mt-0 mb-6"
+        />
 
         {/* Daily mission uses the shared JUPEB card shell with JAMB-only attempts and answer checks. */}
         <DashboardPanelShell

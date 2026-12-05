@@ -141,10 +141,16 @@ export const QuestionMath: React.FC<QuestionMathProps> = ({ content, className =
   }, [content]);
 
   if (inline) {
-    return <span className={`question-content ${className}`.trim()} onCopy={(event) => event.preventDefault()} onCut={(event) => event.preventDefault()} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>{nodes}</span>;
+    return <span className={`question-content ${className}`.trim()} onCopy={(event) => event.preventDefault()}
+      onCut={(event) => event.preventDefault()}
+      onContextMenu={(event) => event.preventDefault()}
+      onDragStart={(event) => event.preventDefault()}>{nodes}</span>;
   }
   return (
-    <div className={`question-content max-w-full min-w-0 break-words [overflow-wrap:anywhere] ${className}`} onCopy={(event) => event.preventDefault()} onCut={(event) => event.preventDefault()} onContextMenu={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}>
+    <div className={`question-content max-w-full min-w-0 break-words [overflow-wrap:anywhere] ${className}`} onCopy={(event) => event.preventDefault()}
+      onCut={(event) => event.preventDefault()}
+      onContextMenu={(event) => event.preventDefault()}
+      onDragStart={(event) => event.preventDefault()}>
       {nodes}
     </div>
   );

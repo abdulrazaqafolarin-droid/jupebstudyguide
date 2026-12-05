@@ -15,7 +15,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     public static volatile boolean isAppForeground = false;
-    // Start protected until an authenticated app session refreshes the owner setting.
+    // Fail closed until the authenticated app shell fetches the admin setting.
     public static volatile boolean captureProtectionEnabled = true;
 
     public static void setCaptureProtectionEnabled(boolean enabled) {
@@ -41,7 +41,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CaptureProtectionPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Fail closed until the authenticated app shell reads the owner setting.
+        // The default is secure. The signed-in app later applies the admin's
+        // persisted setting through CaptureProtectionPlugin.
         applyCaptureProtection(getWindow());
 
         final int initialSurface = Color.parseColor("#14171c");
@@ -95,7 +96,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isAppForeground = true;
-        // Reapply the latest setting after returning from external activities.
+        // Re-apply the latest in-process setting after returning from other apps.
         applyCaptureProtection(getWindow());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             View appContent = findViewById(android.R.id.content);

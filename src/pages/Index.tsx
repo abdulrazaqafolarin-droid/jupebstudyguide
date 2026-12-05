@@ -13,6 +13,7 @@ import { StudyView } from '@/components/StudyView';
 import { QuizMode, QuizResult } from '@/components/QuizMode';
 import { QuizSetup, QuizPlan } from '@/components/QuizSetup';
 import { DashboardProgressPanel } from '@/components/DashboardProgressPanel';
+import { StudyToolkitCarousel } from '@/components/study-toolkit/StudyToolkitCarousel';
 import StreakDisplay from '@/components/StreakDisplay';
 import AchievementsPanel from '@/components/AchievementsPanel';
 import AchievementPopup from '@/components/AchievementPopup';
@@ -861,6 +862,17 @@ const Index = () => {
             </div>
           </section>
         )}
+
+        {/* Study toolkit — reuses the five-slide showcase from the subscription screen. */}
+        <StudyToolkitCarousel
+          compact
+          headingLevel="h2"
+          eyebrow="Study toolkit"
+          title="More ways to prepare"
+          description="Swipe or use the arrows to explore your study tools."
+          ariaLabel="Study toolkit"
+          className="mt-0 mb-6"
+        />
 
         {/* Daily Mission */}
         <DailyMissionCard

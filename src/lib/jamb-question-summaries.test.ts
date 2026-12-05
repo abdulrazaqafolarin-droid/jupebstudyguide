@@ -1,17 +1,40 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(),
   rpc: vi.fn(),
   from: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: mocks.rpc, from: mocks.from },
+  supabase: {
+    auth: {
+      getSession: mocks.getSession,
+      onAuthStateChange: mocks.onAuthStateChange,
+    },
+    rpc: mocks.rpc,
+    from: mocks.from,
+  },
 }));
 
 import { getJambQuestionYearSummaries, getJambSubjectSummaries } from "./jamb-question-service";
 
 describe("JAMB bank summaries", () => {
+  beforeEach(() => {
+    mocks.getSession.mockReset();
+    mocks.onAuthStateChange.mockReset();
+    mocks.rpc.mockReset();
+    mocks.from.mockReset();
+    mocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "summary-test-user" } } },
+      error: null,
+    });
+    mocks.onAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+  });
+
   it("uses the database aggregate so PostgREST's 1,000-row cap cannot truncate years", async () => {
     mocks.rpc.mockResolvedValue({
       data: [

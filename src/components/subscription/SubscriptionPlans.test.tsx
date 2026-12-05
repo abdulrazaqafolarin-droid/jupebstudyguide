@@ -21,15 +21,15 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByText("No add-on fees for these tools")).toBeInTheDocument();
   });
 
-  it("lets students switch the personal AI tutor example interactively", () => {
+  it("lets students switch the personal AI tutor example interactively", async () => {
     render(<SubscriptionPlans programId="jupeb" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Solve a question" }));
-    expect(screen.getByText("Can you walk me through this exam question?")).toBeInTheDocument();
-    expect(screen.getByText(/First, identify what the question is asking/i)).toBeInTheDocument();
+    expect(await screen.findByText("Can you walk me through this exam question?")).toBeInTheDocument();
+    expect(await screen.findByText(/First, identify what the question is asking/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Help me revise" }));
-    expect(screen.getByText(/finish with a quick recall check/i)).toBeInTheDocument();
+    expect(await screen.findByText(/finish with a quick recall check/i)).toBeInTheDocument();
   });
 
   it("lets students navigate the animated feature carousel", () => {

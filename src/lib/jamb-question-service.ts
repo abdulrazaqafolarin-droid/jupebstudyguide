@@ -594,13 +594,20 @@ export async function searchJambQuestions(args: {
     return { questions: entry.questions, count: entry.count };
   }
 
-  const { data, error } = await supabase.rpc("search_jamb_past_questions", {
+  const rpcRequest = supabase.rpc("search_jamb_past_questions", {
     p_subject: subject,
     p_year: year ?? null,
     p_search: normalizedSearch || null,
     p_offset: safeOffset,
     p_limit: safeLimit,
-  }).abortSignal(AbortSignal.timeout(15_000));
+  });
+  // Some older embedded WebViews and test runtimes do not expose the static
+  // AbortSignal.timeout helper. Keep the RPC usable there; modern runtimes
+  // still get a bounded request.
+  const request = typeof AbortSignal.timeout === "function"
+    ? rpcRequest.abortSignal(AbortSignal.timeout(15_000))
+    : rpcRequest;
+  const { data, error } = await request;
 
   if (error) {
     if (

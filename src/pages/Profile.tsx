@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useProfile } from '@/hooks/useProfile';
 import { useAuth } from '@/contexts/AuthContext';
 import { useExamProgram } from '@/contexts/ExamProgramContext';
@@ -33,6 +33,7 @@ export default function ProfilePage() {
   const { isJambWorkspace, programId } = useExamProgram();
   const { status: entitlementStatus, refreshStatus: refreshEntitlementStatus } = useActivation(programId);
   const navigate = useNavigate();
+  const location = useLocation();
   const fileRef = useRef<HTMLInputElement>(null);
   const [entitlementClock, setEntitlementClock] = useState(() => Date.now());
 
@@ -53,6 +54,25 @@ export default function ProfilePage() {
     const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
   }, [activeEntitlementExpiry]);
+
+  // The status banner's "View plans" action lands here with this hash so the
+  // plans are brought into view instead of leaving the student at the top.
+  useEffect(() => {
+    if (location.hash !== '#subscription-plans') return;
+    let frame = 0;
+    let attempts = 0;
+    const revealPlans = () => {
+      const target = document.getElementById('subscription-plans');
+      if (target) {
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        return;
+      }
+      if (attempts++ < 60) frame = window.requestAnimationFrame(revealPlans);
+    };
+    frame = window.requestAnimationFrame(revealPlans);
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, location.key]);
 
   const [displayName, setDisplayName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -238,7 +258,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        <section className="animate-in-up stagger-2" aria-label={`${programId === 'jamb' ? 'JAMB / UTME' : 'JUPEB'} subscription plans`}>
+        <section id="subscription-plans" className="animate-in-up stagger-2 scroll-mt-24" aria-label={`${programId === 'jamb' ? 'JAMB / UTME' : 'JUPEB'} subscription plans`}>
           <SubscriptionPlans programId={programId} compact />
         </section>
 

@@ -1,10 +1,85 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// This module's public projection is pure; keep the Supabase network client out
-// of the unit test so the privacy contract is tested without backend access.
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const supabaseMocks = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(),
+  rpc: vi.fn(),
+  from: vi.fn(),
+}));
 
-import { compareJambQuestionOrder, isJambCbtQuestionCandidate, toSafeJambQuestionPayload, type JambQuestion } from "./jamb-question-service";
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      getSession: supabaseMocks.getSession,
+      onAuthStateChange: supabaseMocks.onAuthStateChange,
+    },
+    rpc: supabaseMocks.rpc,
+    from: supabaseMocks.from,
+  },
+}));
+
+import {
+  compareJambQuestionOrder,
+  getJambSubjectSummaries,
+  isJambCbtQuestionCandidate,
+  toSafeJambQuestionPayload,
+  type JambQuestion,
+} from "./jamb-question-service";
+
+describe("JAMB question session-aware loading", () => {
+  beforeEach(() => {
+    supabaseMocks.getSession.mockReset();
+    supabaseMocks.onAuthStateChange.mockReset();
+    supabaseMocks.rpc.mockReset();
+    supabaseMocks.from.mockReset();
+    supabaseMocks.onAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+  });
+
+  it("does not query or cache question coverage before a signed-in session exists", async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+
+    await expect(getJambSubjectSummaries()).rejects.toThrow(/sign-in session is unavailable/i);
+    expect(supabaseMocks.rpc).not.toHaveBeenCalled();
+    expect(supabaseMocks.from).not.toHaveBeenCalled();
+  });
+
+  it("waits for session restoration and keeps summary caches isolated by account", async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "student-a" } } },
+      error: null,
+    });
+    supabaseMocks.rpc
+      .mockResolvedValueOnce({
+        data: [{ subject: "physics", question_count: 10, years: [2024] }],
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: [{ subject: "physics", question_count: 4, years: [2023] }],
+        error: null,
+      });
+
+    const firstAccount = await getJambSubjectSummaries();
+    const cachedFirstAccount = await getJambSubjectSummaries();
+
+    expect(firstAccount.find((row) => row.subject === "physics")?.count).toBe(10);
+    expect(cachedFirstAccount.find((row) => row.subject === "physics")?.count).toBe(10);
+    expect(supabaseMocks.rpc).toHaveBeenCalledTimes(1);
+
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "student-b" } } },
+      error: null,
+    });
+
+    const secondAccount = await getJambSubjectSummaries();
+    expect(secondAccount.find((row) => row.subject === "physics")?.count).toBe(4);
+    expect(supabaseMocks.rpc).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("compareJambQuestionOrder", () => {
   const question = (

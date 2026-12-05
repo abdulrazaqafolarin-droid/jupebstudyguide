@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
   BadgeCheck,
   BookOpen,
   Brain,
@@ -148,12 +146,12 @@ function getWhatsAppLink(programId: ExamProgramId, plan: (typeof PLANS)[number])
   const programme = programId === "jamb" ? "JAMB / UTME" : "JUPEB";
   const message = [
     "Hello! I want to purchase a subscription for my Rutex study app.",
-    \`Programme: \${programme}\`,
-    \`Plan: \${plan.name} (\${plan.days} days)\`,
-    \`Price: ₦\${plan.price.toLocaleString("en-NG")}\`,
+    `Programme: ${programme}`,
+    `Plan: ${plan.name} (${plan.days} days)`,
+    `Price: ₦${plan.price.toLocaleString("en-NG")}`,
     "Please share the payment instructions and help me get my activation code.",
-  ].join("\\n");
-  return \`https://wa.me/2348124504552?text=\${encodeURIComponent(message)}\`;
+  ].join("\n");
+  return `https://wa.me/2348124504552?text=${encodeURIComponent(message)}`;
 }
 
 const accentStyles = {
@@ -192,10 +190,10 @@ function updateGlassTilt(event: ReactPointerEvent<HTMLElement>) {
   const x = (event.clientX - bounds.left) / bounds.width;
   const y = (event.clientY - bounds.top) / bounds.height;
 
-  event.currentTarget.style.setProperty("--glass-tilt-x", \`\${(x - 0.5) * 8}deg\`);
-  event.currentTarget.style.setProperty("--glass-tilt-y", \`\${(0.5 - y) * 7}deg\`);
-  event.currentTarget.style.setProperty("--glass-shine-x", \`\${x * 100}%\`);
-  event.currentTarget.style.setProperty("--glass-shine-y", \`\${y * 100}%\`);
+  event.currentTarget.style.setProperty("--glass-tilt-x", `${(x - 0.5) * 8}deg`);
+  event.currentTarget.style.setProperty("--glass-tilt-y", `${(0.5 - y) * 7}deg`);
+  event.currentTarget.style.setProperty("--glass-shine-x", `${x * 100}%`);
+  event.currentTarget.style.setProperty("--glass-shine-y", `${y * 100}%`);
 }
 
 function resetGlassTilt(event: ReactPointerEvent<HTMLElement>) {
@@ -208,7 +206,7 @@ function resetGlassTilt(event: ReactPointerEvent<HTMLElement>) {
 function BenefitSlideArtwork({ benefit, reduceMotion }: { benefit: Benefit; reduceMotion: boolean }) {
   const Icon = benefit.icon;
   return (
-    <div className={cn("benefit-artwork", \`benefit-artwork--\${benefit.id}\`)} aria-hidden="true">
+    <div className={cn("benefit-artwork", `benefit-artwork--${benefit.id}`)} aria-hidden="true">
       <motion.span
         className="benefit-artwork-orbit benefit-artwork-orbit--outer"
         animate={reduceMotion ? { rotate: 0 } : { rotate: 360 }}
@@ -501,7 +499,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
               aria-hidden={!isActive}
               initial={false}
               animate={{
-                x: position === 0 ? "0%" : position > 0 ? \`\${position * 68}%\` : \`\${position * 68}%\`,
+                x: `${position * 68}%`,
                 rotateY: position === 0 ? 0 : position * -17,
                 rotateZ: position === 0 ? 0 : position * 1.8,
                 scale: isActive ? 1 : position === 2 || position === -2 ? 0.78 : 0.84,
@@ -571,7 +569,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
               key={benefit.id}
               type="button"
               onClick={() => setActiveIndex(index)}
-              aria-label={\`Go to slide \${index + 1}: \${benefit.title}\`}
+              aria-label={`Go to slide ${index + 1}: ${benefit.title}`}
               aria-pressed={activeIndex === index}
               className={cn(
                 "h-2 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
@@ -619,7 +617,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
 
   return (
     <section
-      aria-label={\`\${programme} subscription plans\`}
+      aria-label={`${programme} subscription plans`}
       className={cn(
         "relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm",
         compact ? "p-4 sm:p-5" : "p-5 sm:p-7",
@@ -678,7 +676,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
               href={getWhatsAppLink(programId, plan)}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={\`Get \${plan.name} \${programme} access for ₦\${plan.price.toLocaleString("en-NG")}\`}
+              aria-label={`Get ${plan.name} ${programme} access for ₦${plan.price.toLocaleString("en-NG")}`}
               className={cn(
                 "mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                 plan.featured

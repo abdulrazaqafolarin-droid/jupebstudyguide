@@ -589,6 +589,21 @@ nav a {
   -webkit-user-select: none;
 }
 
+/* Study question stems, options, and rendered maths are protected from
+   ordinary browser text selection and long-press copy menus. */
+.question-content,
+.question-content * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none;
+}
+
+.question-content ::selection,
+.question-content *::selection {
+  color: transparent;
+  background: transparent;
+}
+
 @media (pointer: coarse) {
   input,
   textarea,

@@ -4,7 +4,7 @@ import { ActivationGate } from './ActivationGate';
 import { Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { SUPER_ADMIN_EMAIL } from '@/lib/adminEmail';
+import { isEstablishedAdminAccount } from '@/lib/adminEmail';
 import { useTheme } from 'next-themes';
 import { fetchOnboardingStatus, getCachedOnboardingStatus, type OnboardingStatus } from '@/lib/onboardingStatus';
 import {
@@ -176,20 +176,41 @@ export function AdminRoute({ children }: { children: React.ReactNode }) {
   const [checking, setChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
-    if (!user) { setChecking(false); return; }
     let cancelled = false;
-    (async () => {
+    setIsAdmin(false);
+    if (!user) {
+      setChecking(false);
+      return () => { cancelled = true; };
+    }
+
+    setChecking(true);
+    // A profile flag alone must never confer global administrator access.
+    if (!isEstablishedAdminAccount(user.email)) {
+      setChecking(false);
+      return () => { cancelled = true; };
+    }
+
+    void (async () => {
       try {
-        const { data, error } = await supabase.from('profiles').select('is_admin').eq('user_id', user.id).single();
+        const { data, error } = await supabase.from('profiles')
+          .select('is_admin')
+          .eq('user_id', user.id)
+          .single();
         if (cancelled) return;
         if (error) console.error('Admin check failed:', error.message);
-        setIsAdmin((data?.is_admin ?? false) || user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase());
+        setIsAdmin(isEstablishedAdminAccount(user.email) && data?.is_admin === true);
       } catch (error) {
-        if (!cancelled) console.error('Admin check error:', error);
-      } finally { if (!cancelled) setChecking(false); }
+        if (!cancelled) {
+          console.error('Admin check error:', error);
+          setIsAdmin(false);
+        }
+      } finally {
+        if (!cancelled) setChecking(false);
+      }
     })();
+
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, user?.email]);
 
   if (loading || checking) return <div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   if (!user) return <Navigate to="/auth" replace />;

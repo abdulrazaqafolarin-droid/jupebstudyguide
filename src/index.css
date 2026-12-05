@@ -589,6 +589,20 @@ nav a {
   -webkit-user-select: none;
 }
 
+/* Study question stems and rendered maths resist ordinary text selection. */
+.question-content,
+.question-content * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none;
+}
+
+.question-content ::selection,
+.question-content *::selection {
+  color: transparent;
+  background: transparent;
+}
+
 @media (pointer: coarse) {
   input,
   textarea,

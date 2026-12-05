@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import AIKeyVault from "@/components/admin/AIKeyVault";
+import CaptureProtectionControl from "@/components/admin/CaptureProtectionControl";
 import { LocalDataBackup } from "@/components/profile/LocalDataBackup";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -64,7 +65,7 @@ type DashboardStats = {
   programs: ProgrammeMetric[];
 };
 
-type DashboardSection = "overview" | "apikey" | "recovery";
+type DashboardSection = "overview" | "apikey" | "recovery" | "security";
 type ProgrammeScope = "all" | ExamProgramId;
 
 const EMPTY_STATS: DashboardStats = {
@@ -478,6 +479,9 @@ export default function AdminDashboard() {
             <SectionTab active={section === "recovery"} onClick={() => setSection("recovery")}>
               <span className="flex items-center gap-2"><ArrowDownToLine className="h-4 w-4" />Recovery</span>
             </SectionTab>
+            <SectionTab active={section === "security"} onClick={() => setSection("security")}>
+              <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />Security</span>
+            </SectionTab>
             <SectionTab active={section === "apikey"} onClick={() => setSection("apikey")}>
               <span className="flex items-center gap-2"><KeyRound className="h-4 w-4" />API vault</span>
             </SectionTab>
@@ -493,6 +497,8 @@ export default function AdminDashboard() {
           <AIKeyVault />
         ) : section === "recovery" ? (
           <LocalDataBackup />
+        ) : section === "security" ? (
+          <CaptureProtectionControl />
         ) : (
           <>
             {statsError && (

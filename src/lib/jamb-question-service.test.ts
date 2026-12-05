@@ -21,7 +21,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 import {
   compareJambQuestionOrder,
   getJambSubjectSummaries,
+  invalidateJambQuestionSearchCache,
   isJambCbtQuestionCandidate,
+  searchJambQuestions,
   toSafeJambQuestionPayload,
   type JambQuestion,
 } from "./jamb-question-service";
@@ -32,6 +34,7 @@ describe("JAMB question session-aware loading", () => {
     supabaseMocks.onAuthStateChange.mockReset();
     supabaseMocks.rpc.mockReset();
     supabaseMocks.from.mockReset();
+    invalidateJambQuestionSearchCache();
     supabaseMocks.onAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
     });
@@ -46,6 +49,99 @@ describe("JAMB question session-aware loading", () => {
     await expect(getJambSubjectSummaries()).rejects.toThrow(/sign-in session is unavailable/i);
     expect(supabaseMocks.rpc).not.toHaveBeenCalled();
     expect(supabaseMocks.from).not.toHaveBeenCalled();
+  });
+
+  it("loads only the requested question page through the protected JAMB RPC", async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "student-page" } } },
+      error: null,
+    });
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        count: 41,
+        questions: [{
+          id: "jamb-physics-2024-01",
+          subject: "physics",
+          year: 2024,
+          category: "objective",
+          question: "Which quantity is measured in amperes?",
+          options: [
+            { label: "A", text: "Electric current" },
+            { label: "B", text: "Electric charge" },
+            { label: "C", text: "Voltage" },
+            { label: "D", text: "Resistance" },
+          ],
+          course: "Electricity",
+          sort_order: 1,
+          image_url: null,
+          image_urls: [],
+          image_position: null,
+          source_ref: "Physics 2024",
+          source_document: null,
+          source_page: 1,
+          source_question_number: "1",
+        }],
+      },
+      error: null,
+    });
+
+    const result = await searchJambQuestions({
+      subject: "physics",
+      year: 2024,
+      offset: 20,
+      limit: 20,
+    });
+
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith("search_jamb_past_questions", {
+      p_subject: "physics",
+      p_year: 2024,
+      p_search: null,
+      p_offset: 20,
+      p_limit: 20,
+    });
+    expect(supabaseMocks.from).not.toHaveBeenCalled();
+    expect(result.count).toBe(41);
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0]).toMatchObject({
+      id: "jamb-physics-2024-01",
+      subject: "physics",
+      year: 2024,
+      question: "Which quantity is measured in amperes?",
+      topic: "Electricity",
+      sourceQuestionNumber: "1",
+    });
+  });
+
+  it("caches only the same authenticated user's requested page", async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "student-page-cache" } } },
+      error: null,
+    });
+    supabaseMocks.rpc.mockResolvedValue({
+      data: { count: 1, questions: [{
+        id: "jamb-physics-2024-01",
+        subject: "physics",
+        year: 2024,
+        category: "objective",
+        question: "Which quantity is measured in amperes?",
+        options: [{ label: "A", text: "Current" }],
+        course: null,
+        sort_order: 1,
+        image_url: null,
+        image_urls: [],
+        image_position: null,
+        source_ref: null,
+        source_document: null,
+        source_page: null,
+        source_question_number: "1",
+      }] },
+      error: null,
+    });
+
+    await searchJambQuestions({ subject: "physics", year: 2024, offset: 0, limit: 20 });
+    await searchJambQuestions({ subject: "physics", year: 2024, offset: 0, limit: 20 });
+
+    expect(supabaseMocks.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("waits for session restoration and keeps summary caches isolated by account", async () => {

@@ -95,6 +95,7 @@ interface SearchCacheEntry {
   userId: string;
   loadedAt: number;
   questions: JambQuestion[];
+  count: number;
 }
 
 const jambQuestionSearchCache = new Map<string, SearchCacheEntry>();
@@ -570,67 +571,83 @@ export async function searchJambQuestions(args: {
   const userId = await requireJambSession();
   const { subject, year, search, offset = 0, limit = 20 } = args;
   const normalizedSearch = search?.trim() ?? "";
-  const cacheKey = [userId, subject, year ?? "all", normalizedSearch.toLocaleLowerCase()].join("|");
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+  // Cache an individual server page, not the entire subject bank. This keeps
+  // navigation light on slower mobile connections and lets PostgreSQL sort
+  // and paginate before the question payload reaches the device.
+  const cacheKey = [
+    userId,
+    subject,
+    year ?? "all",
+    normalizedSearch.toLocaleLowerCase(),
+    safeOffset,
+    safeLimit,
+  ].join("|");
   const cached = jambQuestionSearchCache.get(cacheKey);
   const now = Date.now();
-  let entry = cached && now - cached.loadedAt < JAMB_QUESTION_SEARCH_CACHE_TTL_MS
+  const entry = cached && now - cached.loadedAt < JAMB_QUESTION_SEARCH_CACHE_TTL_MS
     ? cached
     : undefined;
 
-  if (!entry) {
-    const pageSize = 500;
-    const allRows: QuestionRow[] = [];
-    let exactCount = 0;
-
-    while (true) {
-      let query = supabase
-        .from("study_questions")
-        .select(QUESTION_COLUMNS, { count: "exact" })
-        .eq("exam_program_id", "jamb")
-        .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
-        .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden)
-        .eq("subject", subject)
-        .eq("category", "objective")
-        .order("id", { ascending: true });
-
-      if (year) query = query.eq("year", year);
-      if (normalizedSearch) {
-        query = query.ilike("question", `%${normalizedSearch.replace(/[%_]/g, "\\$&")}%`);
-      }
-
-      const pageOffset = allRows.length;
-      const { data, error, count } = await query
-        .range(pageOffset, pageOffset + pageSize - 1)
-        .abortSignal(AbortSignal.timeout(15_000));
-      if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
-      if (error) throw error;
-
-      if (pageOffset === 0) exactCount = count ?? Number.MAX_SAFE_INTEGER;
-      const page = (data ?? []) as unknown as QuestionRow[];
-      allRows.push(...page);
-      if (page.length < pageSize || allRows.length >= exactCount) break;
-    }
-
-    assertJambUserUnchanged(userId);
-    const questions = allRows.map(mapQuestion).sort(compareJambQuestionOrder);
-    entry = { userId, loadedAt: now, questions };
-    // JUPEB does not treat an empty RLS-filtered response as a healthy cache.
-    // Keep that same behavior so sign-in/entitlement recovery can retry at once.
-    if (questions.length > 0) {
-      if (jambQuestionSearchCache.size >= JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES) {
-        const oldestKey = jambQuestionSearchCache.keys().next().value;
-        if (oldestKey) jambQuestionSearchCache.delete(oldestKey);
-      }
-      jambQuestionSearchCache.set(cacheKey, entry);
-    }
+  if (entry) {
+    return { questions: entry.questions, count: entry.count };
   }
 
-  const safeOffset = Math.max(0, Math.floor(offset));
-  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
-  return {
-    questions: entry.questions.slice(safeOffset, safeOffset + safeLimit),
-    count: entry.questions.length,
+  const rpcRequest = supabase.rpc("search_jamb_past_questions", {
+    p_subject: subject,
+    p_year: year ?? null,
+    p_search: normalizedSearch || null,
+    p_offset: safeOffset,
+    p_limit: safeLimit,
+  });
+  // Some older embedded WebViews and test runtimes do not expose the static
+  // AbortSignal.timeout helper. Keep the RPC usable there; modern runtimes
+  // still get a bounded request.
+  const request = typeof AbortSignal.timeout === "function"
+    ? rpcRequest.abortSignal(AbortSignal.timeout(15_000))
+    : rpcRequest;
+  const { data, error } = await request;
+
+  if (error) {
+    if (
+      error.code === "PGRST202" ||
+      /could not find the function .*search_jamb_past_questions/i.test(error.message ?? "")
+    ) {
+      throw new JambSchemaUnavailableError("The JAMB question search migration has not been applied yet.");
+    }
+    if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
+    throw error;
+  }
+
+  const payload = data && typeof data === "object"
+    ? data as { count?: number | string; questions?: unknown }
+    : {};
+  const rows = Array.isArray(payload.questions)
+    ? payload.questions as QuestionRow[]
+    : [];
+  const questions = rows.map(mapQuestion).sort(compareJambQuestionOrder);
+  const count = Number(payload.count ?? 0);
+
+  assertJambUserUnchanged(userId);
+  const pageEntry: SearchCacheEntry = {
+    userId,
+    loadedAt: Date.now(),
+    questions,
+    count: Number.isFinite(count) ? count : questions.length,
   };
+
+  // A zero-row response is not cached. If entitlement/session restoration or
+  // a transient server issue caused it, the next render can retry immediately.
+  if (questions.length > 0) {
+    if (jambQuestionSearchCache.size >= JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES) {
+      const oldestKey = jambQuestionSearchCache.keys().next().value;
+      if (oldestKey) jambQuestionSearchCache.delete(oldestKey);
+    }
+    jambQuestionSearchCache.set(cacheKey, pageEntry);
+  }
+
+  return { questions: pageEntry.questions, count: pageEntry.count };
 }
 
 export async function getJambPublishedQuestionById(questionId: string): Promise<JambQuestion | null> {

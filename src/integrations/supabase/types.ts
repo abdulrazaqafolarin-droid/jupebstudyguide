@@ -2395,6 +2395,16 @@ export type Database = {
           year: number
         }[]
       }
+      search_jamb_past_questions: {
+        Args: {
+          p_subject: string
+          p_year?: number | null
+          p_search?: string | null
+          p_offset?: number
+          p_limit?: number
+        }
+        Returns: Json
+      }
       get_jamb_subject_summaries: {
         Args: never
         Returns: {

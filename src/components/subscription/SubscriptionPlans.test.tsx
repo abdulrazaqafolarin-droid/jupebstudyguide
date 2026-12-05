@@ -1,0 +1,41 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { SubscriptionPlans } from "./SubscriptionPlans";
+
+describe("SubscriptionPlans", () => {
+  it("shows the three published JUPEB prices and shared study benefits", () => {
+    render(<SubscriptionPlans programId="jupeb" />);
+
+    expect(screen.getByRole("heading", { name: /get more from your JUPEB preparation/i })).toBeInTheDocument();
+    expect(screen.getByText("500")).toBeInTheDocument();
+    expect(screen.getByText("1,000")).toBeInTheDocument();
+    expect(screen.getByText("2,500")).toBeInTheDocument();
+    expect(screen.getByText("Past-question library")).toBeInTheDocument();
+    expect(screen.getByText("Your personal AI tutor")).toBeInTheDocument();
+    expect(screen.getByText("Study progress tracking")).toBeInTheDocument();
+    expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
+    expect(screen.getByText("Friends and classmates")).toBeInTheDocument();
+  });
+
+  it("creates programme-specific WhatsApp requests for the selected JAMB plans", () => {
+    render(<SubscriptionPlans programId="jamb" />);
+
+    const weekly = screen.getByRole("link", { name: /get 7 days jamb \/ utme access for ₦500/i });
+    const quarterly = screen.getByRole("link", { name: /get 3 months jamb \/ utme access for ₦2,500/i });
+
+    expect(weekly).toHaveAttribute("href", expect.stringContaining("wa.me/2348124504552"));
+    expect(weekly.getAttribute("href")).toContain(encodeURIComponent("Programme: JAMB / UTME"));
+    expect(weekly.getAttribute("href")).toContain(encodeURIComponent("Plan: 7 Days (7 days)"));
+    expect(quarterly.getAttribute("href")).toContain(encodeURIComponent("Price: ₦2,500"));
+    expect(quarterly).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Save ₦500 compared with three 1-month plans")).toBeInTheDocument();
+  });
+
+  it("supports the compact activation-screen layout without hiding plan details", () => {
+    render(<SubscriptionPlans programId="jamb" compact />);
+
+    expect(screen.getByRole("region", { name: "JAMB / UTME subscription plans" })).toBeInTheDocument();
+    expect(screen.getByText("90-day access")).toBeInTheDocument();
+    expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
+  });
+});

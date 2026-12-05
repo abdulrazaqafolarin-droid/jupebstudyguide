@@ -15,6 +15,21 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     public static volatile boolean isAppForeground = false;
+    // Fail closed until the authenticated app shell fetches the admin setting.
+    public static volatile boolean captureProtectionEnabled = true;
+
+    public static void setCaptureProtectionEnabled(boolean enabled) {
+        captureProtectionEnabled = enabled;
+    }
+
+    public static void applyCaptureProtection(android.view.Window window) {
+        if (window == null) return;
+        if (captureProtectionEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -23,14 +38,12 @@ public class MainActivity extends BridgeActivity {
             registerPlugin(AppUpdaterPlugin.class);
         }
         registerPlugin(WindowAppearancePlugin.class);
+        registerPlugin(CaptureProtectionPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Android's secure-window flag blocks screenshots, screen recording,
-        // and most non-secure display capture for the native app window.
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        );
+        // The default is secure. The signed-in app later applies the admin's
+        // persisted setting through CaptureProtectionPlugin.
+        applyCaptureProtection(getWindow());
 
         final int initialSurface = Color.parseColor("#14171c");
         getWindow().getDecorView().setBackgroundColor(initialSurface);
@@ -83,11 +96,8 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isAppForeground = true;
-        // Re-assert capture protection after returning from external activities.
-        getWindow().setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        );
+        // Re-apply the latest in-process setting after returning from other apps.
+        applyCaptureProtection(getWindow());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             View appContent = findViewById(android.R.id.content);
             if (appContent != null) {

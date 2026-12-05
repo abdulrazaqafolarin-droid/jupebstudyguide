@@ -15,6 +15,7 @@ import { PushNotificationsProvider } from "@/contexts/PushNotificationsContext";
 import { NativeNotificationBridge } from "@/components/NativeNotificationBridge";
 import { NativeAuthDeepLinkBridge } from "@/components/NativeAuthDeepLinkBridge";
 import { AutoCloudBackup } from "@/components/AutoCloudBackup";
+import { CaptureProtectionController } from "@/components/CaptureProtectionController";
 import ProtectedRoute, { AdminRoute } from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import BottomNav from "@/components/BottomNav";
@@ -460,6 +461,7 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
+          <CaptureProtectionController />
           <AutoCloudBackup />
         <PushNotificationsProvider>
         <ChatUnreadProvider>

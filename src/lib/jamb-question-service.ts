@@ -92,6 +92,7 @@ function mapOptions(value: unknown): MCQOption[] {
 }
 
 interface SearchCacheEntry {
+  userId: string;
   loadedAt: number;
   questions: JambQuestion[];
 }
@@ -100,8 +101,53 @@ const jambQuestionSearchCache = new Map<string, SearchCacheEntry>();
 const JAMB_QUESTION_SEARCH_CACHE_TTL_MS = 60_000;
 const JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES = 48;
 
-let subjectSummaryCache: { loadedAt: number; rows: JambSubjectSummary[] } | null = null;
+let subjectSummaryCache: { userId: string; loadedAt: number; rows: JambSubjectSummary[] } | null = null;
 const SUBJECT_SUMMARY_TTL_MS = 60_000;
+let currentJambUserId: string | null | undefined;
+let jambAuthListenerInstalled = false;
+
+function setCurrentJambUser(userId: string | null): void {
+  if (currentJambUserId === userId) return;
+  currentJambUserId = userId;
+  jambQuestionSearchCache.clear();
+  subjectSummaryCache = null;
+}
+
+function installJambAuthListener(): void {
+  if (jambAuthListenerInstalled) return;
+  jambAuthListenerInstalled = true;
+
+  // Match JUPEB's account-aware data layer: never let one account reuse a
+  // previous account's in-memory bank or counts after sign-out/account switch.
+  supabase.auth.onAuthStateChange((_event, session) => {
+    setCurrentJambUser(session?.user.id ?? null);
+  });
+}
+
+async function requireJambSession(): Promise<string> {
+  installJambAuthListener();
+
+  // getSession() waits for Supabase's persisted session restoration. JAMB's
+  // summary RPCs are SECURITY INVOKER and obey RLS, so calling them before
+  // this resolves can silently return an empty bank to the first page load.
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+
+  const userId = data.session?.user.id;
+  if (!userId) {
+    setCurrentJambUser(null);
+    throw new Error("Your sign-in session is unavailable. Sign in again, then retry JAMB past questions.");
+  }
+
+  setCurrentJambUser(userId);
+  return userId;
+}
+
+function assertJambUserUnchanged(userId: string): void {
+  if (currentJambUserId !== userId) {
+    throw new Error("Your account changed while JAMB questions were loading. Please retry.");
+  }
+}
 
 function getSourceQuestionSequence(value?: string): { number: number; suffix: string } | null {
   const sourceNumber = String(value ?? "").trim();
@@ -245,7 +291,11 @@ async function getJambSubjectSummariesByPaging(
 }
 
 export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
-  if (subjectSummaryCache && Date.now() - subjectSummaryCache.loadedAt < SUBJECT_SUMMARY_TTL_MS) {
+  const userId = await requireJambSession();
+  if (
+    subjectSummaryCache?.userId === userId &&
+    Date.now() - subjectSummaryCache.loadedAt < SUBJECT_SUMMARY_TTL_MS
+  ) {
     return subjectSummaryCache.rows;
   }
 
@@ -269,8 +319,22 @@ export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
           .sort((a, b) => a - b),
       };
     });
-    subjectSummaryCache = { loadedAt: Date.now(), rows: results };
-    return results;
+
+    assertJambUserUnchanged(userId);
+    if (results.some((row) => row.count > 0)) {
+      subjectSummaryCache = { userId, loadedAt: Date.now(), rows: results };
+      return results;
+    }
+
+    // A zero-row RPC response is ambiguous under RLS: it can mean that the
+    // auth session or programme entitlement was not ready for that request.
+    // Mirror JUPEB's safe paged fallback, and do not cache an empty response.
+    const fallback = await getJambSubjectSummariesByPaging(subjects);
+    assertJambUserUnchanged(userId);
+    if (fallback.some((row) => row.count > 0)) {
+      subjectSummaryCache = { userId, loadedAt: Date.now(), rows: fallback };
+    }
+    return fallback;
   }
 
   if (!isMissingJambSummaryFunction(error)) {
@@ -279,7 +343,10 @@ export async function getJambSubjectSummaries(): Promise<JambSubjectSummary[]> {
   }
 
   const results = await getJambSubjectSummariesByPaging(subjects);
-  subjectSummaryCache = { loadedAt: Date.now(), rows: results };
+  assertJambUserUnchanged(userId);
+  if (results.some((row) => row.count > 0)) {
+    subjectSummaryCache = { userId, loadedAt: Date.now(), rows: results };
+  }
   return results;
 }
 
@@ -309,6 +376,7 @@ export function isJambCbtQuestionCandidate(candidate: { question: unknown; optio
 export async function getJambCbtAvailableQuestionCount(
   subject: JambSubject,
 ): Promise<number> {
+  const userId = await requireJambSession();
   const { data, error } = await supabase
     .from("study_questions")
     .select("question,options")
@@ -321,6 +389,7 @@ export async function getJambCbtAvailableQuestionCount(
 
   if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
   if (error) throw error;
+  assertJambUserUnchanged(userId);
   return (data ?? []).filter(isJambCbtQuestionCandidate).length;
 }
 
@@ -334,6 +403,7 @@ export interface JambQuestionMetadata {
 export async function getJambQuestionMetadataByIds(questionIds: string[]): Promise<JambQuestionMetadata[]> {
   const uniqueIds = [...new Set(questionIds.filter((id) => typeof id === "string" && id.length > 0))];
   if (uniqueIds.length === 0) return [];
+  const userId = await requireJambSession();
 
   const chunks: string[][] = [];
   for (let index = 0; index < uniqueIds.length; index += 100) {
@@ -358,6 +428,7 @@ export async function getJambQuestionMetadataByIds(questionIds: string[]): Promi
     }));
   }));
 
+  assertJambUserUnchanged(userId);
   return rows.flat();
 }
 
@@ -368,6 +439,7 @@ export async function getJambQuestionMetadataByIds(questionIds: string[]): Promi
  * without loading question text or protected answers into the learner client.
  */
 export async function getJambPublishedQuestionMetadata(): Promise<JambQuestionMetadata[]> {
+  const userId = await requireJambSession();
   const subjects: readonly JambSubject[] = JAMB_QUESTION_BANK_SUBJECTS;
   const pageSize = 1000;
   const perSubject = await Promise.all(subjects.map(async (subject) => {
@@ -403,6 +475,7 @@ export async function getJambPublishedQuestionMetadata(): Promise<JambQuestionMe
     return rows;
   }));
 
+  assertJambUserUnchanged(userId);
   return perSubject.flat();
 }
 
@@ -447,6 +520,7 @@ async function getJambQuestionYearSummariesByPaging(
 export async function getJambQuestionYearSummaries(
   subject: JambSubject,
 ): Promise<JambQuestionYearSummaries> {
+  const userId = await requireJambSession();
   const { data, error } = await supabase.rpc("get_jamb_question_year_summaries", {
     p_subject: subject,
   });
@@ -458,7 +532,18 @@ export async function getJambQuestionYearSummaries(
       const count = Number(row.question_count);
       if (Number.isFinite(year) && Number.isFinite(count)) counts[year] = count;
     }
-    return { years: Object.keys(counts).map(Number).sort((a, b) => a - b), counts };
+
+    assertJambUserUnchanged(userId);
+    if (Object.keys(counts).length > 0) {
+      return { years: Object.keys(counts).map(Number).sort((a, b) => a - b), counts };
+    }
+
+    // The RPC can successfully return [] while RLS filters rows. Re-read via
+    // the same paged table path used by the JUPEB data layer before reporting
+    // a genuinely empty subject.
+    const fallback = await getJambQuestionYearSummariesByPaging(subject);
+    assertJambUserUnchanged(userId);
+    return fallback;
   }
 
   if (!isMissingJambSummaryFunction(error)) {
@@ -466,7 +551,9 @@ export async function getJambQuestionYearSummaries(
     throw error;
   }
 
-  return getJambQuestionYearSummariesByPaging(subject);
+  const fallback = await getJambQuestionYearSummariesByPaging(subject);
+  assertJambUserUnchanged(userId);
+  return fallback;
 }
 
 export async function getJambQuestionYears(subject: JambSubject): Promise<number[]> {
@@ -480,9 +567,10 @@ export async function searchJambQuestions(args: {
   offset?: number;
   limit?: number;
 }): Promise<{ questions: JambQuestion[]; count: number }> {
+  const userId = await requireJambSession();
   const { subject, year, search, offset = 0, limit = 20 } = args;
   const normalizedSearch = search?.trim() ?? "";
-  const cacheKey = [subject, year ?? "all", normalizedSearch.toLocaleLowerCase()].join("|");
+  const cacheKey = [userId, subject, year ?? "all", normalizedSearch.toLocaleLowerCase()].join("|");
   const cached = jambQuestionSearchCache.get(cacheKey);
   const now = Date.now();
   let entry = cached && now - cached.loadedAt < JAMB_QUESTION_SEARCH_CACHE_TTL_MS
@@ -511,7 +599,9 @@ export async function searchJambQuestions(args: {
       }
 
       const pageOffset = allRows.length;
-      const { data, error, count } = await query.range(pageOffset, pageOffset + pageSize - 1);
+      const { data, error, count } = await query
+        .range(pageOffset, pageOffset + pageSize - 1)
+        .abortSignal(AbortSignal.timeout(15_000));
       if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
       if (error) throw error;
 
@@ -521,13 +611,18 @@ export async function searchJambQuestions(args: {
       if (page.length < pageSize || allRows.length >= exactCount) break;
     }
 
+    assertJambUserUnchanged(userId);
     const questions = allRows.map(mapQuestion).sort(compareJambQuestionOrder);
-    entry = { loadedAt: now, questions };
-    if (jambQuestionSearchCache.size >= JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES) {
-      const oldestKey = jambQuestionSearchCache.keys().next().value;
-      if (oldestKey) jambQuestionSearchCache.delete(oldestKey);
+    entry = { userId, loadedAt: now, questions };
+    // JUPEB does not treat an empty RLS-filtered response as a healthy cache.
+    // Keep that same behavior so sign-in/entitlement recovery can retry at once.
+    if (questions.length > 0) {
+      if (jambQuestionSearchCache.size >= JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES) {
+        const oldestKey = jambQuestionSearchCache.keys().next().value;
+        if (oldestKey) jambQuestionSearchCache.delete(oldestKey);
+      }
+      jambQuestionSearchCache.set(cacheKey, entry);
     }
-    jambQuestionSearchCache.set(cacheKey, entry);
   }
 
   const safeOffset = Math.max(0, Math.floor(offset));
@@ -539,6 +634,7 @@ export async function searchJambQuestions(args: {
 }
 
 export async function getJambPublishedQuestionById(questionId: string): Promise<JambQuestion | null> {
+  const userId = await requireJambSession();
   const { data, error } = await supabase
     .from("study_questions")
     .select(QUESTION_COLUMNS)
@@ -550,6 +646,7 @@ export async function getJambPublishedQuestionById(questionId: string): Promise<
 
   if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
   if (error) throw error;
+  assertJambUserUnchanged(userId);
   return data ? mapQuestion(data as unknown as QuestionRow) : null;
 }
 

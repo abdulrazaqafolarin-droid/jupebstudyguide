@@ -85,6 +85,8 @@ export default function JambPastQuestionsPage() {
   const [loadingYears, setLoadingYears] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [schemaUnavailable, setSchemaUnavailable] = useState(false);
+  const [authRevision, setAuthRevision] = useState(0);
+  const authUserIdRef = useRef<string | null | undefined>(undefined);
   const [feedbacks, setFeedbacks] = useState<Record<string, {
     gradable: boolean; isCorrect?: boolean; correctOption?: string; explanation?: string;
     explanationImages?: string[]; message?: string;
@@ -151,8 +153,61 @@ export default function JambPastQuestionsPage() {
     }).sort(compareJambQuestionOrder));
   };
 
+  // Follow the same account-aware refresh model as JUPEB. An early empty or
+  // failed JAMB read must not leave stale counts/questions on the screen after
+  // Supabase restores a session or the learner changes accounts.
+  useEffect(() => {
+    let mounted = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      const previousUserId = authUserIdRef.current;
+      authUserIdRef.current = nextUserId;
+      if (previousUserId === undefined || previousUserId === nextUserId) return;
+
+      invalidateJambQuestionSearchCache();
+      setSummaries([]);
+      setYears([]);
+      setYearCounts({});
+      setQuestions([]);
+      setBookmarkQuestions([]);
+      setCount(0);
+      setOffset(0);
+      setActiveQuestionIndex(0);
+      setSelected({});
+      setFeedbacks({});
+      setChecking({});
+      setGlobalSearchResults([]);
+      setError(null);
+      setSchemaUnavailable(false);
+
+      if (nextUserId) {
+        setLoadingSummaries(true);
+        setAuthRevision((revision) => revision + 1);
+      } else {
+        setLoadingSummaries(false);
+      }
+    });
+
+    // Seed the account ref if the listener's INITIAL_SESSION event has already
+    // fired before this page mounted. The service itself waits for getSession()
+    // before sending any question-bank query.
+    void supabase.auth.getSession().then(({ data }) => {
+      if (mounted && authUserIdRef.current === undefined) {
+        authUserIdRef.current = data.session?.user.id ?? null;
+      }
+    }).catch(() => {
+      // The summary loader surfaces session errors in the visible retry state.
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
+    setLoadingSummaries(true);
     getJambSubjectSummaries()
       .then((rows) => { if (active) setSummaries(rows); })
       .catch((reason: unknown) => {
@@ -162,7 +217,15 @@ export default function JambPastQuestionsPage() {
       })
       .finally(() => { if (active) setLoadingSummaries(false); });
     return () => { active = false; };
-  }, []);
+  }, [authRevision]);
+
+  const retryQuestionBankLoad = () => {
+    invalidateJambQuestionSearchCache();
+    setLoadingSummaries(true);
+    setError(null);
+    setSchemaUnavailable(false);
+    setAuthRevision((revision) => revision + 1);
+  };
 
   useEffect(() => {
     if (view !== "years") return;
@@ -187,7 +250,7 @@ export default function JambPastQuestionsPage() {
       })
       .finally(() => { if (active) setLoadingYears(false); });
     return () => { active = false; };
-  }, [subject, view]);
+  }, [subject, view, authRevision]);
 
   useEffect(() => {
     if (view !== "questions") return;
@@ -220,7 +283,7 @@ export default function JambPastQuestionsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [subject, year, search, offset, view]);
+  }, [subject, year, search, offset, view, authRevision]);
 
   useEffect(() => {
     if (view !== "bookmarks" || !bookmarksReady) return;
@@ -241,7 +304,7 @@ export default function JambPastQuestionsPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [view, bookmarks, bookmarksReady]);
+  }, [view, bookmarks, bookmarksReady, authRevision]);
 
   useEffect(() => {
     if (!showGlobalSearch || globalSearchTerm.trim().length < 2) {
@@ -265,7 +328,7 @@ export default function JambPastQuestionsPage() {
         .finally(() => { if (active) setGlobalSearchLoading(false); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [showGlobalSearch, globalSearchTerm]);
+  }, [showGlobalSearch, globalSearchTerm, authRevision]);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -742,7 +805,28 @@ export default function JambPastQuestionsPage() {
                   <div>
                     <p className="font-semibold">JAMB database unavailable</p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">JAMB questions are temporarily unavailable.</p>
+                    <Button variant="outline" size="sm" className="mt-3" onClick={retryQuestionBankLoad} disabled={loadingSummaries}>
+                      {loadingSummaries ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Retry loading
+                    </Button>
                   </div>
+                </div>
+              )}
+              {error && !schemaUnavailable && (
+                <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                  <p className="text-destructive">{error}</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={retryQuestionBankLoad} disabled={loadingSummaries}>
+                    {loadingSummaries ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Retry loading
+                  </Button>
+                </div>
+              )}
+              {!loadingSummaries && !error && totalPublished === 0 && (
+                <div role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+                  <p>No JAMB questions are visible to this session yet. Check that JAMB access is active, then retry the question-bank load.</p>
+                  <Button variant="outline" size="sm" className="mt-3" onClick={retryQuestionBankLoad}>
+                    Retry loading
+                  </Button>
                 </div>
               )}
 

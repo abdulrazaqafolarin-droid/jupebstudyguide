@@ -26,6 +26,7 @@ const PLANS = [
     days: 7,
     price: 500,
     description: "A focused week to build momentum.",
+    featured: false,
   },
   {
     id: "monthly",
@@ -34,6 +35,7 @@ const PLANS = [
     days: 30,
     price: 1000,
     description: "A steady plan for consistent preparation.",
+    featured: false,
   },
   {
     id: "quarterly",

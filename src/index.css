@@ -795,6 +795,7 @@ html.native-android #root .min-h-screen {
     background: radial-gradient(circle, hsl(var(--primary) / 0.16), hsl(var(--accent) / 0.06) 48%, transparent 70%);
     box-shadow: 0 0 75px hsl(var(--primary) / 0.2);
     transform: translate(-50%, -50%);
+    animation: subscription-orb-bob 7s ease-in-out infinite;
     pointer-events: none;
   }
 
@@ -803,6 +804,7 @@ html.native-android #root .min-h-screen {
     inset: 5%;
     border: 1px dashed hsl(var(--primary) / 0.4);
     border-radius: inherit;
+    animation: subscription-spin 22s linear infinite;
   }
 
   .ai-tutor-orb-ring::before,
@@ -909,11 +911,13 @@ html.native-android #root .min-h-screen {
   .ai-tutor-floating-note--top {
     top: 7%;
     right: -1%;
+    animation: subscription-float-up 4.5s ease-in-out infinite;
   }
 
   .ai-tutor-floating-note--bottom {
     bottom: 4%;
     left: -1%;
+    animation: subscription-float-down 5.5s ease-in-out infinite;
   }
 
   .ai-tutor-sound-wave {
@@ -1054,6 +1058,7 @@ html.native-android #root .min-h-screen {
 
   .benefit-artwork-orbit--outer {
     inset: 1%;
+    animation: subscription-spin 24s linear infinite;
   }
 
   .benefit-artwork-orbit--inner {
@@ -1061,6 +1066,7 @@ html.native-android #root .min-h-screen {
     border-style: solid;
     border-color: hsl(var(--accent) / 0.34);
     opacity: 0.75;
+    animation: subscription-spin-reverse 18s linear infinite;
   }
 
   .benefit-artwork-icon {
@@ -1076,6 +1082,7 @@ html.native-android #root .min-h-screen {
     color: hsl(var(--primary));
     box-shadow: 0 16px 40px hsl(var(--primary) / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.9);
     backdrop-filter: blur(16px);
+    animation: subscription-icon-bob 5.5s ease-in-out infinite;
   }
 
   .benefit-artwork-spark {
@@ -1189,6 +1196,36 @@ html.native-android #root .min-h-screen {
   }
 }
 
+@keyframes subscription-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes subscription-spin-reverse {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes subscription-icon-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(3deg); }
+}
+
+@keyframes subscription-orb-bob {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  50% { transform: translate(-50%, calc(-50% - 9px)) rotate(6deg) scale(1.035); }
+}
+
+@keyframes subscription-float-up {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes subscription-float-down {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
 @keyframes subscription-liquid-sweep {
   0%, 20% { transform: translateX(-48%) rotate(8deg); opacity: 0; }
   32% { opacity: 1; }
@@ -1266,7 +1303,12 @@ html.native-android #root .min-h-screen {
   .ai-tutor-glass::after,
   .ai-tutor-live-dot::after,
   .ai-tutor-sound-wave i,
-  .benefit-glass-card::before {
+  .benefit-glass-card::before,
+  .ai-tutor-orb,
+  .ai-tutor-orb-ring,
+  .ai-tutor-floating-note,
+  .benefit-artwork-orbit,
+  .benefit-artwork-icon {
     animation: none !important;
   }
 
@@ -1287,6 +1329,45 @@ html.native-android #root .min-h-screen {
 .subscription-idle .ai-tutor-glass::after,
 .subscription-idle .ai-tutor-live-dot::after,
 .subscription-idle .ai-tutor-sound-wave i,
-.subscription-idle .benefit-glass-card::before {
+.subscription-idle .benefit-glass-card::before,
+.subscription-idle .ai-tutor-orb,
+.subscription-idle .ai-tutor-orb-ring,
+.subscription-idle .ai-tutor-floating-note,
+.subscription-idle .benefit-artwork-orbit,
+.subscription-idle .benefit-artwork-icon {
+  animation-play-state: paused;
+}
+
+/* While the page moves, swap the live backdrop blur for the plain tint and
+ * freeze ambient loops. Both return the moment scrolling settles, so the
+ * at-rest appearance is exactly the original liquid glass. */
+.subscription-scrolling .ai-tutor-glass,
+.subscription-scrolling .ai-tutor-chat-window,
+.subscription-scrolling .ai-tutor-floating-note,
+.subscription-scrolling .ai-tutor-prompt-chip,
+.subscription-scrolling .benefit-glass-card,
+.subscription-scrolling .benefit-artwork-icon,
+.subscription-scrolling .benefit-artwork-caption,
+.subscription-scrolling .benefit-artwork-metric,
+.subscription-scrolling .benefit-artwork-check,
+.subscription-scrolling .backdrop-blur-xl,
+.subscription-sliding .benefit-glass-card,
+.subscription-sliding .benefit-artwork-icon,
+.subscription-sliding .benefit-artwork-caption,
+.subscription-sliding .benefit-artwork-metric,
+.subscription-sliding .benefit-artwork-check {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.subscription-scrolling .ai-tutor-glass::after,
+.subscription-scrolling .ai-tutor-live-dot::after,
+.subscription-scrolling .ai-tutor-sound-wave i,
+.subscription-scrolling .benefit-glass-card::before,
+.subscription-scrolling .ai-tutor-orb,
+.subscription-scrolling .ai-tutor-orb-ring,
+.subscription-scrolling .ai-tutor-floating-note,
+.subscription-scrolling .benefit-artwork-orbit,
+.subscription-scrolling .benefit-artwork-icon {
   animation-play-state: paused;
 }

@@ -225,36 +225,54 @@ function useOnScreen<T extends Element>(rootMargin = "150px") {
   return [ref, isVisible] as const;
 }
 
-function BenefitSlideArtwork({
-  benefit,
-  reduceMotion,
-  active,
-}: {
-  benefit: Benefit;
-  reduceMotion: boolean;
-  active: boolean;
-}) {
+/**
+ * Tracks whether the page is actively scrolling. The glass surfaces drop
+ * their backdrop blur only while the page moves, which is the one moment
+ * the re-filter cost is noticeable; at rest the exact original glass stays.
+ */
+function useIsScrolling(idleDelay = 180) {
+  const [isScrolling, setIsScrolling] = useState(false);
+  const scrollingRef = useRef(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const markScrolling = () => {
+      if (!scrollingRef.current) {
+        scrollingRef.current = true;
+        setIsScrolling(true);
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        scrollingRef.current = false;
+        setIsScrolling(false);
+      }, idleDelay);
+    };
+    // Capture phase so this also sees scrolling inside the app shell, not
+    // just the window (Capacitor WebView uses both patterns). Wheel and touch
+    // land before the first scroll frame, so no blurred frame slips through.
+    document.addEventListener("scroll", markScrolling, { passive: true, capture: true });
+    window.addEventListener("wheel", markScrolling, { passive: true });
+    window.addEventListener("touchmove", markScrolling, { passive: true });
+    return () => {
+      document.removeEventListener("scroll", markScrolling, true);
+      window.removeEventListener("wheel", markScrolling);
+      window.removeEventListener("touchmove", markScrolling);
+      window.clearTimeout(timer);
+    };
+  }, [idleDelay]);
+
+  return isScrolling;
+}
+
+function BenefitSlideArtwork({ benefit }: { benefit: Benefit }) {
   const Icon = benefit.icon;
-  const still = reduceMotion || !active;
   return (
     <div className={cn("benefit-artwork", `benefit-artwork--${benefit.id}`)} aria-hidden="true">
-      <motion.span
-        className="benefit-artwork-orbit benefit-artwork-orbit--outer"
-        animate={still ? { rotate: 0 } : { rotate: 360 }}
-        transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
-      />
-      <motion.span
-        className="benefit-artwork-orbit benefit-artwork-orbit--inner"
-        animate={still ? { rotate: 0 } : { rotate: -360 }}
-        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
-      />
-      <motion.span
-        className="benefit-artwork-icon"
-        animate={still ? { y: 0, rotate: 0 } : { y: [0, -7, 0], rotate: [0, 3, 0] }}
-        transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
-      >
+      <span className="benefit-artwork-orbit benefit-artwork-orbit--outer" />
+      <span className="benefit-artwork-orbit benefit-artwork-orbit--inner" />
+      <span className="benefit-artwork-icon">
         <Icon className="h-9 w-9 sm:h-11 sm:w-11" strokeWidth={1.7} />
-      </motion.span>
+      </span>
       <span className="benefit-artwork-spark benefit-artwork-spark--one" />
       <span className="benefit-artwork-spark benefit-artwork-spark--two" />
       <span className="benefit-artwork-caption">{benefit.artworkCaption}</span>
@@ -275,18 +293,9 @@ function BenefitSlideArtwork({
   );
 }
 
-function AITutorSpotlight({
-  compact,
-  reduceMotion,
-  active,
-}: {
-  compact: boolean;
-  reduceMotion: boolean;
-  active: boolean;
-}) {
+function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceMotion: boolean }) {
   const [exampleIndex, setExampleIndex] = useState(0);
   const activeExample = AI_TUTOR_EXAMPLES[exampleIndex];
-  const still = reduceMotion || !active;
 
   return (
     <section
@@ -342,23 +351,14 @@ function AITutorSpotlight({
         </div>
 
         <div className="ai-tutor-stage relative mx-auto w-full max-w-[36rem]">
-          <motion.div
-            className="ai-tutor-orb"
-            aria-hidden="true"
-            animate={still ? { y: 0, rotate: 0, scale: 1 } : { y: [0, -9, 0], rotate: [0, 6, 0], scale: [1, 1.035, 1] }}
-            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
-          >
-            <motion.span
-              className="ai-tutor-orb-ring"
-              animate={still ? { rotate: 0 } : { rotate: 360 }}
-              transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
-            />
+          <div className="ai-tutor-orb" aria-hidden="true">
+            <span className="ai-tutor-orb-ring" />
             <span className="ai-tutor-orb-core">
               <Brain className="h-9 w-9 sm:h-11 sm:w-11" strokeWidth={1.6} />
             </span>
             <span className="ai-tutor-orb-spark ai-tutor-orb-spark--one" />
             <span className="ai-tutor-orb-spark ai-tutor-orb-spark--two" />
-          </motion.div>
+          </div>
 
           <div
             className="ai-tutor-chat-window relative z-10"
@@ -414,24 +414,14 @@ function AITutorSpotlight({
             </div>
           </div>
 
-          <motion.div
-            className="ai-tutor-floating-note ai-tutor-floating-note--top"
-            aria-hidden="true"
-            animate={still ? { y: 0 } : { y: [0, -6, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-          >
+          <div className="ai-tutor-floating-note ai-tutor-floating-note--top" aria-hidden="true">
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             Learn step by step
-          </motion.div>
-          <motion.div
-            className="ai-tutor-floating-note ai-tutor-floating-note--bottom"
-            aria-hidden="true"
-            animate={still ? { y: 0 } : { y: [0, 5, 0] }}
-            transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
-          >
+          </div>
+          <div className="ai-tutor-floating-note ai-tutor-floating-note--bottom" aria-hidden="true">
             <MessageCircle className="h-3.5 w-3.5 text-accent" />
             Ask follow-up questions
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>
@@ -442,15 +432,20 @@ function StudyBenefitsCarousel({
   compact,
   reduceMotion,
   active,
+  scrolling,
 }: {
   compact: boolean;
   reduceMotion: boolean;
   active: boolean;
+  scrolling: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHoverPaused, setIsHoverPaused] = useState(false);
   const [isFocusPaused, setIsFocusPaused] = useState(false);
+  const [isSliding, setIsSliding] = useState(false);
+  const previousIndex = useRef(activeIndex);
+  const slideTimer = useRef<number | undefined>(undefined);
   const swipeStartX = useRef<number | null>(null);
   const benefits = CAROUSEL_BENEFITS;
   const count = benefits.length;
@@ -463,13 +458,24 @@ function StudyBenefitsCarousel({
     setActiveIndex((current) => (current - 1 + count) % count);
   }, [count]);
 
-  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && active;
+  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && active && !scrolling;
 
   useEffect(() => {
     if (!autoPlayActive) return;
     const timer = window.setInterval(goToNext, 5600);
     return () => window.clearInterval(timer);
   }, [autoPlayActive, goToNext]);
+
+  // Glass only needs its live blur once a slide settles. Dropping it for the
+  // ~700ms transition keeps the 3D spring at full frame rate on phones.
+  useEffect(() => {
+    if (previousIndex.current === activeIndex) return;
+    previousIndex.current = activeIndex;
+    setIsSliding(true);
+    window.clearTimeout(slideTimer.current);
+    slideTimer.current = window.setTimeout(() => setIsSliding(false), 720);
+    return () => window.clearTimeout(slideTimer.current);
+  }, [activeIndex]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     swipeStartX.current = event.clientX;
@@ -489,7 +495,7 @@ function StudyBenefitsCarousel({
   };
 
   return (
-    <section aria-label="Explore the rest of your study tools" className="relative mt-7">
+    <section aria-label="Explore the rest of your study tools" className={cn("relative mt-7", isSliding && "subscription-sliding")}>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-primary">
@@ -585,7 +591,7 @@ function StudyBenefitsCarousel({
                     </div>
                   </div>
                   <div className="hidden shrink-0 sm:block">
-                    <BenefitSlideArtwork benefit={benefit} reduceMotion={reduceMotion} active={active} />
+                    <BenefitSlideArtwork benefit={benefit} />
                   </div>
                 </div>
 
@@ -663,6 +669,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
   const [sectionRef, isVisible] = useOnScreen<HTMLElement>();
+  const isScrolling = useIsScrolling();
 
   return (
     <section
@@ -672,6 +679,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         "relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm",
         compact ? "p-4 sm:p-5" : "p-5 sm:p-7",
         !isVisible && "subscription-idle",
+        isScrolling && "subscription-scrolling",
       )}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
@@ -786,8 +794,13 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
           </div>
         </div>
 
-        <AITutorSpotlight compact={compact} reduceMotion={reduceMotion} active={isVisible} />
-        <StudyBenefitsCarousel compact={compact} reduceMotion={reduceMotion} active={isVisible} />
+        <AITutorSpotlight compact={compact} reduceMotion={reduceMotion} />
+        <StudyBenefitsCarousel
+          compact={compact}
+          reduceMotion={reduceMotion}
+          active={isVisible}
+          scrolling={isScrolling}
+        />
 
         <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
           <p className="text-[11px] text-muted-foreground">

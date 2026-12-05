@@ -149,6 +149,30 @@ describe("ActivationGate active-trial banner", () => {
     expect(screen.getByText("Protected study content")).toBeInTheDocument();
   });
 
+  it("sends View plans to the JUPEB profile subscription section", () => {
+    render(
+      <ActivationGate>
+        <div>Protected study content</div>
+      </ActivationGate>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /View plans/i }));
+
+    expect(mocks.navigate).toHaveBeenCalledWith("/profile#subscription-plans");
+  });
+
+  it("sends View plans to the JAMB profile subscription section", () => {
+    render(
+      <ActivationGate programId="jamb">
+        <div>JAMB protected content</div>
+      </ActivationGate>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /View plans/i }));
+
+    expect(mocks.navigate).toHaveBeenCalledWith("/jamb/profile#subscription-plans");
+  });
+
   it("shows a live hours-minutes-seconds countdown that updates every second", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-06T12:00:00.000Z"));

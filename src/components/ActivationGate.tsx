@@ -13,7 +13,7 @@ import rutexLogo from "@/assets/rutex-logo.jpg";
 import { toast } from "sonner";
 import { formatTrialCountdown } from "@/lib/trial-countdown";
 import { supabase } from "@/integrations/supabase/client";
-import { getExamProgramRoute } from "@/lib/exam-program";
+import { getExamProgramRoute, getWorkspacePath } from "@/lib/exam-program";
 import { SubscriptionPlans } from "@/components/subscription/SubscriptionPlans";
 import type { ExamProgramId } from "@/lib/exam-program";
 
@@ -26,9 +26,9 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
   const programLabel = programId === "jamb" ? "JAMB / UTME" : "JUPEB";
   const { status, validateCode, validating, error, refreshStatus } = useActivation(programId);
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [showActivationEntry, setShowActivationEntry] = useState(false);
-  const [showPlanOptions, setShowPlanOptions] = useState(false);
   const [activationCode, setActivationCode] = useState("");
   const trialExpiresAt = status.trial_expires_at ? Date.parse(status.trial_expires_at) : Number.NaN;
   const subscriptionExpiresAt = status.subscription_expires_at
@@ -141,9 +141,7 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
                     size="sm"
                     variant="outline"
                     className="ml-1 h-7 shrink-0 px-3 text-xs"
-                    onClick={() => setShowPlanOptions((open) => !open)}
-                    aria-expanded={showPlanOptions}
-                    aria-controls="subscription-plan-options"
+                    onClick={() => navigate(`${getWorkspacePath("/profile", programId)}#subscription-plans`)}
                   >
                     <Sparkles className="mr-1.5 h-3 w-3" />
                     View plans
@@ -161,18 +159,6 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
                   </Button>
                 </div>
               </div>
-              {showPlanOptions && (
-                <motion.div
-                  id="subscription-plan-options"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden border-b border-border/60 bg-background px-3 py-4 sm:px-4"
-                >
-                  <SubscriptionPlans programId={programId} compact />
-                </motion.div>
-              )}
               {showActivationEntry && (
                 <div id="trial-activation-entry" className="border-b border-primary/20 bg-card px-4 py-3">
                   <form onSubmit={handleTrialActivation} className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-end">

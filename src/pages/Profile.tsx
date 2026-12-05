@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UserAvatar } from '@/components/UserAvatar';
 import { AppUpdateSettings } from '@/components/profile/AppUpdateSettings';
+import { SubscriptionPlans } from '@/components/subscription/SubscriptionPlans';
 import AchievementBadge from '@/components/AchievementBadge';
 import EliteBadge from '@/components/EliteBadge';
 import {
@@ -235,6 +236,10 @@ export default function ProfilePage() {
               </Button>
             )}
           </div>
+        </section>
+
+        <section className="animate-in-up stagger-2" aria-label={`${programId === 'jamb' ? 'JAMB / UTME' : 'JUPEB'} subscription plans`}>
+          <SubscriptionPlans programId={programId} compact />
         </section>
 
         <AppUpdateSettings />

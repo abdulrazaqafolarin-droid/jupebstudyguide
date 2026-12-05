@@ -7,13 +7,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { GraduationCap, Key, CheckCircle, Loader2, AlertCircle, LogOut, Mail, MessageCircle, DollarSign, Clock } from "lucide-react";
+import { GraduationCap, Key, CheckCircle, Loader2, AlertCircle, LogOut, Mail, MessageCircle, DollarSign, Clock, Sparkles } from "lucide-react";
 import { ADMIN_EMAIL } from "@/lib/adminEmail";
 import rutexLogo from "@/assets/rutex-logo.jpg";
 import { toast } from "sonner";
 import { formatTrialCountdown } from "@/lib/trial-countdown";
 import { supabase } from "@/integrations/supabase/client";
 import { getExamProgramRoute } from "@/lib/exam-program";
+import { SubscriptionPlans } from "@/components/subscription/SubscriptionPlans";
 import type { ExamProgramId } from "@/lib/exam-program";
 
 interface ActivationGateProps {
@@ -27,6 +28,7 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
   const { user, signOut } = useAuth();
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [showActivationEntry, setShowActivationEntry] = useState(false);
+  const [showPlanOptions, setShowPlanOptions] = useState(false);
   const [activationCode, setActivationCode] = useState("");
   const trialExpiresAt = status.trial_expires_at ? Date.parse(status.trial_expires_at) : Number.NaN;
   const subscriptionExpiresAt = status.subscription_expires_at
@@ -137,7 +139,19 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
                   <Button
                     type="button"
                     size="sm"
+                    variant="outline"
                     className="ml-1 h-7 shrink-0 px-3 text-xs"
+                    onClick={() => setShowPlanOptions((open) => !open)}
+                    aria-expanded={showPlanOptions}
+                    aria-controls="subscription-plan-options"
+                  >
+                    <Sparkles className="mr-1.5 h-3 w-3" />
+                    View plans
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 shrink-0 px-3 text-xs"
                     onClick={() => setShowActivationEntry((open) => !open)}
                     aria-expanded={showActivationEntry}
                     aria-controls="trial-activation-entry"
@@ -147,6 +161,18 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
                   </Button>
                 </div>
               </div>
+              {showPlanOptions && (
+                <motion.div
+                  id="subscription-plan-options"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden border-b border-border/60 bg-background px-3 py-4 sm:px-4"
+                >
+                  <SubscriptionPlans programId={programId} compact />
+                </motion.div>
+              )}
               {showActivationEntry && (
                 <div id="trial-activation-entry" className="border-b border-primary/20 bg-card px-4 py-3">
                   <form onSubmit={handleTrialActivation} className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-end">
@@ -276,7 +302,7 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
       <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-accent/5" />
       <div className="absolute inset-0 chalk-texture opacity-50" />
 
-      <Card className="w-full max-w-md relative z-10 border-border/50 shadow-2xl">
+      <Card className="w-full max-w-4xl relative z-10 border-border/50 shadow-2xl">
         <CardHeader className="text-center pb-4">
           <div className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mx-auto mb-4">
             <GraduationCap className="w-5 h-5 text-primary" />
@@ -287,6 +313,10 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
             Enter an activation code issued specifically for {programLabel}. Codes for the other programme will not work here.
           </CardDescription>
         </CardHeader>
+
+        <div className="px-4 sm:px-6">
+          <SubscriptionPlans programId={programId} compact />
+        </div>
 
         <CardContent className="space-y-6">
           <div className="bg-secondary/30 rounded-lg p-4 flex items-center gap-3">

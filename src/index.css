@@ -1281,3 +1281,12 @@ html.native-android #root .min-h-screen {
     will-change: auto;
   }
 }
+
+/* The plans showcase pauses its ambient loops while off screen so it never
+ * competes with scrolling on the rest of the profile page. */
+.subscription-idle .ai-tutor-glass::after,
+.subscription-idle .ai-tutor-live-dot::after,
+.subscription-idle .ai-tutor-sound-wave i,
+.subscription-idle .benefit-glass-card::before {
+  animation-play-state: paused;
+}

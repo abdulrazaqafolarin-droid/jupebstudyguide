@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  ArrowRight,
   BadgeCheck,
   BookOpen,
   Brain,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock3,
   MessageCircle,
   Pause,
   Play,
@@ -204,23 +202,55 @@ function resetGlassTilt(event: ReactPointerEvent<HTMLElement>) {
   event.currentTarget.style.setProperty("--glass-shine-y", "50%");
 }
 
-function BenefitSlideArtwork({ benefit, reduceMotion }: { benefit: Benefit; reduceMotion: boolean }) {
+/**
+ * Keeps the showcase idle when it is off screen. Ambient motion and the
+ * autoplay timer otherwise keep the main thread busy while the student is
+ * scrolling the rest of the profile page.
+ */
+function useOnScreen<T extends Element>(rootMargin = "150px") {
+  const ref = useRef<T | null>(null);
+  const [isVisible, setIsVisible] = useState(true);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { rootMargin },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [rootMargin]);
+
+  return [ref, isVisible] as const;
+}
+
+function BenefitSlideArtwork({
+  benefit,
+  reduceMotion,
+  active,
+}: {
+  benefit: Benefit;
+  reduceMotion: boolean;
+  active: boolean;
+}) {
   const Icon = benefit.icon;
+  const still = reduceMotion || !active;
   return (
     <div className={cn("benefit-artwork", `benefit-artwork--${benefit.id}`)} aria-hidden="true">
       <motion.span
         className="benefit-artwork-orbit benefit-artwork-orbit--outer"
-        animate={reduceMotion ? { rotate: 0 } : { rotate: 360 }}
+        animate={still ? { rotate: 0 } : { rotate: 360 }}
         transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
       />
       <motion.span
         className="benefit-artwork-orbit benefit-artwork-orbit--inner"
-        animate={reduceMotion ? { rotate: 0 } : { rotate: -360 }}
+        animate={still ? { rotate: 0 } : { rotate: -360 }}
         transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
       />
       <motion.span
         className="benefit-artwork-icon"
-        animate={reduceMotion ? { y: 0, rotate: 0 } : { y: [0, -7, 0], rotate: [0, 3, 0] }}
+        animate={still ? { y: 0, rotate: 0 } : { y: [0, -7, 0], rotate: [0, 3, 0] }}
         transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
       >
         <Icon className="h-9 w-9 sm:h-11 sm:w-11" strokeWidth={1.7} />
@@ -245,9 +275,18 @@ function BenefitSlideArtwork({ benefit, reduceMotion }: { benefit: Benefit; redu
   );
 }
 
-function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceMotion: boolean }) {
+function AITutorSpotlight({
+  compact,
+  reduceMotion,
+  active,
+}: {
+  compact: boolean;
+  reduceMotion: boolean;
+  active: boolean;
+}) {
   const [exampleIndex, setExampleIndex] = useState(0);
   const activeExample = AI_TUTOR_EXAMPLES[exampleIndex];
+  const still = reduceMotion || !active;
 
   return (
     <section
@@ -264,11 +303,11 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
             Featured study companion
           </div>
 
-          <h4 id="subscription-ai-tutor-heading" className="mt-4 max-w-xl text-2xl font-black leading-[1.08] tracking-tight sm:text-3xl lg:text-[2.6rem]">
+          <h4 id="subscription-ai-tutor-heading" className="mt-4 max-w-xl text-balance text-2xl font-black leading-[1.08] tracking-tight sm:text-3xl lg:text-[2.6rem]">
             Meet your
             <span className="block text-gradient-gold">personal AI tutor.</span>
           </h4>
-          <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="mt-3 max-w-lg text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
             A study partner for the moments you get stuck. Ask for a simpler explanation, work through a question, or make a difficult idea easier to understand.
           </p>
 
@@ -284,7 +323,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
                   aria-pressed={exampleIndex === index}
                   onClick={() => setExampleIndex(index)}
                   className={cn(
-                    "ai-tutor-prompt-chip rounded-full border px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                    "ai-tutor-prompt-chip rounded-full border px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     exampleIndex === index
                       ? "border-primary/60 bg-primary text-primary-foreground shadow-lg shadow-primary/20"
                       : "border-border/70 bg-background/55 text-foreground/80 hover:border-primary/45 hover:bg-background/80",
@@ -306,12 +345,12 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
           <motion.div
             className="ai-tutor-orb"
             aria-hidden="true"
-            animate={reduceMotion ? { y: 0, rotate: 0, scale: 1 } : { y: [0, -9, 0], rotate: [0, 6, 0], scale: [1, 1.035, 1] }}
+            animate={still ? { y: 0, rotate: 0, scale: 1 } : { y: [0, -9, 0], rotate: [0, 6, 0], scale: [1, 1.035, 1] }}
             transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
           >
             <motion.span
               className="ai-tutor-orb-ring"
-              animate={reduceMotion ? { rotate: 0 } : { rotate: 360 }}
+              animate={still ? { rotate: 0 } : { rotate: 360 }}
               transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
             />
             <span className="ai-tutor-orb-core">
@@ -378,7 +417,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
           <motion.div
             className="ai-tutor-floating-note ai-tutor-floating-note--top"
             aria-hidden="true"
-            animate={reduceMotion ? { y: 0 } : { y: [0, -6, 0] }}
+            animate={still ? { y: 0 } : { y: [0, -6, 0] }}
             transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
           >
             <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -387,7 +426,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
           <motion.div
             className="ai-tutor-floating-note ai-tutor-floating-note--bottom"
             aria-hidden="true"
-            animate={reduceMotion ? { y: 0 } : { y: [0, 5, 0] }}
+            animate={still ? { y: 0 } : { y: [0, 5, 0] }}
             transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
           >
             <MessageCircle className="h-3.5 w-3.5 text-accent" />
@@ -399,7 +438,15 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
   );
 }
 
-function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; reduceMotion: boolean }) {
+function StudyBenefitsCarousel({
+  compact,
+  reduceMotion,
+  active,
+}: {
+  compact: boolean;
+  reduceMotion: boolean;
+  active: boolean;
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHoverPaused, setIsHoverPaused] = useState(false);
@@ -416,7 +463,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
     setActiveIndex((current) => (current - 1 + count) % count);
   }, [count]);
 
-  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion;
+  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && active;
 
   useEffect(() => {
     if (!autoPlayActive) return;
@@ -449,8 +496,8 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary)/0.8)]" />
             The rest of your toolkit
           </span>
-          <h4 className="mt-1 text-lg font-bold tracking-tight sm:text-xl">Explore what else is included</h4>
-          <p className="mt-1 text-xs text-muted-foreground">Swipe, tap a dot, or use the arrows to explore.</p>
+          <h4 className="mt-1 text-balance text-lg font-bold tracking-tight sm:text-xl">Explore what else is included</h4>
+          <p className="mt-1 text-xs text-muted-foreground">Swipe or use the arrows to explore.</p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -463,9 +510,9 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             disabled={reduceMotion}
             aria-label={reduceMotion ? "Automatic slideshow motion disabled by reduced motion preference" : isPlaying ? "Pause slideshow" : "Play slideshow"}
             aria-pressed={isPlaying && !reduceMotion}
-            className="ai-tutor-prompt-chip inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            {isPlaying && !reduceMotion ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {isPlaying && !reduceMotion ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
         </div>
       </div>
@@ -516,23 +563,20 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
                 onPointerLeave={resetGlassTilt}
               >
                 <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
-                <div className="relative z-10 flex items-center justify-between gap-3">
+                <div className="relative z-10 flex items-center">
                   <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm backdrop-blur-xl">
                     <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
                     Study tool {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span className="rounded-full border border-white/20 bg-background/45 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xl">
-                    Included
                   </span>
                 </div>
 
                 <div className="relative z-10 flex min-h-0 flex-1 items-center gap-2 sm:gap-5">
                   <div className="min-w-0 flex-1 py-3">
                     <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">{benefit.eyebrow}</p>
-                    <h5 className="mt-2 max-w-[18rem] text-xl font-black leading-tight tracking-tight sm:text-2xl lg:text-[2rem]">
+                    <h5 className="mt-2 max-w-[18rem] text-balance text-xl font-black leading-tight tracking-tight sm:text-2xl lg:text-[2rem]">
                       {benefit.title}
                     </h5>
-                    <p className="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {benefit.detail}
                     </p>
                     <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold text-foreground/75">
@@ -541,21 +585,18 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
                     </div>
                   </div>
                   <div className="hidden shrink-0 sm:block">
-                    <BenefitSlideArtwork benefit={benefit} reduceMotion={reduceMotion} />
+                    <BenefitSlideArtwork benefit={benefit} reduceMotion={reduceMotion} active={active} />
                   </div>
                 </div>
 
-                <div className="relative z-10 flex items-center justify-between gap-3 border-t border-white/20 pt-3">
-                  <div className="flex items-center gap-2 text-[10px] font-semibold text-muted-foreground">
-                    <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", styles.icon)}>
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
-                    Part of your study toolkit
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-primary" aria-hidden="true" />
+                <div className="relative z-10 flex items-center gap-2 border-t border-white/20 pt-3 text-[10px] font-semibold text-muted-foreground">
+                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", styles.icon)}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  Part of your study toolkit
                 </div>
                 <div className="sm:hidden absolute bottom-12 right-3 z-0">
-                  <BenefitSlideArtwork benefit={benefit} reduceMotion={reduceMotion} />
+                  <BenefitSlideArtwork benefit={benefit} reduceMotion={reduceMotion} active={active} />
                 </div>
               </article>
             </motion.div>
@@ -572,7 +613,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
               onClick={() => setActiveIndex(index)}
               aria-label={`Go to slide ${index + 1}: ${benefit.title}`}
               aria-pressed={activeIndex === index}
-              className="group flex h-9 items-center rounded-full px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="group flex h-11 items-center rounded-full px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <span
                 className={cn(
@@ -591,7 +632,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             type="button"
             onClick={goToPrevious}
             aria-label="Previous study tool"
-            className="ai-tutor-prompt-chip inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -599,7 +640,7 @@ function StudyBenefitsCarousel({ compact, reduceMotion }: { compact: boolean; re
             type="button"
             onClick={goToNext}
             aria-label="Next study tool"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -621,13 +662,16 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
   const programme = programId === "jamb" ? "JAMB / UTME" : "JUPEB";
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
+  const [sectionRef, isVisible] = useOnScreen<HTMLElement>();
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`${programme} subscription plans`}
       className={cn(
         "relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm",
         compact ? "p-4 sm:p-5" : "p-5 sm:p-7",
+        !isVisible && "subscription-idle",
       )}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
@@ -638,10 +682,10 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
           <Sparkles className="h-3.5 w-3.5" />
           Your study journey, upgraded
         </span>
-        <h2 className={cn("mt-3 font-bold tracking-tight", compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl")}>
+        <h2 className={cn("mt-3 text-balance font-bold tracking-tight", compact ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl")}>
           Get more from your {programme} preparation
         </h2>
-        <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+        <p className="mx-auto mt-2 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground">
           One simple subscription brings your study tools together. Choose the access period that fits your preparation pace.
         </p>
       </div>
@@ -674,20 +718,17 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
                   duration: 0.45,
                   bounce: 0.2,
                 }}
-                className="absolute -top-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-primary to-accent px-2.5 py-1 text-[10px] font-bold text-primary-foreground shadow-sm"
+                className="absolute -top-2.5 right-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-primary to-accent px-2.5 py-1 text-[10px] font-bold tracking-wide text-primary-foreground shadow-sm"
               >
                 <BadgeCheck className="h-3 w-3" /> BEST VALUE
               </motion.span>
             )}
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">{plan.name}</h3>
-              {plan.id === "weekly" ? <Clock3 className="h-4 w-4 text-muted-foreground" /> : null}
-              {plan.id === "monthly" ? <TrendingUp className="h-4 w-4 text-muted-foreground" /> : null}
-              {plan.id === "quarterly" ? <Sparkles className="h-4 w-4 text-primary" /> : null}
-            </div>
-            <div className="mt-3 flex items-end gap-1">
+            <h3 className="text-sm font-semibold tracking-tight text-foreground/90">{plan.name}</h3>
+            <div className="mt-3 flex items-baseline gap-1">
               <span className="text-xs font-semibold text-muted-foreground">₦</span>
-              <span className="text-3xl font-bold tracking-tight tabular-nums">{plan.price.toLocaleString("en-NG")}</span>
+              <span className="text-3xl font-bold leading-none tracking-tight tabular-nums">
+                {plan.price.toLocaleString("en-NG")}
+              </span>
             </div>
             <p className="mt-0.5 text-xs font-medium text-primary">{plan.duration}</p>
             <p className="mt-2 min-h-9 text-xs leading-relaxed text-muted-foreground">{plan.description}</p>
@@ -703,14 +744,14 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
                 rel="noopener noreferrer"
                 aria-label={`Get ${plan.name} ${programme} access for ₦${plan.price.toLocaleString("en-NG")}`}
                 className={cn(
-                  "inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-[transform,box-shadow,color,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-[transform,box-shadow,color,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   plan.featured
                     ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md shadow-primary/20 hover:brightness-105 active:scale-[0.98] motion-reduce:active:scale-100"
                     : "border border-border bg-secondary/50 text-foreground hover:border-primary/40 hover:bg-primary/5 active:scale-[0.98] motion-reduce:active:scale-100",
                 )}
               >
                 <MessageCircle className="h-4 w-4" />
-                Get this plan
+                Choose {plan.name}
               </a>
             </div>
           </motion.article>
@@ -745,8 +786,8 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
           </div>
         </div>
 
-        <AITutorSpotlight compact={compact} reduceMotion={reduceMotion} />
-        <StudyBenefitsCarousel compact={compact} reduceMotion={reduceMotion} />
+        <AITutorSpotlight compact={compact} reduceMotion={reduceMotion} active={isVisible} />
+        <StudyBenefitsCarousel compact={compact} reduceMotion={reduceMotion} active={isVisible} />
 
         <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
           <p className="text-[11px] text-muted-foreground">

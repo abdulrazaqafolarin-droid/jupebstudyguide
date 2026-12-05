@@ -10,7 +10,7 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByText("500")).toBeInTheDocument();
     expect(screen.getByText("1,000")).toBeInTheDocument();
     expect(screen.getByText("2,500")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your personal AI tutor." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /meet your personal AI tutor/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Everything you need to study smarter" })).toBeInTheDocument();
     expect(screen.getByText("Past-question library")).toBeInTheDocument();
     expect(screen.getByText("Study progress tracking")).toBeInTheDocument();
@@ -65,6 +65,6 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByRole("region", { name: "JAMB / UTME subscription plans" })).toBeInTheDocument();
     expect(screen.getByText("90-day access")).toBeInTheDocument();
     expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
-    expect(screen.getByText("Your personal AI tutor.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /meet your personal AI tutor/i })).toBeInTheDocument();
   });
 });

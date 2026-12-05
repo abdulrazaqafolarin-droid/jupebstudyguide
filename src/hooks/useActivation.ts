@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { SUPER_ADMIN_EMAIL } from "@/lib/adminEmail";
+import { isEstablishedAdminAccount } from "@/lib/adminEmail";
 import { toast } from "sonner";
 import { resolveActivationFailure, type ActivationStatusSnapshot } from "@/lib/activation-status";
 import type { ExamProgramId } from "@/lib/exam-program";
@@ -26,7 +26,7 @@ async function withTimeout<T>(request: (signal: AbortSignal) => PromiseLike<T>, 
 
 async function loadActivation(user: { id: string; email?: string }, programId: ExamProgramId): Promise<ActivationStatus> {
   const key = keyFor(user.id, programId);
-  const isAdminEmail = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  const isAdminEmail = isEstablishedAdminAccount(user.email);
   try {
     const [profileResult, entitlementResult] = await Promise.all([
       withTimeout((signal) => supabase.from("profiles").select("is_admin").eq("user_id", user.id).abortSignal(signal).single(), "Profile check"),
@@ -39,7 +39,7 @@ async function loadActivation(user: { id: string; email?: string }, programId: E
     const subscriptionDurationDays = entitlementResult.data?.subscription_duration_days ?? null;
     return {
       is_activated: Boolean(subscriptionExpiry && Date.parse(subscriptionExpiry) > Date.now()),
-      is_admin: isAdminEmail || profileResult.data?.is_admin === true,
+      is_admin: isAdminEmail && profileResult.data?.is_admin === true,
       trial_expires_at: trialExpiry,
       subscription_expires_at: subscriptionExpiry,
       subscription_duration_days: subscriptionDurationDays,
@@ -47,7 +47,7 @@ async function loadActivation(user: { id: string; email?: string }, programId: E
     };
   } catch (error) {
     console.error("Programme activation check failed:", error);
-    return resolveActivationFailure(isAdminEmail, cache.get(key)?.status ?? null);
+    return resolveActivationFailure(false, cache.get(key)?.status ?? null);
   }
 }
 

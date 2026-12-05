@@ -207,7 +207,7 @@ function resetGlassTilt(event: ReactPointerEvent<HTMLElement>) {
  * autoplay timer otherwise keep the main thread busy while the student is
  * scrolling the rest of the profile page.
  */
-function useOnScreen<T extends Element>(rootMargin = "0px") {
+function useOnScreen<T extends Element>(rootMargin = "150px") {
   const ref = useRef<T | null>(null);
   const [isVisible, setIsVisible] = useState(true);
 
@@ -223,6 +223,45 @@ function useOnScreen<T extends Element>(rootMargin = "0px") {
   }, [rootMargin]);
 
   return [ref, isVisible] as const;
+}
+
+/**
+ * Tracks whether the page is actively scrolling. The glass surfaces drop
+ * their backdrop blur only while the page moves, which is the one moment
+ * the re-filter cost is noticeable; at rest the exact original glass stays.
+ */
+function useIsScrolling(idleDelay = 180) {
+  const [isScrolling, setIsScrolling] = useState(false);
+  const scrollingRef = useRef(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const markScrolling = () => {
+      if (!scrollingRef.current) {
+        scrollingRef.current = true;
+        setIsScrolling(true);
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        scrollingRef.current = false;
+        setIsScrolling(false);
+      }, idleDelay);
+    };
+    // Capture phase so this also sees scrolling inside the app shell, not
+    // just the window (Capacitor WebView uses both patterns). Wheel and touch
+    // land before the first scroll frame, so no blurred frame slips through.
+    document.addEventListener("scroll", markScrolling, { passive: true, capture: true });
+    window.addEventListener("wheel", markScrolling, { passive: true });
+    window.addEventListener("touchmove", markScrolling, { passive: true });
+    return () => {
+      document.removeEventListener("scroll", markScrolling, true);
+      window.removeEventListener("wheel", markScrolling);
+      window.removeEventListener("touchmove", markScrolling);
+      window.clearTimeout(timer);
+    };
+  }, [idleDelay]);
+
+  return isScrolling;
 }
 
 function BenefitSlideArtwork({ benefit }: { benefit: Benefit }) {
@@ -268,7 +307,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
 
       <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-8">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/85 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary shadow-sm">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary shadow-sm backdrop-blur-xl">
             <span className="ai-tutor-live-dot" />
             Featured study companion
           </div>
@@ -296,7 +335,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
                     "ai-tutor-prompt-chip rounded-full border px-3 py-2 text-xs font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     exampleIndex === index
                       ? "border-primary/60 bg-primary text-primary-foreground shadow-lg shadow-primary/20"
-                      : "border-border/70 bg-background/80 text-foreground/80 hover:border-primary/45 hover:bg-background/90",
+                      : "border-border/70 bg-background/55 text-foreground/80 hover:border-primary/45 hover:bg-background/80",
                   )}
                 >
                   {example.label}
@@ -355,7 +394,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
                   <div className="ml-auto max-w-[92%] rounded-2xl rounded-br-md border border-primary/20 bg-gradient-to-br from-primary/15 to-primary/5 px-3.5 py-2.5 text-xs leading-relaxed text-foreground shadow-sm sm:text-[13px]">
                     {activeExample.prompt}
                   </div>
-                  <div className="max-w-[96%] rounded-2xl rounded-bl-md border border-white/20 bg-background/90 px-3.5 py-3 text-xs leading-relaxed text-foreground/90 shadow-md sm:text-[13px]">
+                  <div className="max-w-[96%] rounded-2xl rounded-bl-md border border-white/20 bg-background/75 px-3.5 py-3 text-xs leading-relaxed text-foreground/90 shadow-md backdrop-blur-xl sm:text-[13px]">
                     <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                       <Sparkles className="h-3 w-3" />
                       A clearer way forward
@@ -393,46 +432,23 @@ function StudyBenefitsCarousel({
   compact,
   reduceMotion,
   active,
+  scrolling,
 }: {
   compact: boolean;
   reduceMotion: boolean;
   active: boolean;
+  scrolling: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHoverPaused, setIsHoverPaused] = useState(false);
   const [isFocusPaused, setIsFocusPaused] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const [isDocumentHidden, setIsDocumentHidden] = useState(false);
-  const isScrollingRef = useRef(false);
-  const scrollTimer = useRef<number | undefined>(undefined);
+  const [isSliding, setIsSliding] = useState(false);
+  const previousIndex = useRef(activeIndex);
+  const slideTimer = useRef<number | undefined>(undefined);
   const swipeStartX = useRef<number | null>(null);
   const benefits = CAROUSEL_BENEFITS;
   const count = benefits.length;
-
-  // Slides should never change mid-scroll: the transform work lands exactly
-  // when the main thread is busy and makes the whole page feel sticky.
-  useEffect(() => {
-    const handleScroll = () => {
-      if (!isScrollingRef.current) {
-        isScrollingRef.current = true;
-        setIsScrolling(true);
-      }
-      window.clearTimeout(scrollTimer.current);
-      scrollTimer.current = window.setTimeout(() => {
-        isScrollingRef.current = false;
-        setIsScrolling(false);
-      }, 200);
-    };
-    const handleVisibility = () => setIsDocumentHidden(document.hidden);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.clearTimeout(scrollTimer.current);
-    };
-  }, []);
 
   const goToNext = useCallback(() => {
     setActiveIndex((current) => (current + 1) % count);
@@ -442,14 +458,24 @@ function StudyBenefitsCarousel({
     setActiveIndex((current) => (current - 1 + count) % count);
   }, [count]);
 
-  const autoPlayActive =
-    isPlaying && !isHoverPaused && !isFocusPaused && !isScrolling && !isDocumentHidden && !reduceMotion && active;
+  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && active && !scrolling;
 
   useEffect(() => {
     if (!autoPlayActive) return;
     const timer = window.setInterval(goToNext, 5600);
     return () => window.clearInterval(timer);
   }, [autoPlayActive, goToNext]);
+
+  // Glass only needs its live blur once a slide settles. Dropping it for the
+  // ~700ms transition keeps the 3D spring at full frame rate on phones.
+  useEffect(() => {
+    if (previousIndex.current === activeIndex) return;
+    previousIndex.current = activeIndex;
+    setIsSliding(true);
+    window.clearTimeout(slideTimer.current);
+    slideTimer.current = window.setTimeout(() => setIsSliding(false), 720);
+    return () => window.clearTimeout(slideTimer.current);
+  }, [activeIndex]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     swipeStartX.current = event.clientX;
@@ -469,7 +495,7 @@ function StudyBenefitsCarousel({
   };
 
   return (
-    <section aria-label="Explore the rest of your study tools" className="relative mt-7">
+    <section aria-label="Explore the rest of your study tools" className={cn("relative mt-7", isSliding && "subscription-sliding")}>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-primary">
@@ -481,7 +507,7 @@ function StudyBenefitsCarousel({
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="rounded-full border border-border/70 bg-background/85 px-3 py-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+          <span className="rounded-full border border-border/70 bg-background/65 px-3 py-1.5 text-[10px] font-bold tabular-nums text-muted-foreground backdrop-blur-xl">
             {String(activeIndex + 1).padStart(2, "0")} <span className="mx-1 opacity-50">/</span> {String(count).padStart(2, "0")}
           </span>
           <button
@@ -490,7 +516,7 @@ function StudyBenefitsCarousel({
             disabled={reduceMotion}
             aria-label={reduceMotion ? "Automatic slideshow motion disabled by reduced motion preference" : isPlaying ? "Pause slideshow" : "Play slideshow"}
             aria-pressed={isPlaying && !reduceMotion}
-            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/85 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {isPlaying && !reduceMotion ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
@@ -528,12 +554,14 @@ function StudyBenefitsCarousel({
               initial={false}
               animate={{
                 x: `${position * 68}%`,
+                rotateY: position === 0 ? 0 : position * -17,
+                rotateZ: position === 0 ? 0 : position * 1.8,
                 scale: isActive ? 1 : position === 2 || position === -2 ? 0.78 : 0.84,
                 opacity: isActive ? 1 : visible ? 0.56 : 0,
                 zIndex: isActive ? 30 : 20 - Math.abs(position),
               }}
               transition={reduceMotion ? { duration: 0.01 } : { type: "spring", stiffness: 115, damping: 20, mass: 0.9 }}
-              style={{ pointerEvents: visible ? "auto" : "none", visibility: visible ? "visible" : "hidden" }}
+              style={{ pointerEvents: visible ? "auto" : "none" }}
             >
               <article
                 className="benefit-glass-card relative flex h-full flex-col justify-between overflow-hidden rounded-[1.7rem] p-5 sm:rounded-[2rem] sm:p-7 lg:p-8"
@@ -542,7 +570,7 @@ function StudyBenefitsCarousel({
               >
                 <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
                 <div className="relative z-10 flex items-center">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/80 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm backdrop-blur-xl">
                     <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
                     Study tool {String(index + 1).padStart(2, "0")}
                   </span>
@@ -610,7 +638,7 @@ function StudyBenefitsCarousel({
             type="button"
             onClick={goToPrevious}
             aria-label="Previous study tool"
-            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/85 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -641,6 +669,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
   const [sectionRef, isVisible] = useOnScreen<HTMLElement>();
+  const isScrolling = useIsScrolling();
 
   return (
     <section
@@ -650,10 +679,11 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         "relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm",
         compact ? "p-4 sm:p-5" : "p-5 sm:p-7",
         !isVisible && "subscription-idle",
+        isScrolling && "subscription-scrolling",
       )}
     >
-      <div aria-hidden="true" className="subscription-orb subscription-orb--primary -right-20 -top-24 -z-10 h-64 w-64" />
-      <div aria-hidden="true" className="subscription-orb subscription-orb--accent -bottom-28 -left-20 -z-10 h-64 w-64" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 -z-10 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
 
       <div className="mx-auto max-w-3xl text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
@@ -740,8 +770,8 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         aria-labelledby="subscription-benefits-heading"
         className="relative mt-7 overflow-hidden rounded-3xl border border-border/70 bg-gradient-to-br from-secondary/35 via-background to-primary/[0.06] p-4 sm:p-5 lg:p-6"
       >
-        <div aria-hidden="true" className="subscription-orb subscription-orb--primary -right-24 -top-28 h-64 w-64" />
-        <div aria-hidden="true" className="subscription-orb subscription-orb--accent -bottom-28 -left-24 h-56 w-56" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-56 w-56 rounded-full bg-accent/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
@@ -765,7 +795,12 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         </div>
 
         <AITutorSpotlight compact={compact} reduceMotion={reduceMotion} />
-        <StudyBenefitsCarousel compact={compact} reduceMotion={reduceMotion} active={isVisible} />
+        <StudyBenefitsCarousel
+          compact={compact}
+          reduceMotion={reduceMotion}
+          active={isVisible}
+          scrolling={isScrolling}
+        />
 
         <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
           <p className="text-[11px] text-muted-foreground">

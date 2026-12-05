@@ -53,31 +53,43 @@ const BENEFITS = [
     icon: BookOpen,
     title: "Past-question library",
     description: "Practise with the full published question bank for your selected programme.",
+    detail: "Find questions, practise by subject and build familiarity with the exam.",
+    accent: "primary",
   },
   {
     icon: Brain,
     title: "Your personal AI tutor",
     description: "Ask questions, request clearer explanations and learn concepts step by step.",
+    detail: "Get step-by-step explanations and ask follow-up questions whenever a topic feels difficult.",
+    accent: "primary",
   },
   {
     icon: TrendingUp,
     title: "Study progress tracking",
     description: "Keep track of your learning, revision and areas that need more attention.",
+    detail: "See how your preparation is moving and know which topics deserve another look.",
+    accent: "accent",
   },
   {
     icon: Zap,
     title: "Quizzes and CBT practice",
     description: "Build speed and confidence with practice sessions and exam-style tests.",
+    detail: "Test what you know and get comfortable answering under exam-style conditions.",
+    accent: "violet",
   },
   {
     icon: Check,
     title: "Revision cards",
     description: "Revisit important questions and strengthen long-term recall.",
+    detail: "Keep key ideas close and make revision easier to return to.",
+    accent: "sky",
   },
   {
     icon: Users,
     title: "Friends and classmates",
     description: "Chat, connect and stay in touch with people preparing alongside you.",
+    detail: "Share the journey, exchange ideas and keep each other motivated.",
+    accent: "amber",
   },
 ] as const;
 
@@ -93,6 +105,34 @@ function getWhatsAppLink(programId: ExamProgramId, plan: (typeof PLANS)[number])
   return `https://wa.me/2348124504552?text=${encodeURIComponent(message)}`;
 }
 
+const accentStyles = {
+  primary: {
+    icon: "bg-primary/10 text-primary",
+    wash: "from-primary/10 via-primary/[0.04] to-transparent",
+    dot: "bg-primary",
+  },
+  accent: {
+    icon: "bg-accent/10 text-accent",
+    wash: "from-accent/10 via-accent/[0.04] to-transparent",
+    dot: "bg-accent",
+  },
+  violet: {
+    icon: "bg-violet-500/10 text-violet-500",
+    wash: "from-violet-500/10 via-violet-500/[0.04] to-transparent",
+    dot: "bg-violet-500",
+  },
+  sky: {
+    icon: "bg-sky-500/10 text-sky-500",
+    wash: "from-sky-500/10 via-sky-500/[0.04] to-transparent",
+    dot: "bg-sky-500",
+  },
+  amber: {
+    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    wash: "from-amber-500/10 via-amber-500/[0.04] to-transparent",
+    dot: "bg-amber-500",
+  },
+} as const;
+
 /**
  * Shared JUPEB/JAMB pricing and benefits. Payment is arranged with the team;
  * access is still granted only after the programme-specific activation code
@@ -100,6 +140,9 @@ function getWhatsAppLink(programId: ExamProgramId, plan: (typeof PLANS)[number])
  */
 export function SubscriptionPlans({ programId, compact = false }: SubscriptionPlansProps) {
   const programme = programId === "jamb" ? "JAMB / UTME" : "JUPEB";
+  const aiTutor = BENEFITS[1];
+  const AiTutorIcon = aiTutor.icon;
+  const otherBenefits = BENEFITS.filter((benefit) => benefit.title !== aiTutor.title);
 
   return (
     <section
@@ -177,33 +220,124 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         ))}
       </div>
 
-      <div className="mt-6 border-t border-border/70 pt-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold">Everything you need to study smarter</h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">Included with every {programme} plan.</p>
+      <section
+        aria-labelledby="subscription-benefits-heading"
+        className="relative mt-7 overflow-hidden rounded-3xl border border-border/70 bg-gradient-to-br from-secondary/35 via-background to-primary/[0.06] p-4 sm:p-5 lg:p-6"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-56 w-56 rounded-full bg-accent/10 blur-3xl" />
+
+        <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.13em] text-primary">
+              <Sparkles className="h-3 w-3" />
+              More than past questions
+            </div>
+            <h3 id="subscription-benefits-heading" className="text-xl font-bold tracking-tight sm:text-2xl">
+              Everything you need to study smarter
+            </h3>
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              Past questions are just the start. Get the tools to understand difficult topics, practise with purpose, track your progress and stay connected.
+            </p>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-semibold text-accent">
-            <Check className="h-3 w-3" /> All plans include these tools
-          </span>
+          <div className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-border/70 bg-background/75 px-3 py-2 text-xs font-semibold shadow-sm">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-accent">
+              <Check className="h-3.5 w-3.5" />
+            </span>
+            6 study tools included
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {BENEFITS.map((benefit) => {
-            const Icon = benefit.icon;
-            return (
-              <div key={benefit.title} className="flex items-start gap-2.5 rounded-xl bg-secondary/25 p-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold">{benefit.title}</span>
-                  <span className="mt-0.5 block text-[11px] leading-relaxed text-muted-foreground">{benefit.description}</span>
-                </span>
+
+        <div className="relative mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <article className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-background to-accent/10 p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:col-span-2 sm:p-5 lg:col-span-2">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-sm">
+                    <AiTutorIcon className="h-5 w-5" />
+                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.13em] text-primary">
+                    Your personal study partner
+                  </span>
+                </div>
+                <h4 className="mt-3 text-base font-bold tracking-tight sm:text-lg">{aiTutor.title}</h4>
+                <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  {aiTutor.detail}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-[10px] font-medium text-foreground/80">
+                    <Check className="h-3 w-3 text-primary" /> Step-by-step explanations
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-[10px] font-medium text-foreground/80">
+                    <MessageCircle className="h-3 w-3 text-accent" /> Ask follow-up questions
+                  </span>
+                </div>
               </div>
+
+              <div aria-hidden="true" className="relative w-full shrink-0 rounded-xl border border-border/70 bg-card/85 p-3 shadow-sm sm:max-w-[12.5rem]">
+                <div className="flex items-center gap-2 border-b border-border/70 pb-2.5">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Brain className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-bold">AI study tutor</span>
+                    <span className="block text-[9px] text-muted-foreground">Learn at your pace</span>
+                  </span>
+                  <span className="ml-auto h-2 w-2 rounded-full bg-accent" />
+                </div>
+                <div className="mt-3 space-y-2">
+                  <div className="ml-auto max-w-[90%] rounded-xl rounded-br-sm bg-primary/10 px-2.5 py-2 text-[9px] leading-relaxed text-foreground/80">
+                    Help me understand this topic
+                  </div>
+                  <div className="max-w-[95%] rounded-xl rounded-bl-sm bg-secondary/70 px-2.5 py-2 text-[9px] leading-relaxed text-foreground/80">
+                    Let’s break it down, one step at a time.
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/80 px-2 py-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
+                  <span className="text-[9px] text-muted-foreground">Ask. Understand. Improve.</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          {otherBenefits.map((benefit, index) => {
+            const Icon = benefit.icon;
+            const styles = accentStyles[benefit.accent];
+            return (
+              <article
+                key={benefit.title}
+                className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-background/75 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md"
+              >
+                <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br opacity-70", styles.wash)} />
+                <div className="relative flex items-center justify-between gap-3">
+                  <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105", styles.icon)}>
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="text-[10px] font-semibold tracking-[0.12em] text-muted-foreground/70">
+                    0{index + 2}
+                  </span>
+                </div>
+                <h4 className="relative mt-3 text-sm font-bold tracking-tight">{benefit.title}</h4>
+                <p className="relative mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  {benefit.detail}
+                </p>
+                <span className={cn("relative mt-4 h-1 w-9 rounded-full opacity-70 transition-all duration-200 group-hover:w-14", styles.dot)} />
+              </article>
             );
           })}
         </div>
-      </div>
+
+        <div className="relative mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+          <p className="text-[11px] text-muted-foreground">
+            Included with every {programme} subscription.
+          </p>
+          <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-accent">
+            <Check className="h-3 w-3" /> No add-on fees for these tools
+          </p>
+        </div>
+      </section>
 
       <div className="mt-5 rounded-2xl border border-primary/15 bg-primary/5 p-3.5">
         <p className="text-xs font-semibold">How to activate your plan</p>

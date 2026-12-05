@@ -15,6 +15,11 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByText("Study progress tracking")).toBeInTheDocument();
     expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
     expect(screen.getByText("Friends and classmates")).toBeInTheDocument();
+    expect(screen.getByText("Everything you need to study smarter")).toBeInTheDocument();
+    expect(screen.getByText("6 study tools included")).toBeInTheDocument();
+    expect(screen.getByText("Step-by-step explanations")).toBeInTheDocument();
+    expect(screen.getByText("Ask follow-up questions")).toBeInTheDocument();
+    expect(screen.getByText("No add-on fees for these tools")).toBeInTheDocument();
   });
 
   it("creates programme-specific WhatsApp requests for the selected JAMB plans", () => {

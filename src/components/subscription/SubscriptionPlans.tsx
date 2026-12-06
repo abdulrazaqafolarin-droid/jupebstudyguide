@@ -356,7 +356,6 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         <StudyToolkitCarousel
           compact={compact}
           active={isVisible}
-          scrolling={isScrolling}
         />
 
         <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">

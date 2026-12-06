@@ -1371,3 +1371,42 @@ html.native-android #root .min-h-screen {
 .subscription-scrolling .benefit-artwork-icon {
   animation-play-state: paused;
 }
+
+/* The study toolkit carousel opts out of the swap above. Students read it
+ * while the page moves, so every flip between blurred and flattened states
+ * reads as a flash. Inside `.toolkit-live` the glass, chips and ambient
+ * loops keep running exactly as at rest, mid-scroll included. The blur
+ * values mirror the base rules above — keep them in sync. */
+.subscription-scrolling .toolkit-live .benefit-glass-card,
+.subscription-sliding .toolkit-live .benefit-glass-card {
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+}
+
+.subscription-scrolling .toolkit-live .benefit-artwork-icon {
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+.subscription-scrolling .toolkit-live .benefit-artwork-caption,
+.subscription-scrolling .toolkit-live .benefit-artwork-metric,
+.subscription-scrolling .toolkit-live .benefit-artwork-check {
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+
+.subscription-scrolling .toolkit-live .ai-tutor-prompt-chip {
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+}
+
+.subscription-scrolling .toolkit-live .backdrop-blur-xl {
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+}
+
+.subscription-scrolling .toolkit-live .benefit-glass-card::before,
+.subscription-scrolling .toolkit-live .benefit-artwork-orbit,
+.subscription-scrolling .toolkit-live .benefit-artwork-icon {
+  animation-play-state: running !important;
+}

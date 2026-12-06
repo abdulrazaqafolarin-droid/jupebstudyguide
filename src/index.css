@@ -988,6 +988,10 @@ html.native-android #root .min-h-screen {
     will-change: transform, opacity;
   }
 
+  .scroll-cached .benefits-carousel-viewport {
+    will-change: transform;
+  }
+
   .scroll-cached .benefit-glass-card {
     will-change: transform;
   }

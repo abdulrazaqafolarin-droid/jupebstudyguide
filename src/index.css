@@ -950,7 +950,6 @@ html.native-android #root .min-h-screen {
   .benefits-carousel-viewport {
     perspective: 1500px;
     touch-action: pan-y;
-    isolation: isolate;
   }
 
   .benefits-carousel-glow {

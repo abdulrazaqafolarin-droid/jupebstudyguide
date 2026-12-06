@@ -661,11 +661,10 @@ export const FloatingAITutor = () => {
           >
             <motion.span
               className="absolute inset-0 rounded-full"
-              animate={{
-                boxShadow: isSettling
-                  ? ["0 0 0 0 hsla(38, 92%, 50%, 0.5)", "0 0 0 20px hsla(38, 92%, 50%, 0)"]
-                  : ["0 0 0 0 hsla(38, 92%, 50%, 0.3)", "0 0 0 16px hsla(38, 92%, 50%, 0)"],
+              style={{
+                boxShadow: `0 0 0 2px hsla(38, 92%, 50%, ${isSettling ? 0.5 : 0.3})`,
               }}
+              animate={{ scale: [1, isSettling ? 1.8 : 1.55], opacity: [0.7, 0] }}
               transition={{
                 duration: isSettling ? 0.5 : 2.2,
                 repeat: Infinity,

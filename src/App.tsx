@@ -473,7 +473,7 @@ const App = () => {
             <AppUpdatePrompt />
             <BrowserRouter>
               <InstallPrompt />
-              {import.meta.env.DEV && <TelemetryMonitor />}
+              <TelemetryMonitor />
               {/* Router-root providers: presence channels and notification
                   state persist across route changes instead of churning on
                   every navigation (see ProtectedLayout note). */}

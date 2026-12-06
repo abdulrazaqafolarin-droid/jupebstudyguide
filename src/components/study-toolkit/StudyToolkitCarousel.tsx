@@ -282,7 +282,6 @@ export function StudyToolkitCarousel({
               key={benefit.id}
               className={cn(
                 "benefit-carousel-card absolute inset-y-0 left-0 right-0 mx-auto w-[88%] max-w-[650px]",
-                isActive && "benefit-card-active",
                 !visible && "benefit-card-quiet",
               )}
               aria-hidden={!isActive}

@@ -46,6 +46,12 @@ describe("StudyToolkitCarousel", () => {
     );
 
     expect(screen.getByRole("region", { name: "Study toolkit" })).toBeInTheDocument();
+    const region = screen.getByRole("region", { name: "Study toolkit" });
+    // The slideshow stays fully live while the app page scrolls; the scroll
+    // throttling classes are what used to make it flash.
+    expect(region).toHaveClass("toolkit-live");
+    expect(region).not.toHaveClass("subscription-scrolling");
+    expect(region).not.toHaveClass("subscription-sliding");
     expect(screen.getByRole("heading", { level: 2, name: "More ways to prepare" })).toBeInTheDocument();
     expect(screen.getByText("Swipe or use the arrows to explore your study tools.")).toBeInTheDocument();
 

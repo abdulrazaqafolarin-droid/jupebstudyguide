@@ -17,7 +17,6 @@ import {
   Zap,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
-import { useIsScrolling } from "@/hooks/useIsScrolling";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
 import { cn } from "@/lib/utils";
@@ -141,8 +140,6 @@ interface StudyToolkitCarouselProps {
   compact?: boolean;
   /** Optional visibility provided by a parent observer. */
   active?: boolean;
-  /** Optional scroll state provided by a parent listener. */
-  scrolling?: boolean;
   className?: string;
   headingLevel?: "h2" | "h3" | "h4";
   eyebrow?: string;
@@ -155,11 +152,14 @@ interface StudyToolkitCarouselProps {
  * The five-slide study toolkit showcase. It is shared by the subscription
  * screen and the JUPEB/JAMB home pages, so the slides, artwork, navigation
  * and glass motion exist in exactly one place.
+ *
+ * The showcase is "always live": unlike the rest of the subscription screen
+ * it keeps its full glass, ambient loops and autoplay while the app page is
+ * scrolling, so it never flashes between throttled and live states.
  */
 export function StudyToolkitCarousel({
   compact = false,
   active,
-  scrolling,
   className,
   headingLevel = "h4",
   eyebrow = "The rest of your toolkit",
@@ -169,8 +169,6 @@ export function StudyToolkitCarousel({
 }: StudyToolkitCarouselProps) {
   const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("150px", active === undefined);
   const inView = active ?? sectionVisible;
-  const ownScrolling = useIsScrolling(180, scrolling === undefined);
-  const isScrolling = scrolling ?? ownScrolling;
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
 
@@ -178,9 +176,6 @@ export function StudyToolkitCarousel({
   const [isPlaying, setIsPlaying] = useState(true);
   const [isHoverPaused, setIsHoverPaused] = useState(false);
   const [isFocusPaused, setIsFocusPaused] = useState(false);
-  const [isSliding, setIsSliding] = useState(false);
-  const previousIndex = useRef(activeIndex);
-  const slideTimer = useRef<number | undefined>(undefined);
   const swipeStartX = useRef<number | null>(null);
   const benefits = STUDY_TOOLKIT_SLIDES;
   const count = benefits.length;
@@ -194,24 +189,13 @@ export function StudyToolkitCarousel({
     setActiveIndex((current) => (current - 1 + count) % count);
   }, [count]);
 
-  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && inView && !isScrolling;
+  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && inView;
 
   useEffect(() => {
     if (!autoPlayActive) return;
     const timer = window.setInterval(goToNext, 5600);
     return () => window.clearInterval(timer);
   }, [autoPlayActive, goToNext]);
-
-  // Glass only needs its live blur once a slide settles. Dropping it for the
-  // ~700ms transition keeps the 3D spring at full frame rate on phones.
-  useEffect(() => {
-    if (previousIndex.current === activeIndex) return;
-    previousIndex.current = activeIndex;
-    setIsSliding(true);
-    window.clearTimeout(slideTimer.current);
-    slideTimer.current = window.setTimeout(() => setIsSliding(false), 720);
-    return () => window.clearTimeout(slideTimer.current);
-  }, [activeIndex]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     swipeStartX.current = event.clientX;
@@ -235,9 +219,10 @@ export function StudyToolkitCarousel({
       ref={sectionRef}
       aria-label={ariaLabel}
       className={cn(
-        "relative mt-7",
-        isScrolling && "subscription-scrolling",
-        isSliding && "subscription-sliding",
+        // `toolkit-live` opts the slideshow out of the page-scroll blur swap
+        // in index.css. It stays fully lit — glass, ambient loops and all —
+        // while the app scrolls, so scrolling never flashes it.
+        "toolkit-live relative mt-7",
         !inView && "subscription-idle",
         className,
       )}

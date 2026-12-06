@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useOnScreen } from "@/hooks/useOnScreen";
+import { usePageActivity } from "@/hooks/usePageActivity";
 import { useScrollCache } from "@/hooks/useScrollCache";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
 import { cn } from "@/lib/utils";
@@ -79,30 +80,25 @@ type StudyToolkitSlide = (typeof STUDY_TOOLKIT_SLIDES)[number];
 
 const accentStyles: Record<
   StudyToolkitSlide["accent"],
-  { icon: string; wash: string; dot: string }
+  { wash: string; dot: string }
 > = {
   primary: {
-    icon: "bg-primary/10 text-primary",
     wash: "from-primary/10 via-primary/[0.04] to-transparent",
     dot: "bg-primary",
   },
   accent: {
-    icon: "bg-accent/10 text-accent",
     wash: "from-accent/10 via-accent/[0.04] to-transparent",
     dot: "bg-accent",
   },
   violet: {
-    icon: "bg-violet-500/10 text-violet-500",
     wash: "from-violet-500/10 via-violet-500/[0.04] to-transparent",
     dot: "bg-violet-500",
   },
   sky: {
-    icon: "bg-sky-500/10 text-sky-500",
     wash: "from-sky-500/10 via-sky-500/[0.04] to-transparent",
     dot: "bg-sky-500",
   },
   amber: {
-    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
     wash: "from-amber-500/10 via-amber-500/[0.04] to-transparent",
     dot: "bg-amber-500",
   },
@@ -119,20 +115,6 @@ function ToolkitArtwork({ benefit }: { benefit: StudyToolkitSlide }) {
       </span>
       <span className="benefit-artwork-spark benefit-artwork-spark--one" />
       <span className="benefit-artwork-spark benefit-artwork-spark--two" />
-      <span className="benefit-artwork-caption">{benefit.artworkCaption}</span>
-      {benefit.id === "progress" ? (
-        <div className="benefit-artwork-metric">
-          <span className="benefit-artwork-metric-line" />
-          <span className="benefit-artwork-metric-line" />
-          <span className="benefit-artwork-metric-line" />
-        </div>
-      ) : null}
-      {benefit.id === "cbt" ? (
-        <div className="benefit-artwork-check">
-          <Check className="h-3.5 w-3.5" />
-          Practice mode
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -154,8 +136,9 @@ interface StudyToolkitCarouselProps {
  * screen and the JUPEB/JAMB home pages, so the slides, artwork, navigation
  * and glass motion exist in exactly one place.
  *
- * The showcase keeps its full glass, ambient loops and autoplay while the
- * app page is scrolling, so nothing on it ever flashes or blinks.
+ * At rest the showcase keeps its full glass, ambient loops and autoplay. While
+ * the page is actually moving, those loops yield to the scroll and resume as
+ * soon as it settles, so the page stays smooth without changing the look.
  */
 export function StudyToolkitCarousel({
   compact = false,
@@ -167,8 +150,9 @@ export function StudyToolkitCarousel({
   description = "Swipe or use the arrows to explore.",
   ariaLabel = "Explore the rest of your study tools",
 }: StudyToolkitCarouselProps) {
-  const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("150px", active === undefined);
+  const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("0px", active === undefined);
   useScrollCache(sectionRef);
+  const pageBusy = usePageActivity();
   const inView = active ?? sectionVisible;
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
@@ -190,7 +174,8 @@ export function StudyToolkitCarousel({
     setActiveIndex((current) => (current - 1 + count) % count);
   }, [count]);
 
-  const autoPlayActive = isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && inView;
+  const autoPlayActive =
+    isPlaying && !isHoverPaused && !isFocusPaused && !reduceMotion && inView && !pageBusy;
 
   useEffect(() => {
     if (!autoPlayActive) return;
@@ -220,17 +205,18 @@ export function StudyToolkitCarousel({
       ref={sectionRef}
       aria-label={ariaLabel}
       className={cn(
-        // The slideshow keeps its full glass, ambient loops and autoplay
-        // while the app page scrolls, so nothing on it flashes or blinks.
+        // At rest the slideshow is fully live; while the page moves, the
+        // ambient loops yield so they never compete with the scroll.
         "relative mt-7",
         !inView && "subscription-idle",
+        pageBusy && "subscription-scrolling",
         className,
       )}
     >
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.17em] text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_10px_hsl(var(--primary)/0.8)]" />
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.6)]" />
             {eyebrow}
           </span>
           <Heading className="mt-1 text-balance text-lg font-bold tracking-tight sm:text-xl">
@@ -249,7 +235,7 @@ export function StudyToolkitCarousel({
             disabled={reduceMotion}
             aria-label={reduceMotion ? "Automatic slideshow motion disabled by reduced motion preference" : isPlaying ? "Pause slideshow" : "Play slideshow"}
             aria-pressed={isPlaying && !reduceMotion}
-            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/70 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:border-primary/40 hover:text-primary active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {isPlaying && !reduceMotion ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
@@ -258,8 +244,12 @@ export function StudyToolkitCarousel({
 
       <div
         className={cn("benefits-carousel-viewport relative overflow-hidden", compact ? "h-[300px] sm:h-[320px]" : "h-[330px] sm:h-[355px] lg:h-[370px]")}
-        onPointerEnter={() => setIsHoverPaused(true)}
-        onPointerLeave={() => setIsHoverPaused(false)}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== "touch") setIsHoverPaused(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== "touch") setIsHoverPaused(false);
+        }}
         onFocusCapture={() => setIsFocusPaused(true)}
         onBlurCapture={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocusPaused(false);
@@ -277,7 +267,6 @@ export function StudyToolkitCarousel({
           const isActive = position === 0;
           const visible = Math.abs(position) <= 1;
           const styles = accentStyles[benefit.accent];
-          const Icon = benefit.icon;
 
           return (
             <motion.div
@@ -296,32 +285,29 @@ export function StudyToolkitCarousel({
                 opacity: isActive ? 1 : visible ? 0.56 : 0,
                 zIndex: isActive ? 30 : 20 - Math.abs(position),
               }}
-              transition={reduceMotion ? { duration: 0.01 } : { type: "spring", stiffness: 115, damping: 20, mass: 0.9 }}
+              transition={reduceMotion ? { duration: 0.01 } : { type: "spring", duration: 0.5, bounce: 0.15 }}
               style={{ pointerEvents: visible ? "auto" : "none" }}
             >
               <article
-                className="benefit-glass-card relative flex h-full flex-col justify-between overflow-hidden rounded-[1.7rem] p-5 sm:rounded-[2rem] sm:p-7 lg:p-8"
+                className="benefit-glass-card relative flex h-full flex-col justify-center overflow-hidden rounded-[1.7rem] p-5 sm:rounded-[2rem] sm:p-7 lg:p-8"
                 onPointerMove={updateGlassTilt}
                 onPointerLeave={resetGlassTilt}
               >
                 <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
-                <div className="relative z-10 flex items-center">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm">
-                    <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
-                    Study tool {String(index + 1).padStart(2, "0")}
-                  </span>
-                </div>
 
                 <div className="relative z-10 flex min-h-0 flex-1 items-center gap-2 sm:gap-5">
                   <div className="min-w-0 flex-1 py-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">{benefit.eyebrow}</p>
-                    <h5 className="mt-2 max-w-[18rem] text-balance text-xl font-black leading-tight tracking-tight sm:text-2xl lg:text-[2rem]">
+                    <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+                      <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
+                      {benefit.eyebrow}
+                    </p>
+                    <h5 className="mt-2 max-w-[18rem] text-balance text-xl font-bold leading-tight tracking-tight sm:text-2xl lg:text-[1.9rem]">
                       {benefit.title}
                     </h5>
                     <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {benefit.detail}
                     </p>
-                    <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold text-foreground/75">
+                    <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-semibold text-foreground/75">
                       <span className="h-px w-6 bg-primary/70" />
                       {benefit.artworkCaption}
                     </div>
@@ -331,13 +317,7 @@ export function StudyToolkitCarousel({
                   </div>
                 </div>
 
-                <div className="relative z-10 flex items-center gap-2 border-t border-white/20 pt-3 text-[10px] font-semibold text-muted-foreground">
-                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", styles.icon)}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  Part of your study toolkit
-                </div>
-                <div className="sm:hidden absolute bottom-12 right-3 z-0">
+                <div className="pointer-events-none absolute bottom-12 right-3 z-0 sm:hidden">
                   <ToolkitArtwork benefit={benefit} />
                 </div>
               </article>
@@ -374,7 +354,7 @@ export function StudyToolkitCarousel({
             type="button"
             onClick={goToPrevious}
             aria-label="Previous study tool"
-            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.96] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -382,7 +362,7 @@ export function StudyToolkitCarousel({
             type="button"
             onClick={goToNext}
             aria-label="Next study tool"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-lg shadow-primary/25 transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[0.96] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

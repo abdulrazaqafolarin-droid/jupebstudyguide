@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { StudyToolkitCarousel } from "./StudyToolkitCarousel";
 
 // jsdom does not ship PointerEvent; testing-library then falls back to a
@@ -47,10 +47,8 @@ describe("StudyToolkitCarousel", () => {
 
     expect(screen.getByRole("region", { name: "Study toolkit" })).toBeInTheDocument();
     const region = screen.getByRole("region", { name: "Study toolkit" });
-    // The slideshow stays fully live while the app page scrolls; the scroll
-    // throttling classes are what used to make it flash.
+    // At rest the slideshow is fully live; it only yields while the page moves.
     expect(region).not.toHaveClass("subscription-scrolling");
-    expect(region).not.toHaveClass("subscription-sliding");
     expect(screen.getByRole("heading", { level: 2, name: "More ways to prepare" })).toBeInTheDocument();
     expect(screen.getByText("Swipe or use the arrows to explore your study tools.")).toBeInTheDocument();
 
@@ -60,6 +58,24 @@ describe("StudyToolkitCarousel", () => {
     }
     expect(slideButton("Past-question library")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Pause slideshow" })).toBeInTheDocument();
+  });
+
+  it("yields autoplay and ambient motion while the page is scrolling, then resumes", () => {
+    vi.useFakeTimers();
+    try {
+      render(<StudyToolkitCarousel ariaLabel="Study toolkit" />);
+      const region = screen.getByRole("region", { name: "Study toolkit" });
+
+      fireEvent.scroll(window);
+      expect(region).toHaveClass("subscription-scrolling");
+
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(region).not.toHaveClass("subscription-scrolling");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("moves forward and backward with the arrow controls", () => {

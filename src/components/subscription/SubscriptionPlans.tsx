@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
-import { useIsScrolling } from "@/hooks/useIsScrolling";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import type { ExamProgramId } from "@/lib/exam-program";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
@@ -227,7 +226,6 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
   const [sectionRef, isVisible] = useOnScreen<HTMLElement>();
-  const isScrolling = useIsScrolling();
 
   return (
     <section
@@ -237,7 +235,6 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         "relative isolate overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm",
         compact ? "p-4 sm:p-5" : "p-5 sm:p-7",
         !isVisible && "subscription-idle",
-        isScrolling && "subscription-scrolling",
       )}
     >
       <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />

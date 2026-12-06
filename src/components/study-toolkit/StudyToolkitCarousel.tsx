@@ -153,9 +153,8 @@ interface StudyToolkitCarouselProps {
  * screen and the JUPEB/JAMB home pages, so the slides, artwork, navigation
  * and glass motion exist in exactly one place.
  *
- * The showcase is "always live": unlike the rest of the subscription screen
- * it keeps its full glass, ambient loops and autoplay while the app page is
- * scrolling, so it never flashes between throttled and live states.
+ * The showcase keeps its full glass, ambient loops and autoplay while the
+ * app page is scrolling, so nothing on it ever flashes or blinks.
  */
 export function StudyToolkitCarousel({
   compact = false,
@@ -219,10 +218,9 @@ export function StudyToolkitCarousel({
       ref={sectionRef}
       aria-label={ariaLabel}
       className={cn(
-        // `toolkit-live` opts the slideshow out of the page-scroll blur swap
-        // in index.css. It stays fully lit — glass, ambient loops and all —
-        // while the app scrolls, so scrolling never flashes it.
-        "toolkit-live relative mt-7",
+        // The slideshow keeps its full glass, ambient loops and autoplay
+        // while the app page scrolls, so nothing on it flashes or blinks.
+        "relative mt-7",
         !inView && "subscription-idle",
         className,
       )}

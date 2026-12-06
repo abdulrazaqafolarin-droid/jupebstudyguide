@@ -702,9 +702,6 @@ html.native-android #root .min-h-screen {
       inset 0 1px 0 hsl(0 0% 100% / 0.42),
       inset 0 -1px 0 hsl(var(--primary) / 0.12),
       0 22px 70px -34px hsl(var(--primary) / 0.42);
-    /* Keep the expensive glass on its own layer so scrolling only moves a
-       cached texture instead of re-rasterising the filter every frame. */
-    will-change: transform;
   }
 
   .ai-tutor-glass::before {
@@ -954,9 +951,6 @@ html.native-android #root .min-h-screen {
     perspective: 1500px;
     touch-action: pan-y;
     isolation: isolate;
-    /* Fixed-size, clipped box: contain its layout and paint so the browser
-       can raster the whole stack as one isolated unit while scrolling. */
-    contain: layout paint;
   }
 
   .benefits-carousel-glow {
@@ -984,7 +978,6 @@ html.native-android #root .min-h-screen {
   .benefit-carousel-card {
     perspective: 1500px;
     transform-style: preserve-3d;
-    will-change: transform, opacity;
   }
 
   /* Cards parked two positions away are fully transparent; freeze their
@@ -1013,7 +1006,6 @@ html.native-android #root .min-h-screen {
     transform: perspective(1200px) rotateX(var(--glass-tilt-y)) rotateY(var(--glass-tilt-x));
     transform-style: preserve-3d;
     transition: transform 260ms ease, box-shadow 400ms ease, border-color 300ms ease;
-    will-change: transform;
   }
 
   .benefit-glass-card::before {

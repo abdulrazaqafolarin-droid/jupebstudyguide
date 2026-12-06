@@ -38,7 +38,6 @@ let sessionId = "";
 let appVersion: string | null = null;
 let queue: TelemetryRow[] = [];
 let started = false;
-let active = false;
 let flushTimer: ReturnType<typeof setInterval> | null = null;
 
 function telemetryEnabled(): boolean {
@@ -115,7 +114,6 @@ export function initTelemetry(version: string | null): void {
   started = true;
   appVersion = version;
   if (!telemetryEnabled()) return;
-  active = true;
   currentSession();
   if (typeof window !== "undefined" && flushTimer == null) {
     flushTimer = setInterval(() => {
@@ -142,7 +140,7 @@ export function track(
   payload: TelemetryPayload = {},
   screen: string | null = null,
 ): void {
-  if (!active || !telemetryEnabled()) return;
+  if (!telemetryEnabled()) return;
   queue.push({
     session_id: currentSession(),
     event: event.slice(0, 64),

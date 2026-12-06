@@ -148,14 +148,14 @@ const AchievementBadge: React.FC<AchievementBadgeProps> = ({
           {/* Legendary animated border */}
           {unlocked && achievement.rarity === 'legendary' && (
             <>
-              <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-50 animate-pulse" />
-              <div className="absolute -inset-1 rounded-xl bg-gradient-to-r from-yellow-400/30 via-amber-500/30 to-yellow-400/30 opacity-30 animate-float" />
+              <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-50 blur-sm animate-pulse" />
+              <div className="absolute -inset-1 rounded-xl bg-gradient-to-r from-yellow-400/30 via-amber-500/30 to-yellow-400/30 opacity-30 blur-md animate-float" />
             </>
           )}
 
           {/* Epic shimmer border */}
           {unlocked && achievement.rarity === 'epic' && (
-            <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-purple-400/30 via-violet-500/30 to-purple-400/30 opacity-40" />
+            <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-purple-400/30 via-violet-500/30 to-purple-400/30 opacity-40 blur-sm" />
           )}
         </div>
       </div>

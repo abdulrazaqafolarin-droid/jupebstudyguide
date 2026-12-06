@@ -170,10 +170,10 @@ export default function ProfilePage() {
         {/* Avatar section */}
         <section className="animate-in-up stagger-1">
           <div className="bg-card rounded-2xl border border-border p-8 chalk-texture relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.16),transparent_70%)]" />
+            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl" />
             <div className="relative flex flex-col items-center gap-4">
               <div className="relative group">
-                <div className="absolute -inset-2 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.35),hsl(var(--accent)/0.2)_55%,transparent_72%)] opacity-50 group-hover:opacity-75 transition-opacity duration-500" />
+                <div className="absolute -inset-1 bg-gradient-to-r from-primary via-accent to-primary rounded-full blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-500" />
                 <UserAvatar
                   url={profile?.avatar_url}
                   name={profile?.display_name ?? user?.email}
@@ -319,8 +319,8 @@ export default function ProfilePage() {
         {!isJambWorkspace && unlockedAchievements.length > 0 && (
           <section className="animate-in-up stagger-3">
             <div className="bg-card rounded-2xl border border-border p-6 space-y-6 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.14),transparent_70%)]" />
-              <div className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-[radial-gradient(circle,hsl(var(--accent)/0.14),transparent_70%)]" />
+              <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl" />
+              <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl" />
 
               <div className="relative">
                 {/* Header */}
@@ -432,7 +432,7 @@ export default function ProfilePage() {
         {/* Activation codes */}
         {!isJambWorkspace && <section className="animate-in-up stagger-4">
           <div className="bg-gradient-to-br from-accent/10 to-accent/5 rounded-2xl p-6 border border-accent/20 relative overflow-hidden">
-            <div className="absolute -bottom-10 -right-10 w-40 h-40 rounded-full bg-[radial-gradient(circle,hsl(var(--accent)/0.16),transparent_70%)]" />
+            <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-accent/10 rounded-full blur-3xl" />
             <div className="relative">
               <h3 className="text-base font-semibold flex items-center gap-2 mb-3">
                 <DollarSign className="w-5 h-5 text-accent" />
@@ -475,7 +475,7 @@ export default function ProfilePage() {
         {/* Delete Account */}
         <section className="animate-in-up stagger-4">
           <div className="bg-gradient-to-br from-destructive/10 to-destructive/5 rounded-2xl p-6 border border-destructive/20 relative overflow-hidden">
-            <div className="absolute -bottom-10 -right-10 w-40 h-40 rounded-full bg-[radial-gradient(circle,hsl(var(--destructive)/0.16),transparent_70%)]" />
+            <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-destructive/10 rounded-full blur-3xl" />
             <div className="relative">
               <h3 className="text-base font-semibold flex items-center gap-2 mb-3 text-destructive">
                 <Trash2 className="w-5 h-5" />

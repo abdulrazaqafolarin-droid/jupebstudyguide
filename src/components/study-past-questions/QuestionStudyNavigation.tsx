@@ -23,7 +23,7 @@ export function QuestionStudyNavigation({
   const canSubmit = Boolean(submitLabel && onSubmit);
 
   return (
-    <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 border-t border-border bg-background/95">
+    <div className="fixed bottom-[calc(3.75rem+env(safe-area-inset-bottom))] left-0 right-0 z-20 border-t border-border bg-background/95 backdrop-blur-lg">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3">
         <button
           type="button"

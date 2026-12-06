@@ -90,7 +90,7 @@ export function WorkspacePageHeader({
   }
 
   return (
-    <header className="sticky top-0 z-10 bg-background/95 border-b border-border">
+    <header className="sticky top-0 z-10 bg-background/95 backdrop-blur-lg border-b border-border">
       <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
         {backControl}
         <div className="min-w-0 flex-1">

@@ -34,7 +34,7 @@ export default function BottomNav() {
   return (
     <>
       <HamburgerMenu ref={menuRef} />
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/95 border-t border-border pb-safe">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-lg border-t border-border pb-safe">
         <div className="flex items-center justify-around max-w-lg mx-auto px-2 py-1">
           {visibleNavItems.map(({ path, label, icon: Icon }) => {
             const isActive = isNavigationPathActive(location.pathname, path);

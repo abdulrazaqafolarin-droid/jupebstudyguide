@@ -136,11 +136,20 @@ const Index = () => {
     return subscribe(() => setTick(t => t + 1));
   }, []);
 
+  // The raw bank is enough for every count on this screen. Mapping the whole
+  // bank into Question objects here would create thousands of throwaway
+  // objects on every data change — the main-thread work that stalls the first
+  // scroll on a low-end device. Question objects are built only when a subject
+  // is actually opened.
+  const studyQuestions = useMemo(() => {
+    void tick;
+    return getAllStudyQuestions();
+  }, [tick]);
+
   // Combine study pipeline questions with custom questions (must be before subjectsStudied)
   const allStudyQuestions = useMemo(() => {
-    void tick;
-    return toQuestions(getAllStudyQuestions());
-  }, [tick]);
+    return toQuestions(studyQuestions);
+  }, [studyQuestions]);
   const allQuestions = useMemo(() => {
     return [...allStudyQuestions, ...customQuestions];
   }, [allStudyQuestions, customQuestions]);
@@ -160,13 +169,15 @@ const Index = () => {
   // Track previous streak to detect new streak days
   const prevStreakRef = useRef(currentStreak);
 
-  const subjectsStudied = useMemo(() => {
-    const studiedSubjects = new Set<Subject>();
+  const studiedSubjectSet = useMemo(() => {
+    const studied = new Set<Subject>();
     for (const subject of ['physics', 'chemistry', 'biology', 'math'] as Subject[]) {
-      if (getStats(getAllQuestionsBySubject(subject)).studied > 0) studiedSubjects.add(subject);
+      if (getStats(getAllStudyQuestionsForSubject(subject)).studied > 0) studied.add(subject);
     }
-    return studiedSubjects.size;
-  }, [getStats, getAllQuestionsBySubject]);
+    return studied;
+  }, [getStats, tick]);
+
+  const subjectsStudied = studiedSubjectSet.size;
   
   // Count questions answered correctly at least once (repetitions > 0 in SM-2)
   const totalCorrect = useMemo(() => {
@@ -242,13 +253,7 @@ const Index = () => {
     () => (activeDailySession ? getTodayTask(activeDailySession) : null),
     [activeDailySession],
   );
-  const studiedSubjects = useMemo(() => {
-    const studied = new Set<Subject>();
-    for (const subject of ['physics', 'chemistry', 'biology', 'math'] as Subject[]) {
-      if (getStats(getAllQuestionsBySubject(subject)).studied > 0) studied.add(subject);
-    }
-    return studied;
-  }, [getStats, getAllQuestionsBySubject]);
+  const studiedSubjects = studiedSubjectSet;
   const missionElectives = useMemo(
     () => suggestElectives(studiedSubjects),
     [studiedSubjects],
@@ -379,6 +384,11 @@ const Index = () => {
     awardAchievement(achievement.id);
   }, [awardAchievement]);
 
+  const learnedStudyQuestions = useMemo(
+    () => getStats(studyQuestions).learned,
+    [getStats, studyQuestions],
+  );
+
   const {
     unlockedAchievements,
     lockedAchievements,
@@ -392,7 +402,7 @@ const Index = () => {
     currentStreak,
     longestStreak,
     totalDaysStudied,
-    questionsLearned: getStats(allStudyQuestions).learned,
+    questionsLearned: learnedStudyQuestions,
     subjectsStudied,
     documentsUploaded,
     syllabusProgress: syllabusCompletedDayCount,
@@ -502,15 +512,24 @@ const Index = () => {
     return shuffled.slice(0, Math.min(count, shuffled.length));
   };
 
-  const overallStats = getStats(allQuestions);
+  const overallStats = useMemo(() => getStats(allQuestions), [getStats, allQuestions]);
 
   const subjectStats = useMemo(() => {
     return (['physics', 'chemistry', 'biology', 'math'] as Subject[]).map(subject => {
-      const subjectQuestions = getAllQuestionsBySubject(subject);
-      const stats = getStats(subjectQuestions);
-      return { subject, questions: subjectQuestions, stats };
+      // Counts only need the raw rows; Question objects are built lazily when
+      // a subject is opened.
+      const stats = getStats(getAllStudyQuestionsForSubject(subject));
+      return { subject, stats };
     });
-  }, [getStats, getAllQuestionsBySubject]);
+  }, [getStats, tick]);
+
+  const objectiveQuizCounts = useMemo(() => {
+    const counts = {} as Record<Subject, number>;
+    for (const subject of ['physics', 'chemistry', 'biology', 'math'] as Subject[]) {
+      counts[subject] = getQuizQuestionsBySubject(subject).length;
+    }
+    return counts;
+  }, [getQuizQuestionsBySubject]);
 
   const handleSubjectClick = (subject: Subject) => {
     setSelectedSubject(subject);
@@ -952,7 +971,7 @@ const Index = () => {
             whileInView="show"
             viewport={{ once: true, margin: "-50px" }}
           >
-            {subjectStats.map(({ subject, questions: subjectQuestions, stats }, idx) => (
+            {subjectStats.map(({ subject, stats }) => (
               <motion.div key={subject} variants={cardVariants}>
                 <SubjectCard
                   subject={subject}
@@ -978,7 +997,7 @@ const Index = () => {
           >
             {(['physics', 'chemistry', 'biology', 'math'] as Subject[]).map(subject => {
               const info = SUBJECT_INFO[subject];
-              const objectiveCount = getQuizQuestionsBySubject(subject).length;
+              const objectiveCount = objectiveQuizCounts[subject];
               return (
                 <motion.button
                   key={subject}

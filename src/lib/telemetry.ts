@@ -147,7 +147,7 @@ export function track(
     screen,
     app_version: appVersion,
     platform: Capacitor.getPlatform(),
-    payload: { ...devicePayload(), ...payload },
+    payload: { ts: Date.now(), ...devicePayload(), ...payload },
   });
   if (queue.length >= MAX_QUEUE) void flush();
 }

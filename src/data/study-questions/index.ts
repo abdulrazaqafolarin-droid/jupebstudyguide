@@ -65,12 +65,20 @@ function notifyListeners() {
 function setDataOwner(userId: string | null) {
   if (currentDataUserId === userId) return;
 
+  // The first owner assignment happens while the initial load is already in
+  // flight. Keep that request (and its dedupe) intact so a session event cannot
+  // launch a second full-bank fetch, and skip a re-render that changes nothing
+  // the UI can see yet. Without this, the home re-rendered with an empty bank
+  // right as the fetch started and a duplicate fetch doubled the load work.
+  const initialAssignment = currentDataUserId === null && userId !== null;
+  fetchGeneration += 1;
+  currentDataUserId = userId;
+  if (initialAssignment) return;
+
   // Never let a previous account's in-memory question snapshot survive a
   // sign-out or account switch. In-flight requests from the old account are
   // ignored by the generation check in fetchAll().
-  fetchGeneration += 1;
   currentData = [];
-  currentDataUserId = userId;
   fetchInFlight = null;
   fetchStarted = false;
   _ready = false;
@@ -218,7 +226,9 @@ async function fetchAll() {
 
 export function initDataLayer(priority: "idle" | "immediate" = "idle") {
   installAuthListener();
-  if (fetchStarted || (_ready && currentData.length > 0)) return;
+  // A live request already owns the dedupe; starting another would fetch and
+  // convert the whole bank twice on a slow connection.
+  if (fetchStarted || fetchInFlight || (_ready && currentData.length > 0)) return;
   fetchStarted = true;
 
   const start = () => {

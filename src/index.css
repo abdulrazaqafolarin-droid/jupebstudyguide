@@ -294,27 +294,6 @@
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
   }
 
-  /* Ambient section glows. At these low opacities a radial gradient is
-     visually identical to a blurred solid, but it rasters as one cheap
-     gradient instead of a 64px blur surface. The blur surfaces were the
-     main first-paint cost that stalled the frame the moment a heavy
-     section scrolled into view. */
-  .glow-primary {
-    background: radial-gradient(circle, hsl(var(--primary) / 0.16) 0%, hsl(var(--primary) / 0.08) 42%, transparent 72%);
-  }
-
-  .glow-accent {
-    background: radial-gradient(circle, hsl(var(--accent) / 0.16) 0%, hsl(var(--accent) / 0.08) 42%, transparent 72%);
-  }
-
-  .glow-primary-soft {
-    background: radial-gradient(circle, hsl(var(--primary) / 0.1) 0%, hsl(var(--primary) / 0.05) 42%, transparent 72%);
-  }
-
-  .glow-accent-soft {
-    background: radial-gradient(circle, hsl(var(--accent) / 0.1) 0%, hsl(var(--accent) / 0.05) 42%, transparent 72%);
-  }
-
   /* Formula styling */
   .formula {
     @apply font-mono bg-secondary/50 px-2 py-1 rounded text-primary;
@@ -722,7 +701,7 @@ html.native-android #root .min-h-screen {
     box-shadow:
       inset 0 1px 0 hsl(0 0% 100% / 0.42),
       inset 0 -1px 0 hsl(var(--primary) / 0.12),
-      0 18px 38px -26px hsl(var(--primary) / 0.42);
+      0 22px 70px -34px hsl(var(--primary) / 0.42);
   }
 
   .ai-tutor-glass::before {
@@ -904,14 +883,14 @@ html.native-android #root .min-h-screen {
     border: 1px solid hsl(0 0% 100% / 0.56);
     border-radius: 1.45rem;
     background: hsl(var(--card) / 0.76);
-    box-shadow: 0 22px 42px -28px hsl(220 25% 4% / 0.48), inset 0 1px 0 hsl(0 0% 100% / 0.75);
+    box-shadow: 0 26px 70px -34px hsl(220 25% 4% / 0.5), inset 0 1px 0 hsl(0 0% 100% / 0.75);
     transform: perspective(1100px) rotateY(calc(-4deg + var(--glass-tilt-x))) rotateX(calc(2deg + var(--glass-tilt-y)));
     transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 450ms ease;
     transform-style: preserve-3d;
   }
 
   .ai-tutor-chat-window:hover {
-    box-shadow: 0 26px 48px -28px hsl(var(--primary) / 0.34), inset 0 1px 0 hsl(0 0% 100% / 0.8);
+    box-shadow: 0 32px 80px -34px hsl(var(--primary) / 0.34), inset 0 1px 0 hsl(0 0% 100% / 0.8);
   }
 
   .ai-tutor-floating-note {
@@ -981,18 +960,19 @@ html.native-android #root .min-h-screen {
     width: 34%;
     height: 70%;
     border-radius: 50%;
+    filter: blur(42px);
     opacity: 0.4;
     pointer-events: none;
   }
 
   .benefits-carousel-glow--left {
     left: -12%;
-    background: radial-gradient(ellipse, hsl(var(--primary) / 0.22), transparent 70%);
+    background: hsl(var(--primary) / 0.22);
   }
 
   .benefits-carousel-glow--right {
     right: -12%;
-    background: radial-gradient(ellipse, hsl(var(--accent) / 0.2), transparent 70%);
+    background: hsl(var(--accent) / 0.2);
   }
 
   .benefit-carousel-card {
@@ -1020,7 +1000,7 @@ html.native-android #root .min-h-screen {
       radial-gradient(circle at var(--glass-shine-x) var(--glass-shine-y), hsl(0 0% 100% / 0.34), transparent 34%),
       linear-gradient(138deg, hsl(var(--card) / 0.92), hsl(var(--background) / 0.72) 54%, hsl(var(--card) / 0.88));
     box-shadow:
-      0 22px 42px -30px hsl(220 25% 4% / 0.46),
+      0 26px 70px -38px hsl(220 25% 4% / 0.48),
       inset 0 1px 0 hsl(0 0% 100% / 0.82),
       inset 0 -1px 0 hsl(var(--primary) / 0.12);
     transform: perspective(1200px) rotateX(var(--glass-tilt-y)) rotateY(var(--glass-tilt-x));
@@ -1073,7 +1053,7 @@ html.native-android #root .min-h-screen {
     border: 1px solid hsl(var(--primary) / 0.18);
     border-radius: 50%;
     background: radial-gradient(circle, hsl(var(--primary) / 0.13), hsl(var(--accent) / 0.04) 58%, transparent 72%);
-    box-shadow: 0 0 22px hsl(var(--primary) / 0.12);
+    box-shadow: 0 0 45px hsl(var(--primary) / 0.12);
     content: "";
   }
 
@@ -1107,7 +1087,7 @@ html.native-android #root .min-h-screen {
     border-radius: 1.45rem;
     background: linear-gradient(145deg, hsl(0 0% 100% / 0.8), hsl(var(--primary) / 0.18) 62%, hsl(var(--accent) / 0.13));
     color: hsl(var(--primary));
-    box-shadow: 0 12px 22px hsl(var(--primary) / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.9);
+    box-shadow: 0 16px 40px hsl(var(--primary) / 0.2), inset 0 1px 0 hsl(0 0% 100% / 0.9);
     animation: subscription-icon-bob 5.5s ease-in-out infinite;
   }
 

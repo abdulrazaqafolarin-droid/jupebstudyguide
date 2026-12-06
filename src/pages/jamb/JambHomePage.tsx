@@ -431,15 +431,8 @@ export default function JambHomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero — shares the JUPEB dashboard's visual language and proportions. */}
-      <header className="relative overflow-hidden min-h-[60vh] flex items-center">
-        <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh" style={{ willChange: "transform" }} />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
-        <div className="absolute inset-0 chalk-texture opacity-30" />
-        <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: "transform" }} />
-        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float" style={{ willChange: "transform", animationDelay: "-3s" }} />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:64px_64px]" />
-
+      {/* Hero — one paint surface instead of six stacked overlays. */}
+      <header className="hero-surface relative overflow-hidden min-h-[60vh] flex items-center">
         <div className="relative w-full max-w-4xl mx-auto px-4 py-16 md:py-24">
           <div className="text-center">
             <div className="flex justify-center mb-6 animate-in-up stagger-1">

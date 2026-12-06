@@ -5,6 +5,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.WebView;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -47,6 +48,15 @@ public class MainActivity extends BridgeActivity {
 
         final int initialSurface = Color.parseColor("#14171c");
         getWindow().getDecorView().setBackgroundColor(initialSurface);
+
+        // Scroll tuning: the overscroll glow repaints a full-width edge effect
+        // during fast flings, and the content layer must stay on the GPU so a
+        // scroll only moves a ready texture instead of re-rastering the page.
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        }
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             // Android 14 and earlier are more stable with the system reserving

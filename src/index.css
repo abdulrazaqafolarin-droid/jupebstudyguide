@@ -194,8 +194,11 @@
     scroll-behavior: smooth;
   }
 
-  html, body, * {
-    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease;
+  /* Only the page surface animates its theme colour. A universal transition on
+     every node forced the WebView to track transition state for the whole DOM,
+     which cost style recalculation on every scroll frame. */
+  body {
+    transition: background-color 0.25s ease, color 0.2s ease;
   }
 
   body {
@@ -289,9 +292,30 @@
     }
   }
 
-  /* Chalk texture overlay */
+  /* Chalk texture overlay. A pre-rendered noise tile replaces the inline
+     feTurbulence SVG, which forced the GPU to rasterize a filter for every
+     card that used it. */
   .chalk-texture {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    background-image: url("/textures/chalk-noise.png");
+    background-repeat: repeat;
+    background-size: 128px 128px;
+  }
+
+  /* One paint surface for the hero. Previously the mesh, vignette, chalk,
+     grid and two blurred orbs were six separate full-screen layers stacked on
+     top of each other, which saturated the compositor on low-end GPUs. */
+  .hero-surface {
+    background-color: hsl(var(--background));
+    background-image:
+      repeating-linear-gradient(0deg, hsl(0 0% 100% / 0.025) 0 1px, transparent 1px 64px),
+      repeating-linear-gradient(90deg, hsl(0 0% 100% / 0.025) 0 1px, transparent 1px 64px),
+      url("/textures/chalk-noise.png"),
+      linear-gradient(to top, hsl(var(--background)), transparent 38%, hsl(var(--background) / 0.2)),
+      linear-gradient(135deg, hsl(var(--primary) / 0.1), transparent 45%, hsl(var(--accent) / 0.1)),
+      radial-gradient(ellipse 70% 60% at 14% 16%, hsl(var(--primary) / 0.18), transparent 62%),
+      radial-gradient(ellipse 65% 60% at 86% 84%, hsl(var(--accent) / 0.16), transparent 64%);
+    background-repeat: repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+    background-size: auto, auto, 128px 128px, auto, auto, auto, auto;
   }
 
   /* Formula styling */
@@ -409,8 +433,29 @@
     animation: float 6s ease-in-out infinite;
   }
 
+  /* The CTA glow is a composited halo. Animating box-shadow repainted the
+     button every frame, forever; this only animates transform/opacity. */
   .animate-pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite;
+    position: relative;
+    isolation: isolate;
+  }
+
+  .animate-pulse-glow::after {
+    position: absolute;
+    z-index: -1;
+    inset: -10px;
+    border-radius: inherit;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 56%,
+      hsl(38 92% 50% / 0.34) 72%,
+      transparent 90%
+    );
+    content: "";
+    opacity: 0.5;
+    transform: scale(0.96);
+    animation: pulseHalo 2s ease-in-out infinite;
+    pointer-events: none;
   }
 
   /* The mesh pans with a transform instead of background-position. The
@@ -472,9 +517,9 @@
     50% { transform: translateY(-10px); }
   }
 
-  @keyframes pulseGlow {
-    0%, 100% { box-shadow: 0 0 20px -5px hsl(38 92% 50% / 0.3); }
-    50% { box-shadow: 0 0 40px -5px hsl(38 92% 50% / 0.5); }
+  @keyframes pulseHalo {
+    0%, 100% { opacity: 0.32; transform: scale(0.96); }
+    50% { opacity: 0.68; transform: scale(1.12); }
   }
 
   @keyframes meshShift {
@@ -735,7 +780,6 @@ html.native-android #root .min-h-screen {
     width: 17rem;
     height: 17rem;
     border-radius: 9999px;
-    filter: blur(2px);
     opacity: 0.65;
     pointer-events: none;
   }
@@ -955,23 +999,22 @@ html.native-android #root .min-h-screen {
   .benefits-carousel-glow {
     position: absolute;
     z-index: 0;
-    top: 15%;
-    width: 34%;
-    height: 70%;
+    top: 5%;
+    width: 62%;
+    height: 92%;
     border-radius: 50%;
-    filter: blur(42px);
-    opacity: 0.4;
+    opacity: 0.6;
     pointer-events: none;
   }
 
   .benefits-carousel-glow--left {
-    left: -12%;
-    background: hsl(var(--primary) / 0.22);
+    left: -22%;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.26), transparent 70%);
   }
 
   .benefits-carousel-glow--right {
-    right: -12%;
-    background: hsl(var(--accent) / 0.2);
+    right: -22%;
+    background: radial-gradient(circle, hsl(var(--accent) / 0.22), transparent 70%);
   }
 
   .benefit-carousel-card {
@@ -979,26 +1022,9 @@ html.native-android #root .min-h-screen {
     transform-style: preserve-3d;
   }
 
-  /* Compositor cache for the glass sections. useScrollCache toggles this
-     class ~800px before the section reaches the viewport, so the first heavy
-     raster lands off the scroll path, then drops it again when the section is
-     far away so GPU memory stays bounded. */
-  .scroll-cached .benefit-carousel-card {
-    will-change: transform, opacity;
-  }
-
-  .scroll-cached .benefits-carousel-viewport {
-    will-change: transform;
-  }
-
-  .scroll-cached .benefit-glass-card {
-    will-change: transform;
-  }
-
-  .scroll-cached .ai-tutor-glass,
-  .scroll-cached .ai-tutor-chat-window {
-    will-change: transform;
-  }
+  /* Layer promotion intentionally removed. On a 2 GB device the extra GPU
+     textures for the glass carousel caused eviction and re-raster during
+     scroll; without blur the cards paint cheaply from their gradients. */
 
   /* Cards parked two positions away are fully transparent; freeze their
      ambient loops so they stop competing with the compositor while the page

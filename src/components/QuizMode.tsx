@@ -172,8 +172,8 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
       <div className="max-w-lg mx-auto animate-scale-in">
         <div className="relative bg-card rounded-2xl border border-border p-8 chalk-texture overflow-hidden">
           {/* Decorative blurs */}
-          <div className="absolute -top-20 -right-20 w-40 h-40 bg-primary/10 rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-accent/10 rounded-full blur-3xl" />
+          <div className="absolute -top-20 -right-20 w-40 h-40 rounded-full bg-[radial-gradient(circle,hsl(var(--primary)/0.16),transparent_70%)]" />
+          <div className="absolute -bottom-20 -left-20 w-40 h-40 rounded-full bg-[radial-gradient(circle,hsl(var(--accent)/0.16),transparent_70%)]" />
           
           <div className="relative">
             {/* Grade icon */}

@@ -239,8 +239,8 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         !isVisible && "subscription-idle",
       )}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.12), transparent 80%)' }} />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 -z-10 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.12), transparent 80%)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 -z-10 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 -z-10 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
 
       <div className="mx-auto max-w-3xl text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
@@ -327,8 +327,8 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
         aria-labelledby="subscription-benefits-heading"
         className="relative mt-7 overflow-hidden rounded-3xl border border-border/70 bg-gradient-to-br from-secondary/35 via-background to-primary/[0.06] p-4 sm:p-5 lg:p-6"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.12), transparent 80%)' }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-56 w-56 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.12), transparent 80%)' }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-56 w-56 rounded-full bg-accent/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">

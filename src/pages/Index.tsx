@@ -761,8 +761,8 @@ const Index = () => {
         <div className="absolute inset-0 chalk-texture opacity-30" />
         
         {/* Floating decorative orbs */}
-        <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: 'transform' }} />
-        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float" style={{ willChange: 'transform', animationDelay: '-3s' }} />
+        <div className="absolute top-20 left-10 w-72 h-72 rounded-full glow-primary-soft animate-float" style={{ willChange: 'transform' }} />
+        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full glow-accent-soft animate-float" style={{ willChange: 'transform', animationDelay: '-3s' }} />
         
         {/* Subtle grid */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:64px_64px]" />

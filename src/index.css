@@ -409,12 +409,29 @@
     animation: float 6s ease-in-out infinite;
   }
 
+  /* The glow rides on a pseudo-element whose opacity pulses, so the loop is
+     compositor-only instead of repainting a box-shadow every frame. */
   .animate-pulse-glow {
-    animation: pulseGlow 2s ease-in-out infinite;
+    position: relative;
   }
 
+  .animate-pulse-glow::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 38px -4px hsl(38 92% 50% / 0.5);
+    animation: pulseGlow 2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* The hero mesh drifts with a transform instead of animating
+     background-position, which repainted the whole hero every frame and
+     stuttered the scroll. The constant scale keeps the edges covered. */
   .animate-mesh {
     animation: meshShift 15s ease-in-out infinite alternate;
+    will-change: transform;
+    backface-visibility: hidden;
   }
 
   .stagger-1 { animation-delay: 0.05s; }
@@ -467,14 +484,14 @@
   }
 
   @keyframes pulseGlow {
-    0%, 100% { box-shadow: 0 0 20px -5px hsl(38 92% 50% / 0.3); }
-    50% { box-shadow: 0 0 40px -5px hsl(38 92% 50% / 0.5); }
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.85; }
   }
 
   @keyframes meshShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+    0% { transform: translate3d(-2%, -1%, 0) scale(1.04); }
+    50% { transform: translate3d(2%, 1%, 0) scale(1.04); }
+    100% { transform: translate3d(-2%, -1%, 0) scale(1.04); }
   }
 
   /* ---- Onboarding ---- */
@@ -977,6 +994,15 @@ html.native-android #root .min-h-screen {
     perspective: 1500px;
     transform-style: preserve-3d;
     will-change: transform, opacity;
+  }
+
+  /* Cards parked two positions away are fully transparent; freeze their
+     ambient loops so they stop competing with the compositor while the page
+     scrolls. Nothing is visible on them, so this changes no pixels. */
+  .benefit-card-quiet .benefit-glass-card::before,
+  .benefit-card-quiet .benefit-artwork-orbit,
+  .benefit-card-quiet .benefit-artwork-icon {
+    animation-play-state: paused;
   }
 
   .benefit-glass-card {

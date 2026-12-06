@@ -18,38 +18,31 @@ export interface SubjectStreamMeta {
   label: string;
   shortLabel: string;
   description: string;
-  activeClassName: string;
-  iconClassName: string;
-  hoverClassName: string;
 }
 
+/**
+ * Labels and copy only. The picker deliberately uses one blended gold/teal
+ * glass surface for all three streams, so a stream is identified by its icon
+ * and label rather than a different accent colour.
+ */
 export const SUBJECT_STREAM_META: SubjectStreamMeta[] = [
   {
     id: "science",
     label: "Science",
     shortLabel: "Science",
     description: "Physics, Chemistry, Biology and more",
-    activeClassName: "border-chemistry/50 bg-chemistry/10 text-chemistry",
-    iconClassName: "bg-chemistry/10 text-chemistry",
-    hoverClassName: "hover:border-chemistry/40 hover:bg-chemistry/5",
   },
   {
     id: "arts",
     label: "Art & Humanities",
     shortLabel: "Art & Humanities",
     description: "Literature, History, Languages and more",
-    activeClassName: "border-math/50 bg-math/10 text-math",
-    iconClassName: "bg-math/10 text-math",
-    hoverClassName: "hover:border-math/40 hover:bg-math/5",
   },
   {
     id: "commercial",
     label: "Commercial & Social Sciences",
     shortLabel: "Commercial & Social",
     description: "Economics, Government, Commerce and more",
-    activeClassName: "border-physics/50 bg-physics/10 text-physics",
-    iconClassName: "bg-physics/10 text-physics",
-    hoverClassName: "hover:border-physics/40 hover:bg-physics/5",
   },
 ];
 
@@ -142,4 +135,33 @@ export function getStreamQuestionCounts(
     counts[getSubjectStream(subject)] += countsBySubject[subject] ?? 0;
   }
   return counts;
+}
+
+/**
+ * Picks the stream most of a student's chosen optional subjects belong to.
+ * Ties keep the stream of the first choice so onboarding remains predictable.
+ * English is compulsory and never decides the stream.
+ */
+export function getDominantSubjectStream(
+  subjects: readonly JambSubject[],
+): SubjectStream | null {
+  const counts: Record<SubjectStream, number> = {
+    science: 0,
+    arts: 0,
+    commercial: 0,
+  };
+  let first: SubjectStream | null = null;
+
+  for (const subject of subjects) {
+    if (COMPULSORY_SET.has(subject)) continue;
+    const stream = getSubjectStream(subject);
+    counts[stream] += 1;
+    first ??= stream;
+  }
+
+  if (!first) return null;
+  return (Object.keys(counts) as SubjectStream[]).reduce(
+    (best, stream) => (counts[stream] > counts[best] ? stream : best),
+    first,
+  );
 }

@@ -1,4 +1,9 @@
-import { JAMB_SUBJECTS } from "@/lib/jamb-config";
+import { JAMB_SUBJECTS, type JambSubject } from "@/lib/jamb-config";
+import {
+  COMPULSORY_JAMB_SUBJECTS,
+  getDominantSubjectStream,
+  type SubjectStream,
+} from "@/lib/subject-streams";
 
 export type JambScienceSubject = (typeof JAMB_SUBJECTS)[number];
 
@@ -38,4 +43,24 @@ export function orderJambSubjectsByPreference(
   const available = [...new Set(availableSubjects)];
   const preferred = preferences.subjects.filter((subject) => available.includes(subject));
   return [...preferred, ...available.filter((subject) => !preferred.includes(subject))];
+}
+
+/**
+ * The student's onboarding focus, with compulsory English pinned first.
+ * Returns an empty list when onboarding has not chosen any optional subjects,
+ * so callers can fall back to the stream catalogue instead of showing a
+ * misleading one-subject focus.
+ */
+export function getJambFocusSubjects(
+  preferences: JambStudyPreferences,
+): JambSubject[] {
+  if (preferences.subjects.length === 0) return [];
+  return [...new Set<JambSubject>([...COMPULSORY_JAMB_SUBJECTS, ...preferences.subjects])];
+}
+
+/** The stream most of the student's onboarding choices belong to. */
+export function getJambFocusStream(
+  preferences: JambStudyPreferences,
+): SubjectStream | null {
+  return getDominantSubjectStream(preferences.subjects);
 }

@@ -3,16 +3,29 @@ import { JAMB_SYLLABUS_SUBJECTS } from "@/lib/jamb-syllabus";
 import {
   advanceJambPlanCurrentDay,
   generateJamb30DayTasks,
+  getPreferredJambPlanSubjects,
   isJambStudySession,
   getJambPlanTopicPool,
   getJambStudySessionProgress,
   mergeJambStudySessions,
   normalizeJambPlanSubjects,
   reorderJambStudySessionSubjects,
+  toJambPlanSubject,
   type JambStudySession,
 } from "@/lib/jamb-30-day-syllabus";
 
 describe("JAMB 30-day syllabus plan", () => {
+  it("maps onboarding subjects onto the five verified plan subjects", () => {
+    expect(toJambPlanSubject("mathematics")).toBe("math");
+    expect(toJambPlanSubject("physics")).toBe("physics");
+    expect(toJambPlanSubject("chemistry")).toBe("chemistry");
+    expect(toJambPlanSubject("biology")).toBe("biology");
+    expect(toJambPlanSubject("literature_in_english")).toBeNull();
+    expect(getPreferredJambPlanSubjects([
+      "mathematics", "physics", "chemistry", "biology", "government",
+    ])).toEqual(["math", "physics", "chemistry", "biology"]);
+  });
+
   it("keeps Use of English compulsory and normalizes subjects without duplicates", () => {
     expect(normalizeJambPlanSubjects(["physics", "chemistry", "biology"])).toEqual([
       "use_of_english", "physics", "chemistry", "biology",

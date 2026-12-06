@@ -8,11 +8,15 @@ import { SyllabusSessionListLayout } from "@/components/syllabus/SyllabusSession
 import { SyllabusDayLayout } from "@/components/syllabus/SyllabusDayLayout";
 import { SyllabusTopicAccordion } from "@/components/syllabus/SyllabusTopicAccordion";
 import { useJamb30DaySessions } from "@/hooks/useJamb30DaySessions";
+import { useJambStudyPreferences } from "@/hooks/useJambStudyPreferences";
 import JambAITutorPage from "@/pages/jamb/JambAITutorPage";
 import { JAMB_SYLLABUS } from "@/lib/jamb-syllabus";
+import { JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
 import {
   JAMB_PLAN_DAYS,
   getJambStudySessionProgress,
+  getPreferredJambPlanSubjects,
+  toJambPlanSubject,
   type JambDailyTask,
   type JambPlanSubject,
   type JambPlanTopic,
@@ -238,6 +242,7 @@ function JambPlanCard({
 export default function Jamb30DaySyllabusPage() {
   const navigate = useNavigate();
   const [showNewSession, setShowNewSession] = useState(false);
+  const { preferences, isReady: preferencesReady } = useJambStudyPreferences();
   const {
     sessions,
     createSession,
@@ -251,6 +256,15 @@ export default function Jamb30DaySyllabusPage() {
     updateDayObjectives,
     isLoaded,
   } = useJamb30DaySessions();
+
+  const preferredPlanSubjects = useMemo(
+    () => getPreferredJambPlanSubjects(preferences.subjects).slice(0, 3),
+    [preferences.subjects],
+  );
+  const unsupportedFocusSubjects = useMemo(
+    () => preferences.subjects.filter((subject) => !toJambPlanSubject(subject)),
+    [preferences.subjects],
+  );
 
   const sortedSessions = useMemo(
     () => [...sessions].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
@@ -281,7 +295,7 @@ export default function Jamb30DaySyllabusPage() {
     toast.success(`Day ${day} completed.`);
   };
 
-  if (!isLoaded) {
+  if (!isLoaded || !preferencesReady) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="bg-card border border-border rounded-xl px-5 py-4 text-center shadow-sm">
@@ -292,20 +306,45 @@ export default function Jamb30DaySyllabusPage() {
   }
 
   if (sessions.length === 0) {
+    const unsupportedLabels = unsupportedFocusSubjects
+      .map((subject) => JAMB_SUBJECT_INFO[subject].label)
+      .join(", ");
+
     return (
       <div className="min-h-screen bg-background p-4 md:p-8 flex flex-col items-center justify-center gap-4">
         <ProgrammeSyllabusSetup<JambPlanSubject>
           title="30-Day JAMB Syllabus"
-          description="Build a focused 30-day revision plan around your four JAMB subjects."
+          description={
+            preferredPlanSubjects.length > 0
+              ? "Build a focused 30-day revision plan. The subjects from your onboarding focus that have verified daily content are already selected."
+              : "Build a focused 30-day revision plan around your four JAMB subjects."
+          }
+          notice={
+            unsupportedFocusSubjects.length > 0
+              ? (
+                <>
+                  The 30-day planner currently has verified daily content for Use of English,
+                  Mathematics, Physics, Chemistry and Biology.{" "}
+                  <span className="font-medium text-foreground">{unsupportedLabels}</span>{" "}
+                  {unsupportedFocusSubjects.length === 1 ? "is" : "are"} still available in the full
+                  syllabus and question bank.
+                </>
+              )
+              : undefined
+          }
           howItWorksItems={[
             "Use of English is included automatically.",
             "Choose exactly three additional JAMB subjects.",
+            ...(preferredPlanSubjects.length > 0
+              ? ["Your onboarding focus is pre-selected where verified 30-day content exists."]
+              : []),
             "Your selected syllabus topics are arranged across 30 daily lessons.",
             "Use the learning objectives and AI tutor to guide each study day.",
           ]}
           optionalSubjectsHeading="Choose 3 additional subjects"
           requiredSubjects={REQUIRED_SUBJECTS}
           optionalSubjects={OPTIONAL_SUBJECTS}
+          initialOptionalSubjects={preferredPlanSubjects}
           minimumOptionalSelections={3}
           maximumOptionalSelections={3}
           onStart={(subjects) => {
@@ -313,7 +352,7 @@ export default function Jamb30DaySyllabusPage() {
               "JAMB 30-Day Syllabus",
               subjects,
               localDateKey(),
-              30,
+              preferences.dailyGoalMinutes,
             );
           }}
           onCancel={() => navigate("/jamb")}
@@ -335,9 +374,10 @@ export default function Jamb30DaySyllabusPage() {
           onCreate={handleCreate}
           fixedSubjects={REQUIRED_SUBJECTS}
           selectableSubjects={OPTIONAL_SUBJECTS}
+          defaultSelectedSubjects={preferredPlanSubjects}
           minimumSelections={3}
           maximumSelections={3}
-          defaultGoalMinutes={30}
+          defaultGoalMinutes={preferences.dailyGoalMinutes}
           subjectLabel="Subjects (select three)"
         />
       )}

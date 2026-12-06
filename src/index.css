@@ -289,6 +289,87 @@
     }
   }
 
+  /* iOS 26-inspired liquid-glass stream dock. All three streams share one
+     blended gold/teal surface; the active state is a moving glass pill and a
+     gold icon, never a different hue per stream. Only the outer dock uses a
+     backdrop filter so low-end WebViews do not composite several blurs. */
+  .stream-glass-dock {
+    background:
+      radial-gradient(120% 120% at 8% 0%, hsl(var(--primary) / 0.16), transparent 44%),
+      radial-gradient(100% 120% at 100% 100%, hsl(var(--accent) / 0.14), transparent 48%),
+      linear-gradient(135deg, hsl(var(--card) / 0.78), hsl(var(--card) / 0.48));
+    border: 1px solid hsl(var(--border) / 0.6);
+    box-shadow:
+      0 20px 45px -28px hsl(var(--foreground) / 0.35),
+      inset 0 1px 0 hsl(0 0% 100% / 0.6);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+  }
+
+  .dark .stream-glass-dock {
+    background:
+      radial-gradient(120% 120% at 8% 0%, hsl(var(--primary) / 0.14), transparent 44%),
+      radial-gradient(100% 120% at 100% 100%, hsl(var(--accent) / 0.12), transparent 48%),
+      linear-gradient(135deg, hsl(0 0% 100% / 0.09), hsl(0 0% 100% / 0.03));
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow:
+      0 20px 45px -28px hsl(0 0% 0% / 0.8),
+      inset 0 1px 0 hsl(0 0% 100% / 0.16);
+  }
+
+  .stream-glass-track {
+    background: hsl(var(--background) / 0.32);
+    border: 1px solid hsl(var(--border) / 0.45);
+    box-shadow: inset 0 1px 4px hsl(var(--foreground) / 0.06);
+  }
+
+  .dark .stream-glass-track {
+    background: hsl(0 0% 0% / 0.18);
+    border-color: hsl(0 0% 100% / 0.08);
+    box-shadow: inset 0 1px 4px hsl(0 0% 0% / 0.35);
+  }
+
+  .stream-glass-pill {
+    background: linear-gradient(135deg, hsl(0 0% 100% / 0.92), hsl(0 0% 100% / 0.58));
+    border: 1px solid hsl(0 0% 100% / 0.85);
+    box-shadow:
+      0 10px 22px -12px hsl(var(--foreground) / 0.4),
+      inset 0 1px 0 hsl(0 0% 100% / 0.95);
+  }
+
+  .dark .stream-glass-pill {
+    background: linear-gradient(135deg, hsl(0 0% 100% / 0.2), hsl(0 0% 100% / 0.07));
+    border-color: hsl(0 0% 100% / 0.18);
+    box-shadow:
+      0 10px 22px -12px hsl(0 0% 0% / 0.8),
+      inset 0 1px 0 hsl(0 0% 100% / 0.2);
+  }
+
+  .stream-glass-icon {
+    background: linear-gradient(135deg, hsl(0 0% 100% / 0.92), hsl(0 0% 100% / 0.4));
+    border: 1px solid hsl(0 0% 100% / 0.75);
+    box-shadow:
+      0 8px 18px -10px hsl(var(--foreground) / 0.4),
+      inset 0 1px 0 hsl(0 0% 100% / 0.95);
+  }
+
+  .dark .stream-glass-icon {
+    background: linear-gradient(135deg, hsl(0 0% 100% / 0.22), hsl(0 0% 100% / 0.06));
+    border-color: hsl(0 0% 100% / 0.16);
+    box-shadow:
+      0 8px 18px -10px hsl(0 0% 0% / 0.8),
+      inset 0 1px 0 hsl(0 0% 100% / 0.18);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stream-glass-dock,
+    .stream-glass-track,
+    .stream-glass-pill,
+    .stream-glass-icon {
+      transition: none;
+    }
+  }
+
   /* Chalk texture overlay */
   .chalk-texture {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");

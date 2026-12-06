@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,7 @@ interface ProgrammeNewSessionModalProps<T extends string> {
   onCreate: (name: string, subjects: T[], startDate: string, dailyGoalMinutes: number) => void;
   fixedSubjects?: SyllabusSubjectChoice<T>[];
   selectableSubjects: SyllabusSubjectChoice<T>[];
+  defaultSelectedSubjects?: T[];
   minimumSelections: number;
   maximumSelections: number;
   defaultGoalMinutes?: number;
@@ -31,16 +32,29 @@ export function ProgrammeNewSessionModal<T extends string>({
   onCreate,
   fixedSubjects = [],
   selectableSubjects,
+  defaultSelectedSubjects,
   minimumSelections,
   maximumSelections,
   defaultGoalMinutes = 30,
   subjectLabel,
 }: ProgrammeNewSessionModalProps<T>) {
+  const initialSelected = useMemo(
+    () => (defaultSelectedSubjects ?? [])
+      .filter((subject) => selectableSubjects.some((item) => item.id === subject))
+      .slice(0, maximumSelections),
+    [defaultSelectedSubjects, selectableSubjects, maximumSelections],
+  );
   const [name, setName] = useState("");
-  const [selected, setSelected] = useState<T[]>([]);
+  const [selected, setSelected] = useState<T[]>(initialSelected);
   const [startDate, setStartDate] = useState(todayLocalDate());
   const [dailyGoal, setDailyGoal] = useState(defaultGoalMinutes);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setSelected(initialSelected);
+    setError("");
+  }, [open, initialSelected]);
 
   if (!open) return null;
 

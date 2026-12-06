@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COMPULSORY_JAMB_SUBJECTS,
+  getDominantSubjectStream,
   getStreamQuestionCounts,
   getStreamSubjectCounts,
   getStreamSubjects,
@@ -67,5 +68,13 @@ describe("JAMB subject streams", () => {
     expect(counts.science).toBe(30);
     expect(counts.arts).toBe(30);
     expect(counts.commercial).toBe(40);
+  });
+
+  it("derives the dominant stream and keeps the first choice on a tie", () => {
+    expect(getDominantSubjectStream(["physics", "chemistry", "literature_in_english"])).toBe("science");
+    expect(getDominantSubjectStream(["literature_in_english", "history", "physics"])).toBe("arts");
+    expect(getDominantSubjectStream(["literature_in_english", "physics"])).toBe("arts");
+    expect(getDominantSubjectStream(["use_of_english"])).toBeNull();
+    expect(getDominantSubjectStream([])).toBeNull();
   });
 });

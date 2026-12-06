@@ -16,6 +16,8 @@ import { usePushNotificationsContext } from '@/contexts/PushNotificationsContext
 import { useExamProgram } from '@/contexts/ExamProgramContext';
 import { useUserStorage } from '@/hooks/useUserStorage';
 import { useJambStudyPreferences } from '@/hooks/useJambStudyPreferences';
+import { useSubjectStream } from '@/hooks/useSubjectStream';
+import { getDominantSubjectStream } from '@/lib/subject-streams';
 import type { JambExamTarget } from '@/lib/jamb-study-preferences';
 import { normalizeJambStudyPreferences } from '@/lib/jamb-study-preferences';
 import { firstIncompleteStep, getOnboardingFlow, privacyValueFromToggle, type OnboardingStepId } from '@/lib/onboarding';
@@ -51,6 +53,7 @@ export default function Onboarding() {
   const [, setStoredElectives] = useUserStorage<string[]>(`onboarding-subjects:${programId}`, []);
   const [, setStoredDailyGoal] = useUserStorage<number>(`onboarding-daily-goal:${programId}`, 30);
   const { preferences: storedJambPreferences, setPreferences: setStoredJambPreferences, isReady: jambPreferencesReady } = useJambStudyPreferences();
+  const { setStream: setStoredSubjectStream } = useSubjectStream();
   const workspaceFlow = useMemo(() => getOnboardingFlow(flow, programId), [flow, programId]);
 
   const [stepIdx, setStepIdx] = useState(0);
@@ -174,6 +177,10 @@ export default function Onboarding() {
         }
         const school = normalizeSchoolName(schoolName);
         setStoredJambPreferences({ subjects: jambSubjects, examTarget: jambExamTarget, dailyGoalMinutes: jambDailyGoal });
+        // Keep the device stream aligned with what the student just chose, so
+        // stats, missions and the subject walls open on their focus stream.
+        const focusStream = getDominantSubjectStream(jambSubjects);
+        if (focusStream) setStoredSubjectStream(focusStream);
         await persistAndAdvance(
           'jamb-study',
           {
@@ -224,7 +231,7 @@ export default function Onboarding() {
         break;
       }
     }
-  }, [step, saving, persistAndAdvance, saveStep, advance, effectiveTheme, electives, dailyGoal, examTarget, jambSubjects, jambExamTarget, jambDailyGoal, schoolName, seatNumber, chatOnline, chatReceipts, chatDiscover, permission, isSubscribed, subscribe, complete, goHome, setStoredElectives, setStoredDailyGoal, setStoredJambPreferences]);
+  }, [step, saving, persistAndAdvance, saveStep, advance, effectiveTheme, electives, dailyGoal, examTarget, jambSubjects, jambExamTarget, jambDailyGoal, schoolName, seatNumber, chatOnline, chatReceipts, chatDiscover, permission, isSubscribed, subscribe, complete, goHome, setStoredElectives, setStoredDailyGoal, setStoredJambPreferences, setStoredSubjectStream]);
 
   const handleSkip = useCallback(async () => {
     // In a replay the student already finalized once — skipping must not

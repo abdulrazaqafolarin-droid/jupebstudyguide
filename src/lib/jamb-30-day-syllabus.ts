@@ -3,11 +3,38 @@ import {
   JAMB_SYLLABUS_SUBJECTS,
   type JambSyllabusSubjectId,
 } from "@/lib/jamb-syllabus";
+import type { JambSubject } from "@/lib/jamb-config";
 
 export const JAMB_PLAN_DAYS = 30;
 export const JAMB_PLAN_SUBJECTS = JAMB_SYLLABUS_SUBJECTS;
 export type JambPlanSubject = JambSyllabusSubjectId;
 export type JambPlanStatus = "active" | "paused" | "completed";
+
+/**
+ * The 30-day planner has verified daily content for five subjects only. The
+ * onboarding catalogue calls Mathematics `mathematics`; the syllabus plan
+ * calls it `math`. Keep the translation in one place so a focused student's
+ * choices can prefill the planner without silently disappearing.
+ */
+const PLAN_SUBJECT_BY_JAMB_SUBJECT: Partial<Record<JambSubject, JambPlanSubject>> = {
+  mathematics: "math",
+  physics: "physics",
+  chemistry: "chemistry",
+  biology: "biology",
+};
+
+export function toJambPlanSubject(subject: JambSubject): JambPlanSubject | null {
+  return PLAN_SUBJECT_BY_JAMB_SUBJECT[subject] ?? null;
+}
+
+export function getPreferredJambPlanSubjects(
+  subjects: readonly JambSubject[],
+): JambPlanSubject[] {
+  const mapped = subjects
+    .map(toJambPlanSubject)
+    .filter((subject): subject is JambPlanSubject => Boolean(subject));
+  return [...new Set(mapped)];
+}
 
 export interface JambPlanTopic {
   id: string;

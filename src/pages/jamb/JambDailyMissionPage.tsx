@@ -32,9 +32,15 @@ import {
   type JambQuestion,
   type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
-import { JAMB_SUBJECT_INFO, JAMB_SUBJECTS } from "@/lib/jamb-config";
+import { JAMB_SUBJECT_INFO, type JambSubject } from "@/lib/jamb-config";
 import { useJambStudyPreferences } from "@/hooks/useJambStudyPreferences";
-import { orderJambSubjectsByPreference } from "@/lib/jamb-study-preferences";
+import { getJambFocusSubjects } from "@/lib/jamb-study-preferences";
+import {
+  getStreamQuestionCounts,
+  getVisibleJambSubjects,
+} from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 
 function formatDate(value: string): string {
   const [year, month, day] = value.split("-").map(Number);
@@ -56,7 +62,15 @@ export default function JambDailyMissionPage() {
   const { bookmarks, toggle: toggleBookmark, isReady: bookmarksReady } = useJambBookmarks();
   const { saveAnswer: savePracticeAnswer } = useJambPracticeProgress();
   const { preferences: studyPreferences, isReady: studyPreferencesReady } = useJambStudyPreferences();
-  const orderedSubjects = useMemo(() => orderJambSubjectsByPreference(JAMB_SUBJECTS, studyPreferences), [studyPreferences]);
+  const { stream, setStream } = useSubjectStream();
+  const focusSubjects = useMemo(() => getJambFocusSubjects(studyPreferences), [studyPreferences]);
+  const hasFocus = studyPreferencesReady && focusSubjects.length > 0;
+  const [showAllSubjects, setShowAllSubjects] = useState(false);
+  const viewMode: "focus" | "all" = hasFocus && !showAllSubjects ? "focus" : "all";
+  const availableSubjects = useMemo(
+    () => (viewMode === "focus" ? focusSubjects : getVisibleJambSubjects(stream)),
+    [viewMode, focusSubjects, stream],
+  );
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [loadingBank, setLoadingBank] = useState(true);
   const [startingSubject, setStartingSubject] = useState<JambMissionSubject | null>(null);
@@ -93,6 +107,12 @@ export default function JambDailyMissionPage() {
       .finally(() => { if (active) setLoadingBank(false); });
     return () => { active = false; };
   }, []);
+
+  const streamQuestionCounts = useMemo(() => {
+    const counts: Partial<Record<JambSubject, number>> = {};
+    for (const row of summaries) counts[row.subject] = row.count;
+    return getStreamQuestionCounts(counts);
+  }, [summaries]);
 
   useEffect(() => {
     if (!activeMissionId || !questionIdsKey) {
@@ -251,18 +271,47 @@ export default function JambDailyMissionPage() {
 
         {!activeMission && (
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Choose today's subject</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-semibold">
+                  {viewMode === "focus" ? "Your focus subjects" : "Choose today's subject"}
+                </h2>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {viewMode === "focus"
+                    ? <>English is compulsory. <Link to="/jamb/onboarding" className="font-semibold text-primary hover:text-primary/80">Edit focus</Link></>
+                    : "Filter by stream or browse all 25 subjects."}
+                </p>
               </div>
-              <span className="text-xs text-muted-foreground">{today}</span>
+              <div className="flex shrink-0 items-center gap-2">
+                {hasFocus && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSubjects((value) => !value)}
+                    aria-pressed={viewMode === "all"}
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    {viewMode === "focus" ? "All subjects" : "My subjects"}
+                  </button>
+                )}
+                <span className="text-xs text-muted-foreground">{today}</span>
+              </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {orderedSubjects.map((subject) => {
+            {viewMode === "all" && (
+              <SubjectStreamFilter
+                value={stream}
+                onChange={setStream}
+                counts={loadingBank ? undefined : streamQuestionCounts}
+                countLabel="questions"
+              />
+            )}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {availableSubjects.map((subject) => {
                 const info = JAMB_SUBJECT_INFO[subject];
                 const count = summaries.find((row) => row.subject === subject)?.count ?? 0;
                 const existing = todayMissions.find((mission) => mission.subject === subject);
                 const unavailable = loadingBank || count < 3 || Boolean(startingSubject);
+                const isPreferred = subject !== "use_of_english" &&
+                  studyPreferences.subjects.includes(subject);
                 const meta = startingSubject === subject
                   ? "Preparing mission…"
                   : loadingBank
@@ -275,9 +324,17 @@ export default function JambDailyMissionPage() {
                     key={subject}
                     icon={info.icon}
                     label={info.label}
-                    description={studyPreferencesReady && studyPreferences.subjects.includes(subject)
-                      ? <span className="font-semibold text-primary">Your focus</span>
-                      : undefined}
+                    description={
+                      viewMode === "focus"
+                        ? info.compulsory
+                          ? <span className="font-semibold text-primary">Compulsory</span>
+                          : undefined
+                        : isPreferred
+                          ? <span className="font-semibold text-primary">Your focus</span>
+                          : info.compulsory
+                            ? <span className="font-semibold text-primary">Compulsory</span>
+                            : undefined
+                    }
                     meta={meta}
                     selected={Boolean(existing)}
                     disabled={!existing && unavailable}
@@ -289,9 +346,12 @@ export default function JambDailyMissionPage() {
                 );
               })}
             </div>
-            {!loadingBank && summaries.every((row) => row.count === 0) && (
+            {!loadingBank &&
+              availableSubjects.every(
+                (subject) => (summaries.find((row) => row.subject === subject)?.count ?? 0) === 0,
+              ) && (
               <div className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
-                No reviewed JAMB questions are published yet.
+                No reviewed JAMB questions are published for these subjects yet.
               </div>
             )}
           </section>

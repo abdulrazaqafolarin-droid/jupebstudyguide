@@ -21,6 +21,7 @@ interface ProgrammeSyllabusSetupProps<T extends string> {
   maximumOptionalSelections?: number;
   howItWorksItems?: string[];
   optionalSubjectsHeading?: string;
+  notice?: React.ReactNode;
   onStart: (subjects: T[]) => void;
   onCancel: () => void;
 }
@@ -45,6 +46,7 @@ export function ProgrammeSyllabusSetup<T extends string>({
     "The AI tutor can help explain difficult concepts.",
   ],
   optionalSubjectsHeading,
+  notice,
   onStart,
   onCancel,
 }: ProgrammeSyllabusSetupProps<T>) {
@@ -92,6 +94,13 @@ export function ProgrammeSyllabusSetup<T extends string>({
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {notice && (
+          <div className="flex gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div>{notice}</div>
+          </div>
+        )}
+
         <div className="bg-primary/10 border border-primary/30 rounded-lg p-4 flex gap-3">
           <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
           <div className="text-sm">

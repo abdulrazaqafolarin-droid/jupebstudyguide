@@ -3,6 +3,7 @@ import { STUDY_YEARS, type StudyQuestion, type StudyCategory } from "@/types/stu
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect } from "react";
 import { getPersistedDeletedIds } from "@/lib/admin-questions-service";
+import { track } from "@/lib/telemetry";
 
 const ALL_YEARS = STUDY_YEARS;
 
@@ -116,6 +117,7 @@ async function fetchAll() {
 
   let requestGeneration = fetchGeneration;
   const task = (async () => {
+    const loadStartedAt = Date.now();
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
 
@@ -163,9 +165,18 @@ async function fetchAll() {
     // commit that old session's result to the new user's in-memory snapshot.
     if (requestGeneration !== fetchGeneration || currentDataUserId !== userId) return;
 
-    const nextData = allData
-      .filter(row => !locallyDeleted.has(row.id as string))
-      .map(rowToQuestion);
+    // Convert in small batches instead of one big map. Yielding keeps a slower
+    // device from blocking the first scroll while it converts the bank.
+    const nextData: StudyQuestion[] = [];
+    for (let index = 0; index < allData.length; index += 1) {
+      const row = allData[index];
+      if (locallyDeleted.has(row.id as string)) continue;
+      nextData.push(rowToQuestion(row));
+      if ((index + 1) % 150 === 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (requestGeneration !== fetchGeneration || currentDataUserId !== userId) return;
+      }
+    }
 
     // Do not silently cache an RLS-filtered empty response as a healthy bank.
     // Keep a last-good same-user snapshot, and show a retry state when there
@@ -179,6 +190,11 @@ async function fetchAll() {
     _ready = true;
     if (currentData.length === 0) fetchStarted = false;
     notifyListeners();
+    track("data_load", {
+      ms: Date.now() - loadStartedAt,
+      rows: nextData.length,
+      fetched: allData.length,
+    });
   })();
 
   fetchInFlight = task;

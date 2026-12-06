@@ -735,7 +735,8 @@ html.native-android #root .min-h-screen {
     width: 17rem;
     height: 17rem;
     border-radius: 9999px;
-    filter: blur(2px);
+    /* The background is already a soft radial gradient; the 2px blur was
+       invisible but forced an extra filtered surface on every scroll frame. */
     opacity: 0.65;
     pointer-events: none;
   }
@@ -886,7 +887,6 @@ html.native-android #root .min-h-screen {
     box-shadow: 0 26px 70px -34px hsl(220 25% 4% / 0.5), inset 0 1px 0 hsl(0 0% 100% / 0.75);
     transform: perspective(1100px) rotateY(calc(-4deg + var(--glass-tilt-x))) rotateX(calc(2deg + var(--glass-tilt-y)));
     transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 450ms ease;
-    transform-style: preserve-3d;
   }
 
   .ai-tutor-chat-window:hover {
@@ -955,49 +955,39 @@ html.native-android #root .min-h-screen {
   .benefits-carousel-glow {
     position: absolute;
     z-index: 0;
-    top: 15%;
-    width: 34%;
-    height: 70%;
+    top: 5%;
+    width: 58%;
+    height: 90%;
     border-radius: 50%;
-    filter: blur(42px);
-    opacity: 0.4;
+    opacity: 0.55;
     pointer-events: none;
   }
 
   .benefits-carousel-glow--left {
-    left: -12%;
-    background: hsl(var(--primary) / 0.22);
+    left: -20%;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.26), transparent 70%);
   }
 
   .benefits-carousel-glow--right {
-    right: -12%;
-    background: hsl(var(--accent) / 0.2);
+    right: -20%;
+    background: radial-gradient(circle, hsl(var(--accent) / 0.24), transparent 70%);
   }
 
-  .benefit-carousel-card {
-    perspective: 1500px;
-    transform-style: preserve-3d;
+  /* The viewport already supplies the 3D perspective. A nested perspective and
+     preserve-3d on every card created an extra offscreen buffer per slide,
+     which the GPU had to re-composite while the page scrolled. */
+  @media (hover: hover) and (pointer: fine) {
+    .benefit-carousel-card {
+      transform-style: preserve-3d;
+    }
   }
 
-  /* Compositor cache for the glass sections. useScrollCache toggles this
-     class ~800px before the section reaches the viewport, so the first heavy
-     raster lands off the scroll path, then drops it again when the section is
-     far away so GPU memory stays bounded. */
-  .scroll-cached .benefit-carousel-card {
+  /* Keep the three on-stage cards composited so the slideshow spring stays
+     smooth, but stop promoting their children, the viewport and the AI-tutor
+     glass: those extra full-size layers forced GPU memory eviction while the
+     page scrolled. */
+  .scroll-cached .benefit-carousel-card:not(.benefit-card-quiet) {
     will-change: transform, opacity;
-  }
-
-  .scroll-cached .benefits-carousel-viewport {
-    will-change: transform;
-  }
-
-  .scroll-cached .benefit-glass-card {
-    will-change: transform;
-  }
-
-  .scroll-cached .ai-tutor-glass,
-  .scroll-cached .ai-tutor-chat-window {
-    will-change: transform;
   }
 
   /* Cards parked two positions away are fully transparent; freeze their
@@ -1023,9 +1013,17 @@ html.native-android #root .min-h-screen {
       0 26px 70px -38px hsl(220 25% 4% / 0.48),
       inset 0 1px 0 hsl(0 0% 100% / 0.82),
       inset 0 -1px 0 hsl(var(--primary) / 0.12);
-    transform: perspective(1200px) rotateX(var(--glass-tilt-y)) rotateY(var(--glass-tilt-x));
-    transform-style: preserve-3d;
     transition: transform 260ms ease, box-shadow 400ms ease, border-color 300ms ease;
+  }
+
+  /* The pointer tilt is mouse-only; on touch the tilt values are always zero,
+     so applying a perspective transform to every card only created a 3D
+     rendering context the GPU had to maintain during page scroll. */
+  @media (hover: hover) and (pointer: fine) {
+    .benefit-glass-card {
+      transform: perspective(1200px) rotateX(var(--glass-tilt-y)) rotateY(var(--glass-tilt-x));
+      transform-style: preserve-3d;
+    }
   }
 
   .benefit-glass-card::before {

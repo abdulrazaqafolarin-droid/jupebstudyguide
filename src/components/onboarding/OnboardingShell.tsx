@@ -38,8 +38,8 @@ export function OnboardingShell({
   return (
     <div className="min-h-screen bg-background relative flex flex-col overflow-hidden">
       {/* Backdrop — home-hero visual language so the flow feels like the app, not a detour */}
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-accent/8 animate-mesh bg-[length:200%_200%]" style={{ willChange: 'transform' }} />
-      <div className="absolute inset-0 chalk-texture opacity-20" style={{ willChange: 'transform' }} />
+      <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/10 via-background to-accent/8 animate-mesh" style={{ willChange: 'transform' }} />
+      <div className="absolute inset-0 chalk-texture opacity-20" />
       {!reduce && (
         <>
           <div className="absolute top-16 left-6 w-64 h-64 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: 'transform' }} />

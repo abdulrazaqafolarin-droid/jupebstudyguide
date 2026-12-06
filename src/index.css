@@ -409,25 +409,14 @@
     animation: float 6s ease-in-out infinite;
   }
 
-  /* The glow rides on a pseudo-element whose opacity pulses, so the loop is
-     compositor-only instead of repainting a box-shadow every frame. */
   .animate-pulse-glow {
-    position: relative;
-  }
-
-  .animate-pulse-glow::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    box-shadow: 0 0 38px -4px hsl(38 92% 50% / 0.5);
     animation: pulseGlow 2s ease-in-out infinite;
-    pointer-events: none;
   }
 
-  /* The hero mesh drifts with a transform instead of animating
-     background-position, which repainted the whole hero every frame and
-     stuttered the scroll. The constant scale keeps the edges covered. */
+  /* The mesh pans with a transform instead of background-position. The
+     element is oversized to 200% and shifted one full parent width, which is
+     pixel-identical to the original background-position animation, but the
+     motion runs on the compositor instead of repainting the hero. */
   .animate-mesh {
     animation: meshShift 15s ease-in-out infinite alternate;
     will-change: transform;
@@ -484,14 +473,14 @@
   }
 
   @keyframes pulseGlow {
-    0%, 100% { opacity: 0.35; }
-    50% { opacity: 0.85; }
+    0%, 100% { box-shadow: 0 0 20px -5px hsl(38 92% 50% / 0.3); }
+    50% { box-shadow: 0 0 40px -5px hsl(38 92% 50% / 0.5); }
   }
 
   @keyframes meshShift {
-    0% { transform: translate3d(-2%, -1%, 0) scale(1.04); }
-    50% { transform: translate3d(2%, 1%, 0) scale(1.04); }
-    100% { transform: translate3d(-2%, -1%, 0) scale(1.04); }
+    0% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(-50%, 0, 0); }
+    100% { transform: translate3d(0, 0, 0); }
   }
 
   /* ---- Onboarding ---- */
@@ -715,6 +704,9 @@ html.native-android #root .min-h-screen {
       0 22px 70px -34px hsl(var(--primary) / 0.42);
     backdrop-filter: blur(26px) saturate(175%);
     -webkit-backdrop-filter: blur(26px) saturate(175%);
+    /* Keep the expensive glass on its own layer so scrolling only moves a
+       cached texture instead of re-rasterising the filter every frame. */
+    will-change: transform;
   }
 
   .ai-tutor-glass::before {

@@ -433,7 +433,7 @@ export default function JambHomePage() {
     <div className="min-h-screen bg-background">
       {/* Hero — shares the JUPEB dashboard's visual language and proportions. */}
       <header className="relative overflow-hidden min-h-[60vh] flex items-center">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh bg-[length:200%_200%]" style={{ willChange: "transform" }} />
+        <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh" style={{ willChange: "transform" }} />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
         <div className="absolute inset-0 chalk-texture opacity-30" />
         <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: "transform" }} />

@@ -42,8 +42,8 @@ export function OnboardingShell({
       <div className="absolute inset-0 chalk-texture opacity-20" />
       {!reduce && (
         <>
-          <div className="absolute top-16 left-6 w-64 h-64 rounded-full glow-primary-soft animate-float" style={{ willChange: 'transform' }} />
-          <div className="absolute bottom-24 right-4 w-72 h-72 rounded-full glow-accent-soft animate-float" style={{ willChange: 'transform', animationDelay: '-3s' }} />
+          <div className="absolute top-16 left-6 w-64 h-64 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: 'transform' }} />
+          <div className="absolute bottom-24 right-4 w-72 h-72 rounded-full bg-accent/5 blur-3xl animate-float" style={{ willChange: 'transform', animationDelay: '-3s' }} />
         </>
       )}
 

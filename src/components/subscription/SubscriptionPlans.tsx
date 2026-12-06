@@ -95,7 +95,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
 
       <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-8">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary shadow-sm backdrop-blur-xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-background/55 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-primary shadow-sm">
             <span className="ai-tutor-live-dot" />
             Featured study companion
           </div>
@@ -182,7 +182,7 @@ function AITutorSpotlight({ compact, reduceMotion }: { compact: boolean; reduceM
                   <div className="ml-auto max-w-[92%] rounded-2xl rounded-br-md border border-primary/20 bg-gradient-to-br from-primary/15 to-primary/5 px-3.5 py-2.5 text-xs leading-relaxed text-foreground shadow-sm sm:text-[13px]">
                     {activeExample.prompt}
                   </div>
-                  <div className="max-w-[96%] rounded-2xl rounded-bl-md border border-white/20 bg-background/75 px-3.5 py-3 text-xs leading-relaxed text-foreground/90 shadow-md backdrop-blur-xl sm:text-[13px]">
+                  <div className="max-w-[96%] rounded-2xl rounded-bl-md border border-white/20 bg-background/75 px-3.5 py-3 text-xs leading-relaxed text-foreground/90 shadow-md sm:text-[13px]">
                     <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary">
                       <Sparkles className="h-3 w-3" />
                       A clearer way forward

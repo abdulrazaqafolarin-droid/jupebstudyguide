@@ -238,7 +238,7 @@ export function StudyToolkitCarousel({
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="rounded-full border border-border/70 bg-background/65 px-3 py-1.5 text-[10px] font-bold tabular-nums text-muted-foreground backdrop-blur-xl">
+          <span className="rounded-full border border-border/70 bg-background/65 px-3 py-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
             {String(activeIndex + 1).padStart(2, "0")} <span className="mx-1 opacity-50">/</span> {String(count).padStart(2, "0")}
           </span>
           <button
@@ -282,6 +282,7 @@ export function StudyToolkitCarousel({
               key={benefit.id}
               className={cn(
                 "benefit-carousel-card absolute inset-y-0 left-0 right-0 mx-auto w-[88%] max-w-[650px]",
+                isActive && "benefit-card-active",
                 !visible && "benefit-card-quiet",
               )}
               aria-hidden={!isActive}
@@ -304,7 +305,7 @@ export function StudyToolkitCarousel({
               >
                 <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
                 <div className="relative z-10 flex items-center">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm backdrop-blur-xl">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm">
                     <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
                     Study tool {String(index + 1).padStart(2, "0")}
                   </span>
@@ -372,7 +373,7 @@ export function StudyToolkitCarousel({
             type="button"
             onClick={goToPrevious}
             aria-label="Previous study tool"
-            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm backdrop-blur-xl transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="ai-tutor-prompt-chip inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/65 text-foreground shadow-sm transition-[color,border-color,transform] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary active:translate-y-0 active:scale-[0.94] motion-reduce:active:translate-y-0 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>

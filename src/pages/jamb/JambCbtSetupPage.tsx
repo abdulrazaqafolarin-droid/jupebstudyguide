@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock3, Info, Loader2, ShieldCheck, Target } from "lucide-react";
 import { toast } from "sonner";
@@ -9,9 +9,14 @@ import { cn } from "@/lib/utils";
 import { SelectableSubjectCard } from "@/components/SelectableSubjectCard";
 import { useJambStudyPreferences } from "@/hooks/useJambStudyPreferences";
 import { getJambCbtAvailableQuestionCount } from "@/lib/jamb-question-service";
+import { getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 
 export default function JambCbtSetupPage() {
   const navigate = useNavigate();
+  const { stream, setStream } = useSubjectStream();
+  const visibleSubjects = useMemo(() => getVisibleJambSubjects(stream), [stream]);
   const { preferences, isReady: preferencesReady } = useJambStudyPreferences();
   const hasManuallySelectedSubject = useRef(false);
   const [subject, setSubject] = useState<JambSubject>("physics");
@@ -109,8 +114,13 @@ export default function JambCbtSetupPage() {
 
             <section className="mt-6">
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Subject</h2>
+              <SubjectStreamFilter
+                value={stream}
+                onChange={setStream}
+                className="mb-3"
+              />
               <div className="grid grid-cols-2 gap-3">
-                {JAMB_QUESTION_BANK_SUBJECTS.map((item) => {
+                {visibleSubjects.map((item) => {
                   const selected = subject === item;
                   const info = JAMB_SUBJECT_INFO[item];
                   return (
@@ -118,7 +128,11 @@ export default function JambCbtSetupPage() {
                       key={item}
                       icon={info.icon}
                       label={info.label}
-                      description={<span className="line-clamp-2">{info.description}</span>}
+                      description={
+                        <span className="line-clamp-2">
+                          {info.compulsory ? "Compulsory · " : ""}{info.description}
+                        </span>
+                      }
                       selected={selected}
                       disabled={starting}
                       onSelect={() => {

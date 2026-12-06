@@ -37,6 +37,9 @@ import {
   type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
 import { getJambReviewStats } from "@/lib/jamb-review";
+import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { DashboardPanelShell } from "@/components/DashboardPanelShell";
 import { fetchOnboardingStatus, getCachedOnboardingStatus } from "@/lib/onboardingStatus";
 import rutexLogo from "@/assets/rutex-logo.jpg";
@@ -202,6 +205,7 @@ function JambSubjectGridCard({
 export default function JambHomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { stream, setStream } = useSubjectStream();
   const { sessions: jambStudySessions } = useJamb30DaySessions();
   const [quickPracticeAvailableCounts, setQuickPracticeAvailableCounts] = useState<Partial<Record<JambSubject, number>>>({});
   const [quickPracticeAvailabilityLoading, setQuickPracticeAvailabilityLoading] = useState(true);
@@ -418,6 +422,12 @@ export default function JambHomePage() {
   }, []);
 
   const totalQuestions = summaries.reduce((total, row) => total + row.count, 0);
+  const visibleSubjects = useMemo(() => getVisibleJambSubjects(stream), [stream]);
+  const streamQuestionCounts = useMemo(() => {
+    const counts: Partial<Record<JambSubject, number>> = {};
+    for (const row of summaries) counts[row.subject] = row.count;
+    return getStreamQuestionCounts(counts);
+  }, [summaries]);
   const totalAnswered = Object.keys(savedAnswers).length;
   const totalBookmarked = bookmarks.length;
   const practicePercent = totalQuestions > 0
@@ -753,6 +763,13 @@ export default function JambHomePage() {
               <span>questions total</span>
             </motion.span>
           </div>
+          <SubjectStreamFilter
+            value={stream}
+            onChange={setStream}
+            counts={loading ? undefined : streamQuestionCounts}
+            countLabel="questions"
+            className="mb-4"
+          />
           <motion.div
             className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
             variants={containerVariants}
@@ -760,7 +777,7 @@ export default function JambHomePage() {
             whileInView="show"
             viewport={{ once: true, margin: "-50px" }}
           >
-            {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => (
+            {visibleSubjects.map((subject) => (
               <motion.div key={subject} variants={cardVariants}>
                 <JambSubjectGridCard
                   subject={subject}
@@ -786,7 +803,7 @@ export default function JambHomePage() {
             whileInView="show"
             viewport={{ once: true, margin: "-50px" }}
           >
-            {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
+            {visibleSubjects.map((subject) => {
               const info = JAMB_SUBJECT_INFO[subject];
               const tone = JAMB_SUBJECT_TONE_CLASSES[getJambSubjectInfo(subject).tone];
               const availableCount = quickPracticeAvailableCounts[subject] ?? 0;

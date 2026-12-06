@@ -8,6 +8,7 @@ export interface SubjectCardGridItem<TSubject extends string = Subject> {
   label: string;
   icon: string;
   description: string;
+  badge?: string;
 }
 
 interface SubjectCardGridProps<TSubject extends string = Subject> {
@@ -64,7 +65,7 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
       animate="show"
       className="grid grid-cols-2 md:grid-cols-4 gap-4"
     >
-      {cards.map(({ subject, label, icon, description }) => {
+      {cards.map(({ subject, label, icon, description, badge }) => {
         const count = counts?.[subject];
         const colors = SUBJECT_COLORS[subject] ?? FALLBACK_SUBJECT_COLORS;
 
@@ -86,7 +87,14 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
               <div className={`w-12 h-12 rounded-xl ${colors.light} flex items-center justify-center text-2xl mb-3 border ${colors.accent}`}>
                 {icon}
               </div>
-              <h3 className="font-semibold text-base">{label}</h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="font-semibold text-base">{label}</h3>
+                {badge && (
+                  <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    {badge}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">{description}</p>
               {count !== undefined ? (
                 <span className="text-xs text-muted-foreground/60 mt-3 block tabular-nums">

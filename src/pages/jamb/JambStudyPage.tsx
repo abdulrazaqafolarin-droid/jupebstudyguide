@@ -29,6 +29,9 @@ import {
   type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
 import type { JambReviewQuality } from "@/lib/jamb-review";
+import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 
 type JambSubject = (typeof JAMB_QUESTION_BANK_SUBJECTS)[number];
 type StudyMode = "learn" | "review";
@@ -54,6 +57,7 @@ function isJambSubject(value: string | null): value is JambSubject {
 }
 
 export default function JambStudyPage() {
+  const { stream, setStream } = useSubjectStream();
   const [searchParams] = useSearchParams();
   const shouldReduceMotion = useReducedMotion();
   const requestedSubject = searchParams.get("subject")?.toLowerCase() ?? null;
@@ -175,6 +179,12 @@ export default function JambStudyPage() {
     if (!selectedSubject) return [] as number[];
     return summaries.find((row) => row.subject === selectedSubject)?.years ?? [];
   }, [selectedSubject, summaries]);
+  const visibleSubjects = useMemo(() => getVisibleJambSubjects(stream), [stream]);
+  const streamQuestionCounts = useMemo(() => {
+    const counts: Partial<Record<JambSubject, number>> = {};
+    for (const row of summaries) counts[row.subject] = row.count;
+    return getStreamQuestionCounts(counts);
+  }, [summaries]);
   const questionIds = useMemo(() => questions.map((item) => item.id), [questions]);
   const stats = getStats(questionIds);
   const dueCount = dueQuestionIds(questionIds).length;
@@ -372,8 +382,14 @@ export default function JambStudyPage() {
             </section>
             <section className="space-y-3">
               <h2 className="font-semibold">Choose a subject</h2>
+              <SubjectStreamFilter
+                value={stream}
+                onChange={setStream}
+                counts={loadingSubjects ? undefined : streamQuestionCounts}
+                countLabel="questions"
+              />
               <div className="grid grid-cols-2 gap-3">
-                {JAMB_QUESTION_BANK_SUBJECTS.map((subject) => {
+                {visibleSubjects.map((subject) => {
                   const info = JAMB_SUBJECT_INFO[subject];
                   const summary = summaries.find((row) => row.subject === subject);
                   return (
@@ -381,7 +397,7 @@ export default function JambStudyPage() {
                       key={subject}
                       icon={info.icon}
                       label={info.label}
-                      description="JAMB objective revision"
+                      description={info.compulsory ? "Compulsory · JAMB objective revision" : "JAMB objective revision"}
                       meta={loadingSubjects ? "Loading…" : (summary?.count ?? 0).toLocaleString() + " reviewed questions"}
                       selected={false}
                       onSelect={() => selectSubject(subject)}

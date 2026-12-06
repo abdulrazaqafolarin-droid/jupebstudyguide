@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -135,6 +136,68 @@ function ToolkitArtwork({ benefit }: { benefit: StudyToolkitSlide }) {
     </div>
   );
 }
+
+type AccentStyle = (typeof accentStyles)[StudyToolkitSlide["accent"]];
+
+interface ToolkitCardProps {
+  benefit: StudyToolkitSlide;
+  index: number;
+  styles: AccentStyle;
+}
+
+/**
+ * The card body is completely static for a given slide. Memoising it keeps
+ * the five heavy subtrees out of React's work on every autoplay tick and on
+ * the off-screen idle toggle, which previously re-rendered the whole stack
+ * right as it scrolled into view.
+ */
+const ToolkitCard = memo(function ToolkitCard({ benefit, index, styles }: ToolkitCardProps) {
+  const Icon = benefit.icon;
+  return (
+    <article
+      className="benefit-glass-card relative flex h-full flex-col justify-between overflow-hidden rounded-[1.7rem] p-5 sm:rounded-[2rem] sm:p-7 lg:p-8"
+      onPointerMove={updateGlassTilt}
+      onPointerLeave={resetGlassTilt}
+    >
+      <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
+      <div className="relative z-10 flex items-center">
+        <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm">
+          <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
+          Study tool {String(index + 1).padStart(2, "0")}
+        </span>
+      </div>
+
+      <div className="relative z-10 flex min-h-0 flex-1 items-center gap-2 sm:gap-5">
+        <div className="min-w-0 flex-1 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">{benefit.eyebrow}</p>
+          <h5 className="mt-2 max-w-[18rem] text-balance text-xl font-black leading-tight tracking-tight sm:text-2xl lg:text-[2rem]">
+            {benefit.title}
+          </h5>
+          <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            {benefit.detail}
+          </p>
+          <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold text-foreground/75">
+            <span className="h-px w-6 bg-primary/70" />
+            {benefit.artworkCaption}
+          </div>
+        </div>
+        <div className="hidden shrink-0 sm:block">
+          <ToolkitArtwork benefit={benefit} />
+        </div>
+      </div>
+
+      <div className="relative z-10 flex items-center gap-2 border-t border-white/20 pt-3 text-[10px] font-semibold text-muted-foreground">
+        <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", styles.icon)}>
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        Part of your study toolkit
+      </div>
+      <div className="sm:hidden absolute bottom-12 right-3 z-0">
+        <ToolkitArtwork benefit={benefit} />
+      </div>
+    </article>
+  );
+});
 
 interface StudyToolkitCarouselProps {
   compact?: boolean;
@@ -275,7 +338,6 @@ export function StudyToolkitCarousel({
           const isActive = position === 0;
           const visible = Math.abs(position) <= 1;
           const styles = accentStyles[benefit.accent];
-          const Icon = benefit.icon;
 
           return (
             <motion.div
@@ -297,48 +359,7 @@ export function StudyToolkitCarousel({
               transition={reduceMotion ? { duration: 0.01 } : { type: "spring", stiffness: 115, damping: 20, mass: 0.9 }}
               style={{ pointerEvents: visible ? "auto" : "none" }}
             >
-              <article
-                className="benefit-glass-card relative flex h-full flex-col justify-between overflow-hidden rounded-[1.7rem] p-5 sm:rounded-[2rem] sm:p-7 lg:p-8"
-                onPointerMove={updateGlassTilt}
-                onPointerLeave={resetGlassTilt}
-              >
-                <div className={cn("benefit-glass-wash absolute inset-0 bg-gradient-to-br", styles.wash)} aria-hidden="true" />
-                <div className="relative z-10 flex items-center">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-background/55 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-primary shadow-sm">
-                    <span className={cn("h-1.5 w-1.5 rounded-full", styles.dot)} />
-                    Study tool {String(index + 1).padStart(2, "0")}
-                  </span>
-                </div>
-
-                <div className="relative z-10 flex min-h-0 flex-1 items-center gap-2 sm:gap-5">
-                  <div className="min-w-0 flex-1 py-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary">{benefit.eyebrow}</p>
-                    <h5 className="mt-2 max-w-[18rem] text-balance text-xl font-black leading-tight tracking-tight sm:text-2xl lg:text-[2rem]">
-                      {benefit.title}
-                    </h5>
-                    <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      {benefit.detail}
-                    </p>
-                    <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold text-foreground/75">
-                      <span className="h-px w-6 bg-primary/70" />
-                      {benefit.artworkCaption}
-                    </div>
-                  </div>
-                  <div className="hidden shrink-0 sm:block">
-                    <ToolkitArtwork benefit={benefit} />
-                  </div>
-                </div>
-
-                <div className="relative z-10 flex items-center gap-2 border-t border-white/20 pt-3 text-[10px] font-semibold text-muted-foreground">
-                  <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", styles.icon)}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  Part of your study toolkit
-                </div>
-                <div className="sm:hidden absolute bottom-12 right-3 z-0">
-                  <ToolkitArtwork benefit={benefit} />
-                </div>
-              </article>
+              <ToolkitCard benefit={benefit} index={index} styles={styles} />
             </motion.div>
           );
         })}

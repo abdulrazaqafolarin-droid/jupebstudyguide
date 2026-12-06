@@ -980,6 +980,23 @@ html.native-android #root .min-h-screen {
     transform-style: preserve-3d;
   }
 
+  /* Compositor cache for the glass sections. useScrollCache toggles this
+     class ~800px before the section reaches the viewport, so the first heavy
+     raster lands off the scroll path, then drops it again when the section is
+     far away so GPU memory stays bounded. */
+  .scroll-cached .benefit-carousel-card {
+    will-change: transform, opacity;
+  }
+
+  .scroll-cached .benefit-glass-card {
+    will-change: transform;
+  }
+
+  .scroll-cached .ai-tutor-glass,
+  .scroll-cached .ai-tutor-chat-window {
+    will-change: transform;
+  }
+
   /* Cards parked two positions away are fully transparent; freeze their
      ambient loops so they stop competing with the compositor while the page
      scrolls. Nothing is visible on them, so this changes no pixels. */

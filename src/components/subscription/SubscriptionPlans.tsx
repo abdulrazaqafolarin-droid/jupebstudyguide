@@ -9,6 +9,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
 import { useOnScreen } from "@/hooks/useOnScreen";
+import { useScrollCache } from "@/hooks/useScrollCache";
 import type { ExamProgramId } from "@/lib/exam-program";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
 import { cn } from "@/lib/utils";
@@ -226,6 +227,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);
   const [sectionRef, isVisible] = useOnScreen<HTMLElement>();
+  useScrollCache(sectionRef);
 
   return (
     <section

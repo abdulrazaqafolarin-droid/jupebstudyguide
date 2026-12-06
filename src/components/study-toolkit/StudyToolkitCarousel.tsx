@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useOnScreen } from "@/hooks/useOnScreen";
+import { useScrollCache } from "@/hooks/useScrollCache";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
 import { cn } from "@/lib/utils";
 
@@ -167,6 +168,7 @@ export function StudyToolkitCarousel({
   ariaLabel = "Explore the rest of your study tools",
 }: StudyToolkitCarouselProps) {
   const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("150px", active === undefined);
+  useScrollCache(sectionRef);
   const inView = active ?? sectionVisible;
   const reduceMotionPreference = useReducedMotion();
   const reduceMotion = Boolean(reduceMotionPreference);

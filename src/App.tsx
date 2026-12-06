@@ -14,6 +14,7 @@ import { ChatUnreadProvider } from "@/contexts/ChatUnreadContext";
 import { PushNotificationsProvider } from "@/contexts/PushNotificationsContext";
 import { NativeNotificationBridge } from "@/components/NativeNotificationBridge";
 import { NativeAuthDeepLinkBridge } from "@/components/NativeAuthDeepLinkBridge";
+import { TelemetryMonitor } from "@/components/TelemetryMonitor";
 import { AutoCloudBackup } from "@/components/AutoCloudBackup";
 import { CaptureProtectionController } from "@/components/CaptureProtectionController";
 import ProtectedRoute, { AdminRoute } from "@/components/ProtectedRoute";
@@ -472,6 +473,7 @@ const App = () => {
             <AppUpdatePrompt />
             <BrowserRouter>
               <InstallPrompt />
+              <TelemetryMonitor />
               {/* Router-root providers: presence channels and notification
                   state persist across route changes instead of churning on
                   every navigation (see ProtectedLayout note). */}

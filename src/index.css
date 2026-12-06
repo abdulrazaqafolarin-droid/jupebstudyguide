@@ -702,8 +702,6 @@ html.native-android #root .min-h-screen {
       inset 0 1px 0 hsl(0 0% 100% / 0.42),
       inset 0 -1px 0 hsl(var(--primary) / 0.12),
       0 22px 70px -34px hsl(var(--primary) / 0.42);
-    backdrop-filter: blur(26px) saturate(175%);
-    -webkit-backdrop-filter: blur(26px) saturate(175%);
     /* Keep the expensive glass on its own layer so scrolling only moves a
        cached texture instead of re-rasterising the filter every frame. */
     will-change: transform;
@@ -956,6 +954,9 @@ html.native-android #root .min-h-screen {
     perspective: 1500px;
     touch-action: pan-y;
     isolation: isolate;
+    /* Fixed-size, clipped box: contain its layout and paint so the browser
+       can raster the whole stack as one isolated unit while scrolling. */
+    contain: layout paint;
   }
 
   .benefits-carousel-glow {
@@ -1013,14 +1014,6 @@ html.native-android #root .min-h-screen {
     transform-style: preserve-3d;
     transition: transform 260ms ease, box-shadow 400ms ease, border-color 300ms ease;
     will-change: transform;
-  }
-
-  /* Only the focused card blurs its backdrop. The side cards sit over the
-     section's soft gradient glows, where a 24px blur was visually identical
-     to no blur, but cost a full backdrop readback per card every frame. */
-  .benefit-card-active .benefit-glass-card {
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
   }
 
   .benefit-glass-card::before {

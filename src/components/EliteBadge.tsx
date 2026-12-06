@@ -143,14 +143,14 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
           {/* Legendary animated border */}
           {achievement.rarity === 'legendary' && (
             <>
-              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-40 blur-sm animate-pulse" />
-              <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-yellow-400/20 via-amber-500/20 to-yellow-400/20 opacity-30 blur-md animate-float" />
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-40 animate-pulse" />
+              <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-yellow-400/20 via-amber-500/20 to-yellow-400/20 opacity-30 animate-float" />
             </>
           )}
 
           {/* Epic shimmer border */}
           {achievement.rarity === 'epic' && (
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-purple-400/20 via-violet-500/20 to-purple-400/20 opacity-30 blur-sm" />
+            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-purple-400/20 via-violet-500/20 to-purple-400/20 opacity-30" />
           )}
 
           {/* Icon */}

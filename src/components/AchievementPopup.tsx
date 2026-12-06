@@ -145,14 +145,12 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
           >
             <motion.div
               className={cn(
-                'relative border-2 rounded-xl shadow-2xl overflow-hidden backdrop-blur-xl',
+                'relative border-2 rounded-xl shadow-2xl overflow-hidden bg-card',
                 topRarity === 'legendary' ? 'border-yellow-500/60 bg-gradient-to-br from-yellow-500/15 via-amber-500/10 to-orange-500/15 shadow-yellow-500/20' :
                 topRarity === 'epic' ? 'border-purple-500/50 bg-gradient-to-br from-purple-500/15 via-violet-500/10 to-purple-500/15 shadow-purple-500/20' :
                 topRarity === 'rare' ? 'border-blue-500/40 bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-blue-500/10' :
                 'bg-card border-primary/30',
               )}
-              animate={topRarity === 'legendary' ? { boxShadow: ['0 0 20px rgba(250,204,21,0.3)', '0 0 40px rgba(250,204,21,0.5)', '0 0 20px rgba(250,204,21,0.3)'] } : {}}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             >
               {isPremium && <ConfettiLine />}
               <ParticleBurst rarity={topRarity} />

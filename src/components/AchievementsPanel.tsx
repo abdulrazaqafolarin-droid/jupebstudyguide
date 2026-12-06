@@ -83,7 +83,7 @@ const AchievementsPanel: React.FC<AchievementsPanelProps> = ({
           style={{ width: loading ? "0%" : `${pct}%` }}
         />
         {pct > 0 && pct < 100 && (
-          <div className="absolute top-0 h-full w-8 bg-gradient-to-r from-transparent to-white/20 rounded-full blur-sm"
+          <div className="absolute top-0 h-full w-8 bg-gradient-to-r from-transparent to-white/20 rounded-full"
             style={{ left: `${pct}%`, transform: 'translateX(-50%)' }}
           />
         )}

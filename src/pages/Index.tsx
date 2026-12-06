@@ -756,9 +756,9 @@ const Index = () => {
       {/* Hero Section */}
       <header className="relative overflow-hidden min-h-[60vh] flex items-center">
         {/* Animated mesh gradient background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh bg-[length:200%_200%]" style={{ willChange: 'transform' }} />
+        <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh" style={{ willChange: 'transform' }} />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
-        <div className="absolute inset-0 chalk-texture opacity-30" style={{ willChange: 'transform' }} />
+        <div className="absolute inset-0 chalk-texture opacity-30" />
         
         {/* Floating decorative orbs */}
         <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: 'transform' }} />

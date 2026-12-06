@@ -280,7 +280,10 @@ export function StudyToolkitCarousel({
           return (
             <motion.div
               key={benefit.id}
-              className="benefit-carousel-card absolute inset-y-0 left-0 right-0 mx-auto w-[88%] max-w-[650px]"
+              className={cn(
+                "benefit-carousel-card absolute inset-y-0 left-0 right-0 mx-auto w-[88%] max-w-[650px]",
+                !visible && "benefit-card-quiet",
+              )}
               aria-hidden={!isActive}
               initial={false}
               animate={{

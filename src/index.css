@@ -413,8 +413,14 @@
     animation: pulseGlow 2s ease-in-out infinite;
   }
 
+  /* The mesh pans with a transform instead of background-position. The
+     element is oversized to 200% and shifted one full parent width, which is
+     pixel-identical to the original background-position animation, but the
+     motion runs on the compositor instead of repainting the hero. */
   .animate-mesh {
     animation: meshShift 15s ease-in-out infinite alternate;
+    will-change: transform;
+    backface-visibility: hidden;
   }
 
   .stagger-1 { animation-delay: 0.05s; }
@@ -472,9 +478,9 @@
   }
 
   @keyframes meshShift {
-    0% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-    100% { background-position: 0% 50%; }
+    0% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(-50%, 0, 0); }
+    100% { transform: translate3d(0, 0, 0); }
   }
 
   /* ---- Onboarding ---- */
@@ -698,6 +704,9 @@ html.native-android #root .min-h-screen {
       0 22px 70px -34px hsl(var(--primary) / 0.42);
     backdrop-filter: blur(26px) saturate(175%);
     -webkit-backdrop-filter: blur(26px) saturate(175%);
+    /* Keep the expensive glass on its own layer so scrolling only moves a
+       cached texture instead of re-rasterising the filter every frame. */
+    will-change: transform;
   }
 
   .ai-tutor-glass::before {
@@ -977,6 +986,15 @@ html.native-android #root .min-h-screen {
     perspective: 1500px;
     transform-style: preserve-3d;
     will-change: transform, opacity;
+  }
+
+  /* Cards parked two positions away are fully transparent; freeze their
+     ambient loops so they stop competing with the compositor while the page
+     scrolls. Nothing is visible on them, so this changes no pixels. */
+  .benefit-card-quiet .benefit-glass-card::before,
+  .benefit-card-quiet .benefit-artwork-orbit,
+  .benefit-card-quiet .benefit-artwork-icon {
+    animation-play-state: paused;
   }
 
   .benefit-glass-card {

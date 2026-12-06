@@ -53,8 +53,8 @@ export function DashboardProgressPanel({
   return (
     <section className="mb-12 animate-in-up stagger-1" aria-label={ariaLabel}>
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-6 chalk-texture md:p-8">
-        <div className="absolute -right-0 top-0 h-32 w-32 translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute -bottom-0 -left-0 h-24 w-24 -translate-x-1/2 translate-y-1/2 rounded-full bg-accent/5 blur-3xl" />
+        <div className="absolute -right-0 top-0 h-32 w-32 translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--primary) / 0.07), transparent 80%)' }} />
+        <div className="absolute -bottom-0 -left-0 h-24 w-24 -translate-x-1/2 translate-y-1/2 rounded-full" style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.07), transparent 80%)' }} />
         <div className="relative flex flex-col items-center gap-8 md:flex-row">
           <ProgressRing progress={progress} size={140} strokeWidth={10}>
             <div className="text-center">

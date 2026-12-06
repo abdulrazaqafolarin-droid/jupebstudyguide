@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -30,6 +30,9 @@ import { Button } from "@/components/ui/button";
 import { AITutor, type AITutorQuestion } from "@/components/AITutor";
 import { Input } from "@/components/ui/input";
 import { JambAdminQuestionPanel } from "@/components/study-past-questions/JambAdminQuestionPanel";
+import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 
 type JambSubject = (typeof JAMB_QUESTION_BANK_SUBJECTS)[number];
 type View = "subjects" | "years" | "questions" | "bookmarks";
@@ -46,6 +49,7 @@ const JAMB_SUBJECT_CARD_ITEMS = JAMB_QUESTION_BANK_SUBJECTS.map((subject) => ({
   label: JAMB_SUBJECT_INFO[subject].label,
   icon: JAMB_SUBJECT_INFO[subject].icon,
   description: JAMB_SUBJECT_INFO[subject].description,
+  badge: subject === "use_of_english" ? "Compulsory" : undefined,
 }));
 
 function isJambSubject(value: string | null | undefined): value is JambSubject {
@@ -53,6 +57,7 @@ function isJambSubject(value: string | null | undefined): value is JambSubject {
 }
 
 export default function JambPastQuestionsPage() {
+  const { stream, setStream } = useSubjectStream();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeParams = useParams();
   const requestedSubject = routeParams.subject?.toLowerCase() ?? searchParams.get("subject")?.toLowerCase();
@@ -351,6 +356,16 @@ export default function JambPastQuestionsPage() {
     counts[item] = summaries.find((row) => row.subject === item)?.count ?? 0;
     return counts;
   }, {});
+  const visibleSubjectItems = useMemo(() => {
+    const bySubject = new Map(JAMB_SUBJECT_CARD_ITEMS.map((item) => [item.subject, item]));
+    return getVisibleJambSubjects(stream)
+      .map((item) => bySubject.get(item))
+      .filter((item): item is (typeof JAMB_SUBJECT_CARD_ITEMS)[number] => Boolean(item));
+  }, [stream]);
+  const streamQuestionCounts = useMemo(
+    () => getStreamQuestionCounts(subjectCounts),
+    [subjectCounts],
+  );
   const visibleQuestions = view === "bookmarks" ? bookmarkQuestions : questions;
   const empty = !loading && visibleQuestions.length === 0;
   const activeQuestion = questions[activeQuestionIndex];
@@ -834,8 +849,15 @@ export default function JambPastQuestionsPage() {
                 <h2 className="text-2xl font-bold">Subjects</h2>
                 <span className="text-xs text-muted-foreground">{totalPublished.toLocaleString()} questions total</span>
               </div>
+              <SubjectStreamFilter
+                value={stream}
+                onChange={setStream}
+                counts={loadingSummaries ? undefined : streamQuestionCounts}
+                countLabel="questions"
+                className="mb-4"
+              />
               <SubjectCardGrid
-                items={JAMB_SUBJECT_CARD_ITEMS}
+                items={visibleSubjectItems}
                 counts={subjectCounts}
                 countsReady={!loadingSummaries}
                 onSelect={chooseSubject}

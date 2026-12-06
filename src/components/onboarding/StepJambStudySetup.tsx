@@ -1,7 +1,11 @@
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { Check, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { JAMB_SUBJECTS, JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
+import { JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
+import { getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 import type { JambScienceSubject, JambExamTarget, JambStudyPreferences } from "@/lib/jamb-study-preferences";
 import { cn } from "@/lib/utils";
 import { MAX_SCHOOL_NAME_LENGTH, parseSeatNumber } from "@/lib/profile-fields";
@@ -44,6 +48,11 @@ export function StepJambStudySetup({
   onSchoolName,
   onExamSeatNumber,
 }: StepJambStudySetupProps) {
+  const { stream, setStream } = useSubjectStream();
+  const visibleSubjects = useMemo(
+    () => getVisibleJambSubjects(stream).filter((subject) => subject !== "use_of_english"),
+    [stream],
+  );
   const seatInvalid = examSeatNumber.trim().length > 0 && parseSeatNumber(examSeatNumber).status === "invalid";
 
   return (
@@ -64,8 +73,9 @@ export function StepJambStudySetup({
           </div>
           <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </div>
+        <SubjectStreamFilter value={stream} onChange={setStream} />
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {JAMB_SUBJECTS.map((subject) => {
+          {visibleSubjects.map((subject) => {
             const info = JAMB_SUBJECT_INFO[subject];
             const selected = subjects.includes(subject);
             return (

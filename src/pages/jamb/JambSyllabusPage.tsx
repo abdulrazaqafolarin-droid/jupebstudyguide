@@ -17,6 +17,9 @@ import {
   type JambSyllabusSubject,
 } from "@/lib/jamb-syllabus-service";
 import { JAMB_SUBJECT_TONE_CLASSES, getJambSubjectInfo } from "@/lib/jamb-config";
+import { getVisibleJambSubjects } from "@/lib/subject-streams";
+import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
+import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { cn } from "@/lib/utils";
 
 const STATUS_LABEL: Record<JambSyllabusTopicState, string> = {
@@ -58,6 +61,7 @@ function matchesQuery(subject: JambSyllabusSubject, query: string): boolean {
 
 export default function JambSyllabusPage() {
   const navigate = useNavigate();
+  const { stream, setStream } = useSubjectStream();
   const [catalogue, setCatalogue] = useState<JambSyllabusCatalogue | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -102,6 +106,11 @@ export default function JambSyllabusPage() {
     () => subjects.filter((subject) => matchesQuery(subject, query)),
     [subjects, query],
   );
+  const visibleSubjects = useMemo(() => {
+    if (stream === "all") return filteredSubjects;
+    const allowed = new Set<string>(getVisibleJambSubjects(stream));
+    return filteredSubjects.filter((subject) => allowed.has(subject.id));
+  }, [filteredSubjects, stream]);
 
   const toggleTopic = (id: string) => {
     setExpandedTopics((previous) => {
@@ -191,6 +200,8 @@ export default function JambSyllabusPage() {
           />
         </div>
 
+        <SubjectStreamFilter value={stream} onChange={setStream} />
+
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground" role="status">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading the verified syllabus…
@@ -209,9 +220,25 @@ export default function JambSyllabusPage() {
             <p className="text-sm font-medium">No published syllabus yet</p>
             <p className="mt-1 text-xs text-muted-foreground">The verified JAMB catalogue has not been published to this workspace.</p>
           </div>
+        ) : visibleSubjects.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card p-8 text-center">
+            <Search className="mx-auto mb-2 h-9 w-9 opacity-30" />
+            <p className="text-sm font-medium">No subjects match this view</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Try another stream or clear your search.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3"
+              onClick={() => { setStream("all"); setSearch(""); }}
+            >
+              Clear filters
+            </Button>
+          </div>
         ) : (
           <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
-            {filteredSubjects.map((subject) => {
+            {visibleSubjects.map((subject) => {
               const tone = JAMB_SUBJECT_TONE_CLASSES[getJambSubjectInfo(subject.id).tone];
               const topicIds = subject.sections.flatMap((section) => section.topics.map((topic) => topic.id));
               const summary = getSummary(topicIds);

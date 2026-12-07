@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
-  CheckCircle, ChevronDown, ChevronUp, Lock, MoreHorizontal, Pause,
+  CheckCircle, ChevronDown, ChevronUp, Clock, Lock, MoreHorizontal, Pause,
   Pencil, Play, PlayCircle, Trash2, Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export type SyllabusSessionStatus = "active" | "paused" | "completed";
+export type SyllabusSessionPacingTone = "positive" | "warning" | "neutral";
 
 export interface SyllabusSessionSubjectView {
   id: string;
@@ -37,13 +38,17 @@ interface SyllabusSessionCardProps {
   completedDays: number;
   streak: number;
   progressPercent: number;
+  /** Plain-language schedule status, e.g. "2 days behind". */
+  pacingLabel?: string;
+  pacingTone?: SyllabusSessionPacingTone;
+  dailyGoalMinutes?: number;
   subjects: SyllabusSessionSubjectView[];
   days: SyllabusSessionDayView[];
   onRename: (id: string, name: string) => void;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onDelete: (id: string) => void;
-  renderDay: (day: number, onBack: () => void) => ReactNode;
+  renderDay: (day: number, onBack: () => void, onSelectDay: (day: number) => void) => ReactNode;
 }
 
 /**
@@ -62,6 +67,9 @@ export function SyllabusSessionCard({
   completedDays,
   streak,
   progressPercent,
+  pacingLabel,
+  pacingTone = "neutral",
+  dailyGoalMinutes,
   subjects,
   days,
   onRename,
@@ -83,6 +91,12 @@ export function SyllabusSessionCard({
     completed: "bg-primary/20 text-primary border-primary/30",
   };
 
+  const pacingToneClasses: Record<SyllabusSessionPacingTone, string> = {
+    positive: "border-accent/30 bg-accent/15 text-accent",
+    warning: "border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    neutral: "border-border bg-secondary/60 text-muted-foreground",
+  };
+
   const start = new Date(startDate);
   const end = new Date(start);
   end.setDate(end.getDate() + Math.max(0, totalDays - (dateRangeInclusive ? 1 : 0)));
@@ -93,7 +107,7 @@ export function SyllabusSessionCard({
   };
 
   if (selectedDay !== null) {
-    return <>{renderDay(selectedDay, () => setSelectedDay(null))}</>;
+    return <>{renderDay(selectedDay, () => setSelectedDay(null), setSelectedDay)}</>;
   }
 
   return (
@@ -205,14 +219,28 @@ export function SyllabusSessionCard({
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-4 text-sm text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">
             Day {currentDay} <span className="text-muted-foreground font-normal">of {totalDays}</span>
           </span>
-          <span className="flex items-center gap-1">
+          {pacingLabel && (
+            <span className={cn(
+              "rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+              pacingToneClasses[pacingTone],
+            )}>
+              {pacingLabel}
+            </span>
+          )}
+          <span className="flex items-center gap-1 text-xs">
             <Calendar className="w-3.5 h-3.5" />
             {start.toLocaleDateString()} – {end.toLocaleDateString()}
           </span>
+          {dailyGoalMinutes ? (
+            <span className="flex items-center gap-1 text-xs">
+              <Clock className="w-3.5 h-3.5" />
+              {dailyGoalMinutes} min/day
+            </span>
+          ) : null}
         </div>
 
         <div className="mt-3">
@@ -298,6 +326,10 @@ export function SyllabusSessionCard({
               </button>
             ))}
           </div>
+
+          {completedDays < totalDays && (
+            <p className="mt-2 text-[10px] text-muted-foreground">Tap any unlocked day to open it.</p>
+          )}
 
           {completedDays >= totalDays && (
             <div className="glass-card mt-4 text-center py-4 rounded-xl bg-gradient-to-br from-accent/10 to-primary/10">

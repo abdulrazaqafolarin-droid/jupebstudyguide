@@ -213,6 +213,7 @@ export default function JambHomePage() {
   const [programmeOnboarding, setProgrammeOnboarding] = useState<{ completedAt: string | null; finalized: boolean } | null>(null);
   const [nudgeDismissed, setNudgeDismissed] = useUserStorage<boolean>("onboarding-nudge-dismissed:jamb", false);
   const showSetupNudge = !nudgeDismissed && Boolean(programmeOnboarding?.completedAt) && !programmeOnboarding?.finalized;
+  const activeJambPlan = jambStudySessions.find((session) => session.status === "active");
 
   useEffect(() => {
     let cancelled = false;
@@ -479,7 +480,11 @@ export default function JambHomePage() {
                 className="bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow shadow-lg shadow-primary/25"
               >
                 <CalendarDays className="w-5 h-5 mr-2" />
-                {jambStudySessions.length > 0 ? "Continue 30-Day Syllabus" : "30-Day Syllabus Plan"}
+                {activeJambPlan
+                  ? `Continue Day ${activeJambPlan.progress.currentDay}`
+                  : jambStudySessions.length > 0
+                    ? "Review 30-Day Syllabus"
+                    : "30-Day Syllabus Plan"}
               </Button>
               <Button
                 size="lg"

@@ -9,6 +9,7 @@ import {
   getPreferredJambPlanSubjects,
   isJambStudySession,
   getJambPlanTopicPool,
+  getJambPlanPacing,
   getJambStudySessionProgress,
   mergeJambStudySessions,
   migrateJambStudySession,
@@ -108,7 +109,7 @@ describe("JAMB 30-day syllabus plan", () => {
       ["use_of_english", "literature_in_english", "government", "economics"],
       30,
       buildJambPlanTopicPool(["use_of_english", "literature_in_english", "government", "economics"], catalogue),
-    )).toThrow(/government/);
+    )).toThrow(/Government/);
   });
 
   it("builds exactly 30 days from the selected JAMB subjects", () => {
@@ -334,5 +335,45 @@ describe("JAMB 30-day syllabus plan", () => {
     expect(migrated?.progress.dailyTasks.some((task) => task.subject === "mathematics")).toBe(true);
     expect(migrated?.progress.dailyTasks.some((task) => task.subject === ("math" as never))).toBe(false);
     expect(migrateJambStudySession({ subjects: "physics" })).toBeNull();
+  });
+
+  it("compares the visible day with the calendar schedule", () => {
+    const plan = (currentDay: number, status: JambStudySession["status"] = "active") => ({
+      status,
+      startDate: "2026-12-01",
+      progress: { currentDay } as JambStudySession["progress"],
+    });
+    const onTheFifthDay = new Date(2026, 11, 5);
+
+    expect(getJambPlanPacing(plan(5), onTheFifthDay)).toMatchObject({
+      scheduledDay: 5,
+      delta: 0,
+      label: "On track",
+      tone: "positive",
+    });
+    expect(getJambPlanPacing(plan(7), onTheFifthDay)).toMatchObject({
+      scheduledDay: 5,
+      delta: 2,
+      label: "2 days ahead",
+    });
+    expect(getJambPlanPacing(plan(3), onTheFifthDay)).toMatchObject({
+      scheduledDay: 5,
+      delta: -2,
+      label: "2 days behind",
+      tone: "warning",
+    });
+    expect(getJambPlanPacing(plan(1), new Date(2026, 10, 29))).toMatchObject({
+      scheduledDay: 1,
+      label: "Starts in 2 days",
+      tone: "neutral",
+    });
+    expect(getJambPlanPacing(plan(28), new Date(2027, 0, 5))).toMatchObject({
+      scheduledDay: 30,
+      delta: -8,
+      label: "8 days behind",
+      tone: "warning",
+    });
+    expect(getJambPlanPacing(plan(5, "completed"), onTheFifthDay).label).toBe("Completed");
+    expect(getJambPlanPacing(plan(5, "paused"), onTheFifthDay).label).toBe("Paused");
   });
 });

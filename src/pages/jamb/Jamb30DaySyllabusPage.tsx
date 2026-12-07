@@ -6,6 +6,7 @@ import { ProgrammeSyllabusSetup } from "@/components/syllabus/ProgrammeSyllabusS
 import { ProgrammeNewSessionModal } from "@/components/syllabus/ProgrammeNewSessionModal";
 import { SyllabusSessionCard, type SyllabusSessionDayView, type SyllabusSessionSubjectView } from "@/components/syllabus/SyllabusSessionCard";
 import { SyllabusSessionListLayout } from "@/components/syllabus/SyllabusSessionListLayout";
+import { SyllabusTopBar } from "@/components/syllabus/SyllabusTopBar";
 import { SyllabusDayLayout } from "@/components/syllabus/SyllabusDayLayout";
 import { SyllabusTopicAccordion } from "@/components/syllabus/SyllabusTopicAccordion";
 import { useJamb30DaySessions } from "@/hooks/useJamb30DaySessions";
@@ -24,6 +25,7 @@ import {
 import {
   JAMB_PLAN_DAYS,
   buildJambPlanTopicPool,
+  getJambPlanPacing,
   getJambStudySessionProgress,
   getPreferredJambPlanSubjects,
   type JambDailyTask,
@@ -91,12 +93,50 @@ function calculateStreak(tasks: JambDailyTask[]) {
   return streak;
 }
 
+/** A plan name that tells two sessions apart in the list without truncating to noise. */
+function planNameFromSubjects(subjects: JambSubject[]): string {
+  const names = subjects.map((subject) => JAMB_SUBJECT_INFO[subject].label);
+  const joined = names.join(" + ");
+  if (joined.length <= 52) return joined;
+  return `${names.slice(0, 2).join(" + ")} + ${names.length - 2} more`;
+}
+
+/** Shape-matched placeholder so the setup screen does not pop in from a text line. */
+function JambSyllabusSkeleton() {
+  return (
+    <div
+      className="syllabus-glass-page min-h-screen p-4 md:p-8 flex flex-col items-center justify-center"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <div className="w-full max-w-lg space-y-4">
+        <div className="glass-card rounded-2xl p-6 animate-pulse">
+          <div className="mx-auto mb-4 h-16 w-16 rounded-full bg-muted/60" />
+          <div className="mx-auto h-6 w-52 rounded-md bg-muted/60" />
+          <div className="mx-auto mt-3 h-4 w-64 rounded-md bg-muted/40" />
+          <div className="mt-6 h-14 rounded-xl bg-muted/40" />
+          <div className="mt-4 h-16 rounded-xl bg-muted/40" />
+          <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="h-16 rounded-xl bg-muted/40" />
+            ))}
+          </div>
+          <div className="mt-4 h-12 rounded-xl bg-muted/40" />
+        </div>
+        <p className="text-center text-xs text-muted-foreground">Preparing your 30-day planner…</p>
+      </div>
+    </div>
+  );
+}
+
 interface JambDayLessonProps {
   sessionId: string;
   task: JambDailyTask;
   canAdvance: boolean;
+  dailyGoalMinutes: number;
   onBack: () => void;
   onComplete: (masteryScore: number) => void;
+  onStartNextDay?: () => void;
   updateDayNotes: (sessionId: string, day: number, notes: string) => void;
   updateDayObjectives: (sessionId: string, day: number, indexes: number[]) => void;
 }
@@ -105,8 +145,10 @@ function JambDayLesson({
   sessionId,
   task,
   canAdvance,
+  dailyGoalMinutes,
   onBack,
   onComplete,
+  onStartNextDay,
   updateDayNotes,
   updateDayObjectives,
 }: JambDayLessonProps) {
@@ -172,6 +214,7 @@ function JambDayLesson({
   return (
     <SyllabusDayLayout
       day={task.day}
+      totalDays={JAMB_PLAN_DAYS}
       subjectName={subjectInfo.label}
       subjectIcon={subjectInfo.icon}
       subjectClassName={jambPlanSubjectClassName(task.subject)}
@@ -180,10 +223,17 @@ function JambDayLesson({
       canAdvance={canAdvance || task.isCompleted}
       topics={topicsContent}
       topicCount={task.topics.length}
+      dailyGoalMinutes={dailyGoalMinutes}
       learningObjectives={task.learningObjectives}
       checkpointQuestions={task.checkpointQuestions}
       onComplete={onComplete}
       onBack={onBack}
+      nextDay={task.day < JAMB_PLAN_DAYS ? task.day + 1 : null}
+      onStartNextDay={onStartNextDay}
+      onCheckpointAsk={task.topics.length > 0 ? (index) => {
+        const topic = task.topics[Math.floor(index / 2)];
+        if (topic) setTeachingTopic(topic);
+      } : undefined}
       fullScreenOverlay={tutorOverlay}
       markAllObjectivesComplete={teachingCompleted}
       notesValue={task.notes ?? ""}
@@ -218,6 +268,7 @@ function JambPlanCard({
   updateDayObjectives,
 }: JambPlanCardProps) {
   const { completedDays, percentage } = getJambStudySessionProgress(session.progress.dailyTasks);
+  const pacing = getJambPlanPacing(session);
 
   const subjects: SyllabusSessionSubjectView[] = session.subjects.map((subject) => ({
     id: subject,
@@ -246,6 +297,9 @@ function JambPlanCard({
       completedDays={completedDays}
       streak={calculateStreak(session.progress.dailyTasks)}
       progressPercent={percentage}
+      pacingLabel={session.status === "active" ? pacing.label : undefined}
+      pacingTone={pacing.tone}
+      dailyGoalMinutes={session.dailyGoalMinutes}
       subjects={subjects}
       days={days}
       onRename={onRename}
@@ -253,7 +307,7 @@ function JambPlanCard({
       onResume={onResume}
       onDelete={onDelete}
       dateRangeInclusive
-      renderDay={(day, onBack) => {
+      renderDay={(day, onBack, onSelectDay) => {
         const task = session.progress.dailyTasks.find((item) => item.day === day);
         if (!task) return null;
         return (
@@ -263,10 +317,11 @@ function JambPlanCard({
             updateDayObjectives={updateDayObjectives}
             task={task}
             canAdvance={canAdvanceToDay(session.id, day)}
+            dailyGoalMinutes={session.dailyGoalMinutes}
             onBack={onBack}
+            onStartNextDay={day < JAMB_PLAN_DAYS ? () => onSelectDay(day + 1) : undefined}
             onComplete={(masteryScore) => {
               onCompleteDay(session.id, day, masteryScore);
-              onBack();
             }}
           />
         );
@@ -280,11 +335,15 @@ export default function Jamb30DaySyllabusPage() {
   const [showNewSession, setShowNewSession] = useState(false);
   const { preferences, isReady: preferencesReady } = useJambStudyPreferences();
   const { stream, setStream } = useSubjectStream();
+  const [draftSelection, setDraftSelection] = useState<JambSubject[] | null>(null);
   const [catalogue, setCatalogue] = useState<{
     loading: boolean;
     error: string | null;
     subjects: JambSyllabusSubject[];
   }>({ loading: true, error: null, subjects: [] });
+  // Only hold the first-run screen while the catalogue settles once. A retry
+  // from the setup card must not unmount it and discard the student's picks.
+  const [catalogueSettledOnce, setCatalogueSettledOnce] = useState(false);
   const {
     sessions,
     createSession,
@@ -304,6 +363,7 @@ export default function Jamb30DaySyllabusPage() {
     loadJambSyllabusCatalogue(force)
       .then((data) => {
         setCatalogue({ loading: false, error: null, subjects: data.subjects });
+        setCatalogueSettledOnce(true);
       })
       .catch((reason: unknown) => {
         setCatalogue({
@@ -311,6 +371,7 @@ export default function Jamb30DaySyllabusPage() {
           error: reason instanceof Error ? reason.message : "The verified syllabus catalogue could not be loaded.",
           subjects: [],
         });
+        setCatalogueSettledOnce(true);
       });
   }, []);
 
@@ -337,16 +398,28 @@ export default function Jamb30DaySyllabusPage() {
   const focusPrefill = useMemo(() => {
     const focusOptional = getJambFocusSubjects(preferences)
       .filter((subject) => subject !== "use_of_english");
-    const selectable = new Set(streamOptionalSubjects.map((choice) => choice.id));
+    const selectable = new Set(availableOptionalSubjects.map((choice) => choice.id));
     return getPreferredJambPlanSubjects(focusOptional)
       .filter((subject) => selectable.has(subject))
       .slice(0, 3);
-  }, [preferences, streamOptionalSubjects]);
+  }, [preferences, availableOptionalSubjects]);
 
-  const sortedSessions = useMemo(
-    () => [...sessions].sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
-    [sessions],
-  );
+  // The stream dock filters the catalogue; it must never discard a choice.
+  // Keep the draft in the page so switching streams and reopening the modal
+  // both preserve the subjects already picked.
+  const initialSelection = draftSelection ?? focusPrefill;
+
+  const sortedSessions = useMemo(() => {
+    const statusRank: Record<JambStudySession["status"], number> = {
+      active: 0,
+      paused: 1,
+      completed: 2,
+    };
+    return [...sessions].sort((left, right) =>
+      statusRank[left.status] - statusRank[right.status] ||
+      right.createdAt.localeCompare(left.createdAt),
+    );
+  }, [sessions]);
 
   const buildPool = useCallback(
     (subjects: JambSubject[]) => buildJambPlanTopicPool(subjects, catalogue.subjects),
@@ -355,7 +428,13 @@ export default function Jamb30DaySyllabusPage() {
 
   const handleStart = (subjects: JambSubject[]) => {
     try {
-      createSession("JAMB 30-Day Syllabus", subjects, localDateKey(), preferences.dailyGoalMinutes, buildPool(subjects));
+      createSession(
+        planNameFromSubjects(subjects),
+        subjects,
+        localDateKey(),
+        preferences.dailyGoalMinutes,
+        buildPool(subjects),
+      );
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "Could not create the study session.");
     }
@@ -370,9 +449,12 @@ export default function Jamb30DaySyllabusPage() {
     try {
       createSession(name, subjects, startDate, dailyGoalMinutes, buildPool(subjects));
       setShowNewSession(false);
+      setDraftSelection(null);
       toast.success("Study session created.");
+      return true;
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "Could not create the study session.");
+      return false;
     }
   };
 
@@ -385,14 +467,8 @@ export default function Jamb30DaySyllabusPage() {
     toast.success(`Day ${day} completed.`);
   };
 
-  if (!isLoaded || !preferencesReady) {
-    return (
-      <div className="syllabus-glass-page min-h-screen flex items-center justify-center p-4">
-        <div className="glass-card rounded-xl px-5 py-4 text-center">
-          <p className="text-sm font-medium">Restoring your saved study sessions…</p>
-        </div>
-      </div>
-    );
+  if (!isLoaded || !preferencesReady || (sessions.length === 0 && catalogue.loading && !catalogueSettledOnce)) {
+    return <JambSyllabusSkeleton />;
   }
 
   if (sessions.length === 0) {
@@ -401,45 +477,55 @@ export default function Jamb30DaySyllabusPage() {
       : undefined;
 
     return (
-      <div className="syllabus-glass-page min-h-screen p-4 md:p-8 flex flex-col items-center justify-center gap-4">
-        <div className="w-full max-w-lg space-y-4">
-          <SubjectStreamFilter value={stream} onChange={setStream} />
-          {catalogueNotice && (
-            <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-              <span>{catalogueNotice}</span>
-              <button
-                type="button"
-                onClick={() => loadCatalogue(true)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/40 px-2.5 py-1 font-semibold text-amber-600 transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-              >
-                <RefreshCw className="h-3 w-3" /> Retry
-              </button>
-            </div>
-          )}
-          <ProgrammeSyllabusSetup<JambSubject>
-            key={`${stream}:${catalogue.loading ? "loading" : catalogue.error ? "error" : "ready"}`}
-            title="30-Day JAMB Syllabus"
-            description="Build a focused 30-day revision plan around your four JAMB subjects — every JAMB subject is available."
-            howItWorksItems={[
-              "Use of English is included automatically.",
-              "Choose exactly three additional subjects — all 25 JAMB syllabuses are covered.",
-              ...(focusPrefill.length > 0
-                ? ["Your onboarding focus is pre-selected for this stream."]
-                : []),
-              "Your selected syllabus topics are arranged across 30 daily lessons.",
-              "Use the learning objectives and AI tutor to guide each study day.",
-            ]}
-            notice={catalogueNotice}
-            optionalSubjectsHeading="Choose 3 additional subjects"
-            requiredSubjects={REQUIRED_SUBJECTS}
-            optionalSubjects={streamOptionalSubjects}
-            initialOptionalSubjects={focusPrefill}
-            minimumOptionalSelections={3}
-            maximumOptionalSelections={3}
-            onStart={handleStart}
-            onCancel={() => navigate("/jamb")}
-          />
-        </div>
+      <div className="syllabus-glass-page min-h-screen">
+        <SyllabusTopBar onBack={() => navigate("/jamb")} title="30-Day Syllabus" />
+        <main className="px-4 py-6 md:py-8 flex flex-col items-center gap-4">
+          <div className="w-full max-w-lg space-y-4">
+            <SubjectStreamFilter
+              value={stream}
+              onChange={setStream}
+              title="Browse by stream"
+              subtitle="Switch freely — your selections stay."
+            />
+            {catalogueNotice && (
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
+                <span>{catalogueNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => loadCatalogue(true)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/40 px-2.5 py-1 font-semibold text-amber-600 transition-colors hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                >
+                  <RefreshCw className="h-3 w-3" /> Retry
+                </button>
+              </div>
+            )}
+            <ProgrammeSyllabusSetup<JambSubject>
+              title="30-Day JAMB Syllabus"
+              description="Build a focused 30-day revision plan around your four JAMB subjects — every JAMB subject is available."
+              howItWorksItems={[
+                "Use of English is included automatically.",
+                "Choose exactly three additional subjects — all 25 JAMB syllabuses are covered.",
+                ...(focusPrefill.length > 0
+                  ? ["Your onboarding focus is pre-selected."]
+                  : []),
+                "Your selected syllabus topics are arranged across 30 daily lessons.",
+                "Use the learning objectives and AI tutor to guide each study day.",
+              ]}
+              optionalSubjectsHeading="Choose 3 additional subjects"
+              requiredSubjects={REQUIRED_SUBJECTS}
+              optionalSubjects={availableOptionalSubjects}
+              visibleOptionalSubjects={streamOptionalSubjects}
+              initialOptionalSubjects={initialSelection}
+              minimumOptionalSelections={3}
+              maximumOptionalSelections={3}
+              startLabel="Starts today"
+              dailyGoalMinutes={preferences.dailyGoalMinutes}
+              onSelectionChange={setDraftSelection}
+              onStart={handleStart}
+              onCancel={() => navigate("/jamb")}
+            />
+          </div>
+        </main>
       </div>
     );
   }
@@ -456,12 +542,22 @@ export default function Jamb30DaySyllabusPage() {
           onClose={() => setShowNewSession(false)}
           onCreate={handleCreate}
           fixedSubjects={REQUIRED_SUBJECTS}
-          selectableSubjects={streamOptionalSubjects}
-          defaultSelectedSubjects={focusPrefill}
-          headerSlot={<SubjectStreamFilter value={stream} onChange={setStream} className="mb-1" />}
+          selectableSubjects={availableOptionalSubjects}
+          visibleSubjects={streamOptionalSubjects}
+          defaultSelectedSubjects={initialSelection}
+          headerSlot={(
+            <SubjectStreamFilter
+              value={stream}
+              onChange={setStream}
+              title="Browse by stream"
+              subtitle="Switch freely — your selections stay."
+              className="mb-1"
+            />
+          )}
           minimumSelections={3}
           maximumSelections={3}
           defaultGoalMinutes={preferences.dailyGoalMinutes}
+          defaultName={`JAMB Plan ${sessions.length + 1}`}
           subjectLabel="Subjects (select three)"
         />
       )}

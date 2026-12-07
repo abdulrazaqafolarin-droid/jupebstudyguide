@@ -1,24 +1,28 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { AlertCircle, CalendarDays, Clock, Plus, X } from "lucide-react";
+import { AlertCircle, CalendarDays, Check, Clock, Plus, X } from "lucide-react";
 import type { SyllabusSubjectChoice } from "@/components/syllabus/ProgrammeSyllabusSetup";
 
 interface ProgrammeNewSessionModalProps<T extends string> {
   open: boolean;
   onClose: () => void;
-  onCreate: (name: string, subjects: T[], startDate: string, dailyGoalMinutes: number) => void;
+  onCreate: (name: string, subjects: T[], startDate: string, dailyGoalMinutes: number) => boolean | void;
   fixedSubjects?: SyllabusSubjectChoice<T>[];
+  /** Every subject that can be selected. Selections survive filtering. */
   selectableSubjects: SyllabusSubjectChoice<T>[];
+  /** Subjects currently visible in the grid (for example the chosen stream). */
+  visibleSubjects?: SyllabusSubjectChoice<T>[];
   defaultSelectedSubjects?: T[];
   /** Optional programme-specific filter UI rendered above the subject grid. */
   headerSlot?: ReactNode;
   minimumSelections: number;
   maximumSelections: number;
   defaultGoalMinutes?: number;
+  /** Prefilled session name so the common path needs no typing. */
+  defaultName?: string;
   subjectLabel?: string;
 }
 
@@ -34,11 +38,13 @@ export function ProgrammeNewSessionModal<T extends string>({
   onCreate,
   fixedSubjects = [],
   selectableSubjects,
+  visibleSubjects,
   defaultSelectedSubjects,
   headerSlot,
   minimumSelections,
   maximumSelections,
   defaultGoalMinutes = 30,
+  defaultName = "",
   subjectLabel,
 }: ProgrammeNewSessionModalProps<T>) {
   const initialSelected = useMemo(
@@ -47,40 +53,53 @@ export function ProgrammeNewSessionModal<T extends string>({
       .slice(0, maximumSelections),
     [defaultSelectedSubjects, selectableSubjects, maximumSelections],
   );
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [selected, setSelected] = useState<T[]>(initialSelected);
   const [startDate, setStartDate] = useState(todayLocalDate());
   const [dailyGoal, setDailyGoal] = useState(defaultGoalMinutes);
-  const [error, setError] = useState("");
+  const [selectionError, setSelectionError] = useState("");
+  const [formError, setFormError] = useState("");
+  const wasOpen = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    setSelected(initialSelected);
-    setError("");
-  }, [open, initialSelected]);
+    // Reset only on the open transition. Catalogue or preference updates while
+    // the modal is open must not wipe the subjects the student just picked.
+    if (open && !wasOpen.current) {
+      setName(defaultName);
+      setSelected(initialSelected);
+      setSelectionError("");
+      setFormError("");
+    }
+    wasOpen.current = open;
+  }, [open, initialSelected, defaultName]);
 
   if (!open) return null;
 
+  const visible = visibleSubjects ?? selectableSubjects;
+  const selectionFull = selected.length >= maximumSelections;
+
   const handleToggle = (subject: T) => {
-    setError("");
+    setSelectionError("");
+    setFormError("");
     if (selected.includes(subject)) {
       setSelected((previous) => previous.filter((item) => item !== subject));
       return;
     }
     if (selected.length >= maximumSelections) {
-      setError(`You can select a maximum of ${maximumSelections} subjects`);
+      setSelectionError(`You have already selected ${maximumSelections}. Remove one to swap it.`);
       return;
     }
     setSelected((previous) => previous.includes(subject) ? previous : [...previous, subject]);
   };
 
   const handleCreate = () => {
+    setSelectionError("");
     if (!name.trim()) {
-      setError("Please enter a session name");
+      setFormError("Please enter a session name");
       return;
     }
     if (selected.length < minimumSelections || selected.length > maximumSelections) {
-      setError(
+      setFormError(
         minimumSelections === maximumSelections
           ? `Please select exactly ${minimumSelections} subjects`
           : `Please select between ${minimumSelections} and ${maximumSelections} subjects`,
@@ -88,22 +107,24 @@ export function ProgrammeNewSessionModal<T extends string>({
       return;
     }
     if (!startDate || !Number.isFinite(Date.parse(startDate))) {
-      setError("Please choose a valid start date");
+      setFormError("Please choose a valid start date");
       return;
     }
     if (!Number.isInteger(dailyGoal) || dailyGoal < 5 || dailyGoal > 480) {
-      setError("Daily study goal must be between 5 and 480 minutes");
+      setFormError("Daily study goal must be between 5 and 480 minutes");
       return;
     }
-    onCreate(name.trim(), [...fixedSubjects.map((subject) => subject.id), ...selected], startDate, dailyGoal);
-    setName("");
+    setFormError("");
+    const created = onCreate(name.trim(), [...fixedSubjects.map((subject) => subject.id), ...selected], startDate, dailyGoal);
+    if (created === false) return;
+    setName(defaultName);
     setSelected([]);
     setStartDate(todayLocalDate());
     setDailyGoal(defaultGoalMinutes);
-    setError("");
   };
 
   const allSelected = [...fixedSubjects, ...selectableSubjects.filter((subject) => selected.includes(subject.id))];
+  const selectedChoices = selectableSubjects.filter((subject) => selected.includes(subject.id));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -121,19 +142,13 @@ export function ProgrammeNewSessionModal<T extends string>({
 
         <div className="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 space-y-5">
           {headerSlot && <div>{headerSlot}</div>}
-          {error && (
-            <div role="alert" className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 p-3 rounded-lg">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              {error}
-            </div>
-          )}
 
           <div className="space-y-2">
             <Label htmlFor="session-name">Session Name</Label>
             <Input
               id="session-name"
               value={name}
-              onChange={(event) => { setError(""); setName(event.target.value); }}
+              onChange={(event) => { setFormError(""); setName(event.target.value); }}
               placeholder="e.g. Physics Deep Dive"
               className="w-full"
               maxLength={64}
@@ -141,43 +156,101 @@ export function ProgrammeNewSessionModal<T extends string>({
           </div>
 
           <div className="space-y-2">
-            <Label>{subjectLabel ?? `Subjects (select ${minimumSelections} or ${maximumSelections})`}</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label>{subjectLabel ?? `Subjects (select ${minimumSelections} or ${maximumSelections})`}</Label>
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                  selectionFull ? "bg-primary/15 text-primary" : "text-muted-foreground",
+                )}
+              >
+                {selected.length}/{maximumSelections}
+              </span>
+            </div>
+
+            {selectedChoices.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" aria-label="Selected subjects">
+                {selectedChoices.map((subject) => (
+                  <button
+                    key={subject.id}
+                    type="button"
+                    onClick={() => handleToggle(subject.id)}
+                    className="glass-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    aria-label={`Remove ${subject.name}`}
+                  >
+                    <span aria-hidden="true">{subject.icon}</span>
+                    <span className="max-w-[8rem] truncate">{subject.name}</span>
+                    <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selectionFull && (
+              <p className="text-xs text-muted-foreground">
+                Selection complete. Remove a subject above to swap it.
+              </p>
+            )}
+
+            {selectionError && (
+              <p role="alert" className="text-sm text-destructive">{selectionError}</p>
+            )}
+
             <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
               {fixedSubjects.map((subject) => (
                 <div
                   key={subject.id}
                   className="glass-chip p-3 rounded-xl border-primary bg-primary/10 text-left flex items-center gap-2"
                 >
-                  <Checkbox checked disabled className="pointer-events-none shrink-0" />
+                  <span
+                    aria-hidden="true"
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary bg-primary text-primary-foreground"
+                  >
+                    <Check className="h-3 w-3" />
+                  </span>
                   <span className="shrink-0 text-lg">{subject.icon}</span>
                   <span className="min-w-0 break-words text-sm font-medium">{subject.name}</span>
                 </div>
               ))}
-              {selectableSubjects.map((subject) => {
+              {visible.map((subject) => {
                 const isSelected = selected.includes(subject.id);
-                const limitReached = !isSelected && selected.length >= maximumSelections;
                 return (
                   <button
                     key={subject.id}
                     type="button"
                     aria-pressed={isSelected}
-                    disabled={limitReached}
                     onClick={() => handleToggle(subject.id)}
                     className={cn(
                       "glass-chip p-3 rounded-xl transition-all text-left flex items-center gap-2",
                       isSelected
                         ? "border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]"
                         : "hover:border-primary/50",
-                      limitReached && "opacity-50 cursor-not-allowed",
+                      !isSelected && selectionFull && "opacity-70",
                     )}
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none shrink-0" />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+                        isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-primary/60",
+                      )}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </span>
                     <span className="shrink-0 text-lg">{subject.icon}</span>
                     <span className="min-w-0 break-words text-sm font-medium">{subject.name}</span>
                   </button>
                 );
               })}
             </div>
+
+            {visible.length === 0 && (
+              <p className="glass-chip rounded-lg p-3 text-sm text-muted-foreground">
+                No subjects in this stream are available right now. Switch stream or retry the catalogue.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -221,6 +294,13 @@ export function ProgrammeNewSessionModal<T extends string>({
               <span>Select subjects to begin</span>
             )}
           </div>
+
+          {formError && (
+            <div role="alert" className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 p-3 rounded-lg">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {formError}
+            </div>
+          )}
 
           <div className="flex gap-3">
             <Button variant="outline" onClick={onClose} className="flex-1">

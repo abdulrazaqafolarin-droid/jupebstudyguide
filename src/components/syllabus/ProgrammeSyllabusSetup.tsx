@@ -1,8 +1,16 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { BookOpen, Calendar, ChevronRight, GraduationCap, Info } from "lucide-react";
+import {
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  GraduationCap,
+  Info,
+  X,
+} from "lucide-react";
 
 export interface SyllabusSubjectChoice<T extends string = string> {
   id: T;
@@ -14,13 +22,20 @@ interface ProgrammeSyllabusSetupProps<T extends string> {
   title: string;
   description?: string;
   requiredSubjects: SyllabusSubjectChoice<T>[];
+  /** Every subject that can be selected. Selections survive filtering. */
   optionalSubjects: SyllabusSubjectChoice<T>[];
+  /** Subjects currently visible in the picker (for example the chosen stream). */
+  visibleOptionalSubjects?: SyllabusSubjectChoice<T>[];
   initialOptionalSubjects?: T[];
   minimumOptionalSelections?: number;
   maximumOptionalSelections?: number;
   howItWorksItems?: string[];
   optionalSubjectsHeading?: string;
   notice?: React.ReactNode;
+  /** Short plan facts shown in the summary, e.g. "Starts today". */
+  startLabel?: string;
+  dailyGoalMinutes?: number;
+  onSelectionChange?: (subjects: T[]) => void;
   onStart: (subjects: T[]) => void;
   onCancel: () => void;
 }
@@ -29,12 +44,17 @@ interface ProgrammeSyllabusSetupProps<T extends string> {
  * Shared JUPEB/JAMB setup surface. Programme rules and syllabus subject data
  * are inputs; measurements, typography, copy hierarchy and interactions stay
  * shared so the two workspaces cannot drift visually.
+ *
+ * The picker is a decision screen, so the subject selection comes first and
+ * the explanatory copy is available but collapsed. Selections are held in the
+ * full optional catalogue: changing the stream filter never clears work.
  */
 export function ProgrammeSyllabusSetup<T extends string>({
   title,
   description = "Master the entire syllabus with our AI-guided learning program",
   requiredSubjects,
   optionalSubjects,
+  visibleOptionalSubjects,
   initialOptionalSubjects = [],
   minimumOptionalSelections = 0,
   maximumOptionalSelections = optionalSubjects.length,
@@ -46,6 +66,9 @@ export function ProgrammeSyllabusSetup<T extends string>({
   ],
   optionalSubjectsHeading,
   notice,
+  startLabel,
+  dailyGoalMinutes,
+  onSelectionChange,
   onStart,
   onCancel,
 }: ProgrammeSyllabusSetupProps<T>) {
@@ -53,38 +76,53 @@ export function ProgrammeSyllabusSetup<T extends string>({
     optionalSubjects.some((item) => item.id === subject),
   );
   const [selected, setSelected] = useState<T[]>(validInitial.slice(0, maximumOptionalSelections));
-  const [error, setError] = useState("");
+  const [selectionError, setSelectionError] = useState("");
+  const [formError, setFormError] = useState("");
+
+  const visibleSubjects = visibleOptionalSubjects ?? optionalSubjects;
+  const selectionFull = maximumOptionalSelections > 0 && selected.length >= maximumOptionalSelections;
+
+  const updateSelection = (next: T[]) => {
+    setSelected(next);
+    onSelectionChange?.(next);
+  };
 
   const toggleSubject = (subject: T) => {
-    setError("");
+    setSelectionError("");
+    setFormError("");
     if (selected.includes(subject)) {
-      setSelected((previous) => previous.filter((item) => item !== subject));
+      updateSelection(selected.filter((item) => item !== subject));
       return;
     }
     if (selected.length >= maximumOptionalSelections) {
-      setError(`Select no more than ${maximumOptionalSelections} optional subjects.`);
+      setSelectionError(`You have already selected ${maximumOptionalSelections}. Remove one to swap it.`);
       return;
     }
-    setSelected((previous) => previous.includes(subject) ? previous : [...previous, subject]);
+    updateSelection([...selected, subject]);
   };
 
   const handleStart = () => {
+    setSelectionError("");
     if (selected.length < minimumOptionalSelections || selected.length > maximumOptionalSelections) {
-      setError(
+      setFormError(
         minimumOptionalSelections === maximumOptionalSelections
           ? `Select exactly ${minimumOptionalSelections} optional subjects to continue.`
           : `Select between ${minimumOptionalSelections} and ${maximumOptionalSelections} optional subjects to continue.`,
       );
       return;
     }
+    setFormError("");
     onStart([...requiredSubjects.map((subject) => subject.id), ...selected]);
   };
 
   const totalSelected = requiredSubjects.length + selected.length;
+  const selectedChoices = selected
+    .map((id) => optionalSubjects.find((subject) => subject.id === id))
+    .filter((subject): subject is SyllabusSubjectChoice<T> => Boolean(subject));
 
   return (
     <section className="glass-card max-w-lg mx-auto rounded-2xl">
-      <div className="p-6 text-center">
+      <div className="p-6 pb-4 text-center">
         <div className="stream-glass-icon mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 text-primary">
           <GraduationCap className="w-8 h-8" />
         </div>
@@ -92,7 +130,7 @@ export function ProgrammeSyllabusSetup<T extends string>({
         <p className="text-sm text-muted-foreground mt-1.5">{description}</p>
       </div>
 
-      <div className="px-6 pb-6 space-y-6">
+      <div className="px-6 pb-6 space-y-5">
         {notice && (
           <div className="glass-chip flex gap-3 rounded-xl p-4 text-sm text-muted-foreground">
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
@@ -100,28 +138,13 @@ export function ProgrammeSyllabusSetup<T extends string>({
           </div>
         )}
 
-        <div className="glass-chip rounded-xl p-4 flex gap-3">
-          <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-          <div className="text-sm">
-            <p className="font-medium text-foreground">How it works:</p>
-            <ul className="text-muted-foreground mt-1 space-y-1">
-              {howItWorksItems.map((item) => (
-                <li key={item} className="flex items-start gap-2">
-                  <span className="text-primary" aria-hidden="true">•</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
         {requiredSubjects.length > 0 && (
           <div className="space-y-3">
             <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <BookOpen className="w-4 h-4" />
               Core Subjects (Required)
             </h4>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={cn("grid gap-3", requiredSubjects.length > 1 && "grid-cols-2")}>
               {requiredSubjects.map((subject) => (
                 <div
                   key={subject.id}
@@ -133,8 +156,9 @@ export function ProgrammeSyllabusSetup<T extends string>({
                   <span className="shrink-0 text-2xl">{subject.icon}</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium leading-snug break-words">{subject.name}</p>
-                    <p className="text-xs text-muted-foreground">Required</p>
+                    <p className="text-xs text-muted-foreground">Included automatically</p>
                   </div>
+                  <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                 </div>
               ))}
             </div>
@@ -152,20 +176,52 @@ export function ProgrammeSyllabusSetup<T extends string>({
                     : "Elective Subjects (Select if applicable)"
                 )}
               </h4>
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {selected.length}/{maximumOptionalSelections} selected
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                  selectionFull ? "bg-primary/15 text-primary" : "text-muted-foreground",
+                )}
+              >
+                {selected.length}/{maximumOptionalSelections}
               </span>
             </div>
+
+            {selectedChoices.length > 0 && (
+              <div className="flex flex-wrap gap-2" aria-label="Selected subjects">
+                {selectedChoices.map((subject) => (
+                  <button
+                    key={subject.id}
+                    type="button"
+                    onClick={() => toggleSubject(subject.id)}
+                    className="glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    aria-label={`Remove ${subject.name}`}
+                  >
+                    <span aria-hidden="true">{subject.icon}</span>
+                    <span className="max-w-[10rem] truncate">{subject.name}</span>
+                    <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selectionFull && (
+              <p className="text-xs text-muted-foreground">
+                Selection complete. Tap a selected subject to remove it, then pick another.
+              </p>
+            )}
+
+            {selectionError && (
+              <p role="alert" className="text-sm text-destructive">{selectionError}</p>
+            )}
+
             <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-              {optionalSubjects.map((subject) => {
+              {visibleSubjects.map((subject) => {
                 const isSelected = selected.includes(subject.id);
-                const limitReached = !isSelected && selected.length >= maximumOptionalSelections;
                 return (
                   <button
                     key={subject.id}
                     type="button"
                     aria-pressed={isSelected}
-                    disabled={limitReached}
                     onClick={() => toggleSubject(subject.id)}
                     className={cn(
                       "glass-chip p-4 rounded-xl transition-all text-left",
@@ -173,29 +229,54 @@ export function ProgrammeSyllabusSetup<T extends string>({
                       isSelected
                         ? "border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]"
                         : "hover:border-primary/50",
-                      limitReached && "opacity-50 cursor-not-allowed",
+                      !isSelected && selectionFull && "opacity-70",
                     )}
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none shrink-0" />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
+                        isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-primary/60",
+                      )}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </span>
                     <span className="shrink-0 text-2xl">{subject.icon}</span>
                     <div className="min-w-0 flex-1">
                       <p className="font-medium leading-snug break-words">{subject.name}</p>
-                      <p className="text-xs text-muted-foreground">{isSelected ? "Selected" : "Tap to select"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {isSelected ? "Selected" : selectionFull ? "Swap for a selected subject" : "Tap to select"}
+                      </p>
                     </div>
                   </button>
                 );
               })}
             </div>
+
+            {visibleSubjects.length === 0 && (
+              <p className="glass-chip rounded-xl p-3 text-sm text-muted-foreground">
+                No subjects in this stream are available right now. Switch stream or retry the catalogue.
+              </p>
+            )}
           </div>
         )}
 
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
-        <div className="glass-chip rounded-xl p-4">
-          <p className="text-sm text-center">
-            You will study <span className="font-bold text-primary">{totalSelected} subjects</span> over{" "}
+        <div className="glass-chip rounded-xl p-4 text-center">
+          <p className="text-sm">
+            You will study <span className="font-bold text-primary">{totalSelected} {totalSelected === 1 ? "subject" : "subjects"}</span> over{" "}
             <span className="font-bold text-primary">30 days</span>
           </p>
+          {(startLabel || dailyGoalMinutes) && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {[startLabel, dailyGoalMinutes ? `${dailyGoalMinutes} min per day` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </div>
 
         <div className="flex gap-3">
@@ -207,6 +288,25 @@ export function ProgrammeSyllabusSetup<T extends string>({
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
+
+        <details className="group glass-chip rounded-xl">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl p-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <Info className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            How it works
+            <ChevronDown
+              className="ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <ul className="space-y-1 px-4 pb-4 text-sm text-muted-foreground">
+            {howItWorksItems.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <span className="text-primary" aria-hidden="true">•</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
     </section>
   );

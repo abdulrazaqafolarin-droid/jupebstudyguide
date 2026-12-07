@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, CheckCircle, Lock, MessageCircle, Target } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle, Lock, MessageCircle, Sparkles, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -10,6 +10,7 @@ import QuestionMath from "@/components/QuestionMath";
 
 interface SyllabusDayLayoutProps {
   day: number;
+  totalDays?: number;
   subjectName: string;
   subjectIcon: string;
   subjectClassName?: string;
@@ -18,10 +19,16 @@ interface SyllabusDayLayoutProps {
   canAdvance: boolean;
   topics: ReactNode;
   topicCount: number;
+  dailyGoalMinutes?: number;
   learningObjectives: string[];
   checkpointQuestions: string[];
   onComplete: (masteryScore: number) => void;
   onBack: () => void;
+  /** Day to offer once this lesson is completed, or null on the final day. */
+  nextDay?: number | null;
+  onStartNextDay?: () => void;
+  /** Opens the tutor for the topic behind a self-check question. */
+  onCheckpointAsk?: (index: number) => void;
   fullScreenOverlay?: ReactNode;
   markAllObjectivesComplete?: boolean;
   notesValue?: string;
@@ -37,6 +44,7 @@ interface SyllabusDayLayoutProps {
  */
 export function SyllabusDayLayout({
   day,
+  totalDays = 30,
   subjectName,
   subjectIcon,
   subjectClassName,
@@ -45,10 +53,14 @@ export function SyllabusDayLayout({
   canAdvance,
   topics,
   topicCount,
+  dailyGoalMinutes,
   learningObjectives,
   checkpointQuestions,
   onComplete,
   onBack,
+  nextDay,
+  onStartNextDay,
+  onCheckpointAsk,
   fullScreenOverlay,
   markAllObjectivesComplete = false,
   notesValue,
@@ -125,21 +137,14 @@ export function SyllabusDayLayout({
             "truncate rounded-full px-3 py-1.5 text-sm font-medium shadow-[inset_0_1px_0_hsl(0_0%_100%/0.3)]",
             subjectClassName ?? `subject-${subjectName.toLowerCase().replace(/\s+/g, "-")}`,
           )}>
-            {subjectIcon} Day {day}
+            {subjectIcon} Day {day} of {totalDays}
           </span>
         )}
-        right={(
-          <span className={cn(
-            "flex items-center gap-1 text-xs font-medium",
-            isCompleted ? "text-accent" : "text-muted-foreground",
-          )}>
-            {isCompleted ? (
-              <>
-                <CheckCircle className="w-4 h-4" /> Completed
-              </>
-            ) : "In Progress"}
+        right={isCompleted ? (
+          <span className="flex items-center gap-1 text-xs font-medium text-accent">
+            <CheckCircle className="w-4 h-4" /> Completed
           </span>
-        )}
+        ) : undefined}
       />
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
@@ -153,6 +158,7 @@ export function SyllabusDayLayout({
                 <h2 className="text-xl">Day {day} Learning Plan</h2>
                 <p className="text-sm text-muted-foreground font-normal">
                   {topicCount > 0 ? `${topicCount} topic(s) to cover` : "Review and practice day"}
+                  {dailyGoalMinutes ? ` · ${dailyGoalMinutes} min target` : ""}
                 </p>
               </div>
             </CardTitle>
@@ -219,9 +225,20 @@ export function SyllabusDayLayout({
                 <p className="text-sm font-medium mb-2">
                   <QuestionMath inline content={question} />
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Start learning a topic above to get help with this question.
-                </p>
+                {onCheckpointAsk ? (
+                  <button
+                    type="button"
+                    onClick={() => onCheckpointAsk(index)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Ask the AI tutor about this
+                  </button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Start learning a topic above to get help with this question.
+                  </p>
+                )}
               </div>
             ))}
           </CardContent>
@@ -250,7 +267,7 @@ export function SyllabusDayLayout({
         </section>
 
         {!isCompleted && (
-          <div className="sticky bottom-4">
+          <div className="sticky bottom-20 z-10">
             <div className="glass-card rounded-2xl p-2">
               <Button
                 onClick={() => masteryThresholdMet ? complete() : setShowMasteryCheck(true)}
@@ -270,11 +287,26 @@ export function SyllabusDayLayout({
         )}
 
         {isCompleted && (
-          <div className="text-center py-4">
+          <div className="space-y-4 py-4 text-center">
             <div className="glass-chip inline-flex items-center gap-2 px-4 py-2 rounded-full border-accent/50 text-accent">
               <CheckCircle className="w-5 h-5" />
-              <span className="font-medium">Day Completed - {masteryScore ?? 100}% Mastery</span>
+              <span className="font-medium">Day Completed — {masteryScore ?? 100}% Mastery</span>
             </div>
+            {nextDay && onStartNextDay ? (
+              <div>
+                <Button
+                  onClick={onStartNextDay}
+                  className="gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90"
+                >
+                  Start Day {nextDay}
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                You have finished the final day of this plan.
+              </p>
+            )}
           </div>
         )}
       </main>

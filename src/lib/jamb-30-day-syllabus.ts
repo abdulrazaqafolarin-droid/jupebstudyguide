@@ -3,30 +3,45 @@ import {
   JAMB_SYLLABUS_SUBJECTS,
   type JambSyllabusSubjectId,
 } from "@/lib/jamb-syllabus";
-import type { JambSubject } from "@/lib/jamb-config";
+import { JAMB_SUBJECTS, isJambSubject, type JambSubject } from "@/lib/jamb-config";
+import type { JambSyllabusSubject } from "@/lib/jamb-syllabus-service";
 
 export const JAMB_PLAN_DAYS = 30;
-export const JAMB_PLAN_SUBJECTS = JAMB_SYLLABUS_SUBJECTS;
-export type JambPlanSubject = JambSyllabusSubjectId;
+export type JambPlanSubject = JambSubject;
 export type JambPlanStatus = "active" | "paused" | "completed";
 
 /**
- * The 30-day planner has verified daily content for five subjects only. The
- * onboarding catalogue calls Mathematics `mathematics`; the syllabus plan
- * calls it `math`. Keep the translation in one place so a focused student's
- * choices can prefill the planner without silently disappearing.
+ * Every one of the 25 catalogue subjects can anchor a plan. Topics come from
+ * the database-backed syllabus catalogue; the five subjects that also exist in
+ * the reviewed static file keep using it so their AI-tutor context, provenance
+ * and offline behaviour stay exactly as before.
  */
-const PLAN_SUBJECT_BY_JAMB_SUBJECT: Partial<Record<JambSubject, JambPlanSubject>> = {
+const STATIC_SYLLABUS_ID_BY_PLAN_SUBJECT: Partial<Record<JambPlanSubject, JambSyllabusSubjectId>> = {
+  use_of_english: "use_of_english",
   mathematics: "math",
   physics: "physics",
   chemistry: "chemistry",
   biology: "biology",
 };
 
-export function toJambPlanSubject(subject: JambSubject): JambPlanSubject | null {
-  return PLAN_SUBJECT_BY_JAMB_SUBJECT[subject] ?? null;
+/** Sessions saved before the planner opened to all subjects called Mathematics "math". */
+const LEGACY_PLAN_SUBJECT_IDS: Record<string, JambSubject> = {
+  math: "mathematics",
+};
+
+/** English first, then the verified catalogue order (Mathematics first). */
+const PLAN_SUBJECT_ORDER: JambPlanSubject[] = ["use_of_english", ...JAMB_SUBJECTS];
+
+/**
+ * Validates a plan subject id and upgrades the legacy "math" id. Returns null
+ * for anything outside the JAMB catalogue.
+ */
+export function toJambPlanSubject(value: string): JambPlanSubject | null {
+  if (isJambSubject(value)) return value;
+  return LEGACY_PLAN_SUBJECT_IDS[value] ?? null;
 }
 
+/** Keeps the student's chosen order, de-duplicated and catalogue-valid. */
 export function getPreferredJambPlanSubjects(
   subjects: readonly JambSubject[],
 ): JambPlanSubject[] {
@@ -67,7 +82,7 @@ export interface JambStudyProgress {
   startedAt: string;
   lastStudiedAt?: string;
   overallProgress: number;
-  subjectProgress: Record<JambPlanSubject, number>;
+  subjectProgress: Partial<Record<JambPlanSubject, number>>;
 }
 
 export interface JambStudySession {
@@ -82,45 +97,81 @@ export interface JambStudySession {
   updatedAt: string;
 }
 
-const SUBJECT_ORDER = JAMB_SYLLABUS_SUBJECTS;
-
 /** Keep the visible next-day pointer monotonic when older days are revisited. */
 export function advanceJambPlanCurrentDay(currentDay: number, completedDay: number): number {
   return Math.max(currentDay, Math.min(completedDay + 1, JAMB_PLAN_DAYS));
 }
 
 export function normalizeJambPlanSubjects(subjects: readonly JambPlanSubject[]): JambPlanSubject[] {
-  const unique = new Set(subjects);
-  const selected = SUBJECT_ORDER.filter((subject) => unique.has(subject));
-  if (!selected.includes("use_of_english")) selected.unshift("use_of_english");
-  return selected;
+  const normalized = subjects
+    .map((subject) => toJambPlanSubject(subject))
+    .filter((subject): subject is JambPlanSubject => Boolean(subject));
+  const unique = new Set(normalized);
+  const ordered = PLAN_SUBJECT_ORDER.filter((subject) => unique.has(subject));
+  if (!ordered.includes("use_of_english")) ordered.unshift("use_of_english");
+  return ordered;
 }
 
-function toPlanTopic(
-  subject: JambPlanSubject,
-  sectionTitle: string,
-  topic: (typeof JAMB_SYLLABUS)[JambPlanSubject]["sections"][number]["topics"][number],
-): JambPlanTopic {
-  const outlines = topic.outline.filter(Boolean);
-  return {
-    id: topic.id,
-    number: topic.number,
-    title: topic.title,
-    sectionTitle,
-    subject,
-    outline: outlines,
-    objectives: topic.objectives?.filter(Boolean) ?? [],
-    sourcePages: [...topic.sourcePages],
-  };
+function staticSubjectPlanTopics(staticId: JambSyllabusSubjectId, subject: JambPlanSubject): JambPlanTopic[] {
+  return JAMB_SYLLABUS[staticId].sections.flatMap((section) =>
+    section.topics.map((topic) => ({
+      id: topic.id,
+      number: topic.number,
+      title: topic.title,
+      sectionTitle: section.title,
+      subject,
+      outline: topic.outline.filter(Boolean),
+      objectives: topic.objectives?.filter(Boolean) ?? [],
+      sourcePages: [...topic.sourcePages],
+    })),
+  );
 }
 
+/**
+ * Builds the topic pool for a plan from the database-backed syllabus
+ * catalogue. The five subjects with a reviewed static syllabus keep using that
+ * file (richer AI-tutor context and offline availability); every other subject
+ * reads its published topics from the catalogue. Subjects missing from both
+ * simply contribute no topics and are reported by the caller.
+ */
+export function buildJambPlanTopicPool(
+  selectedSubjects: readonly JambPlanSubject[],
+  catalogueSubjects: readonly JambSyllabusSubject[],
+): JambPlanTopic[] {
+  const selected = normalizeJambPlanSubjects(selectedSubjects);
+  const catalogueBySubject = new Map(catalogueSubjects.map((subject) => [subject.id, subject]));
+
+  return selected.flatMap((subject) => {
+    const staticId = STATIC_SYLLABUS_ID_BY_PLAN_SUBJECT[subject];
+    if (staticId) return staticSubjectPlanTopics(staticId, subject);
+    const catalogue = catalogueBySubject.get(subject);
+    if (!catalogue) return [];
+    return catalogue.sections.flatMap((section) =>
+      section.topics.map((topic) => ({
+        id: topic.id,
+        number: topic.number,
+        title: topic.title,
+        sectionTitle: section.title,
+        subject,
+        outline: topic.outline.filter(Boolean),
+        objectives: topic.objectives.filter(Boolean),
+        sourcePages: [] as number[],
+      })),
+    );
+  });
+}
+
+/**
+ * Topic pool from the five reviewed static syllabus subjects only. Kept for
+ * the legacy offline path; the full 25-subject pool is built with
+ * `buildJambPlanTopicPool` from the database-backed catalogue.
+ */
 export function getJambPlanTopicPool(subjects: readonly JambPlanSubject[]): JambPlanTopic[] {
   const selected = normalizeJambPlanSubjects(subjects);
-  return selected.flatMap((subject) =>
-    JAMB_SYLLABUS[subject].sections.flatMap((section) =>
-      section.topics.map((topic) => toPlanTopic(subject, section.title, topic)),
-    ),
-  );
+  return selected.flatMap((subject) => {
+    const staticId = STATIC_SYLLABUS_ID_BY_PLAN_SUBJECT[subject];
+    return staticId ? staticSubjectPlanTopics(staticId, subject) : [];
+  });
 }
 
 function buildLearningObjectives(topics: JambPlanTopic[]): string[] {
@@ -141,26 +192,11 @@ function buildCheckpoints(topics: JambPlanTopic[]): string[] {
   ]);
 }
 
-/**
- * Split the selected JAMB syllabus topics across exactly 30 study days.
- * The original subject/topic records are retained so AI tutor links can open
- * the correct JAMB topic and its own reviewed source outline.
- */
-export function generateJamb30DayTasks(
-  subjects: readonly JambPlanSubject[],
-  totalDays = JAMB_PLAN_DAYS,
+function buildDailyTasks(
+  selected: JambPlanSubject[],
+  pool: JambPlanTopic[],
+  totalDays: number,
 ): JambDailyTask[] {
-  if (!Number.isInteger(totalDays) || totalDays < 1 || totalDays > 120) {
-    throw new RangeError("Study plan length must be between 1 and 120 days.");
-  }
-  const selected = normalizeJambPlanSubjects(subjects);
-  if (selected.length !== 4 || !selected.includes("use_of_english")) {
-    throw new Error("A JAMB study plan must contain Use of English and exactly three other subjects.");
-  }
-
-  const pool = getJambPlanTopicPool(selected);
-  if (pool.length === 0) throw new Error("No JAMB syllabus topics are available for the selected subjects.");
-
   const tasks: JambDailyTask[] = [];
   for (let day = 1; day <= totalDays; day += 1) {
     const start = Math.floor(((day - 1) * pool.length) / totalDays);
@@ -183,10 +219,41 @@ export function generateJamb30DayTasks(
   return tasks;
 }
 
-function getSubjectPlanTopics(subject: JambPlanSubject): JambPlanTopic[] {
-  return JAMB_SYLLABUS[subject].sections.flatMap((section) =>
-    section.topics.map((topic) => toPlanTopic(subject, section.title, topic)),
+/**
+ * Split the selected JAMB syllabus topics across exactly 30 study days.
+ * Without an explicit pool the plan falls back to the five reviewed static
+ * subjects. Callers that support the full 25-subject catalogue pass a pool
+ * built with `buildJambPlanTopicPool`. The original subject/topic records are
+ * retained so AI tutor links can open the correct JAMB topic.
+ */
+export function generateJamb30DayTasks(
+  subjects: readonly JambPlanSubject[],
+  totalDays = JAMB_PLAN_DAYS,
+  topicPool?: readonly JambPlanTopic[],
+): JambDailyTask[] {
+  if (!Number.isInteger(totalDays) || totalDays < 1 || totalDays > 120) {
+    throw new RangeError("Study plan length must be between 1 and 120 days.");
+  }
+  const selected = normalizeJambPlanSubjects(subjects);
+  if (selected.length !== 4 || !selected.includes("use_of_english")) {
+    throw new Error("A JAMB study plan must contain Use of English and exactly three other subjects.");
+  }
+
+  const pool = (topicPool ?? buildJambPlanTopicPool(selected, [])).filter(
+    (topic, index, all) => selected.includes(topic.subject) &&
+      all.findIndex((candidate) => candidate.id === topic.id) === index,
   );
+  if (pool.length === 0) {
+    throw new Error("No JAMB syllabus topics are available for the selected subjects.");
+  }
+  const missing = selected.filter(
+    (subject) => !pool.some((topic) => topic.subject === subject),
+  );
+  if (missing.length > 0) {
+    throw new Error(`No JAMB syllabus topics are available for: ${missing.join(", ")}.`);
+  }
+
+  return buildDailyTasks(selected, pool, totalDays);
 }
 
 /** Rebalance only the unstarted days while preserving completed/locked work. */
@@ -207,9 +274,21 @@ export function reorderJambStudySessionSubjects(
   );
   const lockedDays = new Set(locked.map((task) => task.day));
   const coveredTopicIds = new Set(locked.flatMap((task) => task.topics.map((topic) => topic.id)));
-  const pool = subjectOrder.flatMap((subject) =>
-    getSubjectPlanTopics(subject).filter((topic) => !coveredTopicIds.has(topic.id)),
-  );
+
+  // The session's own tasks already contain every scheduled topic, so the
+  // inventory is rebuilt from them. This works for all 25 subjects without
+  // re-reading the syllabus catalogue.
+  const pool: JambPlanTopic[] = [];
+  for (const subject of subjectOrder) {
+    for (const task of session.progress.dailyTasks) {
+      for (const topic of task.topics) {
+        if (topic.subject !== subject || coveredTopicIds.has(topic.id)) continue;
+        if (pool.some((candidate) => candidate.id === topic.id)) continue;
+        pool.push(topic);
+      }
+    }
+  }
+
   const remainingDays = Array.from({ length: JAMB_PLAN_DAYS }, (_, index) => index + 1)
     .filter((day) => !lockedDays.has(day));
   const topicsPerDay = Math.max(1, Math.ceil(pool.length / Math.max(1, remainingDays.length)));
@@ -237,7 +316,9 @@ export function reorderJambStudySessionSubjects(
   const completedCount = dailyTasks.filter((task) => task.isCompleted).length;
   const subjectProgress = { ...session.progress.subjectProgress };
   for (const subject of session.subjects) {
-    const allSubjectTopics = getSubjectPlanTopics(subject);
+    const allSubjectTopics = session.progress.dailyTasks.flatMap((task) =>
+      task.topics.filter((topic) => topic.subject === subject),
+    );
     const completedTopicIds = new Set(dailyTasks
       .filter((task) => task.isCompleted)
       .flatMap((task) => task.topics
@@ -316,7 +397,7 @@ export function mergeJambStudySessions(
       .filter((value): value is string => Boolean(value))
       .sort();
     const subjectProgress = { ...older.progress.subjectProgress };
-    for (const subject of SUBJECT_ORDER) {
+    for (const subject of new Set([...session.subjects, ...cloud.subjects])) {
       subjectProgress[subject] = Math.max(
         older.progress.subjectProgress[subject] ?? 0,
         preferred.progress.subjectProgress[subject] ?? 0,
@@ -345,19 +426,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+function isValidPlanSubject(value: unknown): value is JambPlanSubject {
+  return typeof value === "string" && toJambPlanSubject(value) !== null;
+}
+
 function isValidPlanTopic(value: unknown): value is JambPlanTopic {
   if (!isRecord(value)) return false;
   return typeof value.id === "string" && value.id.length > 0
     && typeof value.number === "string"
     && typeof value.title === "string" && value.title.length > 0
     && typeof value.sectionTitle === "string"
-    && typeof value.subject === "string" && SUBJECT_ORDER.includes(value.subject as JambPlanSubject)
+    && isValidPlanSubject(value.subject)
     && Array.isArray(value.outline) && value.outline.every((item) => typeof item === "string")
     && Array.isArray(value.objectives) && value.objectives.every((item) => typeof item === "string")
     && Array.isArray(value.sourcePages) && value.sourcePages.every((page) => Number.isInteger(page) && page > 0);
 }
 
-/** Validate remote JSON before it is rendered or merged into local study progress. */
+/**
+ * Validate remote JSON before it is rendered or merged into local study
+ * progress. Legacy sessions that predate the 25-subject planner (subject id
+ * "math") remain valid; `migrateJambStudySession` upgrades them afterwards.
+ */
 export function isJambStudySession(value: unknown): value is JambStudySession {
   if (!isRecord(value)) return false;
   const session: Record<string, unknown> = value;
@@ -388,7 +477,7 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
     typeof session.id !== "string" || !session.id ||
     typeof session.name !== "string" ||
     subjects.length !== 4 ||
-    !subjects.every((subject) => typeof subject === "string" && SUBJECT_ORDER.includes(subject as JambPlanSubject)) ||
+    !subjects.every(isValidPlanSubject) ||
     new Set(subjects).size !== 4 ||
     !subjects.includes("use_of_english") ||
     !["active", "paused", "completed"].includes(String(session.status)) ||
@@ -398,7 +487,7 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
     typeof dailyGoalMinutes !== "number" || !Number.isFinite(dailyGoalMinutes) ||
     dailyGoalMinutes < 5 || dailyGoalMinutes > 480 ||
     progressSubjects.length !== 4 ||
-    !progressSubjects.every((subject) => typeof subject === "string" && SUBJECT_ORDER.includes(subject as JambPlanSubject)) ||
+    !progressSubjects.every(isValidPlanSubject) ||
     !progressSubjects.includes("use_of_english") ||
     typeof currentDay !== "number" || !Number.isInteger(currentDay) ||
     currentDay < 1 || currentDay > JAMB_PLAN_DAYS ||
@@ -406,10 +495,13 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
     (lastStudiedAt !== undefined && (typeof lastStudiedAt !== "string" || !Number.isFinite(Date.parse(lastStudiedAt)))) ||
     typeof overallProgress !== "number" || !Number.isFinite(overallProgress) ||
     overallProgress < 0 || overallProgress > 100 ||
-    !SUBJECT_ORDER.every((subject) => typeof subjectProgress[subject] === "number" &&
-      Number.isFinite(subjectProgress[subject]) &&
-      Number(subjectProgress[subject]) >= 0 &&
-      Number(subjectProgress[subject]) <= 100) ||
+    !subjects.every((subject) => {
+      const stored = subjectProgress[subject as string];
+      return typeof stored === "number" &&
+        Number.isFinite(stored) &&
+        stored >= 0 &&
+        stored <= 100;
+    }) ||
     dailyTasks.length !== JAMB_PLAN_DAYS
   ) return false;
 
@@ -421,7 +513,7 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
     const masteryScore = task.masteryScore;
     const objectiveCount = Array.isArray(task.learningObjectives) ? task.learningObjectives.length : -1;
     return typeof day === "number" && Number.isInteger(day) && day === index + 1 &&
-      typeof subject === "string" && SUBJECT_ORDER.includes(subject as JambPlanSubject) &&
+      isValidPlanSubject(subject) &&
       Array.isArray(task.topics) && task.topics.every(isValidPlanTopic) &&
       Array.isArray(task.learningObjectives) && task.learningObjectives.every((item) => typeof item === "string") &&
       Array.isArray(task.checkpointQuestions) && task.checkpointQuestions.every((item) => typeof item === "string") &&
@@ -438,4 +530,38 @@ export function isJambStudySession(value: unknown): value is JambStudySession {
       (masteryScore === undefined || (typeof masteryScore === "number" &&
         Number.isFinite(masteryScore) && masteryScore >= 0 && masteryScore <= 100));
   });
+}
+
+/**
+ * Upgrades a validated legacy session in place: the old "math" subject id
+ * becomes "mathematics" everywhere (subjects, progress keys and per-day
+ * topics). Returns null when the record fails validation.
+ */
+export function migrateJambStudySession(value: unknown): JambStudySession | null {
+  if (!isJambStudySession(value)) return null;
+  const session = value as JambStudySession;
+  if (!session.subjects.includes("math" as JambPlanSubject)) return session;
+
+  const mapSubject = (subject: JambPlanSubject): JambPlanSubject =>
+    subject === ("math" as JambPlanSubject) ? "mathematics" : subject;
+
+  return {
+    ...session,
+    subjects: session.subjects.map(mapSubject),
+    progress: {
+      ...session.progress,
+      subjects: session.progress.subjects.map(mapSubject),
+      subjectProgress: Object.fromEntries(
+        Object.entries(session.progress.subjectProgress).map(([subject, value]) => [
+          mapSubject(subject as JambPlanSubject),
+          value,
+        ]),
+      ),
+      dailyTasks: session.progress.dailyTasks.map((task) => ({
+        ...task,
+        subject: mapSubject(task.subject),
+        topics: task.topics.map((topic) => ({ ...topic, subject: mapSubject(topic.subject) })),
+      })),
+    },
+  };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,8 @@ interface ProgrammeNewSessionModalProps<T extends string> {
   fixedSubjects?: SyllabusSubjectChoice<T>[];
   selectableSubjects: SyllabusSubjectChoice<T>[];
   defaultSelectedSubjects?: T[];
+  /** Optional programme-specific filter UI rendered above the subject grid. */
+  headerSlot?: ReactNode;
   minimumSelections: number;
   maximumSelections: number;
   defaultGoalMinutes?: number;
@@ -33,6 +35,7 @@ export function ProgrammeNewSessionModal<T extends string>({
   fixedSubjects = [],
   selectableSubjects,
   defaultSelectedSubjects,
+  headerSlot,
   minimumSelections,
   maximumSelections,
   defaultGoalMinutes = 30,
@@ -116,7 +119,8 @@ export function ProgrammeNewSessionModal<T extends string>({
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 space-y-5">
+          {headerSlot && <div>{headerSlot}</div>}
           {error && (
             <div role="alert" className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 p-3 rounded-lg">
               <AlertCircle className="w-4 h-4 shrink-0" />

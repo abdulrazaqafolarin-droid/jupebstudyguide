@@ -5,11 +5,12 @@ import type { Json } from "@/integrations/supabase/types";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import {
   generateJamb30DayTasks,
-  isJambStudySession,
-  mergeJambStudySessions,
+  migrateJambStudySession,
+  normalizeJambPlanSubjects,
   reorderJambStudySessionSubjects,
   advanceJambPlanCurrentDay,
   type JambPlanSubject,
+  type JambPlanTopic,
   type JambStudySession,
 } from "@/lib/jamb-30-day-syllabus";
 
@@ -35,7 +36,9 @@ export function useJamb30DaySessions() {
   const [readyUserId, setReadyUserId] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const sessions = useMemo(
-    () => (Array.isArray(stored) ? stored.filter(isJambStudySession) : [])
+    () => (Array.isArray(stored) ? stored
+      .map(migrateJambStudySession)
+      .filter((session): session is JambStudySession => session !== null) : [])
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [stored],
   );
@@ -46,10 +49,13 @@ export function useJamb30DaySessions() {
     sessionsRef.current = sessions;
   }, [sessions]);
 
-  // Ignore malformed local JSON entries without allowing them to reach the UI
-  // or the merge routine. The cloud-read gate still protects remote writes.
+  // Drop malformed local JSON entries and persist legacy migrations ("math" ->
+  // "mathematics") so the UI and the merge routine never see stale shapes. The
+  // cloud-read gate still protects remote writes.
   useEffect(() => {
-    if (storageReady && (!Array.isArray(stored) || sessions.length !== stored.length)) {
+    if (!storageReady || !Array.isArray(stored)) return;
+    if (sessions.length !== stored.length ||
+      JSON.stringify(sessions) !== JSON.stringify(stored)) {
       setStored(sessions);
     }
   }, [storageReady, stored, sessions, setStored]);
@@ -77,13 +83,16 @@ export function useJamb30DaySessions() {
         return;
       }
 
-      const raw = data?.sessions;
+      const raw: unknown = data?.sessions;
       if (data && !Array.isArray(raw)) {
         console.error("[JAMB 30-day syllabus] Cloud session payload is not an array; no overwrite was attempted.");
         return;
       }
-      const cloudSessions = (raw ?? []) as unknown[];
-      if (!cloudSessions.every(isJambStudySession)) {
+      const rawSessions = raw as unknown[];
+      const cloudSessions = rawSessions
+        .map(migrateJambStudySession)
+        .filter((session): session is JambStudySession => session !== null);
+      if (rawSessions.length > 0 && cloudSessions.length !== rawSessions.length) {
         console.error("[JAMB 30-day syllabus] Cloud session payload failed validation; no overwrite was attempted.");
         return;
       }
@@ -151,16 +160,13 @@ export function useJamb30DaySessions() {
     subjects: JambPlanSubject[],
     startDate: string,
     dailyGoalMinutes: number,
+    topicPool?: JambPlanTopic[],
   ): JambStudySession => {
     const now = new Date().toISOString();
-    const normalizedSubjects = [...new Set(subjects)];
-    const initialSubjectProgress = {
-      use_of_english: 0,
-      physics: 0,
-      chemistry: 0,
-      biology: 0,
-      math: 0,
-    };
+    const normalizedSubjects = normalizeJambPlanSubjects(subjects);
+    const initialSubjectProgress = Object.fromEntries(
+      normalizedSubjects.map((subject) => [subject, 0]),
+    ) as Partial<Record<JambPlanSubject, number>>;
     const session: JambStudySession = {
       id: createId(),
       name,
@@ -173,7 +179,7 @@ export function useJamb30DaySessions() {
       progress: {
         subjects: normalizedSubjects,
         currentDay: 1,
-        dailyTasks: generateJamb30DayTasks(normalizedSubjects),
+        dailyTasks: generateJamb30DayTasks(normalizedSubjects, TOTAL_DAYS, topicPool),
         startedAt: new Date(`${startDate}T00:00:00`).toISOString(),
         overallProgress: 0,
         subjectProgress: initialSubjectProgress,

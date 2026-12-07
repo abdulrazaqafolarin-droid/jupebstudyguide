@@ -1,4 +1,4 @@
-import { Bell, CalendarClock, MessageCircle, CheckCircle2 } from 'lucide-react';
+import { Bell, Flame, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 
 interface StepNotificationsProps {
@@ -17,9 +17,9 @@ export function StepNotifications({ granted, requesting, onRequest }: StepNotifi
 
   const samples = [
     {
-      icon: CalendarClock,
-      title: "Today's session",
-      body: 'A short lesson and a few questions are ready.',
+      icon: Flame,
+      title: 'Your streak is still safe',
+      body: 'A few questions today will keep it going.',
       delay: 0,
     },
     {
@@ -44,7 +44,7 @@ export function StepNotifications({ granted, requesting, onRequest }: StepNotifi
       <div className="space-y-2">
         <h2 className="text-2xl font-bold">Stay in the loop</h2>
         <p className="text-sm text-muted-foreground">
-          Study reminders and messages from classmates — only what matters.
+          Messages from classmates and one quiet streak nudge — only what matters.
         </p>
       </div>
 

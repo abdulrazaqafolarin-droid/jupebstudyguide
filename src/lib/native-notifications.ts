@@ -72,7 +72,7 @@ export async function ensureNotificationChannels(): Promise<void> {
     await LocalNotifications.createChannel({
       id: NOTIFICATION_CHANNELS.reminders,
       name: 'Study reminders',
-      description: 'Gentle reminders for your daily session and streak',
+      description: 'A gentle nudge if your streak is at risk',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -149,13 +149,17 @@ export async function postNativeNotification(input: NativeNotificationInput): Pr
   }
 }
 
-const DAILY_REMINDER_ID = 9001;
+const LEGACY_DAILY_REMINDER_ID = 9001;
 const STREAK_REMINDER_ID = 9002;
 
 /**
- * Schedule repeating 09:00 / 18:00 study reminders using Capacitor's
- * cross-platform calendar schedule. Android uses inexact alarms; iOS uses
- * UNUserNotificationCenter repeating calendar triggers.
+ * Schedule the evening streak nudge using Capacitor's cross-platform calendar
+ * schedule. Android uses inexact alarms; iOS uses UNUserNotificationCenter
+ * repeating calendar triggers.
+ *
+ * The old 09:00 "Today's session" reminder is cancelled on every launch so
+ * existing installs stop receiving it. It repeated what the home-screen
+ * mission already says, and a single streak-aware nudge is enough.
  *
  * `on: { hour, minute }` is supported on both iOS and Android. The
  * Android-only channel, foreground and exact-alarm flags are omitted on iOS.
@@ -165,22 +169,15 @@ export async function scheduleDailyReminders(): Promise<void> {
   try {
     await ensureNotificationChannels();
     // Cancel first so re-scheduling on every app launch stays idempotent.
+    // The legacy id removes the old 09:00 alarm from upgraded installs.
     await LocalNotifications.cancel({
-      notifications: [{ id: DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
+      notifications: [{ id: LEGACY_DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
     });
     const androidOptions = isAndroidPlatform
       ? { channelId: NOTIFICATION_CHANNELS.reminders, isExactNotification: false, foreground: true }
       : {};
     await LocalNotifications.schedule({
       notifications: [
-        {
-          id: DAILY_REMINDER_ID,
-          ...androidOptions,
-          title: "Today's session",
-          body: 'One short lesson and a few questions — about ten minutes.',
-          extra: { type: 'home' },
-          schedule: { on: { hour: 9, minute: 0 } },
-        },
         {
           id: STREAK_REMINDER_ID,
           ...androidOptions,
@@ -215,7 +212,7 @@ export async function cancelDailyReminders(): Promise<void> {
   if (!isNativePlatform) return;
   try {
     await LocalNotifications.cancel({
-      notifications: [{ id: DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
+      notifications: [{ id: LEGACY_DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
     });
   } catch {
     /* nothing scheduled / already gone */

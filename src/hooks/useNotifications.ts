@@ -24,16 +24,17 @@ export interface AppNotification {
 
 const MAX_NOTIFICATIONS = 50;
 const STREAK_REMINDER_HOUR = 18; // 6pm local
-const DAILY_REMINDER_HOUR = 9;   // 9am local
 
 /**
  * Per-user notification center with optional Browser Notification API
  * integration. Survives reloads via useUserStorage.
  *
- * Auto-emits one gentle reminder per day:
- *  - after 9am, "Ready when you are" if the student hasn't studied
- *  - after 6pm, a streak-specific nudge replaces the generic one
- *  - Caller-driven events via `push(...)` for achievements, syllabus, rank, etc.
+ * The generic 9am "daily mission" reminder was removed: it repeated what the
+ * home screen already says. The only automatic study nudge is one evening
+ * message, and only when a streak is actually at risk.
+ *
+ * Caller-driven events via `push(...)` still cover achievements, syllabus,
+ * rank, and other real milestones.
  */
 export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak: number }) {
   const { hasStudiedToday, currentStreak } = opts;
@@ -101,34 +102,27 @@ export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak
     return result;
   }, []);
 
-  // One gentle reminder per day (in-app, no service worker required).
+  // One gentle evening nudge, and only when a streak is actually at risk.
   useEffect(() => {
     const check = () => {
       const now = new Date();
-      const dayKey = now.toISOString().slice(0, 10);
-      if (hasStudiedToday) return;
+      if (hasStudiedToday || currentStreak <= 0) return;
+      if (now.getHours() < STREAK_REMINDER_HOUR) return;
 
-      const evening = now.getHours() >= STREAK_REMINDER_HOUR;
-      const morning = now.getHours() >= DAILY_REMINDER_HOUR;
-      // A single dedupe key means the 9am reminder and the 6pm streak nudge
-      // never both land in the same day.
-      const dedupe = `daily:${dayKey}`;
+      // Local calendar day, so the dedupe resets at the student's midnight,
+      // not at UTC midnight.
+      const dayKey = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
 
-      if (evening && currentStreak > 0) {
-        push({
-          kind: 'streak',
-          title: 'Your streak is still safe',
-          body: `A few questions today will keep your ${currentStreak}-day streak going.`,
-          dedupe,
-        });
-      } else if (morning) {
-        push({
-          kind: 'reminder',
-          title: 'Ready when you are',
-          body: 'Ten focused minutes today is enough to keep your momentum.',
-          dedupe,
-        });
-      }
+      push({
+        kind: 'streak',
+        title: 'Your streak is still safe',
+        body: `A few questions today will keep your ${currentStreak}-day streak going.`,
+        dedupe: `streak:${dayKey}`,
+      });
     };
 
     check();

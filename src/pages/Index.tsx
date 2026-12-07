@@ -445,9 +445,13 @@ const Index = () => {
     updateStreakData,
   } = useNotificationsContext();
 
-  // Sync streak data to the notification provider so reminders fire correctly
+  // Sync streak data to the notification provider so the evening nudge is
+  // based on current progress. If today's work is already done, drop the
+  // scheduled nudge instead of risking a later interruption.
   useEffect(() => {
-    updateStreakData({ hasStudiedToday: hasStudiedToday(), currentStreak });
+    const studiedToday = hasStudiedToday();
+    updateStreakData({ hasStudiedToday: studiedToday, currentStreak });
+    if (studiedToday) void suppressEveningReminder();
   }, [hasStudiedToday, currentStreak, updateStreakData]);
 
   // Emit a notification each time an achievement is unlocked (de-duped by id).

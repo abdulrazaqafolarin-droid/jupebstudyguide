@@ -32,6 +32,9 @@ interface SubjectStreamFilterProps {
   counts?: Partial<Record<SubjectStream, number>>;
   countLabel?: string;
   totalCount?: number;
+  /** Context-specific heading, e.g. "Browse by stream" inside the planner. */
+  title?: string;
+  subtitle?: string;
   className?: string;
 }
 
@@ -46,6 +49,8 @@ export function SubjectStreamFilter({
   counts,
   countLabel = "questions",
   totalCount = JAMB_QUESTION_BANK_SUBJECTS.length,
+  title = "Choose your stream",
+  subtitle = "English is compulsory in every stream.",
   className,
 }: SubjectStreamFilterProps) {
   const reduce = useReducedMotion();
@@ -101,9 +106,9 @@ export function SubjectStreamFilter({
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold leading-none">Choose your stream</p>
+              <p className="text-[13px] font-semibold leading-none">{title}</p>
               <p className="mt-1 text-[11px] leading-tight text-muted-foreground">
-                English is compulsory in every stream.
+                {subtitle}
               </p>
             </div>
           </div>

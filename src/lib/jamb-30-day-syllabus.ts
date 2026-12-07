@@ -3,7 +3,7 @@ import {
   JAMB_SYLLABUS_SUBJECTS,
   type JambSyllabusSubjectId,
 } from "@/lib/jamb-syllabus";
-import { JAMB_SUBJECTS, isJambSubject, type JambSubject } from "@/lib/jamb-config";
+import { JAMB_SUBJECTS, JAMB_SUBJECT_INFO, isJambSubject, type JambSubject } from "@/lib/jamb-config";
 import type { JambSyllabusSubject } from "@/lib/jamb-syllabus-service";
 
 export const JAMB_PLAN_DAYS = 30;
@@ -100,6 +100,85 @@ export interface JambStudySession {
 /** Keep the visible next-day pointer monotonic when older days are revisited. */
 export function advanceJambPlanCurrentDay(currentDay: number, completedDay: number): number {
   return Math.max(currentDay, Math.min(completedDay + 1, JAMB_PLAN_DAYS));
+}
+
+export type JambPlanPacingTone = "positive" | "warning" | "neutral";
+
+export interface JambPlanPacing {
+  /** The day the calendar says the student should be on (1-30). */
+  scheduledDay: number;
+  /** Whole days ahead (+) or behind (-) that schedule. */
+  delta: number;
+  label: string;
+  tone: JambPlanPacingTone;
+}
+
+function startOfLocalDay(date: Date): Date {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+/** Parse a stored `YYYY-MM-DD` key as a local calendar day, not UTC midnight. */
+function parseLocalDateKey(value: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return new Date(value);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+/**
+ * A 30-day plan is time-bound, so "Day 5 of 30" alone does not tell a student
+ * whether they are keeping up. Compare the visible progress day with the day
+ * the calendar expects and phrase the gap in plain language.
+ */
+export function getJambPlanPacing(
+  session: Pick<JambStudySession, "status" | "startDate" | "progress">,
+  today = new Date(),
+): JambPlanPacing {
+  if (session.status === "completed") {
+    return { scheduledDay: JAMB_PLAN_DAYS, delta: 0, label: "Completed", tone: "positive" };
+  }
+  if (session.status === "paused") {
+    return { scheduledDay: session.progress.currentDay, delta: 0, label: "Paused", tone: "neutral" };
+  }
+
+  const start = startOfLocalDay(parseLocalDateKey(session.startDate));
+  const now = startOfLocalDay(today);
+  const dayIndex = Math.floor((now.getTime() - start.getTime()) / 86_400_000);
+
+  if (dayIndex < 0) {
+    const days = Math.abs(dayIndex);
+    return {
+      scheduledDay: 1,
+      delta: 0,
+      label: `Starts in ${days} ${days === 1 ? "day" : "days"}`,
+      tone: "neutral",
+    };
+  }
+
+  const scheduledDay = Math.min(JAMB_PLAN_DAYS, Math.max(1, dayIndex + 1));
+  // Compare against the unclamped calendar day so a plan that ran past day 30
+  // keeps reporting how far behind it is instead of flattening to "on track".
+  const delta = session.progress.currentDay - (dayIndex + 1);
+
+  if (delta > 0) {
+    return {
+      scheduledDay,
+      delta,
+      label: `${delta} ${delta === 1 ? "day" : "days"} ahead`,
+      tone: "positive",
+    };
+  }
+  if (delta < 0) {
+    const behind = Math.abs(delta);
+    return {
+      scheduledDay,
+      delta,
+      label: `${behind} ${behind === 1 ? "day" : "days"} behind`,
+      tone: "warning",
+    };
+  }
+  return { scheduledDay, delta: 0, label: "On track", tone: "positive" };
 }
 
 export function normalizeJambPlanSubjects(subjects: readonly JambPlanSubject[]): JambPlanSubject[] {
@@ -250,7 +329,8 @@ export function generateJamb30DayTasks(
     (subject) => !pool.some((topic) => topic.subject === subject),
   );
   if (missing.length > 0) {
-    throw new Error(`No JAMB syllabus topics are available for: ${missing.join(", ")}.`);
+    const labels = missing.map((subject) => JAMB_SUBJECT_INFO[subject].label);
+    throw new Error(`No JAMB syllabus topics are available for: ${labels.join(", ")}.`);
   }
 
   return buildDailyTasks(selected, pool, totalDays);

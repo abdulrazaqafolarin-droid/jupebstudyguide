@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Reorder } from 'framer-motion';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { CardContent, CardHeader, CardTitle } from './ui/card';
 import { GripVertical, Shuffle, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -36,7 +36,7 @@ export const SubjectReorder = ({ subjects, onApply }: Props) => {
   }
 
   return (
-    <Card className="border-primary/30">
+    <div className="glass-card rounded-xl">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Shuffle className="w-4 h-4 text-primary" />
@@ -54,7 +54,7 @@ export const SubjectReorder = ({ subjects, onApply }: Props) => {
               <Reorder.Item
                 key={subject}
                 value={subject}
-                className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50 border border-border cursor-grab active:cursor-grabbing select-none"
+                className="glass-chip flex items-center gap-3 p-3 rounded-lg cursor-grab active:cursor-grabbing select-none"
               >
                 <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" />
                 <span className="text-2xl">{info.icon}</span>
@@ -64,7 +64,7 @@ export const SubjectReorder = ({ subjects, onApply }: Props) => {
           })}
         </Reorder.Group>
         <div className="flex gap-2 mt-4">
-          <Button onClick={apply} className="flex-1 gap-2">
+          <Button onClick={apply} className="flex-1 gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90">
             <Check className="w-4 h-4" /> Apply
           </Button>
           <Button variant="ghost" onClick={() => { reset(); setOpen(false); }} className="gap-2">
@@ -72,7 +72,7 @@ export const SubjectReorder = ({ subjects, onApply }: Props) => {
           </Button>
         </div>
       </CardContent>
-    </Card>
+    </div>
   );
 };
 

@@ -21,8 +21,8 @@ export function SyllabusSessionListLayout({
   modal,
 }: SyllabusSessionListLayoutProps) {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 bg-background/95 backdrop-blur-lg border-b border-border">
+    <div className="syllabus-glass-page min-h-screen">
+      <header className="glass-bar sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <button
@@ -52,9 +52,9 @@ export function SyllabusSessionListLayout({
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         {sessionsCount === 0 && (
-          <div className="text-center py-20">
-            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-6">
-              <GraduationCap className="w-10 h-10 text-primary" />
+          <div className="text-center py-16">
+            <div className="stream-glass-icon w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 text-primary">
+              <GraduationCap className="w-10 h-10" />
             </div>
             <h2 className="text-2xl font-bold mb-2">No Study Sessions Yet</h2>
             <p className="text-muted-foreground max-w-md mx-auto mb-8">
@@ -74,9 +74,11 @@ export function SyllabusSessionListLayout({
         <div className="space-y-4">{children}</div>
 
         {sessionsCount > 0 && (
-          <div className="bg-card border border-border/50 rounded-xl p-5">
+          <div className="glass-card rounded-xl p-5">
             <div className="flex items-start gap-3">
-              <BookOpen className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+              <span className="stream-glass-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary">
+                <BookOpen className="w-4 h-4" />
+              </span>
               <div className="text-sm text-muted-foreground">
                 <p className="font-medium text-foreground mb-1">Pro Tip</p>
                 <p>

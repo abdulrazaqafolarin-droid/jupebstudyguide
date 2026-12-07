@@ -108,8 +108,8 @@ export function ProgrammeNewSessionModal<T extends string>({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-50 w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between p-5 border-b border-border">
+      <div className="glass-card relative z-50 w-full max-w-md rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between p-5 border-b border-border/60">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Plus className="w-5 h-5 text-primary" />
             New Study Session
@@ -146,7 +146,7 @@ export function ProgrammeNewSessionModal<T extends string>({
               {fixedSubjects.map((subject) => (
                 <div
                   key={subject.id}
-                  className="p-3 rounded-xl border-2 border-primary bg-primary/10 text-left flex items-center gap-2"
+                  className="glass-chip p-3 rounded-xl border-primary bg-primary/10 text-left flex items-center gap-2"
                 >
                   <Checkbox checked disabled className="pointer-events-none" />
                   <span className="text-lg">{subject.icon}</span>
@@ -164,8 +164,10 @@ export function ProgrammeNewSessionModal<T extends string>({
                     disabled={limitReached}
                     onClick={() => handleToggle(subject.id)}
                     className={cn(
-                      "p-3 rounded-xl border-2 transition-all text-left flex items-center gap-2",
-                      isSelected ? "border-primary bg-primary/10" : "border-border hover:border-primary/50",
+                      "glass-chip p-3 rounded-xl transition-all text-left flex items-center gap-2",
+                      isSelected
+                        ? "border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]"
+                        : "hover:border-primary/50",
                       limitReached && "opacity-50 cursor-not-allowed",
                     )}
                   >
@@ -208,7 +210,7 @@ export function ProgrammeNewSessionModal<T extends string>({
             </div>
           </div>
 
-          <div className="bg-secondary/30 rounded-lg p-3 text-sm text-center text-muted-foreground">
+          <div className="glass-chip rounded-xl p-3 text-sm text-center text-muted-foreground">
             {allSelected.length > 0 ? (
               <span>
                 Studying <strong className="text-foreground">{allSelected.map((subject) => subject.name).join(" & ")}</strong>
@@ -224,7 +226,7 @@ export function ProgrammeNewSessionModal<T extends string>({
             <Button variant="outline" onClick={onClose} className="flex-1">
               Cancel
             </Button>
-            <Button onClick={handleCreate} className="flex-1 gap-2">
+            <Button onClick={handleCreate} className="flex-1 gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90">
               <Plus className="w-4 h-4" />
               Create Session
             </Button>

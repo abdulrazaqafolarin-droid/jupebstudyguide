@@ -387,8 +387,8 @@ export default function Jamb30DaySyllabusPage() {
 
   if (!isLoaded || !preferencesReady) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="bg-card border border-border rounded-xl px-5 py-4 text-center shadow-sm">
+      <div className="syllabus-glass-page min-h-screen flex items-center justify-center p-4">
+        <div className="glass-card rounded-xl px-5 py-4 text-center">
           <p className="text-sm font-medium">Restoring your saved study sessions…</p>
         </div>
       </div>
@@ -401,7 +401,7 @@ export default function Jamb30DaySyllabusPage() {
       : undefined;
 
     return (
-      <div className="min-h-screen bg-background p-4 md:p-8 flex flex-col items-center justify-center gap-4">
+      <div className="syllabus-glass-page min-h-screen p-4 md:p-8 flex flex-col items-center justify-center gap-4">
         <div className="w-full max-w-lg space-y-4">
           <SubjectStreamFilter value={stream} onChange={setStream} />
           {catalogueNotice && (

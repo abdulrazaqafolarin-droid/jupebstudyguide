@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { UserSubjectCombination } from '@/types/syllabus';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Checkbox } from './ui/checkbox';
 import { cn } from '@/lib/utils';
 import { GraduationCap, BookOpen, Calendar, ChevronRight, Info } from 'lucide-react';
@@ -34,20 +33,20 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
   const selectedCount = 2 + (hasBiology ? 1 : 0) + (hasMath ? 1 : 0);
 
   return (
-    <Card className="max-w-lg mx-auto border-primary/30">
-      <CardHeader className="text-center">
-        <div className="mx-auto w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-4">
-          <GraduationCap className="w-8 h-8 text-primary" />
+    <section className="glass-card max-w-lg mx-auto rounded-2xl">
+      <div className="p-6 text-center">
+        <div className="stream-glass-icon mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 text-primary">
+          <GraduationCap className="w-8 h-8" />
         </div>
-        <CardTitle className="text-2xl">30-Day JUPEB Syllabus</CardTitle>
-        <CardDescription>
+        <h2 className="text-2xl font-bold">30-Day JUPEB Syllabus</h2>
+        <p className="text-sm text-muted-foreground mt-1.5">
           Master the entire syllabus with our AI-guided learning program
-        </CardDescription>
-      </CardHeader>
+        </p>
+      </div>
       
-      <CardContent className="space-y-6">
+      <div className="px-6 pb-6 space-y-6">
         {/* Info Banner */}
-        <div className="bg-primary/10 border border-primary/30 rounded-lg p-4 flex gap-3">
+        <div className="glass-chip rounded-xl p-4 flex gap-3">
           <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
           <div className="text-sm">
             <p className="font-medium text-foreground">How it works:</p>
@@ -74,8 +73,8 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
                 <div
                   key={subject}
                   className={cn(
-                    'p-4 rounded-xl border-2 border-primary/50 bg-primary/5',
-                    'flex items-center gap-3 opacity-90'
+                    'glass-chip p-4 rounded-xl border-primary/50 bg-primary/10',
+                    'flex items-center gap-3'
                   )}
                 >
                   <span className="text-2xl">{info.icon}</span>
@@ -99,13 +98,15 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
           <div className="grid grid-cols-2 gap-3">
             {/* Biology */}
             <button
+              type="button"
+              aria-pressed={hasBiology}
               onClick={() => setHasBiology(!hasBiology)}
               className={cn(
-                'p-4 rounded-xl border-2 transition-all text-left',
+                'glass-chip p-4 rounded-xl transition-all text-left',
                 'flex items-center gap-3',
-                hasBiology 
-                  ? 'border-biology bg-biology/10' 
-                  : 'border-border hover:border-biology/50'
+                hasBiology
+                  ? 'border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]'
+                  : 'hover:border-primary/50'
               )}
             >
               <Checkbox checked={hasBiology} className="pointer-events-none" />
@@ -118,13 +119,15 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
 
             {/* Mathematics */}
             <button
+              type="button"
+              aria-pressed={hasMath}
               onClick={() => setHasMath(!hasMath)}
               className={cn(
-                'p-4 rounded-xl border-2 transition-all text-left',
+                'glass-chip p-4 rounded-xl transition-all text-left',
                 'flex items-center gap-3',
-                hasMath 
-                  ? 'border-math bg-math/10' 
-                  : 'border-border hover:border-math/50'
+                hasMath
+                  ? 'border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]'
+                  : 'hover:border-primary/50'
               )}
             >
               <Checkbox checked={hasMath} className="pointer-events-none" />
@@ -138,7 +141,7 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
         </div>
 
         {/* Summary */}
-        <div className="bg-secondary/30 rounded-lg p-4">
+        <div className="glass-chip rounded-xl p-4">
           <p className="text-sm text-center">
             You will study <span className="font-bold text-primary">{selectedCount} subjects</span> over{' '}
             <span className="font-bold text-primary">30 days</span>
@@ -150,13 +153,13 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
           <Button variant="outline" onClick={onCancel} className="flex-1">
             Cancel
           </Button>
-          <Button onClick={handleStart} className="flex-1 gap-2">
+          <Button onClick={handleStart} className="flex-1 gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90">
             Start Learning
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 };
 

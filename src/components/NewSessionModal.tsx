@@ -60,18 +60,23 @@ export function NewSessionModal({ open, onClose, onCreate }: NewSessionModalProp
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-50 w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between p-5 border-b border-border">
+      <div className="glass-card relative z-50 w-full max-w-md rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between p-5 border-b border-border/60">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Plus className="w-5 h-5 text-primary" />
             New Study Session
           </h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close new study session"
+            className="glass-chip p-1.5 rounded-lg text-muted-foreground hover:text-foreground"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 space-y-5">
           {error && (
             <div className="flex items-center gap-2 text-sm text-destructive bg-destructive/10 p-3 rounded-lg">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -99,12 +104,14 @@ export function NewSessionModal({ open, onClose, onCreate }: NewSessionModalProp
                 return (
                   <button
                     key={subject}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleToggle(subject)}
                     className={cn(
-                      'p-3 rounded-xl border-2 transition-all text-left flex items-center gap-2',
+                      'glass-chip p-3 rounded-xl transition-all text-left flex items-center gap-2',
                       isSelected
-                        ? 'border-primary bg-primary/10'
-                        : 'border-border hover:border-primary/50'
+                        ? 'border-primary bg-primary/15 shadow-[0_0_0_1px_hsl(var(--primary)/0.4)]'
+                        : 'hover:border-primary/50'
                     )}
                   >
                     <Checkbox checked={isSelected} className="pointer-events-none" />
@@ -146,7 +153,7 @@ export function NewSessionModal({ open, onClose, onCreate }: NewSessionModalProp
             </div>
           </div>
 
-          <div className="bg-secondary/30 rounded-lg p-3 text-sm text-center text-muted-foreground">
+          <div className="glass-chip rounded-xl p-3 text-sm text-center text-muted-foreground">
             {selected.length > 0 ? (
               <span>
                 Studying <strong className="text-foreground">{selected.map(s => SUBJECT_INFO[s].name).join(' & ')}</strong>
@@ -162,7 +169,7 @@ export function NewSessionModal({ open, onClose, onCreate }: NewSessionModalProp
             <Button variant="outline" onClick={onClose} className="flex-1">
               Cancel
             </Button>
-            <Button onClick={handleCreate} className="flex-1 gap-2">
+            <Button onClick={handleCreate} className="flex-1 gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90">
               <Plus className="w-4 h-4" />
               Create Session
             </Button>

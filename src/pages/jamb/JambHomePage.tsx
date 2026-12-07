@@ -770,7 +770,12 @@ export default function JambHomePage() {
             countLabel="questions"
             className="mb-4"
           />
+          {/* Keyed by stream: remounting re-runs the whileInView entrance, so
+              cards for a newly selected stream always animate in. Without the
+              key, children mounted after the one-shot viewport trigger stay
+              stuck at their hidden state and only English remains visible. */}
           <motion.div
+            key={`subjects-${stream}`}
             className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
             variants={containerVariants}
             initial="hidden"
@@ -796,7 +801,10 @@ export default function JambHomePage() {
         {/* Quick Actions — emulated from JUPEB dashboard: subject quiz buttons + Upload Textbook only. */}
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Quick Actions</h2>
+          {/* Same stream key as the subject grid above — quick actions follow
+              the selected stream and must never mount in the hidden state. */}
           <motion.div
+            key={`quick-actions-${stream}`}
             className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
             variants={containerVariants}
             initial="hidden"

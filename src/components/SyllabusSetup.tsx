@@ -77,9 +77,9 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
                     'flex items-center gap-3'
                   )}
                 >
-                  <span className="text-2xl">{info.icon}</span>
-                  <div>
-                    <p className="font-medium">{info.name}</p>
+                  <span className="shrink-0 text-2xl">{info.icon}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium leading-snug break-words">{info.name}</p>
                     <p className="text-xs text-muted-foreground">Required</p>
                   </div>
                 </div>
@@ -109,10 +109,10 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
                   : 'hover:border-primary/50'
               )}
             >
-              <Checkbox checked={hasBiology} className="pointer-events-none" />
-              <span className="text-2xl">{SUBJECT_INFO.biology.icon}</span>
-              <div>
-                <p className="font-medium">Biology</p>
+              <Checkbox checked={hasBiology} className="pointer-events-none shrink-0" />
+              <span className="shrink-0 text-2xl">{SUBJECT_INFO.biology.icon}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium leading-snug break-words">Biology</p>
                 <p className="text-xs text-muted-foreground">Optional</p>
               </div>
             </button>
@@ -130,10 +130,10 @@ export const SyllabusSetup: React.FC<SyllabusSetupProps> = ({ onStart, onCancel,
                   : 'hover:border-primary/50'
               )}
             >
-              <Checkbox checked={hasMath} className="pointer-events-none" />
-              <span className="text-2xl">{SUBJECT_INFO.math.icon}</span>
-              <div>
-                <p className="font-medium">Mathematics</p>
+              <Checkbox checked={hasMath} className="pointer-events-none shrink-0" />
+              <span className="shrink-0 text-2xl">{SUBJECT_INFO.math.icon}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium leading-snug break-words">Mathematics</p>
                 <p className="text-xs text-muted-foreground">Optional</p>
               </div>
             </button>

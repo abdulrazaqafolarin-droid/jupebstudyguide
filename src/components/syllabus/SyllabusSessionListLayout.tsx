@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, BookOpen, GraduationCap, Plus } from "lucide-react";
+import { BookOpen, GraduationCap, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SyllabusTopBar } from "@/components/syllabus/SyllabusTopBar";
 
 interface SyllabusSessionListLayoutProps {
   sessionsCount: number;
@@ -22,33 +23,21 @@ export function SyllabusSessionListLayout({
 }: SyllabusSessionListLayoutProps) {
   return (
     <div className="syllabus-glass-page min-h-screen">
-      <header className="glass-bar sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onBack}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span>Back</span>
-            </button>
-
-            <h1 className="text-lg font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              30-Day Syllabus
-            </h1>
-
-            <Button
-              size="sm"
-              onClick={onNewSession}
-              className="gap-1.5 bg-gradient-to-r from-primary to-accent hover:opacity-90"
-            >
-              <Plus className="w-4 h-4" />
-              New Session
-            </Button>
-          </div>
-        </div>
-      </header>
+      <SyllabusTopBar
+        onBack={onBack}
+        title="30-Day Syllabus"
+        right={(
+          <Button
+            size="sm"
+            onClick={onNewSession}
+            className="gap-1.5 bg-gradient-to-r from-primary to-accent hover:opacity-90"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="hidden min-[380px]:inline">New Session</span>
+            <span className="min-[380px]:hidden">New</span>
+          </Button>
+        )}
+      />
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         {sessionsCount === 0 && (

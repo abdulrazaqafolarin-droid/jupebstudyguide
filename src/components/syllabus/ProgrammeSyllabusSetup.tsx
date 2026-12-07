@@ -130,9 +130,9 @@ export function ProgrammeSyllabusSetup<T extends string>({
                     "flex items-center gap-3",
                   )}
                 >
-                  <span className="text-2xl">{subject.icon}</span>
-                  <div>
-                    <p className="font-medium">{subject.name}</p>
+                  <span className="shrink-0 text-2xl">{subject.icon}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium leading-snug break-words">{subject.name}</p>
                     <p className="text-xs text-muted-foreground">Required</p>
                   </div>
                 </div>
@@ -144,7 +144,7 @@ export function ProgrammeSyllabusSetup<T extends string>({
         {optionalSubjects.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <h4 className="min-w-0 text-sm font-medium leading-snug text-muted-foreground flex items-center gap-2">
                 <Calendar className="w-4 h-4" />
                 {optionalSubjectsHeading ?? (
                   minimumOptionalSelections === maximumOptionalSelections && minimumOptionalSelections > 0
@@ -156,7 +156,7 @@ export function ProgrammeSyllabusSetup<T extends string>({
                 {selected.length}/{maximumOptionalSelections} selected
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
               {optionalSubjects.map((subject) => {
                 const isSelected = selected.includes(subject.id);
                 const limitReached = !isSelected && selected.length >= maximumOptionalSelections;
@@ -176,10 +176,10 @@ export function ProgrammeSyllabusSetup<T extends string>({
                       limitReached && "opacity-50 cursor-not-allowed",
                     )}
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none" />
-                    <span className="text-2xl">{subject.icon}</span>
-                    <div>
-                      <p className="font-medium">{subject.name}</p>
+                    <Checkbox checked={isSelected} className="pointer-events-none shrink-0" />
+                    <span className="shrink-0 text-2xl">{subject.icon}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium leading-snug break-words">{subject.name}</p>
                       <p className="text-xs text-muted-foreground">{isSelected ? "Selected" : "Tap to select"}</p>
                     </div>
                   </button>

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, CheckCircle, Lock, MessageCircle, Target } from "lucide-react";
+import { BookOpen, CheckCircle, Lock, MessageCircle, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { SyllabusTopBar } from "@/components/syllabus/SyllabusTopBar";
 import QuestionMath from "@/components/QuestionMath";
 
 interface SyllabusDayLayoutProps {
@@ -117,37 +118,29 @@ export function SyllabusDayLayout({
 
   return (
     <div className="syllabus-glass-page min-h-screen">
-      <header className="glass-bar sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onBack}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span>Back</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <span className={cn(
-                "px-3 py-1.5 rounded-full text-sm font-medium shadow-[inset_0_1px_0_hsl(0_0%_100%/0.3)]",
-                subjectClassName ?? `subject-${subjectName.toLowerCase().replace(/\s+/g, "-")}`,
-              )}>
-                {subjectIcon} Day {day}
-              </span>
-            </div>
-
-            <div className="text-sm text-muted-foreground">
-              {isCompleted ? (
-                <span className="flex items-center gap-1 text-accent">
-                  <CheckCircle className="w-4 h-4" /> Completed
-                </span>
-              ) : "In Progress"}
-            </div>
-          </div>
-        </div>
-      </header>
+      <SyllabusTopBar
+        onBack={onBack}
+        center={(
+          <span className={cn(
+            "truncate rounded-full px-3 py-1.5 text-sm font-medium shadow-[inset_0_1px_0_hsl(0_0%_100%/0.3)]",
+            subjectClassName ?? `subject-${subjectName.toLowerCase().replace(/\s+/g, "-")}`,
+          )}>
+            {subjectIcon} Day {day}
+          </span>
+        )}
+        right={(
+          <span className={cn(
+            "flex items-center gap-1 text-xs font-medium",
+            isCompleted ? "text-accent" : "text-muted-foreground",
+          )}>
+            {isCompleted ? (
+              <>
+                <CheckCircle className="w-4 h-4" /> Completed
+              </>
+            ) : "In Progress"}
+          </span>
+        )}
+      />
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         <section className="glass-card rounded-2xl border-primary/30">

@@ -44,7 +44,7 @@ export function SyllabusTopicAccordion({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div key={id} className="rounded-xl border border-border/50 bg-card/50 transition-all hover:bg-secondary/10">
+    <div key={id} className="glass-card rounded-xl transition-all duration-200 hover:border-primary/50">
       <button
         type="button"
         aria-expanded={expanded}
@@ -54,7 +54,7 @@ export function SyllabusTopicAccordion({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={cn(
-              "text-[10px] font-medium px-1.5 py-0.5 rounded-full border bg-primary/10 text-primary border-primary/20",
+              "glass-chip text-[10px] font-medium px-1.5 py-0.5 rounded-full border-primary/25 text-primary",
               tagClassName,
             )}>
               {tag}
@@ -102,13 +102,13 @@ export function SyllabusTopicAccordion({
                         type="button"
                         onClick={() => onSubtopicClick(subtopic)}
                         title={`Study "${subtopic}" with AI`}
-                        className="group/sub flex items-center gap-1 rounded-full bg-secondary/50 px-2 py-0.5 text-xs text-muted-foreground border border-border/30 transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+                        className="glass-chip group/sub flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                       >
                         <Sparkles className="h-2.5 w-2.5 text-primary opacity-0 transition-opacity group-hover/sub:opacity-100" />
                         <QuestionMath inline content={subtopic} />
                       </button>
                     ) : (
-                      <span key={index} className="rounded-full bg-secondary/50 px-2 py-1 text-xs text-muted-foreground border border-border/30">
+                      <span key={index} className="glass-chip rounded-full px-2 py-1 text-xs text-muted-foreground">
                         <QuestionMath inline content={subtopic} />
                       </span>
                     )

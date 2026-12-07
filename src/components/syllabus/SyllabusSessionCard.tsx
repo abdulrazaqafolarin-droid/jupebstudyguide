@@ -4,7 +4,6 @@ import {
   Pencil, Play, PlayCircle, Trash2, Calendar,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -98,7 +97,10 @@ export function SyllabusSessionCard({
   }
 
   return (
-    <Card className={cn("border-border/60 overflow-hidden transition-all duration-300", status === "paused" && "opacity-80")}>
+    <div className={cn(
+      "glass-card rounded-2xl overflow-hidden transition-all duration-300",
+      status === "paused" && "opacity-80",
+    )}>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
@@ -122,7 +124,7 @@ export function SyllabusSessionCard({
             )}
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               {subjects.map((subject) => (
-                <Badge key={subject.id} variant="outline" className="text-xs gap-1">
+                <Badge key={subject.id} variant="outline" className="glass-chip text-xs gap-1">
                   <span>{subject.icon}</span>
                   {subject.name}
                 </Badge>
@@ -139,7 +141,7 @@ export function SyllabusSessionCard({
               aria-label="Study session actions"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((open) => !open)}
-              className="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground"
+              className="glass-chip p-1.5 rounded-lg text-muted-foreground transition-colors hover:text-foreground"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -151,7 +153,7 @@ export function SyllabusSessionCard({
                   className="fixed inset-0 z-10"
                   onClick={() => setMenuOpen(false)}
                 />
-                <div className="absolute right-0 top-full mt-1 z-20 w-44 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
+                <div className="absolute right-0 top-full mt-1 z-20 w-44 rounded-xl border border-white/40 bg-card/90 shadow-xl overflow-hidden backdrop-blur-xl dark:border-white/10 dark:bg-card/85">
                   <button
                     type="button"
                     onClick={() => { setMenuOpen(false); setRenaming(true); setNewName(name); }}
@@ -276,8 +278,9 @@ export function SyllabusSessionCard({
                 className={cn(
                   "aspect-square rounded-lg flex flex-col items-center justify-center p-0.5",
                   "text-[10px] font-medium transition-all duration-200 border min-w-0",
-                  task.isCompleted && "bg-accent/15 border-accent text-accent hover:bg-accent/25",
-                  !task.isCompleted && task.canAccess && "bg-primary/10 border-primary/50 text-primary hover:bg-primary/20 hover:border-primary",
+                  "shadow-[inset_0_1px_0_hsl(0_0%_100%/0.25)]",
+                  task.isCompleted && "glass-chip border-accent/60 text-accent hover:bg-accent/15",
+                  !task.isCompleted && task.canAccess && "glass-chip border-primary/60 text-primary hover:bg-primary/15 hover:border-primary",
                   !task.isCompleted && !task.canAccess && "bg-secondary/30 border-border/50 text-muted-foreground opacity-60",
                   task.isCurrent && !task.isCompleted && "ring-1 ring-primary ring-offset-1 ring-offset-background animate-pulse",
                 )}
@@ -297,14 +300,14 @@ export function SyllabusSessionCard({
           </div>
 
           {completedDays >= totalDays && (
-            <div className="mt-4 text-center py-4 bg-gradient-to-br from-accent/10 to-primary/10 rounded-xl">
+            <div className="glass-card mt-4 text-center py-4 rounded-xl bg-gradient-to-br from-accent/10 to-primary/10">
               <p className="font-bold text-lg">Session Complete!</p>
               <p className="text-sm text-muted-foreground">All {totalDays} days finished.</p>
             </div>
           )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

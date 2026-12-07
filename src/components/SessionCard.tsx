@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StudySessionData, DailyTask } from '@/types/syllabus';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { Button } from './ui/button';
-import { Card } from './ui/card';
 import { Progress } from './ui/progress';
 import { Badge } from './ui/badge';
 import { cn } from '@/lib/utils';
@@ -113,7 +112,7 @@ export function SessionCard({
   }
 
   return (
-    <Card className={cn('border-border/60 overflow-hidden transition-all duration-300', session.status === 'paused' && 'opacity-80')}>
+    <div className={cn('glass-card rounded-2xl overflow-hidden transition-all duration-300', session.status === 'paused' && 'opacity-80')}>
       {/* Header */}
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
@@ -126,7 +125,7 @@ export function SessionCard({
                   onChange={e => setNewName(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
                   onBlur={handleRename}
-                  className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-sm font-medium"
+                  className="flex h-8 w-full rounded-md border border-border/60 bg-background/60 px-2 py-1 text-sm font-medium"
                   autoFocus
                 />
               </div>
@@ -137,7 +136,7 @@ export function SessionCard({
               {session.subjects.map(subject => {
                 const info = SUBJECT_INFO[subject];
                 return (
-                  <Badge key={subject} variant="outline" className="text-xs gap-1">
+                  <Badge key={subject} variant="outline" className="glass-chip text-xs gap-1">
                     <span>{info.icon}</span>
                     {info.name}
                   </Badge>
@@ -153,14 +152,14 @@ export function SessionCard({
           <div className="relative">
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="p-1.5 rounded-lg hover:bg-secondary/50 text-muted-foreground"
+              className="glass-chip p-1.5 rounded-lg text-muted-foreground transition-colors hover:text-foreground"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
             {menuOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-20 w-44 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
+                <div className="absolute right-0 top-full mt-1 z-20 w-44 rounded-xl border border-white/40 bg-card/90 shadow-xl overflow-hidden backdrop-blur-xl dark:border-white/10 dark:bg-card/85">
                   <button
                     onClick={() => { setMenuOpen(false); setRenaming(true); setNewName(session.name); }}
                     className="w-full flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-secondary/50 text-left"
@@ -295,8 +294,9 @@ export function SessionCard({
                   className={cn(
                     'aspect-square rounded-lg flex flex-col items-center justify-center p-0.5',
                     'text-[10px] font-medium transition-all duration-200 border min-w-0',
-                    task.isCompleted && 'bg-accent/15 border-accent text-accent hover:bg-accent/25',
-                    !task.isCompleted && canAccess && 'bg-primary/10 border-primary/50 text-primary hover:bg-primary/20 hover:border-primary',
+                    'shadow-[inset_0_1px_0_hsl(0_0%_100%/0.25)]',
+                    task.isCompleted && 'glass-chip border-accent/60 text-accent hover:bg-accent/15',
+                    !task.isCompleted && canAccess && 'glass-chip border-primary/60 text-primary hover:bg-primary/15 hover:border-primary',
                     !task.isCompleted && !canAccess && 'bg-secondary/30 border-border/50 text-muted-foreground opacity-60',
                     isCurrent && !task.isCompleted && 'ring-1 ring-primary ring-offset-1 ring-offset-background animate-pulse',
                   )}
@@ -318,14 +318,14 @@ export function SessionCard({
 
           {/* Completion */}
           {completedDays >= 30 && (
-            <div className="mt-4 text-center py-4 bg-gradient-to-br from-accent/10 to-primary/10 rounded-xl">
+            <div className="glass-card mt-4 text-center py-4 rounded-xl bg-gradient-to-br from-accent/10 to-primary/10">
               <p className="font-bold text-lg">Session Complete!</p>
               <p className="text-sm text-muted-foreground">All 30 days finished.</p>
             </div>
           )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

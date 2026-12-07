@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, BookOpen, CheckCircle, Lock, MessageCircle, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -98,24 +98,26 @@ export function SyllabusDayLayout({
 
   if (!canAdvance && !isCompleted) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="max-w-md text-center">
-          <CardContent className="pt-6">
-            <Lock className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+      <div className="syllabus-glass-page min-h-screen flex items-center justify-center p-4">
+        <div className="glass-card max-w-md text-center rounded-2xl">
+          <CardContent className="pt-6 pb-6">
+            <span className="stream-glass-icon mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full text-muted-foreground">
+              <Lock className="h-8 w-8" />
+            </span>
             <h2 className="text-xl font-bold mb-2">Day Locked</h2>
             <p className="text-muted-foreground mb-4">
               Complete the previous day with at least 70% mastery to unlock this day.
             </p>
             <Button onClick={onBack}>Go Back</Button>
           </CardContent>
-        </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-lg border-b border-border">
+    <div className="syllabus-glass-page min-h-screen">
+      <header className="glass-bar sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <button
@@ -129,7 +131,7 @@ export function SyllabusDayLayout({
 
             <div className="flex items-center gap-2">
               <span className={cn(
-                "px-3 py-1.5 rounded-full text-sm font-medium",
+                "px-3 py-1.5 rounded-full text-sm font-medium shadow-[inset_0_1px_0_hsl(0_0%_100%/0.3)]",
                 subjectClassName ?? `subject-${subjectName.toLowerCase().replace(/\s+/g, "-")}`,
               )}>
                 {subjectIcon} Day {day}
@@ -148,12 +150,12 @@ export function SyllabusDayLayout({
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-        <Card className="border-primary/30">
+        <section className="glass-card rounded-2xl border-primary/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                <BookOpen className="w-5 h-5 text-primary" />
-              </div>
+              <span className="stream-glass-icon flex h-10 w-10 items-center justify-center rounded-full text-primary">
+                <BookOpen className="w-5 h-5" />
+              </span>
               <div>
                 <h2 className="text-xl">Day {day} Learning Plan</h2>
                 <p className="text-sm text-muted-foreground font-normal">
@@ -163,9 +165,9 @@ export function SyllabusDayLayout({
             </CardTitle>
           </CardHeader>
           <CardContent>{topics}</CardContent>
-        </Card>
+        </section>
 
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Target className="w-5 h-5 text-primary" />
@@ -173,9 +175,14 @@ export function SyllabusDayLayout({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {learningObjectives.map((objective, index) => (
-                <label key={index} className="flex items-start gap-3 cursor-pointer group">
+                <label key={index} className={cn(
+                  "glass-chip flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                  selfAssessment[`obj-${index}`]
+                    ? "border-accent/50"
+                    : "hover:border-primary/50",
+                )}>
                   <input
                     type="checkbox"
                     checked={Boolean(selfAssessment[`obj-${index}`])}
@@ -204,9 +211,9 @@ export function SyllabusDayLayout({
               </p>
             </div>
           </CardContent>
-        </Card>
+        </section>
 
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <MessageCircle className="w-5 h-5 text-primary" />
@@ -215,7 +222,7 @@ export function SyllabusDayLayout({
           </CardHeader>
           <CardContent className="space-y-4">
             {checkpointQuestions.map((question, index) => (
-              <div key={index} className="p-4 bg-secondary/30 rounded-lg">
+              <div key={index} className="glass-chip p-4 rounded-xl">
                 <p className="text-sm font-medium mb-2">
                   <QuestionMath inline content={question} />
                 </p>
@@ -225,9 +232,9 @@ export function SyllabusDayLayout({
               </div>
             ))}
           </CardContent>
-        </Card>
+        </section>
 
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="text-lg">Your Notes</CardTitle>
           </CardHeader>
@@ -247,18 +254,20 @@ export function SyllabusDayLayout({
               className="min-h-[120px]"
             />
           </CardContent>
-        </Card>
+        </section>
 
         {!isCompleted && (
           <div className="sticky bottom-4">
-            <Button
-              onClick={() => masteryThresholdMet ? complete() : setShowMasteryCheck(true)}
-              disabled={learningObjectives.length > 0 && checkedCount === 0}
-              className="w-full py-6 text-lg gap-2"
-            >
-              <CheckCircle className="w-5 h-5" />
-              Complete Day {day}
-            </Button>
+            <div className="glass-card rounded-2xl p-2">
+              <Button
+                onClick={() => masteryThresholdMet ? complete() : setShowMasteryCheck(true)}
+                disabled={learningObjectives.length > 0 && checkedCount === 0}
+                className="w-full py-6 text-lg gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90"
+              >
+                <CheckCircle className="w-5 h-5" />
+                Complete Day {day}
+              </Button>
+            </div>
             {showMasteryCheck && !masteryThresholdMet && (
               <p className="text-center text-sm text-destructive mt-2">
                 Mark at least {requiredObjectives} of {learningObjectives.length} objectives ({Math.round((requiredObjectives / Math.max(1, learningObjectives.length)) * 100)}%) to complete this day.
@@ -269,7 +278,7 @@ export function SyllabusDayLayout({
 
         {isCompleted && (
           <div className="text-center py-4">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/20 text-accent">
+            <div className="glass-chip inline-flex items-center gap-2 px-4 py-2 rounded-full border-accent/50 text-accent">
               <CheckCircle className="w-5 h-5" />
               <span className="font-medium">Day Completed - {masteryScore ?? 100}% Mastery</span>
             </div>

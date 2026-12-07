@@ -705,8 +705,8 @@ const Index = () => {
   // hydrated and any legacy syllabus record has been safely converted.
   if ((currentView === 'syllabus-setup' || currentView === 'syllabus') && !studySessionsReady) {
     return (
-      <div role="status" aria-live="polite" className="min-h-screen bg-background flex items-center justify-center p-6">
-        <div className="rounded-xl border border-border bg-card px-5 py-4 text-center shadow-sm">
+      <div role="status" aria-live="polite" className="syllabus-glass-page min-h-screen flex items-center justify-center p-6">
+        <div className="glass-card rounded-xl px-5 py-4 text-center">
           <p className="text-sm font-medium">Restoring your saved study sessions…</p>
           <p className="mt-1 text-xs text-muted-foreground">Your existing progress is being loaded before you continue.</p>
         </div>
@@ -717,7 +717,7 @@ const Index = () => {
   // Syllabus setup view
   if (currentView === 'syllabus-setup') {
     return (
-      <div className="min-h-screen bg-background p-4 md:p-8 flex items-center justify-center">
+      <div className="syllabus-glass-page min-h-screen p-4 md:p-8 flex items-center justify-center">
         <SyllabusSetup
           initialElectives={onboardingElectives}
           onStart={(combination) => {

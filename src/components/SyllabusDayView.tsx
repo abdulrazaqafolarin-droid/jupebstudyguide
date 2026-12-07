@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { DailyTask, SyllabusTopic } from '@/types/syllabus';
 import { SUBJECT_INFO } from '@/types/question';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { CardContent, CardHeader, CardTitle } from './ui/card';
 import { Progress } from './ui/progress';
 import { Textarea } from './ui/textarea';
 import { cn } from '@/lib/utils';
@@ -84,25 +84,27 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
 
   if (!canAdvance) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="max-w-md text-center">
-          <CardContent className="pt-6">
-            <Lock className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+      <div className="syllabus-glass-page min-h-screen flex items-center justify-center p-4">
+        <div className="glass-card max-w-md text-center rounded-2xl">
+          <CardContent className="pt-6 pb-6">
+            <span className="stream-glass-icon mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full text-muted-foreground">
+              <Lock className="h-8 w-8" />
+            </span>
             <h2 className="text-xl font-bold mb-2">Day Locked</h2>
             <p className="text-muted-foreground mb-4">
               Complete the previous day with at least 70% mastery to unlock this day.
             </p>
             <Button onClick={onBack}>Go Back</Button>
           </CardContent>
-        </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="syllabus-glass-page min-h-screen">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-lg border-b border-border">
+      <header className="glass-bar sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <button
@@ -114,7 +116,7 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
             </button>
             
             <div className="flex items-center gap-2">
-              <span className={cn('px-3 py-1.5 rounded-full text-sm font-medium', `subject-${task.subject}`)}>
+              <span className={cn('px-3 py-1.5 rounded-full text-sm font-medium shadow-[inset_0_1px_0_hsl(0_0%_100%/0.3)]', `subject-${task.subject}`)}>
                 {subjectInfo.icon} Day {task.day}
               </span>
             </div>
@@ -134,12 +136,12 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         {/* Daily Overview */}
-        <Card className="border-primary/30">
+        <section className="glass-card rounded-2xl border-primary/30">
           <CardHeader>
             <CardTitle className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-                <BookOpen className="w-5 h-5 text-primary" />
-              </div>
+              <span className="stream-glass-icon flex h-10 w-10 items-center justify-center rounded-full text-primary">
+                <BookOpen className="w-5 h-5" />
+              </span>
               <div>
                 <h2 className="text-xl">Day {task.day} Learning Plan</h2>
                 <p className="text-sm text-muted-foreground font-normal">
@@ -158,18 +160,20 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
                 {task.topics.map(topic => (
                   <div
                     key={topic.id}
-                    className="border border-border rounded-xl overflow-hidden"
+                    className="glass-card rounded-xl overflow-hidden"
                   >
                     <button
+                      type="button"
+                      aria-expanded={expandedTopic === topic.id}
                       onClick={() => setExpandedTopic(expandedTopic === topic.id ? null : topic.id)}
-                      className="w-full p-4 flex items-center justify-between hover:bg-secondary/30 transition-colors"
+                      className="w-full p-4 flex items-center justify-between transition-colors hover:bg-primary/5"
                     >
                       <div className="flex items-center gap-3">
                         <span className={cn(
-                          'px-2 py-1 rounded text-xs font-medium',
-                          topic.difficulty === 'beginner' && 'bg-accent/20 text-accent',
-                          topic.difficulty === 'intermediate' && 'bg-primary/20 text-primary',
-                          topic.difficulty === 'advanced' && 'bg-destructive/20 text-destructive',
+                          'glass-chip px-2 py-1 rounded-full text-xs font-medium',
+                          topic.difficulty === 'beginner' && 'text-accent',
+                          topic.difficulty === 'intermediate' && 'text-primary',
+                          topic.difficulty === 'advanced' && 'text-destructive',
                         )}>
                           {topic.difficulty}
                         </span>
@@ -183,7 +187,7 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
                     </button>
                     
                     {expandedTopic === topic.id && (
-                      <div className="p-4 pt-0 border-t border-border space-y-4">
+                      <div className="p-4 pt-0 border-t border-border/50 space-y-4">
                         <p className="text-sm text-muted-foreground"><QuestionMath inline content={topic.description} /></p>
                         
                         <div>
@@ -222,10 +226,10 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
               </div>
             )}
           </CardContent>
-        </Card>
+        </section>
 
         {/* Learning Objectives */}
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Target className="w-5 h-5 text-primary" />
@@ -233,11 +237,14 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {task.learningObjectives.map((objective, i) => (
                 <label
                   key={i}
-                  className="flex items-start gap-3 cursor-pointer group"
+                  className={cn(
+                    'glass-chip flex items-start gap-3 rounded-xl px-3 py-2.5 cursor-pointer transition-colors',
+                    selfAssessment[`obj-${i}`] ? 'border-accent/50' : 'hover:border-primary/50'
+                  )}
                 >
                   <input
                     type="checkbox"
@@ -267,10 +274,10 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
               </p>
             </div>
           </CardContent>
-        </Card>
+        </section>
 
         {/* Checkpoint Questions */}
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <MessageCircle className="w-5 h-5 text-primary" />
@@ -279,7 +286,7 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
           </CardHeader>
           <CardContent className="space-y-4">
             {task.checkpointQuestions.map((question, i) => (
-              <div key={i} className="p-4 bg-secondary/30 rounded-lg">
+              <div key={i} className="glass-chip p-4 rounded-xl">
                 <p className="text-sm font-medium mb-2"><QuestionMath inline content={question} /></p>
                 <p className="text-xs text-muted-foreground">
                   Start learning a topic above to get help with this question.
@@ -287,10 +294,10 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
               </div>
             ))}
           </CardContent>
-        </Card>
+        </section>
 
         {/* Notes */}
-        <Card>
+        <section className="glass-card rounded-2xl">
           <CardHeader>
             <CardTitle className="text-lg">Your Notes</CardTitle>
           </CardHeader>
@@ -302,19 +309,21 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
               className="min-h-[120px]"
             />
           </CardContent>
-        </Card>
+        </section>
 
         {/* Complete Day Button */}
         {!task.isCompleted && (
           <div className="sticky bottom-4">
-            <Button
-              onClick={() => allObjectivesChecked ? handleComplete() : setShowMasteryCheck(true)}
-              disabled={Object.values(selfAssessment).filter(Boolean).length === 0}
-              className="w-full py-6 text-lg gap-2"
-            >
-              <CheckCircle className="w-5 h-5" />
-              Complete Day {task.day}
-            </Button>
+            <div className="glass-card rounded-2xl p-2">
+              <Button
+                onClick={() => allObjectivesChecked ? handleComplete() : setShowMasteryCheck(true)}
+                disabled={Object.values(selfAssessment).filter(Boolean).length === 0}
+                className="w-full py-6 text-lg gap-2 bg-gradient-to-r from-primary to-accent hover:opacity-90"
+              >
+                <CheckCircle className="w-5 h-5" />
+                Complete Day {task.day}
+              </Button>
+            </div>
             
             {showMasteryCheck && !allObjectivesChecked && (
               <p className="text-center text-sm text-destructive mt-2">
@@ -326,7 +335,7 @@ export const SyllabusDayView: React.FC<SyllabusDayViewProps> = ({
 
         {task.isCompleted && (
           <div className="text-center py-4">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/20 text-accent">
+            <div className="glass-chip inline-flex items-center gap-2 px-4 py-2 rounded-full border-accent/50 text-accent">
               <CheckCircle className="w-5 h-5" />
               <span className="font-medium">Day Completed - {task.masteryScore}% Mastery</span>
             </div>

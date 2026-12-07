@@ -18,6 +18,7 @@ import { LocalDataBackup } from '@/components/profile/LocalDataBackup';
 import { supabase } from '@/integrations/supabase/client';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import { cn } from '@/lib/utils';
 import {
   MAX_SCHOOL_NAME_LENGTH,
@@ -89,17 +90,17 @@ export default function SettingsProfile() {
         .upload(path, uploadFile, { upsert: true, contentType: uploadFile.type });
 
       if (upErr) {
-        toast.error('Upload failed: ' + upErr.message);
+        toast.error(friendlyErrorMessage(upErr, 'Could not update your photo. Please try again.'));
         return;
       }
 
       const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
       const { error: updErr } = await updateProfile({ avatar_url: pub.publicUrl });
 
-      if (updErr) toast.error('Update failed: ' + updErr.message);
+      if (updErr) toast.error(friendlyErrorMessage(updErr, 'Could not save your profile. Please try again.'));
       else toast.success('Avatar updated!');
     } catch (err) {
-      toast.error('Something went wrong');
+      toast.error(friendlyErrorMessage(err, 'Something went wrong. Please try again.'));
     }
     setUploading(false);
   }, [user, updateProfile, compressImage]);
@@ -113,7 +114,11 @@ export default function SettingsProfile() {
     }
     setSaving(true);
     const { error: nameErr } = await updateProfile({ display_name: displayName.trim() });
-    if (nameErr) { toast.error('Save failed'); setSaving(false); return; }
+    if (nameErr) {
+      toast.error(friendlyErrorMessage(nameErr, 'Could not save your profile. Please try again.'));
+      setSaving(false);
+      return;
+    }
 
     const { error: metaErr } = await supabase
       .from('profiles')
@@ -131,7 +136,7 @@ export default function SettingsProfile() {
       })
       .eq('user_id', user.id);
 
-    if (metaErr) toast.error('Privacy settings failed: ' + metaErr.message);
+    if (metaErr) toast.error(friendlyErrorMessage(metaErr, 'Could not save your privacy settings. Please try again.'));
     else toast.success('Profile saved!');
     setSaving(false);
   };

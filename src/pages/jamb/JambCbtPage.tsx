@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock3, Flag, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { supabase } from "@/integrations/supabase/client";
 import { QuestionMath } from "@/components/QuestionMath";
 import { QuestionOptionButton } from "@/components/QuestionOptionButton";
@@ -100,7 +101,7 @@ export default function JambCbtPage() {
           : previous);
       }
     } catch (reason) {
-      setReviewError(reason instanceof Error ? reason.message : "The answer review could not be loaded.");
+      setReviewError(friendlyErrorMessage(reason, "Could not load the answer review. Please try again."));
     } finally {
       setReviewLoading(false);
     }
@@ -115,7 +116,7 @@ export default function JambCbtPage() {
           await loadReview();
         }
       } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : "Unable to load attempt.");
+        if (active) setError(friendlyErrorMessage(reason, "Could not load this attempt. Please try again."));
       } finally {
         if (active) setLoading(false);
       }
@@ -172,7 +173,7 @@ export default function JambCbtPage() {
     try {
       await queued;
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Answer could not be saved. Check your connection.");
+      toast.error(friendlyErrorMessage(reason, "Answer could not be saved. Check your connection and try again."));
     } finally {
       if (pendingSavesRef.current.get(sequence) === queued) pendingSavesRef.current.delete(sequence);
       setSaving(pendingSavesRef.current.size > 0);
@@ -203,7 +204,7 @@ export default function JambCbtPage() {
       await loadReview();
       if (data?.result) setPayload((previous) => previous ? { ...previous, attempt: { ...previous.attempt, status: data.status ?? "submitted" }, result: data.result } : previous);
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Submission failed. Your saved answers remain on the server.");
+      toast.error(friendlyErrorMessage(reason, "Submission failed. Your saved answers are safe. Please try again."));
     } finally {
       setSubmitting(false);
     }

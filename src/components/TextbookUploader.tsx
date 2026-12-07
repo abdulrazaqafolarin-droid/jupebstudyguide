@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import type { ExamProgramId } from "@/lib/exam-program";
 import { processPDF, clearAllTextbooks, getTextbookCount } from "@/lib/rag";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 interface TextbookUploaderProps { programId?: ExamProgramId; }
 export const TextbookUploader = ({ programId = "jupeb" }: TextbookUploaderProps) => {
   const { user } = useAuth();
@@ -49,7 +50,7 @@ export const TextbookUploader = ({ programId = "jupeb" }: TextbookUploaderProps)
       toast.success(`Added ${uploaded} ${programmeLabel} textbook(s) to your local library.`);
     } catch (error) {
       console.error("Textbook processing error:", error);
-      toast.error("Failed to process textbook: " + (error instanceof Error ? error.message : "Unknown error"));
+      toast.error(friendlyErrorMessage(error, "We couldn't process that textbook. Please try again."));
     } finally { setProcessing(false); }
   };
   const handleClear = async () => {
@@ -58,7 +59,7 @@ export const TextbookUploader = ({ programId = "jupeb" }: TextbookUploaderProps)
       await clearAllTextbooks(programId, user.id);
       setFiles([]); setDone(false); setProgress(0); setStatusText(""); setBookCount(0);
       toast.success(`Your ${programmeLabel} textbook library was cleared on this device.`);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not clear the textbook library."); }
+    } catch (error) { toast.error(friendlyErrorMessage(error, "Could not clear the textbook library.")); }
   };
   return (
     <Card className="border-primary/30 bg-card/95 backdrop-blur-sm">

@@ -8,6 +8,7 @@ import { QuestionMath } from './QuestionMath';
 import { MathRenderer } from './MathRenderer';
 import { QuestionPrompt } from './QuestionPrompt';
 import { streamChat } from '@/lib/ai-service';
+import { friendlyAIError } from '@/lib/user-facing-error';
 import type { AIChatMessage } from '@/lib/ai-service';
 
 const AI_THEORY_ANSWER_PROMPT = `
@@ -96,7 +97,7 @@ export const Flashcard = ({ question, onAnswer, showControls = true }: Flashcard
       }, undefined, question.subject, controller.signal);
     } catch (error) {
       if (controller.signal.aborted) return;
-      setAiTheoryError(error instanceof Error ? error.message : 'Could not generate an AI answer. Please try again.');
+      setAiTheoryError(friendlyAIError(error, 'Could not generate an AI answer. Please try again.'));
       setAiTheoryLoading(false);
       if (aiAnswerAbortRef.current === controller) aiAnswerAbortRef.current = null;
     }

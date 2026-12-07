@@ -73,8 +73,9 @@ Deno.serve(async (req) => {
       .single();
 
     if (tbError || !textbook) {
+      console.error("[textbook-ingest] create textbook failed:", tbError);
       return new Response(
-        JSON.stringify({ error: `Failed to create textbook: ${tbError?.message || "unknown"}` }),
+        JSON.stringify({ error: "We couldn't create the textbook library. Please try again." }),
         { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
@@ -92,9 +93,10 @@ Deno.serve(async (req) => {
       .insert(chunkRows);
 
     if (insertError) {
+      console.error("[textbook-ingest] store chunks failed:", insertError);
       await supabase.from("textbooks").delete().eq("id", textbook.id);
       return new Response(
-        JSON.stringify({ error: `Failed to store chunks: ${insertError.message}` }),
+        JSON.stringify({ error: "We couldn't save the textbook content. Please try again." }),
         { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
@@ -112,7 +114,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error("textbook-ingest error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "We couldn't process that textbook. Please try again." }),
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

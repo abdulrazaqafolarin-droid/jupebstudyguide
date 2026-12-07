@@ -32,6 +32,7 @@ import type { JambReviewQuality } from "@/lib/jamb-review";
 import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
 import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
 import { useSubjectStream } from "@/hooks/useSubjectStream";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 type JambSubject = (typeof JAMB_QUESTION_BANK_SUBJECTS)[number];
 type StudyMode = "learn" | "review";
@@ -95,7 +96,7 @@ export default function JambStudyPage() {
     getJambSubjectSummaries()
       .then((rows) => { if (active) setSummaries(rows); })
       .catch((reason: unknown) => {
-        if (active) setPageError(reason instanceof Error ? reason.message : "JAMB question coverage could not be loaded.");
+        if (active) setPageError(friendlyErrorMessage(reason, "Could not load JAMB question coverage. Please try again."));
       })
       .finally(() => { if (active) setLoadingSubjects(false); });
     return () => { active = false; };

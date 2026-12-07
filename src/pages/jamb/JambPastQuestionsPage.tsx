@@ -33,6 +33,7 @@ import { JambAdminQuestionPanel } from "@/components/study-past-questions/JambAd
 import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
 import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
 import { useSubjectStream } from "@/hooks/useSubjectStream";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 type JambSubject = (typeof JAMB_QUESTION_BANK_SUBJECTS)[number];
 type View = "subjects" | "years" | "questions" | "bookmarks";
@@ -218,7 +219,7 @@ export default function JambPastQuestionsPage() {
       .catch((reason: unknown) => {
         if (!active) return;
         setSchemaUnavailable(reason instanceof JambSchemaUnavailableError);
-        setError(reason instanceof Error ? reason.message : "Unable to load JAMB subject coverage.");
+        setError(friendlyErrorMessage(reason, "Could not load JAMB subject coverage. Please try again."));
       })
       .finally(() => { if (active) setLoadingSummaries(false); });
     return () => { active = false; };
@@ -251,7 +252,7 @@ export default function JambPastQuestionsPage() {
         setYears([]);
         setYearCounts({});
         setSchemaUnavailable(reason instanceof JambSchemaUnavailableError);
-        setError(reason instanceof Error ? reason.message : "Unable to load available years.");
+        setError(friendlyErrorMessage(reason, "Could not load the available years. Please try again."));
       })
       .finally(() => { if (active) setLoadingYears(false); });
     return () => { active = false; };
@@ -284,7 +285,7 @@ export default function JambPastQuestionsPage() {
         setActiveQuestionIndex(0);
         pendingQuestionIndexRef.current = 0;
         setSchemaUnavailable(reason instanceof JambSchemaUnavailableError);
-        setError(reason instanceof Error ? reason.message : "Unable to load JAMB questions.");
+        setError(friendlyErrorMessage(reason, "Could not load JAMB questions. Please try again."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -305,7 +306,7 @@ export default function JambPastQuestionsPage() {
         if (active) setBookmarkQuestions(rows.filter((row): row is JambQuestion => Boolean(row)));
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Unable to load JAMB bookmarks.");
+        if (active) setError(friendlyErrorMessage(reason, "Could not load your JAMB bookmarks. Please try again."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -328,7 +329,7 @@ export default function JambPastQuestionsPage() {
         })
         .catch((reason: unknown) => {
           if (active) setGlobalSearchResults([]);
-          if (active) setError(reason instanceof Error ? reason.message : "Unable to search JAMB questions.");
+          if (active) setError(friendlyErrorMessage(reason, "Could not search JAMB questions. Please try again."));
         })
         .finally(() => { if (active) setGlobalSearchLoading(false); });
     }, 250);

@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { shouldMarkReadOnArrival, applyPeerReadBroadcast } from '@/lib/read-receipts';
 import { getVoiceNoteFileExtension, formatVoiceNoteDuration, isDuplicateStorageUploadError } from '@/lib/voice-note';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 const DEBUG = import.meta.env.DEV;
 
@@ -1681,7 +1682,7 @@ void (async () => {
         contentType: file.type,
       });
 
-    if (error) { console.error('Upload error:', error); toast.error('Image upload failed: ' + error.message); return null; }
+    if (error) { console.error('Upload error:', error); toast.error(friendlyErrorMessage(error, 'Image upload failed. Please try again.')); return null; }
 
     const publicUrl = supabase.storage
       .from('chat-images')

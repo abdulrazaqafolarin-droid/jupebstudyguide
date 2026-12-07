@@ -1,4 +1,3 @@
-import { chatCompletion } from "./ai-service";
 import type { AppNotification, NotificationKind } from "@/hooks/useNotifications";
 
 export interface AIEventContext {
@@ -21,7 +20,10 @@ function getDailyCount(): number {
     const { date, count } = JSON.parse(raw);
     const today = new Date().toISOString().slice(0, 10);
     return date === today ? count : 0;
-  } catch { console.warn('Failed to read daily notification count'); return 0; }
+  } catch {
+    console.warn("Failed to read daily notification count");
+    return 0;
+  }
 }
 
 function incrementDailyCount() {
@@ -33,74 +35,65 @@ export function canSendAINotification(): boolean {
   return getDailyCount() < DAILY_LIMIT;
 }
 
-const EVENT_PROMPTS: Record<AIEventContext["action"], string> = {
-  quiz_completed: "The user just finished a quiz. Congratulate them and give a tip to improve further.",
-  streak_milestone: "The user hit a study streak milestone. Encourage them to keep going.",
-  weak_area: "The user has a weak topic area. Suggest a focused study approach.",
-  study_session: "The user completed a study session. Give a brief, motivating message.",
-  rank_change: "The user's rank changed. Acknowledge it warmly.",
-  inactivity: "The user hasn't studied today. Give a gentle, encouraging nudge.",
-};
+type Copy = { kind: NotificationKind; title: string; body: string };
 
-export async function generateAINotification(
-  context: AIEventContext,
-): Promise<Omit<AppNotification, "id" | "createdAt" | "read"> | null> {
-  if (!canSendAINotification()) return null;
-
-  const promptBase = EVENT_PROMPTS[context.action] ?? "Generate a short, friendly study notification.";
-
-  const details = [
-    context.subject && `Subject: ${context.subject}`,
-    context.score !== undefined && `Score: ${context.score}%`,
-    context.streak && `Streak: ${context.streak} days`,
-    context.rank !== undefined && `Rank: #${context.rank}`,
-    context.weakTopics?.length && `Weak topics: ${context.weakTopics.join(", ")}`,
-    context.studyMinutes && `Study time: ${context.studyMinutes} min`,
-  ].filter(Boolean).join(" | ");
-
-  const prompt = `You are a friendly, encouraging study assistant for a JUPEB exam prep app. 
-Generate a personalized notification for the user.
-
-CONTEXT:
-${promptBase}
-${details ? `\nAdditional context:\n${details}` : ""}
-
-Return ONLY valid JSON with these fields:
-{
-  "kind": "info" | "achievement" | "streak" | "reminder",
-  "title": "<short, punchy title, max 60 chars>",
-  "body": "<encouraging body text, max 120 chars>"
+/**
+ * Notifications are deterministic and intentionally keep scores, ranks and
+ * weak-topic names out of lock-screen copy. The student can open the app for
+ * the details; the alert only needs to be calm and useful.
+ */
+function buildCopy(context: AIEventContext): Copy {
+  switch (context.action) {
+    case "quiz_completed":
+      return {
+        kind: "info",
+        title: context.subject ? `${context.subject} quiz done` : "Quiz done",
+        body: "A short review now will help it stick.",
+      };
+    case "streak_milestone":
+      return {
+        kind: "streak",
+        title: context.streak ? `${context.streak}-day streak` : "Your study streak",
+        body: "That is real consistency. Keep it going.",
+      };
+    case "weak_area":
+      return {
+        kind: "reminder",
+        title: "Worth a second look",
+        body: "A short focused review will help this topic click.",
+      };
+    case "study_session":
+      return {
+        kind: "info",
+        title: "Session complete",
+        body: "A little progress today adds up.",
+      };
+    case "rank_change":
+      return {
+        kind: "rank",
+        title: "Leaderboard update",
+        body: "You moved up. Keep going.",
+      };
+    case "inactivity":
+    default:
+      return {
+        kind: "reminder",
+        title: "Ready when you are",
+        body: "Ten focused minutes today is enough to keep your momentum.",
+      };
+  }
 }
 
-IMPORTANT: 
-- Be specific, not generic. Mention the subject or achievement if available.
-- Keep the tone warm and motivating.
-- Never use markdown in the response.
-- Return ONLY the JSON object, no other text.`;
+export function generateAINotification(
+  context: AIEventContext,
+): Omit<AppNotification, "id" | "createdAt" | "read"> | null {
+  if (!canSendAINotification()) return null;
 
-  try {
-    const raw = await chatCompletion(
-      "You generate personalized study notifications. Be concise and encouraging.",
-      [{ role: "user", content: prompt }],
-    );
+  const copy = buildCopy(context);
+  incrementDailyCount();
 
-    const cleaned = raw.replace(/```(?:json)?\s*/gi, "").trim();
-    const parsed = JSON.parse(cleaned);
-
-    const kind: NotificationKind = ["achievement", "streak", "reminder", "info"].includes(parsed.kind)
-      ? parsed.kind
-      : "info";
-
-    incrementDailyCount();
-
-    return {
-      kind,
-      title: parsed.title ?? "Study Tip",
-      body: parsed.body ?? "Keep up the great work!",
-      dedupe: `ai:${context.action}:${new Date().toISOString().slice(0, 10)}:${context.subject ?? "general"}`,
-    };
-  } catch (e) {
-    console.warn('AI notification generation failed:', e instanceof Error ? e.message : e);
-    return null;
-  }
+  return {
+    ...copy,
+    dedupe: `ai:${context.action}:${new Date().toISOString().slice(0, 10)}:${context.subject ?? "general"}`,
+  };
 }

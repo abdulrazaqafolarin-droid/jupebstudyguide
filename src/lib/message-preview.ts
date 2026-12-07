@@ -11,15 +11,18 @@ export function buildMessagePreview(message: {
 }): string {
   switch (message.message_type) {
     case 'image':
-      return 'Photo';
+      return 'Sent a photo';
     case 'video':
-      return 'Video';
+      return 'Sent a video';
     case 'audio':
-      return 'Audio';
+      return 'Sent a voice message';
     case 'file':
-      return 'File';
-    default:
-      return message.content?.slice(0, 80) || 'Message';
+      return 'Sent a file';
+    default: {
+      const text = message.content?.trim();
+      if (!text) return 'Sent you a message';
+      return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+    }
   }
 }
 

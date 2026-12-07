@@ -9,6 +9,7 @@ import { useImageCompression } from '@/hooks/useImageCompression';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import type { Profile } from '@/hooks/useChat';
 
 interface GroupCreateDialogProps {
@@ -190,7 +191,7 @@ export function GroupCreateDialog({ isOpen, onClose, onCreated }: GroupCreateDia
       onClose();
     } catch (err) {
       console.error('Group create error:', err);
-      toast.error(err instanceof Error ? err.message : 'Failed to create group');
+      toast.error(friendlyErrorMessage(err, 'Could not create the group. Please try again.'));
       setCreating(false);
     }
   };

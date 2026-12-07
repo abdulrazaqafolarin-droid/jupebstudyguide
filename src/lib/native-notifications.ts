@@ -72,7 +72,7 @@ export async function ensureNotificationChannels(): Promise<void> {
     await LocalNotifications.createChannel({
       id: NOTIFICATION_CHANNELS.reminders,
       name: 'Study reminders',
-      description: 'Daily study and streak reminders',
+      description: 'Gentle reminders for your daily session and streak',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -176,16 +176,16 @@ export async function scheduleDailyReminders(): Promise<void> {
         {
           id: DAILY_REMINDER_ID,
           ...androidOptions,
-          title: '📚 Your Daily Mission is ready',
-          body: 'One lesson and a short question set — about 10 minutes. Keep your streak alive.',
+          title: "Today's session",
+          body: 'One short lesson and a few questions — about ten minutes.',
           extra: { type: 'home' },
           schedule: { on: { hour: 9, minute: 0 } },
         },
         {
           id: STREAK_REMINDER_ID,
           ...androidOptions,
-          title: '🔥 Daily Mission check-in',
-          body: 'Not started yet? A few questions now keep your streak alive.',
+          title: 'Still time for a little progress',
+          body: 'A few questions now will keep your streak going.',
           extra: { type: 'home' },
           schedule: { on: { hour: 18, minute: 0 } },
         },
@@ -197,10 +197,10 @@ export async function scheduleDailyReminders(): Promise<void> {
 }
 
 /**
- * Called when today's mission completes: drop only the 18:00 evening
- * check-in so a finished student isn't nagged tonight. The 09:00 alarm
- * repeats under its own id, so tomorrow's "mission ready" prompt still
- * fires, and the next app launch restores the evening one anyway.
+ * Called when today's session completes: drop only the 18:00 evening
+ * reminder so a finished student isn't nudged again tonight. The 09:00 alarm
+ * repeats under its own id, so tomorrow's morning prompt still fires, and the
+ * next app launch restores the evening one anyway.
  */
 export async function suppressEveningReminder(): Promise<void> {
   if (!isNativePlatform) return;

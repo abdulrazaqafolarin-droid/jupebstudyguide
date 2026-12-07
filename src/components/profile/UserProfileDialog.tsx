@@ -9,6 +9,7 @@ import { useMutualFriends } from '@/hooks/useMutualFriends';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import { ACHIEVEMENTS } from '@/hooks/useAchievements';
 import AchievementBadge from '@/components/AchievementBadge';
 import UserAchievementPreview from '@/components/UserAchievementPreview';
@@ -112,11 +113,11 @@ export function UserProfileDialog({ userId, open, onClose, onStartChat }: UserPr
       receiver_id: userId,
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(friendlyErrorMessage(error, 'Could not send the friend request. Please try again.'));
     } else {
       const result = data as unknown as { success?: boolean; error?: string };
       if (result?.error) {
-        toast.error(result.error);
+        toast.error(friendlyErrorMessage(result.error, 'Could not send the friend request. Please try again.'));
       } else {
         toast.success('Friend request sent!');
         setRelationship('pending_sent');

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import MathRenderer from "@/components/MathRenderer";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { streamChat } from "@/lib/ai-service";
+import { friendlyAIError } from "@/lib/user-facing-error";
 import { fetchQuestionImageAttachment } from "@/lib/question-image-attachment";
 import type { Question } from "@/types/question";
 
@@ -25,19 +26,9 @@ const SYSTEM_PROMPT = [
 function friendlyError(raw: string): string {
   const lower = raw.toLowerCase();
   if (lower.includes("image analysis") || lower.includes("vision") || lower.includes("attachment request")) {
-    return "The AI image-analysis service is unavailable right now. Your answer is saved; try again later. The image was not replaced with text-only context.";
+    return "We couldn't read that image. Your answer is saved — try again with a clearer photo.";
   }
-  if (lower.includes("401") || lower.includes("session")) {
-    return "Your session expired. Sign in again, then retry.";
-  }
-  if (
-    lower.includes("429") || lower.includes("quota") || lower.includes("rate") ||
-    lower.includes("503") || lower.includes("overload") || lower.includes("high demand") ||
-    lower.includes("unavailable") || lower.includes("exhausted") || lower.includes("cooling down")
-  ) {
-    return "The AI tutor is busy right now (all providers are at capacity). Try again in a bit — your answer is saved.";
-  }
-  return "Couldn't fetch the explanation. Check your connection and retry.";
+  return friendlyAIError(raw, "Couldn't fetch the explanation. Check your connection and retry.");
 }
 
 interface MistakeExplanationProps {

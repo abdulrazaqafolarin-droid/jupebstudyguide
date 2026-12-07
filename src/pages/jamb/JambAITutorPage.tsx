@@ -18,6 +18,7 @@ import {
   JAMB_TUTOR_STARTERS,
 } from "@/lib/jamb-prompts";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 function isJambSubject(value: string | null): value is (typeof JAMB_QUESTION_BANK_SUBJECTS)[number] {
   return Boolean(value && JAMB_QUESTION_BANK_SUBJECTS.includes(value as (typeof JAMB_QUESTION_BANK_SUBJECTS)[number]));
@@ -174,7 +175,7 @@ export default function JambAITutorPage({
         setQuestionContextTitle(`${JAMB_SUBJECT_INFO[question.subject].label} · ${question.year}`);
       })
       .catch((reason: unknown) => {
-        if (active) toast.error(reason instanceof Error ? reason.message : "Could not load the question context.");
+        if (active) toast.error(friendlyErrorMessage(reason, "Could not load the question context. Please try again."));
       });
     return () => { active = false; };
   }, [questionId]);

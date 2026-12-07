@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Question, Subject, MCQOption } from '@/types/question';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 export function useCustomQuestions() {
   const { user } = useAuth();
@@ -47,7 +48,7 @@ export function useCustomQuestions() {
       setCustomQuestions(questions);
     } catch (err) {
       console.error('Error fetching custom questions:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch questions');
+      setError(friendlyErrorMessage(err, 'Could not load your saved questions. Please try again.'));
     } finally {
       setIsLoading(false);
     }

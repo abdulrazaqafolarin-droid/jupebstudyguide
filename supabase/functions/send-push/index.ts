@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
 
     if (error) {
       console.error('Error fetching subscriptions:', error);
-      return new Response(JSON.stringify({ error: error.message }), {
+      return new Response(JSON.stringify({ error: 'Could not send this alert right now.' }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
       });

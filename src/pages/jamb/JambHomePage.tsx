@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { cn } from "@/lib/utils";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
 import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
@@ -315,7 +316,7 @@ export default function JambHomePage() {
       quickPracticeRequestRef.current = null;
       navigate(`/jamb/cbt/${data.attempt_id}`);
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Unable to start JAMB quick practice.");
+      toast.error(friendlyErrorMessage(reason, "Unable to start JAMB quick practice. Please try again."));
     } finally {
       startingQuizSubjectRef.current = null;
       setStartingQuizSubject(null);

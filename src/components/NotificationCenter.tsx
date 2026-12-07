@@ -155,21 +155,21 @@ export function NotificationCenter({
               onClick={onRequestPermission}
               className="h-7 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              {isNativePlatform ? 'Enable notifications' : 'Enable browser notifications'}
+              Turn on alerts
             </Button>
           </div>
         )}
         {pushSupported && permission === 'granted' && (
           <div className="px-4 py-3 border-b border-border bg-secondary/30">
             <div className="flex items-center justify-between">
-              <p className="text-xs text-foreground">Push notifications</p>
+              <p className="text-xs text-foreground">Alerts on this device</p>
               <button
                 onClick={onTogglePush}
                 className={cn(
                   'relative w-10 h-5 rounded-full transition-colors',
                   isPushSubscribed ? 'bg-primary' : 'bg-muted-foreground/30'
                 )}
-                aria-label={isPushSubscribed ? 'Disable push' : 'Enable push'}
+                aria-label={isPushSubscribed ? 'Turn off alerts' : 'Turn on alerts'}
               >
                 <span
                   className={cn(
@@ -183,8 +183,8 @@ export function NotificationCenter({
               {isPushSubscribed
                 ? isNativePlatform
                   ? 'Message alerts and study reminders are on.'
-                  : 'Notifications will arrive even when the tab is closed.'
-                : 'Get notified when you receive messages.'}
+                  : 'Alerts will arrive even when the tab is closed.'
+                : 'Get a quiet alert for new messages.'}
             </p>
           </div>
         )}

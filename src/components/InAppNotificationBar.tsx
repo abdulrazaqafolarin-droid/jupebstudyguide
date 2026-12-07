@@ -123,7 +123,7 @@ export function InAppNotificationBar({
       show({
         id: `msg-${message.id}`,
         kind: 'chat_message',
-        title: (profile as { display_name: string | null })?.display_name || 'Someone',
+        title: (profile as { display_name: string | null })?.display_name || 'New message',
         body: preview,
         senderId: message.sender_id,
         conversationId: message.conversation_id,
@@ -146,11 +146,12 @@ export function InAppNotificationBar({
             .select('display_name, avatar_url')
             .eq('user_id', fr.sender_id)
             .single();
+          const name = (profile as { display_name: string | null })?.display_name;
           show({
             id: `fr-${fr.id}`,
             kind: 'friend_request',
-            title: 'Friend Request',
-            body: `${(profile as { display_name: string | null })?.display_name || 'Someone'} wants to connect`,
+            title: name || 'New friend request',
+            body: name ? 'Sent you a friend request.' : 'Someone sent you a friend request.',
             senderId: fr.sender_id,
             avatarUrl: (profile as { avatar_url: string | null })?.avatar_url,
           });
@@ -162,18 +163,21 @@ export function InAppNotificationBar({
         async (payload) => {
           const fr = payload.new as { id: string; sender_id: string; receiver_id: string };
           if (fr.sender_id !== user.id && fr.receiver_id !== user.id) return;
-          const otherId = fr.sender_id === user.id ? fr.receiver_id : fr.receiver_id === user.id ? fr.sender_id : null;
-          if (!otherId) return;
+          // The receiver just accepted the request — no need to tell them
+          // what they already did. Only the sender gets the confirmation.
+          if (fr.receiver_id === user.id) return;
+          const otherId = fr.receiver_id;
           const { data: profile } = await supabase
             .from('profiles')
             .select('display_name, avatar_url')
             .eq('user_id', otherId)
             .single();
+          const name = (profile as { display_name: string | null })?.display_name;
           show({
             id: `fr-accepted-${fr.id}`,
             kind: 'friend_request',
-            title: 'Friend Request Accepted',
-            body: `${(profile as { display_name: string | null })?.display_name || 'Someone'} accepted your friend request`,
+            title: name || 'Friend request accepted',
+            body: name ? 'Accepted your friend request.' : 'Your friend request was accepted.',
             senderId: otherId,
             avatarUrl: (profile as { avatar_url: string | null })?.avatar_url,
           });
@@ -193,12 +197,12 @@ export function InAppNotificationBar({
             .select('group_name')
             .eq('id', row.conversation_id)
             .single();
-          const groupTitle = (conv as { group_name: string | null } | null)?.group_name || 'a group';
+          const groupTitle = (conv as { group_name: string | null } | null)?.group_name;
           show({
             id: `group-add-${row.conversation_id}`,
             kind: 'group_add',
-            title: 'Added to Group',
-            body: `You were added to ${groupTitle}`,
+            title: 'New group',
+            body: groupTitle ? `You've been added to ${groupTitle}.` : "You've been added to a group.",
             conversationId: row.conversation_id,
           });
         }
@@ -267,7 +271,7 @@ export function InAppNotificationBar({
                       }
                     }}
                   >
-                    Reply
+                    Open
                   </Button>
                 )}
                 <Button

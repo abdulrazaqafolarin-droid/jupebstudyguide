@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { EXAM_PROGRAMS, getExamProgramRoute, type ExamProgramId } from '@/lib/exam-program';
 import { toast } from 'sonner';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 export default function ExamProgramSelectionPage() {
   const { user, loading } = useAuth();
@@ -20,7 +21,10 @@ export default function ExamProgramSelectionPage() {
     const { data, error } = await supabase.rpc('select_exam_program', { p_exam_program_id: programId });
     const result = data as { success?: boolean; error?: string } | null;
     if (error || !result?.success) {
-      toast.error(error?.message || result?.error || 'Could not save your programme choice. Please try again.');
+      toast.error(friendlyErrorMessage(
+        error?.message || result?.error,
+        'Could not save your programme choice. Please try again.',
+      ));
       setSaving(null);
       return;
     }

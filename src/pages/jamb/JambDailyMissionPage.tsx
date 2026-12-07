@@ -35,6 +35,7 @@ import {
 import { JAMB_SUBJECT_INFO, type JambSubject } from "@/lib/jamb-config";
 import { useJambStudyPreferences } from "@/hooks/useJambStudyPreferences";
 import { getJambFocusSubjects } from "@/lib/jamb-study-preferences";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import {
   getStreamQuestionCounts,
   getVisibleJambSubjects,
@@ -102,7 +103,7 @@ export default function JambDailyMissionPage() {
     getJambSubjectSummaries()
       .then((rows) => { if (active) setSummaries(rows); })
       .catch((reason: unknown) => {
-        if (active) setPageError(reason instanceof Error ? reason.message : "JAMB question coverage could not be loaded.");
+        if (active) setPageError(friendlyErrorMessage(reason, "Could not load JAMB question coverage. Please try again."));
       })
       .finally(() => { if (active) setLoadingBank(false); });
     return () => { active = false; };
@@ -128,7 +129,7 @@ export default function JambDailyMissionPage() {
         if (active) setQuestions(rows.filter((question): question is JambQuestion => Boolean(question)));
       })
       .catch((reason: unknown) => {
-        if (active) setPageError(reason instanceof Error ? reason.message : "This saved JAMB mission could not be restored.");
+        if (active) setPageError(friendlyErrorMessage(reason, "Could not restore this saved mission. Please try again."));
       })
       .finally(() => { if (active) setLoadingQuestions(false); });
     return () => { active = false; };
@@ -166,7 +167,7 @@ export default function JambDailyMissionPage() {
       const saved = await createMission(candidate);
       navigate(`/jamb/daily-mission/${saved.id}`);
     } catch (reason) {
-      setPageError(reason instanceof Error ? reason.message : "Could not prepare today's JAMB mission.");
+      setPageError(friendlyErrorMessage(reason, "Could not prepare today's mission. Please try again."));
     } finally {
       setStartingSubject(null);
     }

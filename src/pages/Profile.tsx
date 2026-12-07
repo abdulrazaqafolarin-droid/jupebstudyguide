@@ -23,6 +23,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Camera, Clock, Crown, DollarSign, GraduationCap, Loader2, LogOut, Mail, MessageCircle, Medal, Settings, ShieldAlert, Sparkles, Swords, Trash2, Trophy } from 'lucide-react';
 import { ADMIN_EMAIL } from '@/lib/adminEmail';
 import { toast } from 'sonner';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import { ACHIEVEMENTS, Achievement } from '@/hooks/useAchievements';
 import { useUserStorage } from '@/hooks/useUserStorage';
 import { cn } from '@/lib/utils';
@@ -110,7 +111,7 @@ export default function ProfilePage() {
     setUploading(true);
     const { error } = await uploadAvatar(file);
     setUploading(false);
-    if (error) toast.error('Upload failed: ' + error.message);
+    if (error) toast.error(friendlyErrorMessage(error, 'Could not update your photo. Please try again.'));
     else toast.success('Avatar updated');
     e.target.value = '';
   };
@@ -119,7 +120,7 @@ export default function ProfilePage() {
     setSaving(true);
     const { error } = await updateProfile({ display_name: displayName.trim() });
     setSaving(false);
-    if (error) toast.error('Save failed');
+    if (error) toast.error(friendlyErrorMessage(error, 'Could not save your profile. Please try again.'));
     else toast.success('Profile saved');
   };
 
@@ -127,7 +128,7 @@ export default function ProfilePage() {
     setDeleting(true);
     const { error } = await deleteAccount();
     if (error) {
-      toast.error(error.message || 'Failed to delete account');
+      toast.error(friendlyErrorMessage(error, 'Could not delete your account. Please try again.'));
       setDeleting(false);
       return;
     }

@@ -21,6 +21,7 @@ import { getVisibleJambSubjects } from "@/lib/subject-streams";
 import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
 import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { cn } from "@/lib/utils";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 const STATUS_LABEL: Record<JambSyllabusTopicState, string> = {
   not_started: "Not started",
@@ -76,7 +77,7 @@ export default function JambSyllabusPage() {
     loadJambSyllabusCatalogue(true)
       .then((data) => setCatalogue(data))
       .catch((reason: unknown) => {
-        setLoadError(reason instanceof Error ? reason.message : "Could not load the verified JAMB syllabus.");
+        setLoadError(friendlyErrorMessage(reason, "Could not load the verified JAMB syllabus. Please try again."));
       })
       .finally(() => setLoading(false));
   };
@@ -87,7 +88,7 @@ export default function JambSyllabusPage() {
     loadJambSyllabusCatalogue()
       .then((data) => { if (active) setCatalogue(data); })
       .catch((reason: unknown) => {
-        if (active) setLoadError(reason instanceof Error ? reason.message : "Could not load the verified JAMB syllabus.");
+        if (active) setLoadError(friendlyErrorMessage(reason, "Could not load the verified JAMB syllabus. Please try again."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { chatCompletion } from '@/lib/ai-service';
 import { DOCUMENT_PARSE_PROMPT } from '@/lib/prompts';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 // tesseract.js (~2MB + wasm) loads on demand so the upload dialog stays light.
 async function loadTesseract() {
@@ -201,7 +202,7 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
         .insert(questionsToInsert)
         .select();
 
-      if (error) throw new Error('Failed to save questions to database');
+      if (error) throw new Error("We couldn't save the questions. Please try again.");
 
       setQuestionsCount(data.length);
       setProgress(100);
@@ -213,8 +214,9 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
     } catch (error) {
       console.error('Upload error:', error);
       setStatus('error');
-      setErrorMessage(error instanceof Error ? error.message : 'An error occurred');
-      toast.error(error instanceof Error ? error.message : 'Failed to process document');
+      const message = friendlyErrorMessage(error, "We couldn't process that document. Please try again.");
+      setErrorMessage(message);
+      toast.error(message);
     }
   };
 

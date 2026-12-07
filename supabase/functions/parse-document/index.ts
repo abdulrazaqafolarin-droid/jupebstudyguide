@@ -44,12 +44,12 @@ Deno.serve(async (req) => {
     }
 
     if (fileBase64 && mimeType?.startsWith("image/")) {
-      // Groq free models don't support vision/multimodal.
-      // For image documents, OCR would be needed first.
-      // Fallback: return a helpful error guiding the user.
+      // Image documents need OCR/vision. Keep the capability note in the
+      // logs, not in the student's toast.
+      console.warn("[parse-document] image upload received; text documents are required");
       return new Response(
         JSON.stringify({
-          error: "Image parsing via Groq is not supported. Please upload a text document (PDF/txt) instead, or extract text from the image first. For image parsing, set GEMINI_API_KEY in Supabase secrets to use Gemini.",
+          error: "Image parsing isn't available right now. Please upload a PDF or text file, or type the text instead.",
         }),
         { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
@@ -151,7 +151,7 @@ Return a JSON object with this exact format:
       const errText = await insertRes.text().catch(() => "unknown");
       console.error("Insert error:", errText.slice(0, 200));
       return new Response(
-        JSON.stringify({ error: "Failed to save questions to database" }),
+        JSON.stringify({ error: "We couldn't save the questions. Please try again." }),
         { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
@@ -170,7 +170,7 @@ Return a JSON object with this exact format:
   } catch (error) {
     console.error("Parse document error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "We couldn't process that document. Please check the file and try again." }),
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

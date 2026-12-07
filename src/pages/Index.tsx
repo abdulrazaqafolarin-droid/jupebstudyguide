@@ -455,7 +455,7 @@ const Index = () => {
     newlyUnlocked.forEach(a => {
       pushNotification({
         kind: 'achievement',
-        title: `🏆 ${a.name} unlocked!`,
+        title: `You earned ${a.name}`,
         body: a.description,
         dedupe: `ach:${a.id}`,
       });
@@ -473,8 +473,8 @@ const Index = () => {
     if (prev !== null && completed > prev) {
       pushNotification({
         kind: 'syllabus',
-        title: `✅ Day ${completed} complete`,
-        body: `You're making progress through your 30-day plans. Keep going!`,
+        title: 'Another study day done',
+        body: 'You finished another day of your plan. Keep the momentum going.',
         dedupe: `syll:day:${completed}`,
       });
     }

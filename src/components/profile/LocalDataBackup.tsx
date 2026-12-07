@@ -14,6 +14,7 @@ import {
   loadLatestUserDataBackupFromCloud,
   saveUserDataBackupToCloud,
 } from '@/lib/cloud-data-backup';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 export function LocalDataBackup() {
   const { user } = useAuth();
@@ -37,7 +38,7 @@ export function LocalDataBackup() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
       toast.success('Your account backup has been created.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create the backup.');
+      toast.error(friendlyErrorMessage(error, 'Could not create the backup.'));
     }
   };
 
@@ -48,7 +49,7 @@ export function LocalDataBackup() {
       await saveUserDataBackupToCloud(user.id);
       toast.success('Your private cloud backup is saved to your account.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save your cloud backup.');
+      toast.error(friendlyErrorMessage(error, 'Could not save your cloud backup.'));
     } finally {
       setBusy(false);
     }
@@ -63,7 +64,7 @@ export function LocalDataBackup() {
       toast.success(`Cloud backup restored: ${result.restored} added, ${result.merged} merged, ${result.skipped} kept unchanged. Reloading your study data…`);
       window.setTimeout(() => window.location.reload(), 1_000);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not restore your cloud backup.');
+      toast.error(friendlyErrorMessage(error, 'Could not restore your cloud backup.'));
     } finally {
       setBusy(false);
     }
@@ -82,7 +83,7 @@ export function LocalDataBackup() {
       toast.success(`Backup restored: ${result.restored} added, ${result.merged} merged, ${result.skipped} kept unchanged. Reloading your study data…`);
       window.setTimeout(() => window.location.reload(), 1_000);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not restore this backup.');
+      toast.error(friendlyErrorMessage(error, 'Could not restore this backup.'));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = '';

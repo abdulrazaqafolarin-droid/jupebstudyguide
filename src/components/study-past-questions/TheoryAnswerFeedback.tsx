@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Bot, Sparkles, X, RefreshCw, ChevronDown, Loader2, Check, Send, User, ImagePlus, Copy, Pencil, Square } from 'lucide-react';
 import { MathRenderer } from '@/components/MathRenderer';
 import { streamChat, type AIChatMessage } from '@/lib/ai-service';
+import { friendlyAIError } from '@/lib/user-facing-error';
 import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -285,7 +286,7 @@ export function TheoryAnswerFeedback({
         if (evaluationAbortRef.current === ac) evaluationAbortRef.current = null;
         hasStarted.current = false;
         setEvaluationInterrupted(true);
-        contentRef.current += `\n\n*AI Error: ${err}*`;
+        contentRef.current += `\n\n*${err}*`;
         setContent(contentRef.current);
         setIsLoading(false);
       },
@@ -301,7 +302,7 @@ export function TheoryAnswerFeedback({
       if (evaluationAbortRef.current === ac) evaluationAbortRef.current = null;
       hasStarted.current = false;
       setEvaluationInterrupted(true);
-      contentRef.current += `\n\n*Error: ${err instanceof Error ? err.message : String(err)}*`;
+      contentRef.current += `\n\n*${friendlyAIError(err)}*`;
       setContent(contentRef.current);
       setIsLoading(false);
     }
@@ -521,7 +522,7 @@ export function TheoryAnswerFeedback({
       onError: (err) => {
         if (chatAbortRef.current === ac) chatAbortRef.current = null;
         setIsChatLoading(false);
-        updateChatDisplay(`*AI Error: ${err}*`);
+        updateChatDisplay(`*${err}*`);
       },
     }, undefined, typeof questionRef.current.subject === 'string' ? questionRef.current.subject : undefined, ac.signal, [
       questionRef.current.subject,

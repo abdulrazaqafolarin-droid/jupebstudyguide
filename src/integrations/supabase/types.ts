@@ -612,6 +612,7 @@ export type Database = {
           created_at: string
           local_date: string
           mission: Json
+          session_id: string
           updated_at: string
           user_id: string
         }
@@ -619,6 +620,7 @@ export type Database = {
           created_at?: string
           local_date: string
           mission: Json
+          session_id: string
           updated_at?: string
           user_id: string
         }
@@ -626,6 +628,7 @@ export type Database = {
           created_at?: string
           local_date?: string
           mission?: Json
+          session_id?: string
           updated_at?: string
           user_id?: string
         }

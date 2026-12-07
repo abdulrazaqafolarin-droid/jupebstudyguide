@@ -89,7 +89,7 @@ const Index = () => {
   const [tick, setTick] = useState(0);
 
   const { getStats, updateProgress, progress, isLoaded: studyProgressReady } = useStudyProgress();
-  const { missions: dailyMissions, todayMission, todayDate: missionLocalDate, ready: dailyMissionsReady, startMission, updateMission } = useDailyMissions();
+  const { missions: dailyMissions, todayDate: missionLocalDate, ready: dailyMissionsReady, startMission, updateMission } = useDailyMissions();
   const { customQuestions, refetch: refetchCustomQuestions } = useCustomQuestions();
   const { signOut, user } = useAuth();
   const { programId } = useExamProgram();
@@ -253,6 +253,29 @@ const Index = () => {
     () => (activeDailySession ? getTodayTask(activeDailySession) : null),
     [activeDailySession],
   );
+
+  // A mission belongs to the plan that created it. Never fall back to another
+  // plan's mission for the same date — that was the source of cross-plan
+  // completion and history collisions.
+  const todayMission = useMemo(() => {
+    const todaysMissions = dailyMissions.filter((mission) => mission.localDate === missionLocalDate);
+    if (activeDailySession) {
+      return todaysMissions.find(
+        (mission) => mission.sessionId === activeDailySession.id,
+      ) ?? null;
+    }
+    // With no active plan, only surface a mission when the choice is
+    // unambiguous. Never pick one plan's mission at random over another's.
+    return todaysMissions.length === 1 ? todaysMissions[0] : null;
+  }, [dailyMissions, missionLocalDate, activeDailySession]);
+
+  // Keep the dashboard week strip and previous-mission list inside one plan.
+  const activeMissionHistory = useMemo(() => {
+    const sessionId = activeDailySession?.id ?? todayMission?.sessionId;
+    if (!sessionId) return [];
+    return dailyMissions.filter((mission) => mission.sessionId === sessionId);
+  }, [dailyMissions, activeDailySession, todayMission]);
+
   const studiedSubjects = studiedSubjectSet;
   const missionElectives = useMemo(
     () => suggestElectives(studiedSubjects),
@@ -269,6 +292,11 @@ const Index = () => {
     [dailyMissions, selectedDailyMissionId, todayMission],
   );
 
+  const selectedMissionHistory = useMemo(() => {
+    if (!selectedDailyMission) return [];
+    return dailyMissions.filter((mission) => mission.sessionId === selectedDailyMission.sessionId);
+  }, [dailyMissions, selectedDailyMission]);
+
   // Do not let an unfinished prior-day mission remain the active workspace after local midnight.
   useEffect(() => {
     if (currentView !== 'daily-mission' || !selectedDailyMission) return;
@@ -276,7 +304,12 @@ const Index = () => {
   }, [currentView, selectedDailyMission, missionLocalDate]);
 
   const openMissionForSession = useCallback(async (session: StudySessionData, task: DailyTask) => {
-    const mission = todayMission ?? await startMission({
+    // Match by plan + date, not by date alone. A newly created plan must not
+    // inherit the mission another plan already started today.
+    const existing = dailyMissions.find((mission) =>
+      mission.localDate === todayDateString() && mission.sessionId === session.id,
+    );
+    const mission = existing ?? await startMission({
       session,
       task,
       questions: allQuestions,
@@ -289,7 +322,7 @@ const Index = () => {
     setSelectedDailyMissionId(mission.id);
     setCurrentView('daily-mission');
     return true;
-  }, [todayMission, startMission, allQuestions, weakQuestionIds]);
+  }, [dailyMissions, startMission, allQuestions, weakQuestionIds]);
 
   const handleStartDailyMission = useCallback(async (subjects: Subject[]) => {
     const session = createSession(buildSessionName(subjects), subjects, todayDateString(), 30);
@@ -622,7 +655,7 @@ const Index = () => {
       <DailyMissionExperience
         mission={selectedDailyMission}
         questions={allQuestions}
-        history={dailyMissions}
+        history={selectedMissionHistory}
         onBack={() => setCurrentView('home')}
         onUpdate={updateMission}
         onAttemptComplete={handleMissionAttempt}
@@ -902,7 +935,7 @@ const Index = () => {
           session={activeDailySession}
           todayTask={todayMissionTask}
           todayMission={todayMission}
-          history={dailyMissions}
+          history={activeMissionHistory}
           suggestedElectives={missionElectives}
           onStartMission={handleStartDailyMission}
           onOpenMission={handleOpenDailyMission}

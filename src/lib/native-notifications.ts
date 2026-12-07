@@ -72,7 +72,7 @@ export async function ensureNotificationChannels(): Promise<void> {
     await LocalNotifications.createChannel({
       id: NOTIFICATION_CHANNELS.reminders,
       name: 'Study reminders',
-      description: 'A gentle nudge if your streak is at risk',
+      description: 'A friendly daily mission reminder and an evening streak nudge',
       importance: 5,
       visibility: 1,
       vibration: true,
@@ -149,17 +149,16 @@ export async function postNativeNotification(input: NativeNotificationInput): Pr
   }
 }
 
-const LEGACY_DAILY_REMINDER_ID = 9001;
+const DAILY_MISSION_REMINDER_ID = 9001;
 const STREAK_REMINDER_ID = 9002;
 
 /**
- * Schedule the evening streak nudge using Capacitor's cross-platform calendar
- * schedule. Android uses inexact alarms; iOS uses UNUserNotificationCenter
- * repeating calendar triggers.
+ * Schedule the daily mission reminder and the evening streak nudge using
+ * Capacitor's cross-platform calendar schedule. Android uses inexact alarms;
+ * iOS uses UNUserNotificationCenter repeating calendar triggers.
  *
- * The old 09:00 "Today's session" reminder is cancelled on every launch so
- * existing installs stop receiving it. It repeated what the home-screen
- * mission already says, and a single streak-aware nudge is enough.
+ * Reusing id 9001 also replaces any old "Today's session" alarm on upgraded
+ * installs, so no stale copy survives the update.
  *
  * `on: { hour, minute }` is supported on both iOS and Android. The
  * Android-only channel, foreground and exact-alarm flags are omitted on iOS.
@@ -169,15 +168,22 @@ export async function scheduleDailyReminders(): Promise<void> {
   try {
     await ensureNotificationChannels();
     // Cancel first so re-scheduling on every app launch stays idempotent.
-    // The legacy id removes the old 09:00 alarm from upgraded installs.
     await LocalNotifications.cancel({
-      notifications: [{ id: LEGACY_DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
+      notifications: [{ id: DAILY_MISSION_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
     });
     const androidOptions = isAndroidPlatform
       ? { channelId: NOTIFICATION_CHANNELS.reminders, isExactNotification: false, foreground: true }
       : {};
     await LocalNotifications.schedule({
       notifications: [
+        {
+          id: DAILY_MISSION_REMINDER_ID,
+          ...androidOptions,
+          title: 'Your daily mission is ready',
+          body: 'A short lesson and a few questions — take it at your pace.',
+          extra: { type: 'home' },
+          schedule: { on: { hour: 9, minute: 0 } },
+        },
         {
           id: STREAK_REMINDER_ID,
           ...androidOptions,
@@ -195,9 +201,9 @@ export async function scheduleDailyReminders(): Promise<void> {
 
 /**
  * Called when today's session completes: drop only the 18:00 evening
- * reminder so a finished student isn't nudged again tonight. The 09:00 alarm
- * repeats under its own id, so tomorrow's morning prompt still fires, and the
- * next app launch restores the evening one anyway.
+ * reminder so a finished student isn't nudged again tonight. The 09:00
+ * mission reminder repeats under its own id, so tomorrow's prompt still
+ * fires, and the next app launch restores the evening one anyway.
  */
 export async function suppressEveningReminder(): Promise<void> {
   if (!isNativePlatform) return;
@@ -212,7 +218,7 @@ export async function cancelDailyReminders(): Promise<void> {
   if (!isNativePlatform) return;
   try {
     await LocalNotifications.cancel({
-      notifications: [{ id: LEGACY_DAILY_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
+      notifications: [{ id: DAILY_MISSION_REMINDER_ID }, { id: STREAK_REMINDER_ID }],
     });
   } catch {
     /* nothing scheduled / already gone */

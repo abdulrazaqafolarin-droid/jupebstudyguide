@@ -23,15 +23,18 @@ export interface AppNotification {
 }
 
 const MAX_NOTIFICATIONS = 50;
+const DAILY_MISSION_REMINDER_HOUR = 9; // 9am local
 const STREAK_REMINDER_HOUR = 18; // 6pm local
 
 /**
  * Per-user notification center with optional Browser Notification API
  * integration. Survives reloads via useUserStorage.
  *
- * The generic 9am "daily mission" reminder was removed: it repeated what the
- * home screen already says. The only automatic study nudge is one evening
- * message, and only when a streak is actually at risk.
+ * Auto-emits one study reminder per day:
+ *  - after 9am, a friendly note that the daily mission is ready
+ *  - after 6pm, a streak-specific nudge replaces the morning copy, but only
+ *    when a streak is actually at risk
+ *  - both share one dedupe key, so they never both land on the same day
  *
  * Caller-driven events via `push(...)` still cover achievements, syllabus,
  * rank, and other real milestones.
@@ -102,12 +105,13 @@ export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak
     return result;
   }, []);
 
-  // One gentle evening nudge, and only when a streak is actually at risk.
+  // One study reminder per day: the mission note in the morning, replaced by
+  // the streak nudge in the evening only when a streak is actually at risk.
   useEffect(() => {
     const check = () => {
       const now = new Date();
-      if (hasStudiedToday || currentStreak <= 0) return;
-      if (now.getHours() < STREAK_REMINDER_HOUR) return;
+      const hour = now.getHours();
+      if (hasStudiedToday || hour < DAILY_MISSION_REMINDER_HOUR) return;
 
       // Local calendar day, so the dedupe resets at the student's midnight,
       // not at UTC midnight.
@@ -116,12 +120,23 @@ export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak
         String(now.getMonth() + 1).padStart(2, '0'),
         String(now.getDate()).padStart(2, '0'),
       ].join('-');
+      const dedupe = `study:${dayKey}`;
+
+      if (hour >= STREAK_REMINDER_HOUR && currentStreak > 0) {
+        push({
+          kind: 'streak',
+          title: 'Your streak is still safe',
+          body: `A few questions today will keep your ${currentStreak}-day streak going.`,
+          dedupe,
+        });
+        return;
+      }
 
       push({
-        kind: 'streak',
-        title: 'Your streak is still safe',
-        body: `A few questions today will keep your ${currentStreak}-day streak going.`,
-        dedupe: `streak:${dayKey}`,
+        kind: 'reminder',
+        title: 'Your daily mission is ready',
+        body: 'A short lesson and a few questions — take it at your pace.',
+        dedupe,
       });
     };
 

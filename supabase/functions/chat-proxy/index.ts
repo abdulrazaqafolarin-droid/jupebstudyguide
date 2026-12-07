@@ -64,14 +64,14 @@ Deno.serve(async (req) => {
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
         return new Response(
-          JSON.stringify({ embedding: [], error: "No Gemini embedding key configured" }),
+          JSON.stringify({ embedding: [], error: "Search is temporarily unavailable. Please try again." }),
           { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
         );
       }
       const embedding = await generateEmbedding(text || "", embedKeys, "RETRIEVAL_QUERY");
       if (!embedding) {
         return new Response(
-          JSON.stringify({ embedding: [], error: "Gemini embedding failed" }),
+          JSON.stringify({ embedding: [], error: "Search is temporarily unavailable. Please try again." }),
           { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
         );
       }
@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
         return new Response(
-          JSON.stringify({ error: "No Gemini embedding key configured" }),
+          JSON.stringify({ error: "Embedding service unavailable." }),
           { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
         );
       }
@@ -226,11 +226,11 @@ Deno.serve(async (req) => {
         console.warn("[chat-proxy] non-streaming fallback succeeded");
       } catch (err2) {
         const textFailure = err2 instanceof Error ? err2.message : String(err2);
-        const summary = `All AI providers unavailable (streaming: ${streamFailure}; non-streaming: ${textFailure})`;
-        console.error(`[chat-proxy] ${summary.slice(0, 600)}`);
+        const detail = `All AI providers unavailable (streaming: ${streamFailure}; non-streaming: ${textFailure})`;
+        console.error(`[chat-proxy] ${detail.slice(0, 600)}`);
         const errStream = new ReadableStream<Uint8Array>({
           start(c) {
-            c.enqueue(encoder.encode(`data: ${JSON.stringify({ error: summary })}\n\n`));
+            c.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "The tutor is taking a short breather. Please try again in a moment." })}\n\n`));
             c.enqueue(encoder.encode("data: [DONE]\n\n"));
             c.close();
           },
@@ -255,7 +255,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error("chat-proxy error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "Something went wrong on our side. Please try again." }),
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

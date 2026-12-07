@@ -3,17 +3,17 @@ import { buildMessagePreview, stableNotificationId } from './message-preview';
 
 describe('buildMessagePreview', () => {
   it('labels media message types', () => {
-    expect(buildMessagePreview({ message_type: 'image', content: 'some url' })).toBe('Photo');
-    expect(buildMessagePreview({ message_type: 'video', content: 'some url' })).toBe('Video');
-    expect(buildMessagePreview({ message_type: 'audio', content: 'some url' })).toBe('Audio');
-    expect(buildMessagePreview({ message_type: 'file', content: 'some url' })).toBe('File');
+    expect(buildMessagePreview({ message_type: 'image', content: 'some url' })).toBe('Sent a photo');
+    expect(buildMessagePreview({ message_type: 'video', content: 'some url' })).toBe('Sent a video');
+    expect(buildMessagePreview({ message_type: 'audio', content: 'some url' })).toBe('Sent a voice message');
+    expect(buildMessagePreview({ message_type: 'file', content: 'some url' })).toBe('Sent a file');
   });
 
   it('slices long text at 80 chars', () => {
     const long = 'x'.repeat(120);
     const preview = buildMessagePreview({ content: long });
     expect(preview).toHaveLength(80);
-    expect(preview).toBe('x'.repeat(80));
+    expect(preview).toBe('x'.repeat(77) + '...');
   });
 
   it('keeps short text as-is', () => {
@@ -22,10 +22,10 @@ describe('buildMessagePreview', () => {
     );
   });
 
-  it('falls back to "Message" for empty or null content', () => {
-    expect(buildMessagePreview({ content: '' })).toBe('Message');
-    expect(buildMessagePreview({ content: null })).toBe('Message');
-    expect(buildMessagePreview({})).toBe('Message');
+  it('falls back to a calm generic line for empty or null content', () => {
+    expect(buildMessagePreview({ content: '' })).toBe('Sent you a message');
+    expect(buildMessagePreview({ content: null })).toBe('Sent you a message');
+    expect(buildMessagePreview({})).toBe('Sent you a message');
   });
 
   it('treats unknown message types as text', () => {

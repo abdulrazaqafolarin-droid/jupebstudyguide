@@ -1144,16 +1144,21 @@ export async function routerStream(
     }
   }
 
-  const summary = hasImageAttachment(messages)
+  const detail = hasImageAttachment(messages)
     ? `Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${failures.join(" | ") || "Gemini was unavailable"})`
     : `All AI providers unavailable for streaming (${failures.join(" | ") || "no providers attempted"})`;
-  console.error(`[Router] ${summary}`);
+  console.error(`[Router] ${detail}`);
   // strict callers (e.g. chat-proxy's non-streaming fallback) want the failure
   // as an exception so they can try an alternative before formatting SSE.
-  if (strict) throw new Error(summary);
+  if (strict) throw new Error(detail);
+  // Every non-strict stream goes straight to a student. Keep provider names,
+  // quota details and retry reasons in the log above; send only calm copy.
+  const userMessage = hasImageAttachment(messages)
+    ? "I couldn't read that image. Try a clearer photo or type the question."
+    : "The tutor is taking a short breather. Please try again in a moment.";
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(sseError(summary));
+      controller.enqueue(sseError(userMessage));
       controller.enqueue(sseDone());
       controller.close();
     },

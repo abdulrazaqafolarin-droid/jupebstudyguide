@@ -14,6 +14,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -54,7 +55,7 @@ export const LeaderboardPanel = ({ stats }: LeaderboardPanelProps) => {
         navigate(`/chat?conversation=${result.conversation_id}`);
       }
     } catch (err) {
-      toast.error(String(err));
+      toast.error(friendlyErrorMessage(err, 'Could not update the leaderboard. Please try again.'));
     }
   }, [navigate]);
 

@@ -11,6 +11,7 @@ import { GraduationCap, Key, CheckCircle, Loader2, AlertCircle, LogOut, Mail, Me
 import { ADMIN_EMAIL } from "@/lib/adminEmail";
 import rutexLogo from "@/assets/rutex-logo.jpg";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { formatTrialCountdown } from "@/lib/trial-countdown";
 import { supabase } from "@/integrations/supabase/client";
 import { getExamProgramRoute, getWorkspacePath } from "@/lib/exam-program";
@@ -242,7 +243,7 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
     });
     const result = data as { success?: boolean } | null;
     if (switchError || !result?.success) {
-      toast.error(switchError?.message || "Could not switch programmes. Please try again.");
+      toast.error(friendlyErrorMessage(switchError, "Could not switch programmes. Please try again."));
       setSwitching(false);
       return;
     }

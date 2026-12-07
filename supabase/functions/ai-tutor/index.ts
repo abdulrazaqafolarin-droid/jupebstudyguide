@@ -245,7 +245,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
   } catch (error) {
     console.error("AI tutor error:", error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : "Unknown error" }),
+      JSON.stringify({ error: "The tutor is taking a short breather. Please try again in a moment." }),
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

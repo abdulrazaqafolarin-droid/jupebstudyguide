@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Clock3, Info, Loader2, ShieldCheck, Target } from "lucide-react";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { supabase } from "@/integrations/supabase/client";
 import { JAMB_CBT_PRACTICE_PRESETS, JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, type JambSubject } from "@/lib/jamb-config";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ export default function JambCbtSetupPage() {
       if (!data?.attempt_id) throw new Error(data?.error ?? "The CBT practice session could not be created.");
       navigate(`/jamb/cbt/${data.attempt_id}`);
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Unable to start CBT practice.");
+      toast.error(friendlyErrorMessage(reason, "Unable to start CBT practice. Please try again."));
     } finally {
       setStarting(false);
     }

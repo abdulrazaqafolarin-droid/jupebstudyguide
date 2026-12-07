@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { getWeekStart } from '@/lib/weekBoundary';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 export interface LeaderboardRow {
   user_id: string;
@@ -31,7 +32,7 @@ export function useLeaderboard(limit = 5) {
 
     if (boardErr) {
       console.error("Leaderboard RPC query:", boardErr);
-      setError("Failed to load scores: " + boardErr.message);
+      setError(friendlyErrorMessage(boardErr, 'Could not load the leaderboard. Please try again.'));
       setLoading(false);
       return;
     }

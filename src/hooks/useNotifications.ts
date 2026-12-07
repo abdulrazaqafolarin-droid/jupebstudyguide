@@ -30,9 +30,9 @@ const DAILY_REMINDER_HOUR = 9;   // 9am local
  * Per-user notification center with optional Browser Notification API
  * integration. Survives reloads via useUserStorage.
  *
- * Auto-emits:
- *  - "Streak at risk" once per day after 6pm if user hasn't studied
- *  - "Daily study reminder" once per day after 9am if user hasn't opened
+ * Auto-emits one gentle reminder per day:
+ *  - after 9am, "Ready when you are" if the student hasn't studied
+ *  - after 6pm, a streak-specific nudge replaces the generic one
  *  - Caller-driven events via `push(...)` for achievements, syllabus, rank, etc.
  */
 export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak: number }) {
@@ -51,7 +51,7 @@ export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak
     if (typeof Notification === 'undefined') return;
     if (Notification.permission !== 'granted') return;
     try {
-      new Notification(title, { body, icon: '/pwa-192x192.svg', badge: '/pwa-192x192.svg' });
+      new Notification(title, { body, icon: '/pwa-192x192.png', badge: '/pwa-192x192.png' });
     } catch {
       /* some browsers (iOS PWA) require ServiceWorkerRegistration.showNotification */
     }
@@ -101,27 +101,32 @@ export function useNotifications(opts: { hasStudiedToday: boolean; currentStreak
     return result;
   }, []);
 
-  // Streak-at-risk + daily reminder schedulers (in-app, no service worker required).
+  // One gentle reminder per day (in-app, no service worker required).
   useEffect(() => {
     const check = () => {
       const now = new Date();
       const dayKey = now.toISOString().slice(0, 10);
+      if (hasStudiedToday) return;
 
-      if (!hasStudiedToday && now.getHours() >= STREAK_REMINDER_HOUR && currentStreak > 0) {
+      const evening = now.getHours() >= STREAK_REMINDER_HOUR;
+      const morning = now.getHours() >= DAILY_REMINDER_HOUR;
+      // A single dedupe key means the 9am reminder and the 6pm streak nudge
+      // never both land in the same day.
+      const dedupe = `daily:${dayKey}`;
+
+      if (evening && currentStreak > 0) {
         push({
           kind: 'streak',
-          title: `🔥 Don't break your ${currentStreak}-day streak!`,
-          body: 'A few questions now will keep your streak alive.',
-          dedupe: `streak-risk:${dayKey}`,
+          title: 'Your streak is still safe',
+          body: `A few questions today will keep your ${currentStreak}-day streak going.`,
+          dedupe,
         });
-      }
-
-      if (!hasStudiedToday && now.getHours() >= DAILY_REMINDER_HOUR) {
+      } else if (morning) {
         push({
           kind: 'reminder',
-          title: '📚 Your daily study slot is ready',
-          body: 'Even 10 minutes of practice compounds. Tap to begin.',
-          dedupe: `daily:${dayKey}`,
+          title: 'Ready when you are',
+          body: 'Ten focused minutes today is enough to keep your momentum.',
+          dedupe,
         });
       }
     };

@@ -2,6 +2,7 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/chat-proxy`;
 import { supabase } from '@/integrations/supabase/client';
 import type { ExamProgramId } from '@/lib/exam-program';
+import { friendlyAIError } from '@/lib/user-facing-error';
 
 export interface AIChatMessage {
   role: "system" | "user" | "assistant";
@@ -110,7 +111,10 @@ export async function streamChat(
 
     if (!res.ok) {
       const body = await res.text();
-      throw new Error(`AI error (${res.status}): ${body}`);
+      // Keep the technical detail in the console; the student sees the
+      // curated copy from friendlyAIError below.
+      console.warn(`AI request failed (${res.status}):`, body.slice(0, 400));
+      throw new Error(body || `Request failed with status ${res.status}`);
     }
 
     const reader = res.body?.getReader();
@@ -151,7 +155,8 @@ export async function streamChat(
         const data = trimmed.slice(6).trim();
         if (data === "[DONE]") {
           if (streamError && !receivedContent) {
-            callbacks.onError("AI error: " + streamError);
+            console.warn("[AI] stream error:", streamError);
+            callbacks.onError(friendlyAIError(streamError));
             return;
           }
           callbacks.onDone();
@@ -178,7 +183,8 @@ export async function streamChat(
       }
     }
     if (streamError && !receivedContent) {
-      callbacks.onError("AI error: " + streamError);
+      console.warn("[AI] stream error:", streamError);
+      callbacks.onError(friendlyAIError(streamError));
       return;
     }
     callbacks.onDone();
@@ -192,10 +198,11 @@ export async function streamChat(
       return;
     }
     if (timedOut) {
-      callbacks.onError("AI took too long to respond. Please try again.");
+      callbacks.onError("The tutor took too long to respond. Please try again.");
       return;
     }
-    callbacks.onError("AI error: " + (err instanceof Error ? err.message : String(err)));
+    console.warn("[AI] request error:", err);
+    callbacks.onError(friendlyAIError(err));
   } finally {
     clearTimeout(preHeadersTimer);
     signal?.removeEventListener("abort", relayAbort);

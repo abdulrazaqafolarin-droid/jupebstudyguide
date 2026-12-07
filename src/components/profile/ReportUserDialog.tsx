@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 const REPORT_REASONS = [
   { value: 'spam', label: 'Spam' },
@@ -38,7 +39,7 @@ export function ReportUserDialog({ isOpen, onClose, reportedUserId }: ReportUser
     });
     setSubmitting(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(friendlyErrorMessage(error, 'Could not submit the report. Please try again.'));
       return;
     }
     setSubmitted(true);

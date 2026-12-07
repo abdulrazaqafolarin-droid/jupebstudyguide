@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect, type PointerEvent as ReactPointerEvent } from "react";
 import { X, Check, Crop, Pencil } from "lucide-react";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 interface ImageCropperProps {
   image: string;
@@ -346,7 +347,7 @@ export function ImageCropper({ image, fileName, onCropComplete, onSkip, onCancel
       context.drawImage(imageObj, sourceX, sourceY, width, height, 0, 0, width, height);
       onCropComplete(await createUploadSafeBlob(canvas, sourceMimeType, 0.86));
     } catch (error) {
-      setCropError(error instanceof Error ? error.message : "Could not crop image");
+      setCropError(friendlyErrorMessage(error, "Could not crop the image. Try a different photo."));
       processing.current = false;
       setIsProcessing(false);
     }
@@ -394,7 +395,7 @@ export function ImageCropper({ image, fileName, onCropComplete, onSkip, onCancel
       context.drawImage(imageObj, minX, minY, width, height, 0, 0, width, height);
       onCropComplete(await createUploadSafeBlob(output, "image/webp", 0.88));
     } catch (error) {
-      setCropError(error instanceof Error ? error.message : "Could not crop image");
+      setCropError(friendlyErrorMessage(error, "Could not crop the image. Try a different photo."));
       processing.current = false;
       setIsProcessing(false);
     }
@@ -413,7 +414,7 @@ export function ImageCropper({ image, fileName, onCropComplete, onSkip, onCancel
       }
       onSkip(originalBlob);
     } catch (error) {
-      setCropError(error instanceof Error ? error.message : "Could not read original image");
+      setCropError(friendlyErrorMessage(error, "Could not read that image. Try a different photo."));
       processing.current = false;
       setIsProcessing(false);
     }

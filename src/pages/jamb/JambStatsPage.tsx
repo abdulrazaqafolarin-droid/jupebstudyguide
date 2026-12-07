@@ -31,6 +31,7 @@ import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { StatsOverviewCards } from "@/components/StatsOverviewCards";
 import { StatsStreakPanel } from "@/components/StatsStreakPanel";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import {
   getJambPublishedQuestionMetadata,
   getJambSubjectSummaries,
@@ -89,7 +90,7 @@ export default function JambStatsPage() {
       })
       .catch((reason: unknown) => {
         if (!active) return;
-        setBankError(reason instanceof Error ? reason.message : "JAMB question statistics could not be loaded.");
+        setBankError(friendlyErrorMessage(reason, "Could not load JAMB question statistics. Please try again."));
       })
       .finally(() => { if (active) setLoadingBank(false); });
     return () => { active = false; };

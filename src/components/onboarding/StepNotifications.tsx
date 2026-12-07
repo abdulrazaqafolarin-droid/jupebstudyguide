@@ -18,14 +18,14 @@ export function StepNotifications({ granted, requesting, onRequest }: StepNotifi
   const samples = [
     {
       icon: CalendarClock,
-      title: 'Daily mission ready',
-      body: 'Day 4 of your 30-day plan is waiting ⚡',
+      title: "Today's session",
+      body: 'A short lesson and a few questions are ready.',
       delay: 0,
     },
     {
       icon: MessageCircle,
       title: 'Ada sent you a message',
-      body: "Let's revise thermodynamics 🔥",
+      body: 'Open the chat to read and reply.',
       delay: 0.1,
     },
   ];
@@ -42,9 +42,9 @@ export function StepNotifications({ granted, requesting, onRequest }: StepNotifi
       </motion.div>
 
       <div className="space-y-2">
-        <h2 className="text-2xl font-bold">Never miss a beat</h2>
+        <h2 className="text-2xl font-bold">Stay in the loop</h2>
         <p className="text-sm text-muted-foreground">
-          Mission reminders and messages from classmates — only the useful stuff.
+          Study reminders and messages from classmates — only what matters.
         </p>
       </div>
 

@@ -8,6 +8,7 @@ import {
   getVoiceRecorderMimeType,
   isDuplicateStorageUploadError,
 } from '@/lib/voice-note';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 export type RecordingState = 'idle' | 'recording' | 'sending';
 
@@ -296,7 +297,7 @@ export function useVoiceRecorder() {
           setRecordingState('idle');
           setError(null);
         } catch (err) {
-          setError('Could not queue this voice note: ' + (err instanceof Error ? err.message : String(err)));
+          setError(friendlyErrorMessage(err, 'Could not queue this voice note. Please try again.'));
           setRecordingState('idle');
           setRecordedBlob(blob);
           setIsLocked(true);
@@ -362,7 +363,7 @@ export function useVoiceRecorder() {
         }
         delivered = true;
       } catch (err: unknown) {
-        setError('Failed to send voice note: ' + (err instanceof Error ? err.message : String(err)));
+        setError(friendlyErrorMessage(err, 'Could not send the voice note. Please try again.'));
         console.error('[voice] upload failed:', err);
       } finally {
         setRecordingState('idle');
@@ -378,7 +379,7 @@ export function useVoiceRecorder() {
         }
       }
     } catch (err: unknown) {
-      setError('Failed to prepare voice note: ' + (err instanceof Error ? err.message : String(err)));
+      setError(friendlyErrorMessage(err, 'Could not prepare the voice note. Please try again.'));
       setRecordingState('idle');
       if (blob) {
         setRecordedBlob(blob);

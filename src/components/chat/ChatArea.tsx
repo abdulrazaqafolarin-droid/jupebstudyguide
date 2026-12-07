@@ -21,6 +21,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { linkify, getDocTypeIcon, formatFileSize } from '@/lib/linkify';
 import { safeMediaUrl, isValidUrl } from '@/lib/url';
 import { getVoiceNoteGestureAction } from '@/lib/voice-note';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -1119,7 +1120,7 @@ export function ChatArea({
         const { url, error } = await onUploadFile(uploadFile);
         setUploadProgress(100);
         if (url) onSendFile?.(url, file.name, file.size, file.type);
-        else toast.error(error || 'Upload failed');
+        else toast.error(friendlyErrorMessage(error, 'Upload failed. Please try again.'));
       }
     } catch {
       toast.error('Upload failed');

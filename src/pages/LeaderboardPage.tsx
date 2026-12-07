@@ -21,6 +21,7 @@ import {
 import AchievementBadge from "@/components/AchievementBadge";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { WorkspacePageHeader } from "@/components/WorkspacePageHeader";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
@@ -96,7 +97,7 @@ export default function LeaderboardPage() {
         navigate(`/chat?conversation=${result.conversation_id}`);
       }
     } catch (err) {
-      toast.error(String(err));
+      toast.error(friendlyErrorMessage(err, 'Could not update the leaderboard. Please try again.'));
     }
   }, [navigate]);
 

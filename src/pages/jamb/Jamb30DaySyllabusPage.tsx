@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { RefreshCw } from "lucide-react";
 import { ProgrammeSyllabusSetup } from "@/components/syllabus/ProgrammeSyllabusSetup";
 import { ProgrammeNewSessionModal } from "@/components/syllabus/ProgrammeNewSessionModal";
@@ -445,7 +446,7 @@ export default function Jamb30DaySyllabusPage() {
         buildPool(subjects),
       );
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Could not create the study session.");
+      toast.error(friendlyErrorMessage(reason, "Could not create the study session. Please try again."));
     }
   };
 
@@ -462,7 +463,7 @@ export default function Jamb30DaySyllabusPage() {
       toast.success("Study session created.");
       return true;
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Could not create the study session.");
+      toast.error(friendlyErrorMessage(reason, "Could not create the study session. Please try again."));
       return false;
     }
   };

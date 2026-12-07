@@ -20,6 +20,7 @@ import { useNotificationsContext } from '@/contexts/NotificationsContext';
 import { useExamProgram } from '@/contexts/ExamProgramContext';
 import { getWorkspacePath } from '@/lib/exam-program';
 import { toast } from 'sonner';
+import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
 let faviconOriginalHref: string | null = null;
 
@@ -153,7 +154,7 @@ const Chat = () => {
       const convId = await chat.startConversation(userId);
       if (convId && isMobile) setShowSidebar(false);
     } catch (err) {
-      toast.error(String(err));
+      toast.error(friendlyErrorMessage(err, 'Could not start this conversation. Please try again.'));
     }
   };
 
@@ -297,7 +298,7 @@ const Chat = () => {
                               className="h-7 text-xs rounded-lg"
                               onClick={async () => {
                                 const { error } = await friends.sendRequest(profile.user_id);
-                                if (error) toast.error(error.message);
+                                if (error) toast.error(friendlyErrorMessage(error, 'Could not send the friend request. Please try again.'));
                               }}
                             >
                               <UserPlus className="w-3 h-3 mr-1" />
@@ -347,7 +348,7 @@ const Chat = () => {
                           className="h-8 text-xs rounded-lg bg-gradient-to-r from-primary to-accent hover:opacity-90"
                           onClick={async () => {
                             const { error } = await friends.respondToRequest(req.id, true);
-                            if (error) toast.error(error.message);
+                            if (error) toast.error(friendlyErrorMessage(error, 'Could not accept the request. Please try again.'));
                           }}
                         >
                           Accept
@@ -358,7 +359,7 @@ const Chat = () => {
                           className="h-8 text-xs rounded-lg"
                           onClick={async () => {
                             const { error } = await friends.respondToRequest(req.id, false);
-                            if (error) toast.error(error.message);
+                            if (error) toast.error(friendlyErrorMessage(error, 'Could not decline the request. Please try again.'));
                           }}
                         >
                           Decline

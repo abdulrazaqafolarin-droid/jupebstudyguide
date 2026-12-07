@@ -61,6 +61,17 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+/**
+ * The caller is the database trigger, so it never needs to know whether a
+ * message was stale, muted or already dispatched. Log the reason and return
+ * one neutral acknowledgement; this also stops the public endpoint from
+ * being used as a message-existence oracle.
+ */
+function skip(reason: string): Response {
+  console.log(`[push-fcm] skipped: ${reason}`);
+  return json({ ok: true });
+}
+
 function loadServiceAccount(): ServiceAccount {
   const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
   if (!raw) throw new Error("FCM_SERVICE_ACCOUNT secret is not set");
@@ -173,19 +184,24 @@ async function getApnsProviderToken(config: ApnsConfig): Promise<string> {
   return token;
 }
 
+/**
+ * Lock-screen-safe preview. Text content is deliberately not included —
+ * a chat can contain codes, links or private details the student does not
+ * want visible on a locked phone. The sender name and message type are
+ * enough to decide whether to open the app.
+ */
 function buildPreview(message: MessageRow): string {
   switch (message.message_type) {
     case "image":
       return "Sent a photo";
+    case "video":
+      return "Sent a video";
     case "audio":
       return "Sent a voice message";
     case "file":
       return "Sent a file";
-    default: {
-      const text = (message.content || "").trim();
-      if (!text) return "Sent a message";
-      return text.length > 120 ? `${text.slice(0, 117)}...` : text;
-    }
+    default:
+      return "Sent you a message";
   }
 }
 
@@ -234,12 +250,12 @@ const createActionToken = async (recipientId: string, conversationId: string, me
       .select("id, conversation_id, sender_id, content, message_type, created_at")
       .eq("id", messageId)
       .maybeSingle();
-    if (!message) return json({ skipped: "no-message" });
+    if (!message) return skip("no-message");
 
     // Freshness guard: a replayed id can never re-pop an old chat.
     const createdAtMs = Date.parse(message.created_at);
     if (!Number.isFinite(createdAtMs) || Date.now() - createdAtMs > STALE_MS) {
-      return json({ skipped: "stale" });
+      return skip("stale");
     }
 
     const { data: participants } = await admin
@@ -249,7 +265,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
     const recipients = (participants || [])
       .map((row) => String(row.user_id))
       .filter((id) => id !== String(message.sender_id));
-    if (recipients.length === 0) return json({ skipped: "no-recipients" });
+    if (recipients.length === 0) return skip("no-recipients");
 
     const { data: mutedRows } = await admin
       .from("muted_conversations")
@@ -257,7 +273,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
       .eq("conversation_id", message.conversation_id);
     const muted = new Set((mutedRows || []).map((row) => String(row.user_id)));
     const targets = recipients.filter((id) => !muted.has(id));
-    if (targets.length === 0) return json({ skipped: "all-muted" });
+    if (targets.length === 0) return skip("all-muted");
 
     // Fan out to BOTH delivery wires for the same recipients: FCM device
     // tokens (the Android APK) and Web Push subscriptions (the browser/PWA).
@@ -274,7 +290,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
     const tokenRows = tokenRowsRes.data || [];
     const webSubs = webSubsRes.data || [];
     if (tokenRows.length === 0 && webSubs.length === 0) {
-      return json({ skipped: "no-targets" });
+      return skip("no-targets");
     }
 
     const { data: senderProfile } = await admin
@@ -289,12 +305,12 @@ const createActionToken = async (recipientId: string, conversationId: string, me
     for (const [id, ts] of recentDispatches) {
       if (nowMs - ts > 5 * 60_000) recentDispatches.delete(id);
     }
-    if (recentDispatches.has(messageId)) return json({ skipped: "recently-dispatched" });
+    if (recentDispatches.has(messageId)) return skip("recently-dispatched");
     if (nowMs - dispatchWindowStartMs > 60_000) {
       dispatchWindowStartMs = nowMs;
       dispatchesInWindow = 0;
     }
-    if (dispatchesInWindow >= MAX_DISPATCHES_PER_WINDOW) return json({ skipped: "rate-limited" });
+    if (dispatchesInWindow >= MAX_DISPATCHES_PER_WINDOW) return skip("rate-limited");
     recentDispatches.set(messageId, nowMs);
     dispatchesInWindow++;
 
@@ -381,7 +397,9 @@ const createActionToken = async (recipientId: string, conversationId: string, me
             status: res.status,
             error: errText.split(row.token).join("***").slice(0, 300),
           });
-          console.warn(`[push-fcm] Android send failed (${res.status}): ${errText}`);
+          console.warn(
+            `[push-fcm] Android send failed (${res.status}): ${errText.split(row.token).join("***").slice(0, 300)}`,
+          );
         }),
       );
     }
@@ -434,7 +452,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
                 status: 0,
                 error: "APNs request failed",
               });
-              console.warn("[push-fcm] iOS APNs request failed:", error);
+              console.warn("[push-fcm] iOS APNs request failed");
             }
             }),
           );
@@ -494,7 +512,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
               // 404/410 = the browser revoked this subscription; drop the row
               // so we stop sending into the void.
               if (status === 404 || status === 410) deadEndpoints.push(sub.endpoint);
-              else console.warn(`[push-fcm] web push failed (${status}): ${String(err)}`);
+              else console.warn(`[push-fcm] web push failed (${status ?? "unknown"})`);
             }
           }),
         );
@@ -504,9 +522,10 @@ const createActionToken = async (recipientId: string, conversationId: string, me
       }
     }
 
-    return json({
-      ok: true,
-      message_id: messageId,
+    // Delivery diagnostics stay in the function log. The trigger does not
+    // consume the response, and exposing provider status/target counts here
+    // would leak infrastructure details to anyone who can reach the endpoint.
+    console.log("[push-fcm] dispatched", {
       targets: targets.length,
       sent,
       ios_sent: iosSent,
@@ -515,6 +534,7 @@ const createActionToken = async (recipientId: string, conversationId: string, me
       dead: deadTokens.length,
       failures: failures.slice(0, 5),
     });
+    return json({ ok: true });
   } catch (err) {
     console.error("[push-fcm] error:", err);
     return json({ error: "internal error" }, 500);

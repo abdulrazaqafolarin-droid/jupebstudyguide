@@ -142,15 +142,15 @@ export function ProgrammeNewSessionModal<T extends string>({
 
           <div className="space-y-2">
             <Label>{subjectLabel ?? `Subjects (select ${minimumSelections} or ${maximumSelections})`}</Label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
               {fixedSubjects.map((subject) => (
                 <div
                   key={subject.id}
                   className="glass-chip p-3 rounded-xl border-primary bg-primary/10 text-left flex items-center gap-2"
                 >
-                  <Checkbox checked disabled className="pointer-events-none" />
-                  <span className="text-lg">{subject.icon}</span>
-                  <span className="text-sm font-medium">{subject.name}</span>
+                  <Checkbox checked disabled className="pointer-events-none shrink-0" />
+                  <span className="shrink-0 text-lg">{subject.icon}</span>
+                  <span className="min-w-0 break-words text-sm font-medium">{subject.name}</span>
                 </div>
               ))}
               {selectableSubjects.map((subject) => {
@@ -171,9 +171,9 @@ export function ProgrammeNewSessionModal<T extends string>({
                       limitReached && "opacity-50 cursor-not-allowed",
                     )}
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none" />
-                    <span className="text-lg">{subject.icon}</span>
-                    <span className="text-sm font-medium">{subject.name}</span>
+                    <Checkbox checked={isSelected} className="pointer-events-none shrink-0" />
+                    <span className="shrink-0 text-lg">{subject.icon}</span>
+                    <span className="min-w-0 break-words text-sm font-medium">{subject.name}</span>
                   </button>
                 );
               })}

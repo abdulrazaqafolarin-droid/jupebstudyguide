@@ -114,9 +114,9 @@ export function NewSessionModal({ open, onClose, onCreate }: NewSessionModalProp
                         : 'hover:border-primary/50'
                     )}
                   >
-                    <Checkbox checked={isSelected} className="pointer-events-none" />
-                    <span className="text-lg">{info.icon}</span>
-                    <span className="text-sm font-medium">{info.name}</span>
+                    <Checkbox checked={isSelected} className="pointer-events-none shrink-0" />
+                    <span className="shrink-0 text-lg">{info.icon}</span>
+                    <span className="min-w-0 break-words text-sm font-medium">{info.name}</span>
                   </button>
                 );
               })}

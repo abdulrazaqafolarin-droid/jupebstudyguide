@@ -65,7 +65,7 @@ describe("JAMB 30-day syllabus plan", () => {
     expect(normalizeJambPlanSubjects(["physics", "chemistry", "biology"])).toEqual([
       "use_of_english", "chemistry", "physics", "biology",
     ]);
-    expect(normalizeJambPlanSubjects(["use_of_english", "physics", "physics", "math"])).toEqual([
+    expect(normalizeJambPlanSubjects(["use_of_english", "physics", "physics", "math"] as unknown as JambSubject[])).toEqual([
       "use_of_english", "mathematics", "physics",
     ]);
   });
@@ -85,7 +85,7 @@ describe("JAMB 30-day syllabus plan", () => {
       .toEqual(["lit-1", "lit-2", "eco-1", "gov-1"]);
     const tasks = generateJamb30DayTasks(subjects, 30, pool);
     expect(tasks).toHaveLength(30);
-    expect(tasks.every((task) => [...subjects].includes(task.subject))).toBe(true);
+    expect(tasks.every((task) => (subjects as readonly string[]).includes(task.subject))).toBe(true);
     expect(tasks.some((task) => task.topics.some((topic) => topic.title === "Poetry"))).toBe(true);
   });
 
@@ -126,7 +126,10 @@ describe("JAMB 30-day syllabus plan", () => {
   });
 
   it("does not silently accept more than three optional subjects", () => {
-    expect(() => generateJamb30DayTasks(JAMB_SYLLABUS_SUBJECTS)).toThrow(
+    const allPlanSubjects = JAMB_SYLLABUS_SUBJECTS
+      .map((subject) => toJambPlanSubject(subject))
+      .filter((subject): subject is JambSubject => Boolean(subject));
+    expect(() => generateJamb30DayTasks(allPlanSubjects)).toThrow(
       "A JAMB study plan must contain Use of English and exactly three other subjects.",
     );
   });
@@ -172,7 +175,7 @@ describe("JAMB 30-day syllabus plan", () => {
         startedAt: "2026-11-28T08:00:00.000Z",
         overallProgress: 0,
         subjectProgress: {
-          use_of_english: 0, math: 0, physics: 0, chemistry: 0, biology: 0,
+          use_of_english: 0, physics: 0, chemistry: 0, biology: 0,
         },
       },
     };
@@ -219,7 +222,7 @@ describe("JAMB 30-day syllabus plan", () => {
         startedAt: "2026-11-28T08:00:00.000Z",
         overallProgress: 100 / 30,
         subjectProgress: {
-          use_of_english: 0, math: 0, physics: 0, chemistry: 0, biology: 0,
+          use_of_english: 0, physics: 0, chemistry: 0, biology: 0,
         },
       },
     };
@@ -257,7 +260,7 @@ describe("JAMB 30-day syllabus plan", () => {
         startedAt: "2026-11-28T08:00:00.000Z",
         overallProgress: 0,
         subjectProgress: {
-          use_of_english: 0, math: 0, physics: 0, chemistry: 0, biology: 0,
+          use_of_english: 0, physics: 0, chemistry: 0, biology: 0,
         },
       },
     };
@@ -321,7 +324,7 @@ describe("JAMB 30-day syllabus plan", () => {
         overallProgress: 0,
         subjectProgress: {
           use_of_english: 0, math: 0, physics: 0, chemistry: 0,
-        },
+        } as unknown as JambStudySession["progress"]["subjectProgress"],
       },
     };
 
@@ -331,7 +334,7 @@ describe("JAMB 30-day syllabus plan", () => {
     expect(migrated?.subjects).toEqual(["use_of_english", "mathematics", "physics", "chemistry"]);
     expect(migrated?.progress.subjects).toEqual(["use_of_english", "mathematics", "physics", "chemistry"]);
     expect(migrated?.progress.subjectProgress.mathematics).toBe(0);
-    expect(migrated?.progress.subjectProgress.math).toBeUndefined();
+    expect((migrated?.progress.subjectProgress as { math?: number }).math).toBeUndefined();
     expect(migrated?.progress.dailyTasks.some((task) => task.subject === "mathematics")).toBe(true);
     expect(migrated?.progress.dailyTasks.some((task) => task.subject === ("math" as never))).toBe(false);
     expect(migrateJambStudySession({ subjects: "physics" })).toBeNull();

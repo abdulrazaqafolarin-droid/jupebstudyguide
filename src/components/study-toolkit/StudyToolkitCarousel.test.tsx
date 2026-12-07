@@ -29,7 +29,7 @@ const SLIDE_NAMES = [
   "Friends and classmates",
 ] as const;
 
-function slideButton(name: string) {
+function slideButton(name: (typeof SLIDE_NAMES)[number]) {
   return screen.getByRole("button", { name: `Go to slide ${SLIDE_NAMES.indexOf(name) + 1}: ${name}` });
 }
 

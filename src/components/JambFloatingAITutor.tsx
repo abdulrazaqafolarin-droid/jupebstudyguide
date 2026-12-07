@@ -5,14 +5,17 @@ import {
   useReducedMotion, type PanInfo,
 } from "framer-motion";
 import {
-  Bot, MessageCircle, Plus, ChevronLeft, X, Minimize2, Library, Loader2,
+  Plus, ChevronLeft, X, Minimize2, Library, Loader2, PenLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudyChat } from "@/hooks/useStudyChat";
+import { useCompanionContext, useCompanionOpen } from "@/hooks/useCompanion";
+import { Mascot } from "@/components/companion/Mascot";
 import { ThreadView } from "@/components/study-chat/ThreadView";
 import { HistorySidebar } from "@/components/study-chat/HistorySidebar";
 import { Composer } from "@/components/study-chat/Composer";
 import { JAMB_TUTOR_PROMPT, JAMB_TUTOR_STARTERS } from "@/lib/jamb-prompts";
+import { buildCompanionSystemPrompt, getCompanionQuickActions } from "@/lib/companion";
 
 const FAB_SIZE = 56;
 const PANEL_WIDTH = 400;
@@ -70,6 +73,17 @@ function findNearestCorner(x: number, y: number): Point {
 export function JambFloatingAITutor() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
+  const companionContext = useCompanionContext();
+  const companionPrompt = useMemo(
+    () => buildCompanionSystemPrompt(JAMB_TUTOR_PROMPT, companionContext),
+    [companionContext],
+  );
+  const starterPrompts = useMemo(() => {
+    const actions = getCompanionQuickActions(companionContext)
+      .map((action) => action.prompt)
+      .filter((prompt): prompt is string => Boolean(prompt));
+    return actions.length ? [...actions, ...JAMB_TUTOR_STARTERS].slice(0, 4) : JAMB_TUTOR_STARTERS;
+  }, [companionContext]);
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -88,11 +102,14 @@ export function JambFloatingAITutor() {
   const [isSettling, setIsSettling] = useState(false);
   const [settleWobble, setSettleWobble] = useState(0);
 
+  // Menu entries and empty-state buttons summon Kito through this event.
+  useCompanionOpen(useCallback(() => setIsOpen(true), []));
+
   const {
     chats, activeChatId, messages, isStreaming, listLoading, streamError,
     activeTopic, switchChat, newChat, renameChat, deleteChat, sendMessage,
     sendEdited, retry, stop,
-  } = useStudyChat("jamb", JAMB_TUTOR_PROMPT);
+  } = useStudyChat("jamb", companionPrompt);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? null;
 
@@ -338,12 +355,12 @@ export function JambFloatingAITutor() {
             }}
             className={[
               "flex h-14 w-14 items-center justify-center rounded-full",
-              "bg-gradient-to-br from-primary to-accent text-primary-foreground",
-              isSettling ? "shadow-2xl shadow-primary/60" : "shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
+              "bg-card/85 backdrop-blur-xl border border-primary/25",
+              isSettling ? "shadow-2xl shadow-primary/50" : "shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40",
               "cursor-grab active:cursor-grabbing",
             ].join(" ")}
-            aria-label="Open JAMB AI tutor"
-            title="Open JAMB AI tutor"
+            aria-label="Open Kito, your study companion"
+            title="Open Kito, your study companion"
           >
             <motion.span
               className="absolute inset-0 rounded-full"
@@ -353,7 +370,11 @@ export function JambFloatingAITutor() {
               animate={shouldReduceMotion ? { opacity: 0.45 } : { scale: [1, isSettling ? 1.8 : 1.55], opacity: [0.7, 0] }}
               transition={{ duration: isSettling ? 0.5 : 2.2, repeat: shouldReduceMotion ? 0 : Infinity, ease: "easeOut" }}
             />
-            <MessageCircle className="relative z-10 h-6 w-6" />
+            <Mascot
+              state={isStreaming ? "thinking" : "idle"}
+              size={44}
+              className="relative z-10"
+            />
             <motion.span
               className="absolute -right-0.5 -top-0.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-background bg-green-500"
               animate={shouldReduceMotion ? { opacity: 1 } : { scale: [1, 1.2, 1], opacity: [1, 0.85, 1] }}
@@ -407,16 +428,15 @@ export function JambFloatingAITutor() {
                   <h3 className="truncate text-sm font-semibold text-foreground">Chat History</h3>
                 ) : (
                   <>
-                    <motion.div
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20"
-                      whileHover={shouldReduceMotion ? undefined : { rotate: 15 }}
-                      transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                    >
-                      <Bot className="h-4 w-4 text-primary" />
-                    </motion.div>
+                    <Mascot
+                      state={isStreaming ? "thinking" : "idle"}
+                      size={34}
+                      label="Kito"
+                      decorative={false}
+                    />
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-foreground">{activeChat?.title || "AI Tutor"}</h3>
-                      {!isMinimized && <p className="text-[10px] text-muted-foreground">Ask anything about your studies</p>}
+                      <h3 className="truncate text-sm font-semibold text-foreground">{activeChat?.title || "Kito"}</h3>
+                      {!isMinimized && <p className="text-[10px] text-muted-foreground">Your study companion</p>}
                     </div>
                   </>
                 )}
@@ -456,6 +476,17 @@ export function JambFloatingAITutor() {
                       onClick={() => { close(); navigate("/jamb/ai?textbooks=1"); }}
                     >
                       <Library className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 hover:bg-white/5"
+                      aria-label="Open whiteboard"
+                      title="Open whiteboard"
+                      onClick={() => { close(); navigate("/jamb/whiteboard"); }}
+                    >
+                      <PenLine className="h-4 w-4" />
                     </Button>
                   </>
                 )}
@@ -519,8 +550,8 @@ export function JambFloatingAITutor() {
                         onEdit={(index, text) => { setEditingIndex(index); setInput(text); }}
                         onRetry={() => { void retry(); }}
                         onStarter={(prompt) => { void sendStarter(prompt); }}
-                        starterPrompts={JAMB_TUTOR_STARTERS}
-                        emptyTitle="How can I help you today?"
+                        starterPrompts={starterPrompts}
+                        emptyTitle="Kito, your study companion"
                         emptyDescription="Ask questions, get study tips, or attach documents."
                         compact
                       />

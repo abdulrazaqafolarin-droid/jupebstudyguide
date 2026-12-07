@@ -60,6 +60,7 @@ const JAMB_ROUTE_ALIASES: Record<string, string> = {
   "/stats": "/jamb/stats",
   "/syllabus": "/jamb/syllabus",
   "/study-chat": "/jamb/ai",
+  "/whiteboard": "/jamb/whiteboard",
   "/discover": "/jamb/discover",
 };
 

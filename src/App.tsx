@@ -56,6 +56,7 @@ const ActivationCodes = lazy(() => import("./pages/admin/ActivationCodes"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const SyllabusPage = lazy(() => import("./pages/SyllabusPage"));
 const StudyChatPage = lazy(() => import("./pages/StudyChatPage"));
+const WhiteboardPage = lazy(() => import("./pages/WhiteboardPage"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const ExamProgramSelectionPage = lazy(() => import("./pages/ExamProgramSelectionPage"));
 const JambHomePage = lazy(() => import("./pages/jamb/JambHomePage"));
@@ -261,6 +262,7 @@ function AnimatedRoutes() {
             <Route path="/jamb/onboarding" element={<ProtectedRoute><ErrorBoundary><Onboarding /></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/friends" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><FriendsPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/chat/:conversationId?" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><Chat /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
+            <Route path="/jamb/whiteboard" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><WhiteboardPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission/:missionId" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/ai" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><JambAITutorPage /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
@@ -339,6 +341,18 @@ function AnimatedRoutes() {
               </ErrorBoundary>
             </ProtectedRoute>
           } 
+        />
+        <Route
+          path="/whiteboard"
+          element={
+            <ProtectedRoute>
+              <ErrorBoundary>
+                <ProtectedLayout>
+                  <WhiteboardPage />
+                </ProtectedLayout>
+              </ErrorBoundary>
+            </ProtectedRoute>
+          }
         />
         <Route 
           path="/admin/codes" 

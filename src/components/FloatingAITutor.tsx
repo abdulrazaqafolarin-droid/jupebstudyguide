@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
@@ -7,11 +7,13 @@ import { TypewriterContent } from './TypewriterContent';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAITutorChats, AIMessage } from '@/hooks/useAITutorChats';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCompanionContext, useCompanionOpen } from '@/hooks/useCompanion';
+import { Mascot } from '@/components/companion/Mascot';
+import { CompanionQuickActions } from '@/components/companion/CompanionQuickActions';
 import {
-  Bot, Send, Sparkles, X, Lightbulb, HelpCircle,
-  BookOpen, Loader2, MessageCircle, Minimize2,
+  Send, X, Loader2, MessageCircle, Minimize2,
   Plus, Image, FileText, Trash2, ChevronLeft,
-  Copy, Pencil, Library, ChevronDown, Square
+  Copy, Pencil, Library, ChevronDown, Square, PenLine
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, animate, useMotionValue, useMotionValueEvent, type PanInfo, type Variants } from 'framer-motion';
@@ -21,14 +23,12 @@ import { streamChat as aiStreamChat, type QuestionRef } from '@/lib/ai-service';
 import { TUTOR_SYSTEM_PROMPT, GENERAL_CHAT_PROMPT } from '@/lib/prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
 import { searchRelevantChunks } from '@/lib/rag';
-
-
-const QUICK_PROMPTS = [
-  { icon: HelpCircle, text: "Explain a concept", prompt: "I need help understanding a concept. Let me describe it..." },
-  { icon: Lightbulb, text: "Study tips", prompt: "Give me effective study tips for JUPEB preparation." },
-  { icon: BookOpen, text: "Syllabus help", prompt: "Help me understand what topics I should focus on for my exams." },
-  { icon: Sparkles, text: "Practice question", prompt: "Give me a practice question to test my knowledge." },
-];
+import {
+  buildCompanionGreeting,
+  buildCompanionSystemPrompt,
+  getCompanionQuickActions,
+  type CompanionQuickAction,
+} from '@/lib/companion';
 
 const springPanel = { type: "spring" as const, stiffness: 320, damping: 28, mass: 0.85 };
 const springMessage = { type: "spring" as const, stiffness: 220, damping: 26, mass: 0.8 };
@@ -132,9 +132,21 @@ function getInitialPosition() {
 export const FloatingAITutor = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const companionContext = useCompanionContext();
+  const quickActions = useMemo(
+    () => getCompanionQuickActions(companionContext),
+    [companionContext],
+  );
+  const greeting = useMemo(
+    () => buildCompanionGreeting(companionContext),
+    [companionContext],
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showChatList, setShowChatList] = useState(false);
+
+  // Menu entries and empty-state buttons summon Kito through this event.
+  useCompanionOpen(useCallback(() => setIsOpen(true), []));
 
   const {
     chats, activeChatId, messages, setMessages,
@@ -479,7 +491,10 @@ export const FloatingAITutor = () => {
       });
     }).catch(console.error);
 
-    const systemPrompt = TUTOR_SYSTEM_PROMPT + "\n\n" + GENERAL_CHAT_PROMPT + getSyllabusContext();
+    const systemPrompt = buildCompanionSystemPrompt(
+      TUTOR_SYSTEM_PROMPT + "\n\n" + GENERAL_CHAT_PROMPT + getSyllabusContext(),
+      companionContext,
+    );
 
     let ragContext = "";
     try {
@@ -560,7 +575,7 @@ export const FloatingAITutor = () => {
         setIsLoading(false);
       },
     }, ragContext, undefined, ac.signal);
-  }, [activeChatId, attachment, messages, setMessages, clearAttachment, saveUserMessage, saveAssistantMessage, deleteMessagesFrom, editingIndex, user?.id]);
+  }, [activeChatId, attachment, messages, setMessages, clearAttachment, saveUserMessage, saveAssistantMessage, deleteMessagesFrom, editingIndex, user?.id, companionContext]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -582,12 +597,23 @@ export const FloatingAITutor = () => {
     setIsLoading(false);
   };
 
-  const handleQuickPrompt = (prompt: string) => {
+  const handleQuickPrompt = useCallback((prompt: string) => {
     if (isLoading) return;
     // A pending edit is abandoned — the prompt goes out as a normal turn.
     setEditingIndex(null);
     handleStreamChat(prompt);
-  };
+  }, [isLoading, handleStreamChat]);
+
+  /** Quick actions either send Kito's prepared prompt or navigate. */
+  const handleQuickAction = useCallback((action: CompanionQuickAction) => {
+    if (action.to) {
+      setIsOpen(false);
+      setIsMinimized(false);
+      navigate(action.to);
+      return;
+    }
+    if (action.prompt) handleQuickPrompt(action.prompt);
+  }, [handleQuickPrompt, navigate]);
 
   const handleClose = () => {
     setIsOpen(false); setIsMinimized(false); setShowChatList(false);
@@ -651,11 +677,12 @@ export const FloatingAITutor = () => {
             }}
             className={cn(
               "w-14 h-14 rounded-full",
-              "bg-gradient-to-br from-primary to-accent",
+              "bg-card/85 backdrop-blur-xl",
+              "border border-primary/25",
               "flex items-center justify-center",
               isSettling
-                ? "shadow-2xl shadow-primary/60"
-                : "shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
+                ? "shadow-2xl shadow-primary/50"
+                : "shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40",
               "cursor-grab active:cursor-grabbing"
             )}
           >
@@ -671,7 +698,11 @@ export const FloatingAITutor = () => {
                 ease: "easeOut",
               }}
             />
-            <MessageCircle className="w-6 h-6 text-primary-foreground relative z-10" />
+            <Mascot
+              state={isLoading ? "thinking" : "idle"}
+              size={44}
+              className="relative z-10"
+            />
             <motion.span
               className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-background z-10"
               animate={{
@@ -724,17 +755,16 @@ export const FloatingAITutor = () => {
                     <h3 className="font-semibold text-sm text-foreground">Chat History</h3>
                   ) : (
                     <>
-                      <motion.div
-                        className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0"
-                        whileHover={{ rotate: 15 }}
-                        transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                      >
-                        <Bot className="w-4 h-4 text-primary" />
-                      </motion.div>
+                      <Mascot
+                        state={isLoading ? "thinking" : "idle"}
+                        size={34}
+                        label="Kito"
+                        decorative={false}
+                      />
                       <div className="min-w-0">
-                        <h3 className="font-semibold text-sm text-foreground truncate">{activeChat?.title || 'AI Tutor'}</h3>
+                        <h3 className="font-semibold text-sm text-foreground truncate">{activeChat?.title || 'Kito'}</h3>
                         {!isMinimized && (
-                          <p className="text-[10px] text-muted-foreground">Ask anything about your studies</p>
+                          <p className="text-[10px] text-muted-foreground">Your study companion</p>
                         )}
                       </div>
                     </>
@@ -751,6 +781,9 @@ export const FloatingAITutor = () => {
                       </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-white/5 relative" onClick={() => { setIsOpen(false); navigate('/study-chat?textbooks=1'); }} title="Textbooks">
                         <Library className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-white/5" onClick={() => { setIsOpen(false); navigate('/whiteboard'); }} title="Open whiteboard">
+                        <PenLine className="w-4 h-4" />
                       </Button>
                     </>
                   )}
@@ -786,7 +819,7 @@ export const FloatingAITutor = () => {
                           {chats.length > 1 && (
                             <Button
                               variant="ghost" size="icon"
-                              className="h-6 w-6 opacity-0 group-hover:opacity-100 shrink-0"
+                              className="h-6 w-6 opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:group-hover:opacity-100 shrink-0"
                               onClick={(e) => { e.stopPropagation(); deleteChat(chat.id); }}
                             >
                               <Trash2 className="w-3 h-3 text-destructive" />
@@ -810,44 +843,20 @@ export const FloatingAITutor = () => {
                             animate={{ opacity: 1 }}
                             className="h-full flex flex-col items-center justify-center text-center p-2"
                           >
-                            <motion.div
-                              className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-3"
-                              animate={{ scale: [1, 1.08, 1], rotate: [0, 5, -5, 0] }}
-                              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                            >
-                              <Sparkles className="w-6 h-6 text-primary" />
-                            </motion.div>
-                            <h4 className="text-sm font-semibold mb-1">How can I help you today?</h4>
-                            <p className="text-xs text-muted-foreground mb-4">
-                              Ask questions, get study tips, or attach documents
+                            <Mascot
+                              state={isLoading ? "thinking" : "encouraging"}
+                              size={64}
+                              className="mb-2"
+                            />
+                            <h4 className="text-sm font-semibold mb-1">Kito, your study companion</h4>
+                            <p className="text-xs text-muted-foreground mb-4 max-w-[30ch]">
+                              {greeting}
                             </p>
-                            <motion.div
-                              className="grid grid-cols-2 gap-2 w-full"
-                              variants={staggerContainer}
-                              initial="initial"
-                              animate="animate"
-                            >
-                              {QUICK_PROMPTS.map((item, i) => (
-                                <motion.button
-                                  key={i}
-                                  variants={staggerItem}
-                                  whileHover={{ scale: 1.03, borderColor: "hsla(38, 92%, 50%, 0.4)" }}
-                                  whileTap={{ scale: 0.97 }}
-                                  onClick={() => handleQuickPrompt(item.prompt)}
-                                  disabled={isLoading}
-                                  className={cn(
-                                    "flex items-center gap-1.5 p-2 rounded-lg",
-                                    "border border-white/10 bg-white/[0.03]",
-                                    "text-left text-xs transition-colors",
-                                    "hover:bg-primary/[0.06]",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed"
-                                  )}
-                                >
-                                  <item.icon className="w-3 h-3 text-primary shrink-0" />
-                                  <span className="line-clamp-1">{item.text}</span>
-                                </motion.button>
-                              ))}
-                            </motion.div>
+                            <CompanionQuickActions
+                              actions={quickActions}
+                              onAction={handleQuickAction}
+                              disabled={isLoading}
+                            />
                           </motion.div>
                         ) : (
                           <motion.div
@@ -870,9 +879,11 @@ export const FloatingAITutor = () => {
                                   )}
                                 >
                                   {msg.role === 'assistant' && (
-                                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-primary/20 mt-1">
-                                      <Bot className="w-3 h-3 text-primary" />
-                                    </div>
+                                    <Mascot
+                                      size={24}
+                                      className="mt-1 shrink-0"
+                                      label="Kito"
+                                    />
                                   )}
                                   <div
                                     className={cn(
@@ -908,7 +919,7 @@ export const FloatingAITutor = () => {
                                         whileInView={{ opacity: 1 }}
                                         className={cn(
                                           "absolute -top-2 right-1 flex items-center gap-0.5",
-                                          "opacity-0 group-hover:opacity-100 transition-opacity duration-150",
+                                          "opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:group-hover:opacity-100 transition-opacity duration-150",
                                           "bg-background/80 backdrop-blur-md rounded-md px-1 py-0.5 shadow-sm border border-white/10"
                                         )}
                                       >
@@ -943,9 +954,11 @@ export const FloatingAITutor = () => {
                             </AnimatePresence>
                             {showTyping && (
                               <div className="flex gap-2 justify-start">
-                                <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-primary/20">
-                                  <Bot className="w-3 h-3 text-primary" />
-                                </div>
+                                <Mascot
+                                  state="thinking"
+                                  size={24}
+                                  className="shrink-0"
+                                />
                                 <div className="bg-white/[0.06] border border-white/5 rounded-xl px-3 py-2.5">
                                   <TypingDots />
                                 </div>

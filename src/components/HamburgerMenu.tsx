@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, Trophy, MessageSquare, User, Shield, Download,
   X, LogOut, BookOpen, Library, Award,
-  Users, TrendingUp, Compass, Sparkles, GraduationCap
+  Users, TrendingUp, Compass, Sparkles, GraduationCap, PenLine
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotificationsContext } from "@/contexts/NotificationsContext";
@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { getWorkspacePath, isJambWorkspacePath, isNavigationPathActive } from "@/lib/exam-program";
 import { SUPER_ADMIN_EMAIL } from "@/lib/adminEmail";
+import { openCompanion } from "@/lib/companion";
 import { UserAvatar } from "@/components/UserAvatar";
 import { NotificationCenter } from "@/components/NotificationCenter";
 import { ExamWorkspaceSwitcher } from "@/components/ExamWorkspaceSwitcher";
@@ -20,6 +21,7 @@ import { ExamWorkspaceSwitcher } from "@/components/ExamWorkspaceSwitcher";
 const navLinks = [
   { path: "/", label: "Home", icon: Home },
   { path: "/past-questions", label: "Past Questions", icon: BookOpen },
+  { path: "/whiteboard", label: "Whiteboard", icon: PenLine },
   { path: "/chat", label: "Chat", icon: MessageSquare },
   { path: "/friends", label: "Friends", icon: Users },
   { path: "/leaderboard", label: "Leaderboard", icon: Trophy },
@@ -94,6 +96,7 @@ const HamburgerMenu = forwardRef<HamburgerMenuHandle, HamburgerMenuProps>(({ str
         .map((item) => {
           if (item.path === "/") return { ...item, path: "/jamb" };
           if (item.path === "/past-questions") return { ...item, path: "/jamb/past-questions" };
+          if (item.path === "/whiteboard") return { ...item, path: "/jamb/whiteboard" };
           if (item.path === "/syllabus") return { ...item, path: "/jamb/syllabus" };
           if (item.path === "/study-chat") return { ...item, path: "/jamb/ai" };
           if (item.path === "/achievements") return { ...item, path: "/jamb/achievements" };
@@ -208,6 +211,17 @@ const HamburgerMenu = forwardRef<HamburgerMenuHandle, HamburgerMenuProps>(({ str
 
                 <div className="flex-1 py-2 overflow-y-auto overscroll-contain">
                   {jambEnabled && <div className="px-3 pb-2"><ExamWorkspaceSwitcher /></div>}
+                  <button
+                    type="button"
+                    onClick={() => { close(); openCompanion(); }}
+                    className="mx-2 mb-1 flex w-[calc(100%-1rem)] items-center gap-3 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2.5 text-left transition-colors hover:bg-primary/[0.1] active:scale-[0.98]"
+                  >
+                    <Sparkles className="h-5 w-5 shrink-0 text-primary" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-primary">Ask Kito</span>
+                      <span className="block text-[10px] text-muted-foreground">Your study companion</span>
+                    </span>
+                  </button>
                   {allLinks.map(({ path, label, icon: Icon }) => {
                     const isActive = isNavigationPathActive(location.pathname, path);
                     return (

@@ -43,7 +43,7 @@ import { useScoreAwarder } from '@/hooks/useScoreAwarder';
 import LeaderboardPanel from '@/components/LeaderboardPanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserStorage } from '@/hooks/useUserStorage';
-import { BookOpen, Brain, Target, Flame, GraduationCap, CalendarDays, FileText, Library, Sparkles, X } from 'lucide-react';
+import { BookOpen, Brain, Target, Flame, GraduationCap, CalendarDays, FileText, Library, PenLine, Sparkles, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import rutexLogo from '@/assets/rutex-logo.jpg';
 import { Button } from '@/components/ui/button';
@@ -1058,15 +1058,15 @@ const Index = () => {
               );
             })}
             <motion.button
-              onClick={() => toast("Textbook upload coming soon!")}
+              onClick={() => navigate('/whiteboard')}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
               whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
               whileTap={{ scale: 0.95, transition: fastSpring }}
             >
-              <Library className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Upload Textbook</p>
-              <p className="text-xs text-muted-foreground">PDF for AI reference</p>
+              <PenLine className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Whiteboard</p>
+              <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
             </motion.button>
           </motion.div>
         </section>

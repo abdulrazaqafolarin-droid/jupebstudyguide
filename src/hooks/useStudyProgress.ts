@@ -105,29 +105,40 @@ export const useStudyProgress = () => {
 
   const visibleProgress = isReady ? progress : EMPTY_PROGRESS;
 
+  /**
+   * Questions scheduled for spaced-repetition review. A question only becomes
+   * "due" after it has been studied once; never-seen questions are new work,
+   * not due revisions, so they are excluded here (see getNewQuestions).
+   */
   const getDueQuestions = useCallback(<T extends Pick<Question, 'id'>>(questions: T[]): T[] => {
     const now = new Date();
     return questions.filter(q => {
       const p = visibleProgress[q.id];
-      if (!p) return true;
-      return p.nextReview <= now;
+      return Boolean(p) && p.nextReview <= now;
     });
   }, [visibleProgress]);
+
+  /** Questions the student has not attempted yet — new material, not revisions. */
+  const getNewQuestions = useCallback(<T extends Pick<Question, 'id'>>(questions: T[]): T[] => (
+    questions.filter(q => !visibleProgress[q.id])
+  ), [visibleProgress]);
 
   const getStats = useCallback((questions: Pick<Question, 'id'>[]) => {
     const total = questions.length;
     const studied = questions.filter(q => visibleProgress[q.id]).length;
     const learned = questions.filter(q => visibleProgress[q.id]?.isLearned).length;
     const dueToday = getDueQuestions(questions).length;
+    const newCount = getNewQuestions(questions).length;
     return {
       total,
       studied,
       learned,
       dueToday,
+      newCount,
       studiedPercentage: total > 0 ? (studied / total) * 100 : 0,
       learnedPercentage: total > 0 ? (learned / total) * 100 : 0,
     };
-  }, [visibleProgress, getDueQuestions]);
+  }, [visibleProgress, getDueQuestions, getNewQuestions]);
 
   const getQuestionProgress = useCallback(
     (questionId: string): StudyProgress | undefined => visibleProgress[questionId],
@@ -143,6 +154,7 @@ export const useStudyProgress = () => {
     progress: visibleProgress,
     updateProgress,
     getDueQuestions,
+    getNewQuestions,
     getStats,
     getQuestionProgress,
     resetProgress,

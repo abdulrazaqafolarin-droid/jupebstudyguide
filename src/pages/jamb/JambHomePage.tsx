@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion, type Variants, type Transition } from "framer-motion";
 import {
   ArrowRight, BookOpen, Brain, Bookmark, CalendarDays, Clock3,
-  CheckCircle2, Flame, GraduationCap, Library, ShieldAlert, ShieldCheck, Sparkles, Target, X,
+  CheckCircle2, Flame, GraduationCap, Library, PenLine, ShieldAlert, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -804,7 +804,7 @@ export default function JambHomePage() {
           </motion.div>
         </section>
 
-        {/* Quick Actions — emulated from JUPEB dashboard: subject quiz buttons + Upload Textbook only. */}
+        {/* Quick Actions — subject quiz buttons, whiteboard and textbook library. */}
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Quick Actions</h2>
           {/* Same stream key as the subject grid above — quick actions follow
@@ -859,6 +859,18 @@ export default function JambHomePage() {
                 </motion.button>
               );
             })}
+            <motion.button
+              type="button"
+              onClick={() => navigate("/jamb/whiteboard")}
+              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
+              variants={cardVariants}
+              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
+              whileTap={{ scale: 0.95, transition: fastSpring }}
+            >
+              <PenLine className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Whiteboard</p>
+              <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
+            </motion.button>
             <motion.button
               type="button"
               onClick={() => navigate("/jamb/ai?textbooks=1")}

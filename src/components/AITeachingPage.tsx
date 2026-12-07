@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Textarea } from './ui/textarea';
-import MathRenderer from './MathRenderer';
+import { TypewriterContent } from './TypewriterContent';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAuth } from '@/contexts/AuthContext';
 import { DailyTask, SyllabusTopic } from '@/types/syllabus';
@@ -294,7 +294,11 @@ Please teach me this topic thoroughly, step by step. Start from the fundamentals
                     )}
                     {msg.role === 'assistant' ? (
                       <div className="prose prose-sm prose-invert max-w-full min-w-0 break-words [overflow-wrap:anywhere]">
-                        <MathRenderer content={msg.content} className="text-xs leading-relaxed" />
+                        <TypewriterContent
+                          content={msg.content}
+                          animate={isLoading && i === messages.length - 1}
+                          className="text-xs leading-relaxed"
+                        />
                       </div>
                     ) : (
                       <p className="text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>

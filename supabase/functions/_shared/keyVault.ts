@@ -7,7 +7,7 @@ const PBKDF2_SALT = "ai-key-vault-salt-v1";
 // The live ai_api_keys.api_key column holds the encrypted blob.
 // ============================================================
 
-async function deriveKey(secret: string): Promise<CryptoKey> {
+async function deriveKeyUncached(secret: string): Promise<CryptoKey> {
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
     "raw",
@@ -28,6 +28,23 @@ async function deriveKey(secret: string): Promise<CryptoKey> {
     false,
     ["encrypt", "decrypt"]
   );
+}
+
+/**
+ * The PBKDF2 derivation is intentionally 100k iterations, but it only needs to
+ * happen once per isolate. Without this cache, decrypting a pool of N keys
+ * would cost N full derivations on every request — the main reason a large
+ * key vault felt slower than a single key.
+ */
+const derivedKeyCache = new Map<string, Promise<CryptoKey>>();
+
+async function deriveKey(secret: string): Promise<CryptoKey> {
+  const cached = derivedKeyCache.get(secret);
+  if (cached) return cached;
+  const derived = deriveKeyUncached(secret);
+  derivedKeyCache.set(secret, derived);
+  derived.catch(() => derivedKeyCache.delete(secret));
+  return derived;
 }
 
 export async function encryptApiKey(plaintext: string, secret: string): Promise<string> {
@@ -72,6 +89,9 @@ export interface VaultKey {
   label: string;
   provider: VaultProvider;
   priority: number;
+  totalRequests: number;
+  consecutiveFailures: number;
+  lastUsedAt: string | null;
 }
 
 interface VaultRow {
@@ -81,10 +101,17 @@ interface VaultRow {
   provider: string;
   priority: number;
   cooldown_until: string | null;
+  token_exhausted: boolean;
+  exhausted_at: string | null;
+  total_requests: number;
+  consecutive_failures: number;
+  last_used_at: string | null;
 }
 
 const QUOTA_FAILURES_BEFORE_EXHAUSTED = 5;
 const MAX_COOLDOWN_SECONDS = 24 * 3600;
+/** Free-tier quotas reset daily; a key parked for a full day deserves a retry. */
+const EXHAUSTION_RECOVERY_MS = 24 * 3600 * 1000;
 
 function cooldownSecondsForQuotaFailures(consecutiveFailures: number): number {
   const next = consecutiveFailures + 1;
@@ -98,7 +125,109 @@ function toVaultKey(row: VaultRow, apiKey: string): VaultKey {
     label: row.label,
     provider: isVaultProvider(row.provider) ? row.provider : "gemini",
     priority: row.priority,
+    totalRequests: row.total_requests ?? 0,
+    consecutiveFailures: row.consecutive_failures ?? 0,
+    lastUsedAt: row.last_used_at,
   };
+}
+
+/**
+ * OpenRouter-style load balancing: prefer the least-recently-used usable key
+ * so every key in the pool shares the quota instead of the first key
+ * absorbing every request until it fails. Admin priority is the tie-break
+ * (and controls first-use order for keys that have never run).
+ */
+export function sortVaultKeys(keys: VaultKey[]): VaultKey[] {
+  return [...keys].sort((left, right) => {
+    const leftUsed = left.lastUsedAt ? Date.parse(left.lastUsedAt) : 0;
+    const rightUsed = right.lastUsedAt ? Date.parse(right.lastUsedAt) : 0;
+    if (leftUsed !== rightUsed) return leftUsed - rightUsed;
+    if (left.consecutiveFailures !== right.consecutiveFailures) {
+      return left.consecutiveFailures - right.consecutiveFailures;
+    }
+    if (left.priority !== right.priority) return left.priority - right.priority;
+    return left.label.localeCompare(right.label);
+  });
+}
+
+/**
+ * One query + one decrypt pass for every provider a request may need. The
+ * streaming router hedges across providers, so resolving them separately
+ * would add two extra database round-trips to time-to-first-token.
+ */
+export async function getVaultKeysForProviders(
+  supabaseUrl: string,
+  supabaseKey: string,
+  encryptionSecret: string,
+  providers: VaultProvider[],
+  bypassCooldowns = false
+): Promise<Record<VaultProvider, VaultKey[]>> {
+  const grouped = Object.fromEntries(
+    VAULT_PROVIDERS.map((provider) => [provider, [] as VaultKey[]])
+  ) as Record<VaultProvider, VaultKey[]>;
+  if (providers.length === 0) return grouped;
+
+  const supabase = createClient(supabaseUrl, supabaseKey);
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("ai_api_keys")
+    .select("id, label, api_key, provider, priority, cooldown_until, token_exhausted, exhausted_at, total_requests, consecutive_failures, last_used_at")
+    .in("provider", providers)
+    .eq("is_active", true)
+    .order("priority", { ascending: true });
+
+  if (error || !data) {
+    console.error(`[KeyVault] No keys available for ${providers.join(", ")}:`, error?.message || "no keys");
+    return grouped;
+  }
+
+  for (const row of data as VaultRow[]) {
+    // Daily quota recovery: a key exhausted more than a day ago is allowed
+    // back into the pool automatically instead of waiting for an admin reset.
+    if (row.token_exhausted) {
+      const exhaustedAt = row.exhausted_at ? Date.parse(row.exhausted_at) : 0;
+      const recoverable = Number.isFinite(exhaustedAt) && Date.now() - exhaustedAt >= EXHAUSTION_RECOVERY_MS;
+      if (!recoverable) continue;
+      void (async () => {
+        const { error: resetError } = await supabase
+          .from("ai_api_keys")
+          .update({
+            token_exhausted: false,
+            exhausted_at: null,
+            consecutive_failures: 0,
+            cooldown_until: null,
+            last_error: null,
+          })
+          .eq("id", row.id);
+        if (resetError) console.warn(`[KeyVault] Could not auto-recover key "${row.label}":`, resetError.message);
+      })();
+    }
+
+    // Transient cooldowns protect across requests; a deliberate same-request
+    // retry (chat-proxy non-stream fallback) passes bypassCooldowns so keys
+    // just exercised on the *streaming* endpoint can be tried on the
+    // *non-streaming* one.
+    if (!bypassCooldowns && row.cooldown_until && row.cooldown_until > now) continue;
+
+    try {
+      const apiKey = await decryptApiKey(row.api_key, encryptionSecret);
+      if (!apiKey) throw new Error("decrypted to empty string");
+      const provider = isVaultProvider(row.provider) ? row.provider : "gemini";
+      if (!providers.includes(provider)) continue;
+      grouped[provider].push(toVaultKey(row, apiKey));
+    } catch (err) {
+      // A single corrupt row (e.g. plaintext stored by an old version)
+      // must never take down the whole provider — record and skip.
+      console.error(`[KeyVault] Skipping ${row.provider} key "${row.label}" (undecryptable):`, String(err).slice(0, 120));
+      await supabase
+        .from("ai_api_keys")
+        .update({ last_error: "Stored value is not a valid encrypted key — delete and re-add this key." })
+        .eq("id", row.id);
+    }
+  }
+
+  for (const provider of providers) grouped[provider] = sortVaultKeys(grouped[provider]);
+  return grouped;
 }
 
 export async function getVaultKeys(
@@ -108,43 +237,30 @@ export async function getVaultKeys(
   provider: VaultProvider,
   bypassCooldowns = false
 ): Promise<VaultKey[]> {
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  const now = new Date().toISOString();
-  const { data, error } = await supabase
-    .from("ai_api_keys")
-    .select("id, label, api_key, provider, priority, cooldown_until")
-    .eq("provider", provider)
-    .eq("is_active", true)
-    .eq("token_exhausted", false)
-    .order("priority", { ascending: true });
+  const grouped = await getVaultKeysForProviders(
+    supabaseUrl,
+    supabaseKey,
+    encryptionSecret,
+    [provider],
+    bypassCooldowns
+  );
+  return grouped[provider];
+}
 
-  if (error || !data) {
-    console.error(`[KeyVault] No ${provider} keys available:`, error?.message || "no keys");
-    return [];
-  }
-
-  const keys: VaultKey[] = [];
-  for (const row of data as VaultRow[]) {
-    // Transient cooldowns protect across requests; a deliberate same-request
-    // retry (chat-proxy non-stream fallback) passes bypassCooldowns so keys
-    // just exercised on the *streaming* endpoint can be tried on the
-    // *non-streaming* one. is_active/token_exhausted filters always apply.
-    if (!bypassCooldowns && row.cooldown_until && row.cooldown_until > now) continue;
-    try {
-      const apiKey = await decryptApiKey(row.api_key, encryptionSecret);
-      if (!apiKey) throw new Error("decrypted to empty string");
-      keys.push(toVaultKey(row, apiKey));
-    } catch (err) {
-      // A single corrupt row (e.g. plaintext stored by an old version)
-      // must never take down the whole provider — record and skip.
-      console.error(`[KeyVault] Skipping ${provider} key "${row.label}" (undecryptable):`, String(err).slice(0, 120));
-      await supabase
-        .from("ai_api_keys")
-        .update({ last_error: "Stored value is not a valid encrypted key — delete and re-add this key." })
-        .eq("id", row.id);
-    }
-  }
-  return keys;
+/**
+ * Claim a key for the current request before the network call, so concurrent
+ * requests spread across the pool instead of all reading the same stale
+ * `last_used_at`. Fire-and-forget: the answer must not wait on bookkeeping.
+ */
+export function markKeyUsed(supabaseUrl: string, supabaseKey: string, keyId: string): void {
+  void (async () => {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { error } = await supabase
+      .from("ai_api_keys")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("id", keyId);
+    if (error) console.warn("[KeyVault] Could not stamp last_used_at:", error.message);
+  })();
 }
 
 async function touchKey(

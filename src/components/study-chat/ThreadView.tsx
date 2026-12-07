@@ -4,8 +4,7 @@ import { Bot, Copy, Pencil, RotateCcw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import MathRenderer from '@/components/MathRenderer';
-import QuestionRefChips from '@/components/QuestionRefChips';
+import { TypewriterContent } from '@/components/TypewriterContent';
 import type { AIMessage } from '@/hooks/useAITutorChats';
 import type { ActiveStudyTopic } from '@/hooks/useStudyChat';
 import { buildStarterPrompts } from '@/lib/study-chat';
@@ -214,13 +213,14 @@ export function ThreadView({
                 )}
                 {msg.role === 'assistant' ? (
                   <div className="prose prose-sm prose-invert max-w-full min-w-0 break-words [overflow-wrap:anywhere]">
-                    <MathRenderer content={msg.content} className={compact ? 'text-xs leading-relaxed' : 'text-sm leading-relaxed'} />
+                    <TypewriterContent
+                      content={msg.content}
+                      animate={isStreaming && i === messages.length - 1}
+                      className={compact ? 'text-xs leading-relaxed' : 'text-sm leading-relaxed'}
+                    />
                   </div>
                 ) : (
                   <p className={cn('whitespace-pre-wrap break-words [overflow-wrap:anywhere]', compact ? 'text-xs' : 'text-sm')}>{msg.content}</p>
-                )}
-                {msg.role === 'assistant' && msg.questionRefs && msg.questionRefs.length > 0 && (
-                  <QuestionRefChips refs={msg.questionRefs} />
                 )}
                 {msg.content && (
                   <div className="absolute -top-2 right-1 hidden rounded-md border border-white/10 bg-background/90 px-1 py-0.5 shadow-sm backdrop-blur-md group-hover:flex">

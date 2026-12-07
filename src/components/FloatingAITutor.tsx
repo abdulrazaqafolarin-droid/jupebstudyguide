@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 
-import MathRenderer from './MathRenderer';
+import { TypewriterContent } from './TypewriterContent';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAITutorChats, AIMessage } from '@/hooks/useAITutorChats';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import { motion, AnimatePresence, animate, useMotionValue, useMotionValueEvent, type PanInfo, type Variants } from 'framer-motion';
 import { toast } from 'sonner';
 import { streamChat as aiStreamChat, type QuestionRef } from '@/lib/ai-service';
-import QuestionRefChips from './QuestionRefChips';
+
 import { TUTOR_SYSTEM_PROMPT, GENERAL_CHAT_PROMPT } from '@/lib/prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
 import { searchRelevantChunks } from '@/lib/rag';
@@ -893,13 +893,14 @@ export const FloatingAITutor = () => {
                                     )}
                                     {msg.role === 'assistant' ? (
                                       <div className="prose prose-sm prose-invert max-w-full min-w-0 break-words [overflow-wrap:anywhere]">
-                                        <MathRenderer content={msg.content} className="text-xs leading-relaxed" />
+                                        <TypewriterContent
+                                          content={msg.content}
+                                          animate={isLoading && i === messages.length - 1}
+                                          className="text-xs leading-relaxed"
+                                        />
                                       </div>
                                     ) : (
                                       <p className="text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
-                                    )}
-                                    {msg.role === 'assistant' && msg.questionRefs && msg.questionRefs.length > 0 && (
-                                      <QuestionRefChips refs={msg.questionRefs} />
                                     )}
                                     {msg.content && (
                                       <motion.div

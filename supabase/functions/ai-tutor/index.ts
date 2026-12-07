@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     let systemContent = programme === "jamb" ? JAMB_TUTOR_SYSTEM_PROMPT : TUTOR_SYSTEM_PROMPT;
 
     if (programme === "jamb") {
-      systemContent += "\n\nJAMB/UTME context is active. Never use JUPEB curriculum, syllabuses, assessment rules or question references. The verified JAMB syllabus catalogue and the reviewed JAMB question bank are both indexed; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. If neither is retrieved, say you are using general subject knowledge.";
+      systemContent += "\n\nJAMB/UTME context is active. Never use JUPEB curriculum, syllabuses, assessment rules or question references. The verified JAMB syllabus catalogue and the reviewed JAMB question bank are both indexed; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. If neither is retrieved, say you are using general subject knowledge. Never append a \"From past questions\" section, citation list, or question-reference block to a reply — use a retrieved question only when it materially helps.";
     }
 
     if (programme === "jupeb" && syllabusTeaching && topic) {

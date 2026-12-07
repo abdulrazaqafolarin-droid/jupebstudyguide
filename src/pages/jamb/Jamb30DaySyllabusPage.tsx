@@ -203,6 +203,15 @@ function JambDayLesson({
       embeddedSubject={teachingTopic.subject}
       embeddedTopicId={staticTopic ? teachingTopic.id : teachingTopic.title}
       embeddedDay={task.day}
+      embeddedTeachingContext={{
+        subjectLabel: subjectInfo.label,
+        day: task.day,
+        topicTitle: teachingTopic.title,
+        description: teachingTopic.sectionTitle,
+        subtopics: teachingTopic.outline,
+        learningObjectives: task.learningObjectives,
+        difficulty: "UTME",
+      }}
       onClose={() => setTeachingTopic(null)}
       onComplete={() => {
         setTeachingCompleted(true);

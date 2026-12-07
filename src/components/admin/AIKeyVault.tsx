@@ -62,6 +62,15 @@ interface UsageSummary {
   dailyUsage: { date: string; totalTokens: number; totalRequests: number }[];
 }
 
+interface KeyHealthEntry {
+  keyId: string;
+  requests: number;
+  successes: number;
+  quotaErrors: number;
+  errors: number;
+  successRate: number;
+}
+
 interface UsageLog {
   id: string;
   key_id: string;
@@ -126,6 +135,7 @@ export default function AIKeyVault() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [keysLoading, setKeysLoading] = useState(true);
   const [summary, setSummary] = useState<UsageSummary | null>(null);
+  const [keyHealth, setKeyHealth] = useState<Record<string, KeyHealthEntry>>({});
   const [logs, setLogs] = useState<UsageLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -151,6 +161,16 @@ export default function AIKeyVault() {
       ]);
       if (keysResult.keys) setKeys(keysResult.keys);
       if (summaryResult) setSummary(summaryResult);
+      try {
+        const healthResult = await callAdminManager("get-key-health", { days: 7 }) as {
+          health?: KeyHealthEntry[];
+        };
+        if (healthResult.health) {
+          setKeyHealth(Object.fromEntries(healthResult.health.map((entry) => [entry.keyId, entry])));
+        }
+      } catch (healthError) {
+        console.warn("Key health unavailable:", healthError);
+      }
     } catch (err) {
       console.error("Failed to load key vault data:", err);
     } finally {
@@ -362,7 +382,7 @@ export default function AIKeyVault() {
               <Key className="w-4 h-4 text-primary" />
               Key Pool
             </CardTitle>
-            <CardDescription>Manage your Gemini, Groq and Kimi API keys. Keys are encrypted at rest using AES-256-GCM.</CardDescription>
+            <CardDescription>Manage your Gemini, Groq and Kimi API keys. Keys are encrypted at rest using AES-256-GCM. Requests rotate across the least-recently-used healthy key; priority sets first-use order.</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             {hasAnyExhausted && (
@@ -504,6 +524,22 @@ export default function AIKeyVault() {
                       <span className="text-[10px] text-muted-foreground">
                         {key.total_requests} req &middot; {(key.total_tokens_used || 0).toLocaleString()} tokens
                       </span>
+                      {keyHealth[key.id] && (
+                        <span
+                          className={cn(
+                            "text-[10px]",
+                            keyHealth[key.id].successRate >= 0.9
+                              ? "text-emerald-500"
+                              : keyHealth[key.id].successRate >= 0.7
+                                ? "text-amber-500"
+                                : "text-red-400",
+                          )}
+                          title={`${keyHealth[key.id].successes} success, ${keyHealth[key.id].quotaErrors} quota, ${keyHealth[key.id].errors} other (last 7 days)`}
+                        >
+                          &middot; {Math.round(keyHealth[key.id].successRate * 100)}% ok
+                          ({keyHealth[key.id].requests} calls/7d)
+                        </span>
+                      )}
                       {key.last_used_at && (
                         <span className="text-[10px] text-muted-foreground">
                           &middot; Last: {format(new Date(key.last_used_at), "MMM d, HH:mm")}

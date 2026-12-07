@@ -5,6 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import {
   generateJamb30DayTasks,
+  mergeJambStudySessions,
   migrateJambStudySession,
   normalizeJambPlanSubjects,
   reorderJambStudySessionSubjects,

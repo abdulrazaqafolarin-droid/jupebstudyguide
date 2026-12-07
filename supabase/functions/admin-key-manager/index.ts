@@ -31,6 +31,7 @@ type Action =
   | "reorder-keys"
   | "test-key"
   | "get-usage-summary"
+  | "get-key-health"
   | "get-recent-logs";
 
 interface Payload {
@@ -46,6 +47,7 @@ interface Payload {
   limit?: number;
   feature?: string;
   status?: string;
+  days?: number;
   adminEmail?: string;
 }
 
@@ -121,6 +123,8 @@ Deno.serve(async (req) => {
         return handleTestKey(supabase, encryptionSecret, payload);
       case "get-usage-summary":
         return handleGetUsageSummary(supabase);
+      case "get-key-health":
+        return handleGetKeyHealth(supabase, payload);
       case "get-recent-logs":
         return handleGetRecentLogs(supabase, payload);
       default:
@@ -466,6 +470,49 @@ async function handleGetUsageSummary(supabase: ReturnType<typeof createClient>) 
 
   return new Response(
     JSON.stringify(data),
+    { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+  );
+}
+
+async function handleGetKeyHealth(
+  supabase: ReturnType<typeof createClient>,
+  payload: Payload
+) {
+  const days = Math.min(Math.max(payload.days ?? 7, 1), 30);
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from("ai_usage_log")
+    .select("key_id, status")
+    .gte("created_at", since)
+    .not("key_id", "is", null)
+    .limit(20_000);
+
+  if (error) {
+    return new Response(
+      JSON.stringify({ error: error.message }),
+      { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+    );
+  }
+
+  // Per-key reliability for the window. Success rate is what actually tells an
+  // admin which key is carrying the pool and which one keeps failing.
+  const byKey = new Map<string, { keyId: string; requests: number; successes: number; quotaErrors: number; errors: number }>();
+  for (const row of (data as Array<{ key_id: string; status: string }> | null) ?? []) {
+    const entry = byKey.get(row.key_id) ?? { keyId: row.key_id, requests: 0, successes: 0, quotaErrors: 0, errors: 0 };
+    entry.requests += 1;
+    if (row.status === "success") entry.successes += 1;
+    else if (row.status === "quota_error") entry.quotaErrors += 1;
+    else entry.errors += 1;
+    byKey.set(row.key_id, entry);
+  }
+
+  const health = [...byKey.values()].map((entry) => ({
+    ...entry,
+    successRate: entry.requests > 0 ? entry.successes / entry.requests : 0,
+  }));
+
+  return new Response(
+    JSON.stringify({ days, health }),
     { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
   );
 }

@@ -12,25 +12,59 @@ import { getJambPublishedQuestionById } from "@/lib/jamb-question-service";
 import { JAMB_QUESTION_BANK_SUBJECTS, JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
 import { getJambSyllabusSubject, getJambSyllabusTopic, JAMB_SYLLABUS_REVIEW_NOTICE } from "@/lib/jamb-syllabus";
 import { findLatestSubjectChat, findLatestTopicChat, type StudyChatMeta } from "@/lib/study-chat";
-import { JAMB_TUTOR_PROMPT, JAMB_TUTOR_STARTERS } from "@/lib/jamb-prompts";
+import {
+  JAMB_SYLLABUS_TEACHING_PROMPT,
+  JAMB_TUTOR_PROMPT,
+  JAMB_TUTOR_STARTERS,
+} from "@/lib/jamb-prompts";
 import { toast } from "sonner";
 
 function isJambSubject(value: string | null): value is (typeof JAMB_QUESTION_BANK_SUBJECTS)[number] {
   return Boolean(value && JAMB_QUESTION_BANK_SUBJECTS.includes(value as (typeof JAMB_QUESTION_BANK_SUBJECTS)[number]));
 }
 
+/** Everything the planner already knows about today's lesson, handed to the tutor. */
+export interface JambTeachingContext {
+  subjectLabel?: string;
+  day?: number;
+  topicTitle?: string;
+  description?: string;
+  subtopics?: string[];
+  learningObjectives?: string[];
+  difficulty?: string;
+}
+
 interface JambAITutorPageProps {
   embeddedSubject?: string;
   embeddedTopicId?: string;
   embeddedDay?: number;
+  embeddedTeachingContext?: JambTeachingContext;
   onClose?: () => void;
   onComplete?: () => void;
+}
+
+function teachingSessionBlock(context: JambTeachingContext): string {
+  const objectives = context.learningObjectives?.length
+    ? context.learningObjectives.map((objective, index) => `${index + 1}. ${objective}`).join("\n")
+    : "N/A";
+  return `--- Current Teaching Session ---
+Subject: ${context.subjectLabel ?? "JAMB subject"}
+Day: ${context.day ?? 1} of 30
+Topic: ${context.topicTitle ?? "Today's syllabus topic"}
+Description: ${context.description ?? "N/A"}
+Subtopics to Cover: ${context.subtopics?.join(", ") || "N/A"}
+Difficulty Level: ${context.difficulty ?? "UTME"}
+Learning Objectives for Today:
+${objectives}
+
+Begin teaching this topic step by step. Start with fundamentals and build up to UTME depth. Check understanding frequently.`;
 }
 
 export default function JambAITutorPage({
   embeddedSubject,
   embeddedTopicId,
   embeddedDay,
+  embeddedTeachingContext,
   onClose,
   onComplete,
 }: JambAITutorPageProps) {
@@ -48,6 +82,10 @@ export default function JambAITutorPage({
   const requestedTopicTitle = requestedTopicId && !syllabusTopic ? requestedTopicId : null;
   const questionId = searchParams.get("questionId");
   const tutorSubjectValue = subject ?? (syllabusSubject ? syllabusSubject.id : undefined);
+  // The reviewed five-subject file exposes real ids; the DB-backed 25-subject
+  // catalogue passes the topic title. Both identify a durable topic thread.
+  const tutorTopicId = syllabusTopic?.id ?? requestedTopicTitle ?? undefined;
+  const tutorTopicTitle = syllabusTopic?.title ?? requestedTopicTitle ?? undefined;
 
   const [questionContext, setQuestionContext] = useState("");
   const [questionContextTitle, setQuestionContextTitle] = useState("");
@@ -58,8 +96,27 @@ export default function JambAITutorPage({
   const openedTargetChatKeyRef = useRef<string | null>(null);
   const autoTeachChatIdRef = useRef<string | null>(null);
 
+  // Embedded sessions are lessons, not general chat: use the same teaching
+  // contract as the JUPEB 30-day planner, adapted to JAMB/UTME.
+  const lessonMode = Boolean(onClose || embeddedDay || embeddedTeachingContext);
+  const tutorSystemPrompt = lessonMode
+    ? `${JAMB_TUTOR_PROMPT}\n\n${JAMB_SYLLABUS_TEACHING_PROMPT}`
+    : JAMB_TUTOR_PROMPT;
+
   const extraSystemContext = useCallback((chat: StudyChatMeta | null) => {
     const parts: string[] = [];
+    if (embeddedTeachingContext || (lessonMode && syllabusTopic)) {
+      const context: JambTeachingContext = embeddedTeachingContext ?? {
+        subjectLabel: subject ? JAMB_SUBJECT_INFO[subject].label : requestedSubject ?? undefined,
+        day: embeddedDay,
+        topicTitle: syllabusTopic?.title,
+        description: syllabusTopic?.outline?.[0],
+        subtopics: syllabusTopic?.outline,
+        learningObjectives: [],
+        difficulty: "UTME",
+      };
+      parts.push(teachingSessionBlock(context));
+    }
     if (questionContext) {
       parts.push(`The student opened this JAMB tutor from a published question. Use it as current context only when relevant. Do not infer an official answer key from it.\n${questionContext}`);
     }
@@ -70,12 +127,15 @@ export default function JambAITutorPage({
     if (contextTopic && contextSubject) {
       parts.push(`The student selected the syllabus topic "${contextTopic.title}" in ${contextSubject.label}. Use these uploaded-source outline points as a study scope: ${contextTopic.outline.join("; ")}. Source pages: ${contextTopic.sourcePages.join(", ")}. IMPORTANT: ${JAMB_SYLLABUS_REVIEW_NOTICE} Explain the material helpfully, but do not claim this source copy is the verified current official syllabus.`);
     }
-    if (requestedTopicTitle && requestedSubject) {
+    if (requestedTopicTitle && requestedSubject && !lessonMode) {
       const subjectLabel = subject ? JAMB_SUBJECT_INFO[subject].label : requestedSubject;
       parts.push(`The student opened this JAMB tutor from the published syllabus topic "${requestedTopicTitle}" in ${subjectLabel}. Use that topic as the study scope, explain it step by step, and connect it to past-question practice where useful.`);
     }
     return parts.length ? "\n\n" + parts.join("\n\n") : "";
-  }, [questionContext, requestedTopicTitle, requestedSubject, subject]);
+  }, [
+    questionContext, requestedTopicTitle, requestedSubject, subject,
+    embeddedTeachingContext, lessonMode, syllabusTopic, embeddedDay,
+  ]);
 
   const {
     chats,
@@ -93,7 +153,7 @@ export default function JambAITutorPage({
     sendEdited,
     retry,
     stop,
-  } = useStudyChat("jamb", JAMB_TUTOR_PROMPT, extraSystemContext);
+  } = useStudyChat("jamb", tutorSystemPrompt, extraSystemContext);
 
   useEffect(() => {
     let active = true;
@@ -120,21 +180,19 @@ export default function JambAITutorPage({
   }, [questionId]);
 
   const createChat = useCallback(async () => {
-    const id = await newChat(tutorSubjectValue, syllabusTopic?.id);
+    const id = await newChat(tutorSubjectValue, tutorTopicId);
     if (id) {
-      if (onClose && syllabusTopic) autoTeachChatIdRef.current = id;
+      if (onClose && tutorTopicTitle) autoTeachChatIdRef.current = id;
       setInput("");
       setEditingIndex(null);
       setDrawerOpen(false);
     }
     return id;
-  }, [newChat, tutorSubjectValue, syllabusTopic?.id, onClose]);
+  }, [newChat, tutorSubjectValue, tutorTopicId, tutorTopicTitle, onClose]);
 
-  const requestedChatKey = syllabusTopic && tutorSubjectValue
-    ? `${tutorSubjectValue}:topic:${syllabusTopic.id}`
-    : tutorSubjectValue
-      ? `${tutorSubjectValue}:general`
-      : "latest";
+  const requestedChatKey = tutorSubjectValue
+    ? `${tutorSubjectValue}:${tutorTopicId ? `topic:${tutorTopicId}` : "general"}`
+    : "latest";
 
   // Enter the thread matching the requested subject/topic. A topic link must
   // never silently open an unrelated, most-recent conversation.
@@ -142,8 +200,8 @@ export default function JambAITutorPage({
     if (listLoading || openedTargetChatKeyRef.current === requestedChatKey) return;
     openedTargetChatKeyRef.current = requestedChatKey;
 
-    if (syllabusTopic && tutorSubjectValue) {
-      const existing = findLatestTopicChat(chats, "jamb", tutorSubjectValue, syllabusTopic.id);
+    if (tutorTopicId && tutorSubjectValue) {
+      const existing = findLatestTopicChat(chats, "jamb", tutorSubjectValue, tutorTopicId);
       if (existing) {
         void switchChat(existing.id);
       } else {
@@ -170,18 +228,32 @@ export default function JambAITutorPage({
       void switchChat(chats[0].id);
     }
   }, [
-    listLoading, requestedChatKey, syllabusTopic, tutorSubjectValue,
+    listLoading, requestedChatKey, tutorTopicId, tutorSubjectValue,
     chats, activeChatId, switchChat, createChat,
   ]);
 
   useEffect(() => {
     const targetChatId = autoTeachChatIdRef.current;
-    if (!onClose || !targetChatId || activeChatId !== targetChatId || listLoading || messages.length > 0 || isStreaming || !syllabusTopic) return;
+    if (!onClose || !targetChatId || activeChatId !== targetChatId || listLoading || messages.length > 0 || isStreaming || !tutorTopicTitle) return;
     autoTeachChatIdRef.current = null;
-    void sendMessage(
-      "Teach me " + syllabusTopic.title + " from the beginning. Follow the JAMB syllabus scope step by step, explain each idea clearly, use examples, and check my understanding before moving to the next subtopic.",
-    );
-  }, [onClose, activeChatId, listLoading, messages.length, isStreaming, syllabusTopic, sendMessage]);
+    const context = embeddedTeachingContext;
+    const subjectLabel = context?.subjectLabel
+      ?? (subject ? JAMB_SUBJECT_INFO[subject].label : requestedSubject ?? "this subject");
+    const day = context?.day ?? embeddedDay;
+    const description = context?.description;
+    const subtopics = context?.subtopics ?? syllabusTopic?.outline ?? [];
+    const objectives = context?.learningObjectives ?? [];
+    const intro = `I want to learn about "${tutorTopicTitle}" step by step.${day ? ` This is Day ${day} of my JAMB 30-day syllabus study plan.` : ""}
+
+Subject: ${subjectLabel}
+${description ? `The topic covers: ${description}\n` : ""}${subtopics.length ? `Key subtopics: ${subtopics.join(", ")}\n` : ""}${objectives.length ? `My learning objectives for today are:\n${objectives.map((objective, index) => `${index + 1}. ${objective}`).join("\n")}\n` : ""}
+Please teach me this topic thoroughly, step by step. Start from the fundamentals and build up to UTME depth. Use JAMB-style worked examples and check my understanding before moving to the next concept.`;
+    void sendMessage(intro);
+  }, [
+    onClose, activeChatId, listLoading, messages.length, isStreaming,
+    tutorTopicTitle, embeddedTeachingContext, embeddedDay, subject, requestedSubject,
+    syllabusTopic, sendMessage,
+  ]);
 
   const handleSend = useCallback(async (
     attachment: { base64: string; mimeType: string; name: string } | null,
@@ -198,12 +270,12 @@ export default function JambAITutorPage({
     } else {
       void sendMessage(text, attachment);
     }
-  }, [input, isStreaming, activeChatId, createChat, editingIndex, sendEdited, sendMessage]);
+  }, [input, isStreaming, activeChatId, editingIndex, sendEdited, sendMessage]);
 
   const handleStarter = useCallback(async (text: string) => {
     if (isStreaming || !activeChatId) return;
     void sendMessage(text);
-  }, [isStreaming, activeChatId, createChat, sendMessage]);
+  }, [isStreaming, activeChatId, sendMessage]);
 
   const handleEdit = useCallback((index: number, text: string) => {
     setEditingIndex(index);

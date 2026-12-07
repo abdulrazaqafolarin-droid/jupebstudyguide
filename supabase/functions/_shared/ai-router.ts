@@ -1,6 +1,7 @@
 import { recordSuccess, recordError, shouldTryProvider } from "./provider-health.ts";
 import {
-  getVaultKeys,
+  getVaultKeysForProviders,
+  markKeyUsed,
   recordKeySuccess,
   recordKeyQuotaFailure,
   recordKeyTransientFailure,
@@ -163,23 +164,67 @@ export async function resolveKeys(
   provider: VaultProvider,
   bypassCooldowns = false
 ): Promise<{ keys: ResolvedKey[]; vaultConfigured: boolean }> {
+  const { keysByProvider, vaultConfigured } = await resolveKeysForProviders(
+    ctx,
+    [provider],
+    bypassCooldowns
+  );
+  return { keys: keysByProvider[provider] ?? [], vaultConfigured };
+}
+
+/**
+ * Resolve every provider a request may use in one vault query. Streaming
+ * hedges across all of them, so doing this per provider would add two extra
+ * database round-trips to time-to-first-token.
+ */
+export async function resolveKeysForProviders(
+  ctx: RouterContext,
+  providers: VaultProvider[],
+  bypassCooldowns = false
+): Promise<{
+  keysByProvider: Partial<Record<VaultProvider, ResolvedKey[]>>;
+  vaultConfigured: boolean;
+}> {
   const vaultConfigured = Boolean(ctx.supabaseUrl && ctx.supabaseKey && ctx.encryptionSecret);
-  let keys: ResolvedKey[] = [];
+  const keysByProvider: Partial<Record<VaultProvider, ResolvedKey[]>> = {};
   if (vaultConfigured) {
-    const vaultKeys: VaultKey[] = await getVaultKeys(
+    const grouped = await getVaultKeysForProviders(
       ctx.supabaseUrl as string,
       ctx.supabaseKey as string,
       ctx.encryptionSecret as string,
-      provider,
+      providers,
       bypassCooldowns
     );
-    keys = vaultKeys.map((k) => ({ keyId: k.keyId, label: k.label, apiKey: k.apiKey, fromEnv: false }));
+    for (const provider of providers) {
+      keysByProvider[provider] = grouped[provider].map((k: VaultKey) => ({
+        keyId: k.keyId,
+        label: k.label,
+        apiKey: k.apiKey,
+        fromEnv: false,
+      }));
+    }
   }
-  const envKey = getKey(envKeyName(provider));
-  if (envKey) {
-    keys.push({ keyId: null, label: "env", apiKey: envKey, fromEnv: true });
+  for (const provider of providers) {
+    const envKeys: ResolvedKey[] = [];
+    const seen = new Set<string>();
+    const pushEnvKey = (raw: string, label: string) => {
+      const value = raw.trim();
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      envKeys.push({ keyId: null, label, apiKey: value, fromEnv: true });
+    };
+    const single = getKey(envKeyName(provider));
+    if (single) pushEnvKey(single, "env");
+    // Optional comma-separated pool, e.g. GEMINI_API_KEYS=key1,key2.
+    const pool = getKey(`${envKeyName(provider)}S`);
+    if (pool) {
+      pool.split(",").forEach((value, index) => pushEnvKey(value, `env-${index + 1}`));
+    }
+    if (envKeys.length > 0) {
+      keysByProvider[provider] = [...(keysByProvider[provider] ?? []), ...envKeys];
+    }
   }
-  return { keys, vaultConfigured };
+  return { keysByProvider, vaultConfigured };
 }
 
 async function recordAttempt(
@@ -595,6 +640,9 @@ async function runProviderText(
       break;
     }
     let retryCount = 0;
+    if (key.keyId && ctx.supabaseUrl && ctx.supabaseKey) {
+      markKeyUsed(ctx.supabaseUrl, ctx.supabaseKey, key.keyId);
+    }
     let attempt = await attemptText(provider, key, systemPrompt, messages, opts, deadline);
     while (!attempt.ok) {
       const delay = transientRetryDelayMs(attempt.failure, retryCount, deadline);
@@ -622,72 +670,6 @@ export interface StreamSuccess {
   provider: string;
   keyLabel: string;
   key: ResolvedKey;
-}
-
-async function runProviderStream(
-  ctx: RouterContext,
-  provider: VaultProvider,
-  systemPrompt: string,
-  messages: RouterMessage[],
-  opts: RouterOpts,
-  signal: AbortSignal,
-  feature: string,
-  deadline: number
-): Promise<StreamSuccess> {
-  const label = providerLabel(provider);
-  if (!shouldTryProvider(label)) {
-    throw new ProviderFailure(label, [{ label: "-", kind: "transient", status: 0, detail: "provider in backoff" }]);
-  }
-  if (Date.now() >= deadline) {
-    throw new ProviderFailure(label, [{
-      label: "-",
-      kind: "transient",
-      status: 0,
-      detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
-    }]);
-  }
-  const { keys, vaultConfigured } = await resolveKeys(ctx, provider);
-  if (keys.length === 0) {
-    throw new ProviderFailure(label, [{
-      label: "-",
-      kind: "fatal",
-      status: 0,
-      detail: vaultConfigured
-        ? "no usable keys in vault (all exhausted, disabled, or cooling down)"
-        : `key vault not configured and ${envKeyName(provider)} not set`,
-    }]);
-  }
-  const model = modelFor(provider, opts);
-  const keyFailures: KeyAttemptFailure[] = [];
-  for (const key of keys) {
-    if (Date.now() >= deadline) {
-      keyFailures.push({
-        label: key.label,
-        kind: "transient",
-        status: 0,
-        detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
-      });
-      break;
-    }
-    let retryCount = 0;
-    let attempt = await attemptStream(provider, key, systemPrompt, messages, opts, signal, deadline);
-    while (!attempt.ok) {
-      const delay = transientRetryDelayMs(attempt.failure, retryCount, deadline);
-      if (delay === null) break;
-      retryCount++;
-      if (delay > 0) await sleep(delay);
-      attempt = await attemptStream(provider, key, systemPrompt, messages, opts, signal, deadline);
-    }
-    if (attempt.ok) {
-      recordSuccess(label, 0);
-      await recordAttempt(ctx, label, key, "success", "", feature, model);
-      return { stream: attempt.stream, provider: label, keyLabel: key.label, key };
-    }
-    keyFailures.push(attempt.failure);
-    await recordAttempt(ctx, label, key, attempt.failure.kind, attempt.failure.detail, feature, model);
-  }
-  recordError(label, keyFailures.map((k) => k.detail).join("; ").slice(0, 200), 0);
-  throw new ProviderFailure(label, keyFailures);
 }
 
 // ============================================================
@@ -769,11 +751,8 @@ export async function routerJSON(
 }
 
 // ============================================================
-// Public streaming API — sequential providers (no wasted calls).
-// The final SSE error names EVERY provider and key reason.
+// Streaming transport helpers
 // ============================================================
-
-const encoder = new TextEncoder();
 
 function hasAttachment(messages: RouterMessage[]): boolean {
   return messages.some((m) => m.attachment?.base64 != null);
@@ -866,6 +845,228 @@ async function pipeProviderStream(
   }
 }
 
+// ============================================================
+// Public streaming API — hedged lanes across providers AND keys.
+//
+// The old loop tried Gemini keys serially, then Groq, then Kimi. A slow
+// free-tier Gemini key could burn 20s before the user saw a single token.
+// OpenRouter-style hedging launches the next best lane every
+// STREAM_HEDGE_STAGGER_MS and keeps at most three in flight; the first lane
+// to return response headers wins and the rest are aborted. Failures advance
+// the queue immediately, so a dead key never blocks a healthy one.
+// ============================================================
+
+const encoder = new TextEncoder();
+/** Delay before adding another in-flight lane while the current one is slow. */
+const STREAM_HEDGE_STAGGER_MS = 700;
+/** Cap concurrent provider calls so a large pool cannot fan out unbounded. */
+const MAX_CONCURRENT_STREAM_ATTEMPTS = 3;
+
+export interface StreamLane {
+  provider: VaultProvider;
+  providerLabel: string;
+  key: ResolvedKey;
+}
+
+/**
+ * Round-robin keys across providers: gemini#1, groq#1, kimi#1, gemini#2…
+ * This gives every provider an early shot while still exhausting each pool.
+ */
+export function interleaveStreamLanes(
+  keysByProvider: Partial<Record<VaultProvider, ResolvedKey[]>>,
+  order: VaultProvider[]
+): StreamLane[] {
+  const lanes: StreamLane[] = [];
+  const longest = order.reduce(
+    (max, provider) => Math.max(max, keysByProvider[provider]?.length ?? 0),
+    0
+  );
+  for (let index = 0; index < longest; index += 1) {
+    for (const provider of order) {
+      const key = keysByProvider[provider]?.[index];
+      if (key) lanes.push({ provider, providerLabel: providerLabel(provider), key });
+    }
+  }
+  return lanes;
+}
+
+async function hedgeStream(
+  ctx: RouterContext,
+  lanes: StreamLane[],
+  systemPrompt: string,
+  messages: RouterMessage[],
+  opts: RouterOpts,
+  feature: string,
+  deadline: number
+): Promise<StreamSuccess> {
+  const keyFailures: KeyAttemptFailure[] = [];
+  if (lanes.length === 0) throw new ProviderFailure("stream", keyFailures);
+
+  return new Promise<StreamSuccess>((resolve, reject) => {
+    let nextIndex = 0;
+    let active = 0;
+    let ramp = 1;
+    let settled = false;
+    const controllers = new Set<AbortController>();
+    let staggerTimer: ReturnType<typeof setInterval> | undefined;
+
+    const cleanup = () => {
+      if (staggerTimer !== undefined) clearInterval(staggerTimer);
+      staggerTimer = undefined;
+    };
+
+    const failIfDone = () => {
+      if (settled || active > 0 || nextIndex < lanes.length) return;
+      settled = true;
+      cleanup();
+      reject(new ProviderFailure("stream", keyFailures));
+    };
+
+    const launch = (limit: number) => {
+      if (settled) return;
+
+      while (
+        active < limit &&
+        active < MAX_CONCURRENT_STREAM_ATTEMPTS &&
+        nextIndex < lanes.length &&
+        Date.now() < deadline
+      ) {
+        const lane = lanes[nextIndex];
+        nextIndex += 1;
+
+        if (!opts.bypassBackoff && !shouldTryProvider(lane.providerLabel)) {
+          keyFailures.push({
+            label: `[${lane.providerLabel}] ${lane.key.label}`,
+            kind: "transient",
+            status: 0,
+            detail: "provider in backoff",
+          });
+          continue;
+        }
+
+        active += 1;
+        const ac = new AbortController();
+        controllers.add(ac);
+        const startedAt = performance.now();
+        if (lane.key.keyId && ctx.supabaseUrl && ctx.supabaseKey) {
+          markKeyUsed(ctx.supabaseUrl, ctx.supabaseKey, lane.key.keyId);
+        }
+
+        void (async () => {
+          let attempt = await attemptStream(
+            lane.provider,
+            lane.key,
+            systemPrompt,
+            messages,
+            opts,
+            ac.signal,
+            deadline
+          );
+          // Keep the documented "one quick retry" for transient 5xx/network
+          // blips. Hedging other lanes continues in parallel, so a solo-key
+          // pool is not left with a single attempt.
+          if (!attempt.ok) {
+            const delay = transientRetryDelayMs(attempt.failure, 0, deadline);
+            if (delay !== null) {
+              if (delay > 0) await sleep(delay);
+              if (!ac.signal.aborted) {
+                attempt = await attemptStream(
+                  lane.provider,
+                  lane.key,
+                  systemPrompt,
+                  messages,
+                  opts,
+                  ac.signal,
+                  deadline
+                );
+              }
+            }
+          }
+          return attempt;
+        })()
+          .then((attempt) => {
+            active -= 1;
+            controllers.delete(ac);
+            if (settled) return;
+
+            if (attempt.ok) {
+              settled = true;
+              cleanup();
+              for (const other of controllers) other.abort();
+              controllers.clear();
+              recordSuccess(lane.providerLabel, Math.round(performance.now() - startedAt));
+              void recordAttempt(
+                ctx,
+                lane.providerLabel,
+                lane.key,
+                "success",
+                "",
+                feature,
+                modelFor(lane.provider, opts)
+              );
+              resolve({
+                stream: attempt.stream,
+                provider: lane.providerLabel,
+                keyLabel: lane.key.label,
+                key: lane.key,
+              });
+              return;
+            }
+
+            // A lane aborted because another lane won is not a key failure.
+            if (!ac.signal.aborted) {
+              keyFailures.push(attempt.failure);
+              void recordAttempt(
+                ctx,
+                lane.providerLabel,
+                lane.key,
+                attempt.failure.kind,
+                attempt.failure.detail,
+                feature,
+                modelFor(lane.provider, opts)
+              );
+            }
+            launch(ramp);
+            failIfDone();
+          })
+          .catch((err) => {
+            active -= 1;
+            controllers.delete(ac);
+            if (settled) return;
+            keyFailures.push({
+              label: `[${lane.providerLabel}] ${lane.key.label}`,
+              kind: "transient",
+              status: 0,
+              detail: String(err).slice(0, 200),
+            });
+            launch(ramp);
+            failIfDone();
+          });
+      }
+
+      if (nextIndex < lanes.length && Date.now() >= deadline) {
+        while (nextIndex < lanes.length) {
+          const lane = lanes[nextIndex];
+          nextIndex += 1;
+          keyFailures.push({
+            label: `[${lane.providerLabel}] ${lane.key.label}`,
+            kind: "transient",
+            status: 0,
+            detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
+          });
+        }
+      }
+      failIfDone();
+    };
+
+    staggerTimer = setInterval(() => {
+      ramp = Math.min(MAX_CONCURRENT_STREAM_ATTEMPTS, ramp + 1);
+      launch(ramp);
+    }, STREAM_HEDGE_STAGGER_MS);
+    launch(ramp);
+  });
+}
+
 export async function routerStream(
   systemPrompt: string,
   messages: RouterMessage[],
@@ -877,17 +1078,38 @@ export async function routerStream(
   const deadline = Date.now() + ELECTION_DEADLINE_MS;
   const failures: string[] = [];
 
+  const { keysByProvider, vaultConfigured } = await resolveKeysForProviders(
+    ctx,
+    providers,
+    opts.bypassBackoff === true
+  );
   for (const provider of providers) {
-    const ac = new AbortController();
+    if ((keysByProvider[provider]?.length ?? 0) > 0) continue;
+    failures.push(`${providerLabel(provider)}: ${
+      vaultConfigured
+        ? "no usable keys in vault (all exhausted, disabled, or cooling down)"
+        : `key vault not configured and ${envKeyName(provider)} not set`
+    }`);
+  }
+
+  const lanes = interleaveStreamLanes(keysByProvider, providers);
+  if (lanes.length > 0) {
     try {
-      const entry = await runProviderStream(ctx, provider, systemPrompt, messages, opts, ac.signal, "ai-router-stream", deadline);
+      const entry = await hedgeStream(
+        ctx,
+        lanes,
+        systemPrompt,
+        messages,
+        opts,
+        "ai-router-stream",
+        deadline
+      );
       return new ReadableStream<Uint8Array>({
         async start(controller) {
           await pipeProviderStream(entry, controller);
         },
       });
     } catch (err) {
-      ac.abort();
       failures.push(err instanceof ProviderFailure ? err.message : String(err));
     }
   }
@@ -895,19 +1117,30 @@ export async function routerStream(
   if (hasAttachment(messages) && canUseTextFallback(messages)) {
     // Preserve the existing fallback for non-image documents only.
     const textOnly = stripAttachments(messages);
-    for (const provider of ["groq", "nvidia"] as VaultProvider[]) {
-      const ac = new AbortController();
+    const fallbackProviders: VaultProvider[] = ["groq", "nvidia"];
+    const fallback = await resolveKeysForProviders(ctx, fallbackProviders, opts.bypassBackoff === true);
+    const fallbackLanes = interleaveStreamLanes(fallback.keysByProvider, fallbackProviders);
+    if (fallbackLanes.length > 0) {
       try {
-        const entry = await runProviderStream(ctx, provider, systemPrompt, textOnly, opts, ac.signal, "ai-router-stream", deadline);
+        const entry = await hedgeStream(
+          ctx,
+          fallbackLanes,
+          systemPrompt,
+          textOnly,
+          opts,
+          "ai-router-stream",
+          deadline
+        );
         return new ReadableStream<Uint8Array>({
           async start(controller) {
             await pipeProviderStream(entry, controller);
           },
         });
       } catch (err) {
-        ac.abort();
         failures.push(err instanceof ProviderFailure ? err.message : String(err));
       }
+    } else {
+      failures.push("Groq/Kimi: no usable text-only keys for the attachment fallback");
     }
   }
 

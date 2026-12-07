@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import type { MCQOption } from '@/types/question';
 import type { ExamProgramId } from '@/lib/exam-program';
 import { Textarea } from './ui/textarea';
-import MathRenderer from './MathRenderer';
+import { TypewriterContent } from './TypewriterContent';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { streamChat } from '@/lib/ai-service';
 import type { QuestionRef } from '@/lib/ai-service';
-import QuestionRefChips from './QuestionRefChips';
+
 import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
 import { JAMB_TUTOR_PROMPT } from '@/lib/jamb-prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
@@ -409,13 +409,14 @@ export const AITutor = ({ question, isOpen, onClose, examProgramId = "jupeb" }: 
                           )}
                           {msg.role === 'assistant' ? (
                             <div className="prose prose-sm prose-invert max-w-full min-w-0 break-words [overflow-wrap:anywhere]">
-                              <MathRenderer content={msg.content} className="text-xs leading-relaxed" />
+                              <TypewriterContent
+                                content={msg.content}
+                                animate={isLoading && i === messages.length - 1}
+                                className="text-xs leading-relaxed"
+                              />
                             </div>
                           ) : (
                             <p className="text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
-                          )}
-                          {msg.role === 'assistant' && msg.questionRefs && msg.questionRefs.length > 0 && (
-                            <QuestionRefChips refs={msg.questionRefs} />
                           )}
                           {msg.content && (
                             <div className="absolute -top-2 right-1 flex items-center gap-0.5 rounded-md border border-white/10 bg-background/90 px-1 py-0.5 opacity-100 shadow-sm backdrop-blur-md transition-opacity sm:opacity-0 sm:group-hover:opacity-100">

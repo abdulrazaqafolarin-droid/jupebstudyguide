@@ -10,6 +10,7 @@ import {
   type KeyAttemptFailure,
   canUseTextFallback,
   providerOrderForMessages,
+  interleaveStreamLanes,
   type RouterMessage,
 } from "./ai-router.ts";
 
@@ -93,4 +94,32 @@ Deno.test("non-image document attachments retain their existing text fallback", 
     attachment: { base64: "aGVsbG8=", mimeType: "application/pdf", name: "notes.pdf" },
   }];
   assertEquals(canUseTextFallback(messages), true, "document fallback remains available");
+});
+
+function resolved(label: string): { keyId: string; label: string; apiKey: string; fromEnv: boolean } {
+  return { keyId: label, label, apiKey: `secret-${label}`, fromEnv: false };
+}
+
+Deno.test("stream lanes round-robin keys across providers", () => {
+  const lanes = interleaveStreamLanes(
+    {
+      gemini: [resolved("g1"), resolved("g2"), resolved("g3")],
+      groq: [resolved("q1")],
+      nvidia: [resolved("n1"), resolved("n2")],
+    },
+    ["gemini", "groq", "nvidia"],
+  );
+  assertEquals(
+    lanes.map((lane) => lane.key.label).join(","),
+    "g1,q1,n1,g2,n2,g3",
+    "provider diversity comes before exhausting one pool",
+  );
+});
+
+Deno.test("stream lanes tolerate an empty provider pool", () => {
+  const lanes = interleaveStreamLanes(
+    { gemini: [resolved("g1")], groq: [], nvidia: [resolved("n1")] },
+    ["gemini", "groq", "nvidia"],
+  );
+  assertEquals(lanes.map((lane) => lane.key.label).join(","), "g1,n1", "no empty lane is emitted");
 });

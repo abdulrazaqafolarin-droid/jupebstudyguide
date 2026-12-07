@@ -356,12 +356,11 @@ ${sections.join("\n\n")}
 
 === HOW TO USE THESE REFERENCES ===
 - These records are retrieved only from the active ${programLabel} question bank. Do not describe them as belonging to another programme.
-- Prefer the selected/current question when one is supplied. Use these related questions as additional past-question examples.
-- Cite the exact year, subject and category using [Q1], [Q2], etc. Do not invent a year or claim an unrelated result is an exact match.
-- Restate the relevant question before solving it. Explain the reasoning step by step.
-- Explain marking points only when those details are present.
+- Treat them as background grounding, not as content to list. Never append a "From past questions" section, citation list, or question-reference block to a reply.
+- If one retrieved question genuinely clarifies the current question, weave the relevant detail into the explanation; otherwise ignore it.
+- Do not invent a year, answer key, or claim an unrelated result is an exact match.
+- Explain the reasoning step by step, and explain marking points only when those details are present.
 - For objective questions, explain only a reviewed correct option and why likely alternatives are wrong.
-- At most 12 question records are retrieved in one reply. If the student asks for the entire bank or more than 12 records, be transparent that this answer shows the strongest retrieved batch and invite them to request the next batch or narrow by subject/year/category.
 - If retrieval returns no relevant match, say so briefly and teach from reliable subject knowledge without fabricating a source.
 `;
 

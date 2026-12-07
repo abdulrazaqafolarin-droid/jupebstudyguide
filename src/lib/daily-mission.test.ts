@@ -52,10 +52,24 @@ function makeSession(
 }
 
 describe("getActiveDailySession", () => {
-  it("returns the first active session", () => {
+  it("ignores paused sessions", () => {
     const paused = makeSession({ id: "old", status: "paused" });
     const active = makeSession({ id: "new", status: "active" });
     expect(getActiveDailySession([paused, active])).toBe(active);
+  });
+
+  it("returns the active plan the student touched most recently", () => {
+    const untouchedNewerPlan = makeSession({
+      id: "newer-created",
+      createdAt: "2026-01-03T00:00:00.000Z",
+      updatedAt: "2026-01-03T00:00:00.000Z",
+    });
+    const studiedOlderPlan = makeSession({
+      id: "older-created",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-04T00:00:00.000Z",
+    });
+    expect(getActiveDailySession([untouchedNewerPlan, studiedOlderPlan])).toBe(studiedOlderPlan);
   });
 
   it("returns null when nothing is active", () => {

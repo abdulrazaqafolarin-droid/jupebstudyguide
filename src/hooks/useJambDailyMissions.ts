@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserStorage } from "@/hooks/useUserStorage";
@@ -33,7 +32,6 @@ export function useJambDailyMissions() {
   const observedUserRef = useRef<string | null>(user?.id ?? null);
   const syncHashRef = useRef("");
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const syncFailedRef = useRef(false);
 
   useEffect(() => {
     const requestRetry = () => {
@@ -59,7 +57,6 @@ export function useJambDailyMissions() {
       observedUserRef.current = userId;
       loadedUserRef.current = null;
       syncHashRef.current = "";
-      syncFailedRef.current = false;
       setRemoteReady(false);
       return;
     }
@@ -123,15 +120,11 @@ export function useJambDailyMissions() {
             .from("jamb_daily_missions")
             .upsert(rows, { onConflict: "user_id,local_date,subject" });
           if (error) {
+            // History stays usable on this device. A failed background sync is
+            // not actionable for the student, so never interrupt them with it.
             console.warn("JAMB mission history sync failed:", error);
             syncHashRef.current = "";
             if (missingRemoteTable(error)) setRemoteSupported(false);
-            if (!syncFailedRef.current) {
-              syncFailedRef.current = true;
-              toast.error("JAMB mission history is saved on this device and will sync when cloud history is available.");
-            }
-          } else {
-            syncFailedRef.current = false;
           }
         });
     }, 700);

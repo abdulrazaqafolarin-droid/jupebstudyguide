@@ -3,6 +3,7 @@ import type { Question } from "@/types/question";
 import type { DailyTask, StudySessionData } from "@/types/syllabus";
 import {
   createDailyMission,
+  mergeDailyMissionHistory,
   prepareRecoveryAttempt,
   submitMissionAttempt,
   type DailyMissionRecord,
@@ -209,7 +210,7 @@ describe("daily mission engine", () => {
     }
   });
 
-  it("does not create a second mission for the same local date", () => {
+  it("does not create a second mission for the same plan and local date", () => {
     const existing = missionFixture();
     expect(createDailyMission({
       session,
@@ -218,6 +219,43 @@ describe("daily mission engine", () => {
       history: [existing],
       localDate: "2026-10-14",
     })).toBeNull();
+  });
+
+  it("allows a different study plan to have its own mission on the same date", () => {
+    const existing = missionFixture();
+    const secondPlan = { ...session, id: "session-2", name: "Second Plan" };
+    const mission = createDailyMission({
+      session: secondPlan,
+      task,
+      questions: [question("q1"), question("q2"), question("q3")],
+      history: [existing],
+      localDate: "2026-10-14",
+      now: new Date("2026-10-14T10:00:00.000Z"),
+    });
+    expect(mission?.sessionId).toBe("session-2");
+    expect(mission?.id).not.toBe(existing.id);
+  });
+
+  it("keeps same-date missions from different plans when merging history", () => {
+    const first = missionFixture();
+    const second = {
+      ...missionFixture(),
+      id: "mission-2026-10-14-session-2",
+      sessionId: "session-2",
+      updatedAt: "2026-10-14T12:00:00.000Z",
+    };
+    const merged = mergeDailyMissionHistory([first], [second]);
+    expect(merged).toHaveLength(2);
+    expect(merged.map((mission) => mission.sessionId)).toEqual(["session-1", "session-2"]);
+  });
+
+  it("prefers the newest copy within the same plan and date when merging", () => {
+    const first = missionFixture();
+    const stale = { ...first, updatedAt: "2026-10-14T08:00:00.000Z", stage: "lesson" as const };
+    const fresh = { ...first, updatedAt: "2026-10-14T12:00:00.000Z", stage: "completed" as const };
+    const merged = mergeDailyMissionHistory([fresh], [stale]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].stage).toBe("completed");
   });
 
   it("moves below-target accuracy into recovery and records mistakes", () => {

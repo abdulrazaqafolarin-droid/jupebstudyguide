@@ -6,14 +6,27 @@ export const CORE_SUBJECTS: Subject[] = ["physics", "chemistry"];
 export const ELECTIVE_SUBJECTS: Subject[] = ["biology", "math"];
 
 /**
- * Pick the session the Daily Mission widget should surface:
- * the most recently created session with status 'active'.
- * `sessions` from useStudySessions is already sorted newest-first.
+ * Pick the session the Daily Mission widget should surface: the active plan
+ * the student touched most recently. Creation order alone is not enough —
+ * studying an older plan must bring that plan back to the home screen instead
+ * of leaving a newer, untouched plan's mission in place.
  */
 export function getActiveDailySession(
   sessions: StudySessionData[]
 ): StudySessionData | null {
-  return sessions.find((s) => s.status === "active") ?? null;
+  return sessions.reduce<StudySessionData | null>((latest, session) => {
+    if (session.status !== "active") return latest;
+    if (!latest) return session;
+    const sessionTime = Date.parse(session.updatedAt) || 0;
+    const latestTime = Date.parse(latest.updatedAt) || 0;
+    if (sessionTime > latestTime) return session;
+    if (sessionTime === latestTime) {
+      const sessionCreated = Date.parse(session.createdAt) || 0;
+      const latestCreated = Date.parse(latest.createdAt) || 0;
+      if (sessionCreated > latestCreated) return session;
+    }
+    return latest;
+  }, null);
 }
 
 /** The task the user should work on today (current day, not yet completed). */

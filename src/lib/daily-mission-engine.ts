@@ -490,7 +490,11 @@ export function createDailyMission(args: {
   now?: Date;
 }): DailyMissionRecord | null {
   const { session, task, questions, history, localDate } = args;
-  if (history.some((mission) => mission.localDate === localDate)) return null;
+  // A mission belongs to one study plan. Two plans can both have a mission on
+  // the same calendar day; only a repeat for the same plan is a duplicate.
+  if (history.some((mission) => mission.localDate === localDate && mission.sessionId === session.id)) {
+    return null;
+  }
   const previousAccuracies = history.flatMap((mission) => mission.attempts.map((attempt) => attempt.accuracy));
   const difficulty = chooseMissionDifficulty(previousAccuracies);
   // The lesson spotlights one random topic from the day's set (stable for
@@ -534,6 +538,36 @@ export function createDailyMission(args: {
     createdAt: now,
     updatedAt: now,
   };
+}
+
+function missionScopeKey(mission: Pick<DailyMissionRecord, "localDate" | "sessionId">): string {
+  return `${mission.localDate}::${mission.sessionId || "legacy"}`;
+}
+
+/**
+ * Merge local and cloud mission history by calendar day + study plan. The old
+ * merge used the date alone, which made two active 30-day plans overwrite each
+ * other's mission for the same day.
+ */
+export function mergeDailyMissionHistory(
+  local: DailyMissionRecord[],
+  remote: DailyMissionRecord[],
+): DailyMissionRecord[] {
+  const byScope = new Map<string, DailyMissionRecord>();
+  for (const mission of [...remote, ...local]) {
+    if (!mission?.localDate) continue;
+    const key = missionScopeKey(mission);
+    const existing = byScope.get(key);
+    const nextTime = Date.parse(mission.updatedAt);
+    const currentTime = existing ? Date.parse(existing.updatedAt) : Number.NEGATIVE_INFINITY;
+    if (!existing || (Number.isFinite(nextTime) ? nextTime : 0) >= (Number.isFinite(currentTime) ? currentTime : 0)) {
+      byScope.set(key, mission);
+    }
+  }
+  return [...byScope.values()].sort((a, b) =>
+    a.localDate.localeCompare(b.localDate) ||
+    (a.sessionId || "").localeCompare(b.sessionId || ""),
+  );
 }
 
 export function submitMissionAttempt(

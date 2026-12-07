@@ -78,8 +78,8 @@ function buildCopy(context: AIEventContext): Copy {
     default:
       return {
         kind: "reminder",
-        title: "Ready when you are",
-        body: "Ten focused minutes today is enough to keep your momentum.",
+        title: "Your daily mission is ready",
+        body: "A short lesson and a few questions — take it at your pace.",
       };
   }
 }

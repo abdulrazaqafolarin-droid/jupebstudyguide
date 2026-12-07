@@ -1,29 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { todayDateString } from "@/lib/daily-mission";
 import {
   createDailyMission,
+  mergeDailyMissionHistory,
   type DailyMissionRecord,
 } from "@/lib/daily-mission-engine";
 import type { Question } from "@/types/question";
 import type { DailyTask, StudySessionData } from "@/types/syllabus";
 
-function mergeByLocalDate(
-  local: DailyMissionRecord[],
-  remote: DailyMissionRecord[],
-): DailyMissionRecord[] {
-  const byDate = new Map<string, DailyMissionRecord>();
-  for (const mission of [...remote, ...local]) {
-    const existing = byDate.get(mission.localDate);
-    if (!existing || new Date(mission.updatedAt).getTime() >= new Date(existing.updatedAt).getTime()) {
-      byDate.set(mission.localDate, mission);
-    }
-  }
-  return [...byDate.values()].sort((a, b) => a.localDate.localeCompare(b.localDate));
-}
+type RemoteMissionRow = {
+  local_date: string;
+  session_id: string | null;
+  mission: DailyMissionRecord;
+};
 
 export function useDailyMissions() {
   const { user } = useAuth();
@@ -36,7 +28,6 @@ export function useDailyMissions() {
   const loadedUserRef = useRef<string | null>(null);
   const lastSyncHash = useRef("");
   const syncQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const syncFailedRef = useRef(false);
   const observedUserRef = useRef<string | null>(user?.id ?? null);
   const storageReadyForUserRef = useRef(false);
 
@@ -47,7 +38,6 @@ export function useDailyMissions() {
       storageReadyForUserRef.current = false;
       loadedUserRef.current = null;
       lastSyncHash.current = "";
-      syncFailedRef.current = false;
       setRemoteReady(false);
       return;
     }
@@ -75,7 +65,7 @@ export function useDailyMissions() {
     setRemoteReady(false);
     supabase
       .from("daily_missions")
-      .select("local_date, mission")
+      .select("local_date, session_id, mission")
       .eq("user_id", user.id)
       .order("local_date", { ascending: true })
       .then(({ data, error }) => {
@@ -87,9 +77,19 @@ export function useDailyMissions() {
           return;
         }
         const remote = (data ?? [])
-          .map((row) => row.mission as unknown as DailyMissionRecord)
-          .filter((mission) => Boolean(mission?.localDate));
-        setMissions((local) => mergeByLocalDate(local, remote));
+          .map((row) => {
+            const typed = row as unknown as RemoteMissionRow;
+            const mission = typed.mission;
+            if (!mission?.localDate) return null;
+            return {
+              ...mission,
+              // Older rows were written before session scoping existed; the
+              // column is the durable identity even if the JSON predates it.
+              sessionId: typed.session_id || mission.sessionId || "legacy",
+            };
+          })
+          .filter((mission): mission is DailyMissionRecord => Boolean(mission));
+        setMissions((local) => mergeDailyMissionHistory(local, remote));
         loadedUserRef.current = user.id;
         setRemoteReady(true);
       });
@@ -101,13 +101,14 @@ export function useDailyMissions() {
 
   useEffect(() => {
     if (!user || !storage.isReady || !storageReadyForUserRef.current || !remoteReady || loadedUserRef.current !== user.id || missions.length === 0) return;
-    const hash = JSON.stringify(missions.map((mission) => [mission.localDate, mission.updatedAt]));
+    const hash = JSON.stringify(missions.map((mission) => [mission.localDate, mission.sessionId, mission.updatedAt]));
     if (hash === lastSyncHash.current) return;
     const timeout = window.setTimeout(() => {
       lastSyncHash.current = hash;
       const rows = missions.map((mission) => ({
         user_id: user.id,
         local_date: mission.localDate,
+        session_id: mission.sessionId || "legacy",
         mission: mission as unknown as import("@/integrations/supabase/types").Json,
         updated_at: mission.updatedAt,
       }));
@@ -116,28 +117,17 @@ export function useDailyMissions() {
         .then(async () => {
           const { error } = await supabase
             .from("daily_missions")
-            .upsert(rows, { onConflict: "user_id,local_date" });
+            .upsert(rows, { onConflict: "user_id,local_date,session_id" });
           if (error) {
+            // Keep the local copy and retry on the next change. A background
+            // sync failure is not something the student can act on.
             console.error("Daily mission sync failed:", error);
             lastSyncHash.current = "";
-            // Tell the student once per outage instead of failing silently —
-            // cleared automatically on the next successful sync.
-            if (!syncFailedRef.current) {
-              syncFailedRef.current = true;
-              toast.error("Progress is saved on this device — it will sync automatically when you're back online.");
-            }
-          } else if (syncFailedRef.current) {
-            syncFailedRef.current = false;
           }
         });
     }, 700);
     return () => window.clearTimeout(timeout);
   }, [user, storage.isReady, remoteReady, missions]);
-
-  const todayMission = useMemo(
-    () => missions.find((mission) => mission.localDate === today) ?? null,
-    [missions, today],
-  );
 
   const startMission = useCallback(async (args: {
     session: StudySessionData;
@@ -146,12 +136,17 @@ export function useDailyMissions() {
     weakQuestionIds?: string[];
   }): Promise<DailyMissionRecord | null> => {
     const localDate = todayDateString();
-    const existingLocal = missions.find((mission) => mission.localDate === localDate);
+    const existingLocal = missions.find((mission) =>
+      mission.localDate === localDate && mission.sessionId === args.session.id,
+    );
     if (existingLocal) return existingLocal;
 
+    // Keep difficulty and question history inside this study plan, not mixed
+    // with another active plan's missions.
+    const sessionHistory = missions.filter((mission) => mission.sessionId === args.session.id);
     const candidate = createDailyMission({
       ...args,
-      history: missions,
+      history: sessionHistory,
       localDate,
     });
     if (!candidate) return null;
@@ -163,30 +158,43 @@ export function useDailyMissions() {
         .insert({
           user_id: user.id,
           local_date: localDate,
+          session_id: candidate.sessionId,
           mission: candidate as unknown as import("@/integrations/supabase/types").Json,
           updated_at: candidate.updatedAt,
         })
-        .select("mission")
+        .select("mission, session_id")
         .single();
 
       if (!error && data) {
-        chosen = data.mission as unknown as DailyMissionRecord;
+        const typed = data as unknown as RemoteMissionRow;
+        chosen = {
+          ...(typed.mission as unknown as DailyMissionRecord),
+          sessionId: typed.session_id || candidate.sessionId,
+        };
       } else if (error?.code === "23505") {
         const existing = await supabase
           .from("daily_missions")
-          .select("mission")
+          .select("mission, session_id")
           .eq("user_id", user.id)
           .eq("local_date", localDate)
+          .eq("session_id", candidate.sessionId)
           .maybeSingle();
-        if (existing.data) chosen = existing.data.mission as unknown as DailyMissionRecord;
-        else console.error("Could not recover existing daily mission:", existing.error);
+        if (existing.data) {
+          const typed = existing.data as unknown as RemoteMissionRow;
+          chosen = {
+            ...(typed.mission as unknown as DailyMissionRecord),
+            sessionId: typed.session_id || candidate.sessionId,
+          };
+        } else {
+          console.error("Could not recover existing daily mission:", existing.error);
+        }
       } else if (error) {
         // Keep the mission usable offline; the sync effect retries persistence.
         console.error("Daily mission creation deferred to sync:", error);
       }
     }
 
-    setMissions((previous) => mergeByLocalDate(previous, [chosen]));
+    setMissions((previous) => mergeDailyMissionHistory(previous, [chosen]));
     return chosen;
   }, [missions, setMissions, user]);
 
@@ -203,7 +211,6 @@ export function useDailyMissions() {
 
   return {
     missions,
-    todayMission,
     todayDate: today,
     ready: storage.isReady && remoteReady,
     startMission,

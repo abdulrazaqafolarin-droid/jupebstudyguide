@@ -147,7 +147,7 @@ export function NotificationCenter({
           <div className="px-4 py-3 border-b border-border bg-primary/5">
             <p className="text-xs text-foreground mb-2">
               {isNativePlatform
-                ? 'Get message alerts and a gentle streak nudge.'
+                ? 'Get a daily mission reminder and message alerts.'
                 : 'Get alerts even when this tab is closed.'}
             </p>
             <Button
@@ -182,7 +182,7 @@ export function NotificationCenter({
             <p className="text-[10px] text-muted-foreground mt-1">
               {isPushSubscribed
                 ? isNativePlatform
-                  ? 'Message alerts and streak nudges are on.'
+                  ? 'Daily mission reminders and message alerts are on.'
                   : 'Alerts will arrive even when the tab is closed.'
                 : 'Get a quiet alert for new messages.'}
             </p>

@@ -259,8 +259,8 @@ export default function JambDailyMissionPage() {
         </section>
 
         {!remoteSupported && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-            Cloud sync is unavailable; your missions remain saved on this device.
+          <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+            Your missions are saved on this device.
           </div>
         )}
 

@@ -1,38 +1,114 @@
 import { describe, expect, it } from "vitest";
 import { JAMB_SYLLABUS_SUBJECTS } from "@/lib/jamb-syllabus";
+import type { JambSubject } from "@/lib/jamb-config";
+import type { JambSyllabusSubject } from "@/lib/jamb-syllabus-service";
 import {
   advanceJambPlanCurrentDay,
+  buildJambPlanTopicPool,
   generateJamb30DayTasks,
   getPreferredJambPlanSubjects,
   isJambStudySession,
   getJambPlanTopicPool,
   getJambStudySessionProgress,
   mergeJambStudySessions,
+  migrateJambStudySession,
   normalizeJambPlanSubjects,
   reorderJambStudySessionSubjects,
   toJambPlanSubject,
   type JambStudySession,
 } from "@/lib/jamb-30-day-syllabus";
 
+function catalogueSubject(
+  id: JambSubject,
+  topics: Array<[string, string]>,
+): JambSyllabusSubject {
+  return {
+    id,
+    label: id,
+    icon: "📚",
+    description: "",
+    compulsory: id === "use_of_english",
+    generalObjectives: [],
+    sections: [{
+      id: `${id}-s1`,
+      title: "Section A",
+      objectives: [],
+      topics: topics.map(([topicId, title], index) => ({
+        id: topicId,
+        code: `${id}-t-1-${index + 1}`,
+        title,
+        content: "",
+        outline: ["point one"],
+        objectives: ["Explain the idea"],
+        sourceRef: null,
+        number: `1.${index + 1}`,
+      })),
+    }],
+    topicCount: topics.length,
+  };
+}
+
 describe("JAMB 30-day syllabus plan", () => {
-  it("maps onboarding subjects onto the five verified plan subjects", () => {
-    expect(toJambPlanSubject("mathematics")).toBe("math");
-    expect(toJambPlanSubject("physics")).toBe("physics");
-    expect(toJambPlanSubject("chemistry")).toBe("chemistry");
-    expect(toJambPlanSubject("biology")).toBe("biology");
-    expect(toJambPlanSubject("literature_in_english")).toBeNull();
+  it("validates plan subjects and upgrades the legacy mathematics id", () => {
+    expect(toJambPlanSubject("mathematics")).toBe("mathematics");
+    expect(toJambPlanSubject("math")).toBe("mathematics");
+    expect(toJambPlanSubject("literature_in_english")).toBe("literature_in_english");
+    expect(toJambPlanSubject("government")).toBe("government");
+    expect(toJambPlanSubject("unknown_subject")).toBeNull();
     expect(getPreferredJambPlanSubjects([
-      "mathematics", "physics", "chemistry", "biology", "government",
-    ])).toEqual(["math", "physics", "chemistry", "biology"]);
+      "literature_in_english", "government", "economics", "government",
+    ])).toEqual(["literature_in_english", "government", "economics"]);
   });
 
   it("keeps Use of English compulsory and normalizes subjects without duplicates", () => {
     expect(normalizeJambPlanSubjects(["physics", "chemistry", "biology"])).toEqual([
-      "use_of_english", "physics", "chemistry", "biology",
+      "use_of_english", "chemistry", "physics", "biology",
     ]);
     expect(normalizeJambPlanSubjects(["use_of_english", "physics", "physics", "math"])).toEqual([
-      "use_of_english", "math", "physics",
+      "use_of_english", "mathematics", "physics",
     ]);
+  });
+
+  it("plans 30 days for any three catalogue subjects from the database syllabus", () => {
+    const catalogue = [
+      catalogueSubject("literature_in_english", [["lit-1", "Poetry"], ["lit-2", "Drama"]]),
+      catalogueSubject("government", [["gov-1", "Constitutions"]]),
+      catalogueSubject("economics", [["eco-1", "Markets"]]),
+    ];
+    const subjects = ["use_of_english", "literature_in_english", "government", "economics"] as const;
+    const pool = buildJambPlanTopicPool(subjects, catalogue);
+
+    expect(pool[0].subject).toBe("use_of_english");
+    // Pool order follows the verified catalogue order (economics before government).
+    expect(pool.filter((topic) => topic.subject !== "use_of_english").map((topic) => topic.id))
+      .toEqual(["lit-1", "lit-2", "eco-1", "gov-1"]);
+    const tasks = generateJamb30DayTasks(subjects, 30, pool);
+    expect(tasks).toHaveLength(30);
+    expect(tasks.every((task) => [...subjects].includes(task.subject))).toBe(true);
+    expect(tasks.some((task) => task.topics.some((topic) => topic.title === "Poetry"))).toBe(true);
+  });
+
+  it("keeps the five static subjects available without a catalogue", () => {
+    const pool = buildJambPlanTopicPool(
+      ["use_of_english", "mathematics", "physics", "chemistry"],
+      [],
+    );
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.every((topic) =>
+      ["use_of_english", "mathematics", "physics", "chemistry"].includes(topic.subject),
+    )).toBe(true);
+  });
+
+  it("refuses to plan a subject that has no syllabus topics", () => {
+    expect(() => generateJamb30DayTasks([
+      "use_of_english", "literature_in_english", "government", "economics",
+    ])).toThrow();
+    const catalogue = [catalogueSubject("literature_in_english", [["lit-1", "Poetry"]])];
+    expect(() => generateJamb30DayTasks(
+      ["use_of_english", "literature_in_english", "government", "economics"],
+      30,
+      buildJambPlanTopicPool(["use_of_english", "literature_in_english", "government", "economics"], catalogue),
+    )).toThrow(/government/);
   });
 
   it("builds exactly 30 days from the selected JAMB subjects", () => {
@@ -215,5 +291,48 @@ describe("JAMB 30-day syllabus plan", () => {
     })).toBe(false);
     expect(isJambStudySession({ ...session, subjects: ["physics"] })).toBe(false);
     expect(isJambStudySession({ ...session, progress: { ...session.progress, dailyTasks: [] } })).toBe(false);
+  });
+
+  it("accepts and migrates legacy sessions that stored Mathematics as math", () => {
+    const tasks = generateJamb30DayTasks(["use_of_english", "mathematics", "physics", "chemistry"]);
+    const legacyTasks = tasks.map((task) => ({
+      ...task,
+      subject: task.subject === "mathematics" ? "math" as const : task.subject,
+      topics: task.topics.map((topic) => ({
+        ...topic,
+        subject: topic.subject === "mathematics" ? "math" as const : topic.subject,
+      })),
+    }));
+    const legacy = {
+      id: "legacy-plan",
+      name: "Legacy plan",
+      subjects: ["use_of_english", "math", "physics", "chemistry"],
+      status: "active",
+      startDate: "2026-11-28",
+      dailyGoalMinutes: 30,
+      createdAt: "2026-11-28T08:00:00.000Z",
+      updatedAt: "2026-11-28T08:00:00.000Z",
+      progress: {
+        subjects: ["use_of_english", "math", "physics", "chemistry"],
+        currentDay: 1,
+        dailyTasks: legacyTasks,
+        startedAt: "2026-11-28T08:00:00.000Z",
+        overallProgress: 0,
+        subjectProgress: {
+          use_of_english: 0, math: 0, physics: 0, chemistry: 0,
+        },
+      },
+    };
+
+    expect(isJambStudySession(legacy)).toBe(true);
+    const migrated = migrateJambStudySession(legacy);
+    expect(migrated).not.toBeNull();
+    expect(migrated?.subjects).toEqual(["use_of_english", "mathematics", "physics", "chemistry"]);
+    expect(migrated?.progress.subjects).toEqual(["use_of_english", "mathematics", "physics", "chemistry"]);
+    expect(migrated?.progress.subjectProgress.mathematics).toBe(0);
+    expect(migrated?.progress.subjectProgress.math).toBeUndefined();
+    expect(migrated?.progress.dailyTasks.some((task) => task.subject === "mathematics")).toBe(true);
+    expect(migrated?.progress.dailyTasks.some((task) => task.subject === ("math" as never))).toBe(false);
+    expect(migrateJambStudySession({ subjects: "physics" })).toBeNull();
   });
 });

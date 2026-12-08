@@ -97,7 +97,8 @@ export function useUserStorage<T>(
             localStorage.setItem(storageKey, serialize ? serialize(resolved) : JSON.stringify(resolved));
           } catch (err) {
             console.warn('Failed to write user storage:', err);
-            optionsRef.current?.onWriteError?.(err);
+            // Report outside the render-phase state updater.
+            queueMicrotask(() => optionsRef.current?.onWriteError?.(err));
           }
         }
         return resolved;

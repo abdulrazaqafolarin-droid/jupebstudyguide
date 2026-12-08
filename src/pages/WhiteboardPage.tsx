@@ -159,6 +159,7 @@ export default function WhiteboardPage() {
   const assistantContentRef = useRef("");
   const storeRef = useRef(store);
   const latestBoardRef = useRef<{ boardId: string; document: WhiteboardDocument } | null>(null);
+  const historyBoardIdRef = useRef<string | null>(null);
   const capWarnedRef = useRef(false);
   const eraserSnapshotRef = useRef(false);
 
@@ -215,7 +216,7 @@ export default function WhiteboardPage() {
   // Always keep the newest document available for a last-chance flush when the
   // tab is hidden, the app is backgrounded or the page unmounts.
   useEffect(() => {
-    if (activeBoard?.id && history) {
+    if (activeBoard?.id && history && historyBoardIdRef.current === activeBoard.id) {
       latestBoardRef.current = { boardId: activeBoard.id, document: history.present };
     }
   }, [activeBoard?.id, history]);
@@ -250,6 +251,7 @@ export default function WhiteboardPage() {
     }
     if (activeBoardIdRef.current === board.id) return;
     activeBoardIdRef.current = board.id;
+    historyBoardIdRef.current = board.id;
     setHistory(createHistory(board.document));
     setTitleDraft(board.title);
     setSavedState("saved");
@@ -402,6 +404,7 @@ export default function WhiteboardPage() {
     saveCurrentBoard();
     const board = createBoard(`Whiteboard ${store.boards.length + 1}`);
     activeBoardIdRef.current = null;
+    historyBoardIdRef.current = board.id;
     setStore((previous) => ({
       ...previous,
       boards: [board, ...previous.boards],
@@ -429,6 +432,10 @@ export default function WhiteboardPage() {
     if (!deletingActive) saveCurrentBoard();
     setDeleteTarget(null);
     activeBoardIdRef.current = null;
+    if (deletingActive) {
+      historyBoardIdRef.current = null;
+      latestBoardRef.current = null;
+    }
     setStore((previous) => {
       const remaining = previous.boards.filter((board) => board.id !== deleteTarget);
       if (remaining.length === 0) {

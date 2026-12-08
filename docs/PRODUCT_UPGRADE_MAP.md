@@ -68,7 +68,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | P1-11 | FAB/panel reserve used a breakpoint guess, so desktop and notched phones still overlapped the nav | Reserve is measured from the live nav height (including safe area) in both tutors | **Done** |
 | P1-12 | Two Kito surfaces competed on the whiteboard route | Global tutor is suppressed on `/whiteboard` and `/jamb/whiteboard`; the board-aware panel is the only tutor there | **Done** |
 | P1-13 | JAMB Kito dropped navigation actions (whiteboard, saved questions) | Empty JAMB tutor now shows quick-destination chips that close the panel and navigate | **Done** |
-| P1-14 | Pan/pinch/wheel committed a React state update per pointer event | Canvas batches viewport commits to one per animation frame; gesture handlers read a live ref | **Done** (full repaint/background caching still open) |
+| P1-14 | Pan/pinch/wheel committed a React state update per pointer event, and every pointer move rebuilt the full document | Canvas batches viewport commits to one per animation frame; paper and committed ink now live in cached offscreen layers, so drawing composites two blits plus the live draft instead of repainting the grid and every stroke. Pan/zoom still intentionally repaints both layers | **Done** + layer tests |
 | P1-15 | The dashboard showed a "Due Today" number but offered no way to act on it | Tile is now a labelled button that opens `/review`; schedule hydration is awaited so the queue never locks empty before dates load | **Done** + 5 tests |
 
 ### P2 — Valuable enhancements (sequence)
@@ -103,7 +103,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | Gate | Command | Result |
 | --- | --- | --- |
 | Types | `npm run typecheck` (`tsc -p tsconfig.app.json --noEmit`) | clean; the PR workflow uses the same command |
-| Unit/component | `npx vitest run` | 708/708 across 91 files |
+| Unit/component | `npx vitest run` | 709/709 across 91 files |
 | Whiteboard model | `npx vitest run src/lib/whiteboard.test.ts` | 16/16 |
 | Whiteboard render | `npx vitest run src/lib/whiteboard-render.test.ts` | 7/7 |
 | Whiteboard canvas | `npx vitest run src/components/whiteboard/WhiteboardCanvas.test.tsx` | 8/8 |
@@ -139,6 +139,6 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
    session UI and add a bank query for due IDs.
 2. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
    contrast checks (P2-3, P2-4).
-3. Whiteboard templates beyond graph paper, and paint performance on dense
-   boards (background/committed-ink layer caching).
+3. Whiteboard templates beyond graph paper; measure the new layered renderer on
+   the low-end test device and tune only if pan/zoom regresses.
 4. On-device whiteboard, companion and review QA once a device is attached.

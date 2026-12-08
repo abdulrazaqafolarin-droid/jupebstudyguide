@@ -244,19 +244,67 @@ export interface DrawDocumentOptions {
   devicePixelRatio?: number;
 }
 
-export function paintDocument(
+function resolveDevicePixelRatio(devicePixelRatio?: number): number {
+  return Math.max(1, devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1));
+}
+
+/**
+ * Resize the canvas backing store and return a context scaled to CSS pixels.
+ * Shared by the visible canvas and the offscreen background/ink cache layers.
+ */
+export function prepareCanvas(
   canvas: HTMLCanvasElement,
-  options: DrawDocumentOptions,
-): void {
-  const dpr = Math.max(1, options.devicePixelRatio ?? (typeof window !== "undefined" ? window.devicePixelRatio : 1));
-  const backingWidth = Math.max(1, Math.round(options.width * dpr));
-  const backingHeight = Math.max(1, Math.round(options.height * dpr));
+  width: number,
+  height: number,
+  devicePixelRatio?: number,
+): CanvasRenderingContext2D | null {
+  const dpr = resolveDevicePixelRatio(devicePixelRatio);
+  const backingWidth = Math.max(1, Math.round(width * dpr));
+  const backingHeight = Math.max(1, Math.round(height * dpr));
   if (canvas.width !== backingWidth) canvas.width = backingWidth;
   if (canvas.height !== backingHeight) canvas.height = backingHeight;
 
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+/** Paint only the paper and its grid, for a cache layer that survives ink changes. */
+export function paintBackground(
+  canvas: HTMLCanvasElement,
+  options: Omit<DrawDocumentOptions, "strokes" | "draft">,
+): boolean {
+  const ctx = prepareCanvas(canvas, options.width, options.height, options.devicePixelRatio);
+  if (!ctx) return false;
+  ctx.clearRect(0, 0, options.width, options.height);
+  drawBackground(ctx, options.width, options.height, options.background, options.viewport);
+  return true;
+}
+
+/** Paint only strokes on a transparent layer, optionally including the live draft. */
+export function paintInk(
+  canvas: HTMLCanvasElement,
+  options: DrawDocumentOptions,
+): boolean {
+  const ctx = prepareCanvas(canvas, options.width, options.height, options.devicePixelRatio);
+  if (!ctx) return false;
+  ctx.clearRect(0, 0, options.width, options.height);
+  ctx.save();
+  ctx.translate(options.viewport.x, options.viewport.y);
+  ctx.scale(options.viewport.zoom, options.viewport.zoom);
+  for (const stroke of options.strokes) drawStroke(ctx, stroke);
+  if (options.draft) drawStroke(ctx, options.draft);
+  ctx.restore();
+  return true;
+}
+
+export function paintDocument(
+  canvas: HTMLCanvasElement,
+  options: DrawDocumentOptions,
+): void {
+  const ctx = prepareCanvas(canvas, options.width, options.height, options.devicePixelRatio);
+  if (!ctx) return;
   ctx.clearRect(0, 0, options.width, options.height);
   drawBackground(ctx, options.width, options.height, options.background, options.viewport);
 

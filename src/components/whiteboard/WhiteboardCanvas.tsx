@@ -23,7 +23,14 @@ import {
   type WhiteboardTool,
   type WhiteboardViewport,
 } from "@/lib/whiteboard";
-import { paintDocument, renderDocumentSnapshot } from "@/lib/whiteboard-render";
+import {
+  drawStroke,
+  paintBackground,
+  paintDocument,
+  paintInk,
+  prepareCanvas,
+  renderDocumentSnapshot,
+} from "@/lib/whiteboard-render";
 
 export interface WhiteboardCanvasHandle {
   fitToContent: () => void;
@@ -69,6 +76,26 @@ interface PanState {
   startViewport: WhiteboardViewport;
 }
 
+/**
+ * One cached canvas layer. The paper is repainted only when the viewport or
+ * background changes; committed ink is repainted only when the stroke list
+ * changes. While a stroke is being drawn, composition reuses both layers and
+ * paints just the live draft on top.
+ */
+interface RenderLayerCache {
+  canvas: HTMLCanvasElement | null;
+  key: string;
+  version: number;
+  strokes: WhiteboardStroke[] | null;
+}
+
+function getLayerCanvas(cache: RenderLayerCache): HTMLCanvasElement | null {
+  if (!cache.canvas && typeof window !== "undefined" && typeof window.document !== "undefined") {
+    cache.canvas = window.document.createElement("canvas");
+  }
+  return cache.canvas;
+}
+
 const MIN_POINT_DISTANCE = 0.8;
 
 function distance(a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -99,6 +126,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const backgroundLayerRef = useRef<RenderLayerCache>({
+      canvas: null,
+      key: "",
+      version: 0,
+      strokes: null,
+    });
+    const inkLayerRef = useRef<RenderLayerCache>({
+      canvas: null,
+      key: "",
+      version: 0,
+      strokes: null,
+    });
     const [size, setSize] = useState({ width: 0, height: 0 });
     const [textEditor, setTextEditor] = useState<TextEditorState | null>(null);
     const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null);
@@ -142,16 +181,70 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     const paint = useCallback(() => {
       const canvas = canvasRef.current;
       if (!canvas || size.width <= 0 || size.height <= 0) return;
-      paintDocument(canvas, {
+      const dpr = Math.max(1, typeof window !== "undefined" ? window.devicePixelRatio : 1);
+      const { viewport, background, strokes } = document;
+      const base = {
         width: size.width,
         height: size.height,
-        viewport: document.viewport,
-        background: document.background,
-        strokes: document.strokes,
-        draft: draftRef.current,
-        devicePixelRatio: typeof window !== "undefined" ? window.devicePixelRatio : 1,
-      });
-    }, [document.background, document.strokes, document.viewport, size.height, size.width]);
+        viewport,
+        background,
+        devicePixelRatio: dpr,
+      };
+
+      const backgroundLayer = backgroundLayerRef.current;
+      const inkLayer = inkLayerRef.current;
+      if (inkLayer.strokes !== strokes) {
+        inkLayer.strokes = strokes;
+        inkLayer.version += 1;
+      }
+
+      const backgroundCanvas = getLayerCanvas(backgroundLayer);
+      const inkCanvas = getLayerCanvas(inkLayer);
+      const ctx = backgroundCanvas && inkCanvas
+        ? prepareCanvas(canvas, size.width, size.height, dpr)
+        : null;
+
+      // Environments without a 2D context (or a document) fall back to the
+      // single-canvas renderer so behaviour stays correct.
+      if (!backgroundCanvas || !inkCanvas || !ctx) {
+        paintDocument(canvas, { ...base, strokes, draft: draftRef.current });
+        return;
+      }
+
+      const frameKey = `${boardId}|${size.width}x${size.height}|${dpr}|${viewport.x},${viewport.y},${viewport.zoom}`;
+      const backgroundKey = `${frameKey}|${background}`;
+      if (backgroundLayer.key !== backgroundKey) {
+        if (!paintBackground(backgroundCanvas, base)) {
+          paintDocument(canvas, { ...base, strokes, draft: draftRef.current });
+          return;
+        }
+        backgroundLayer.key = backgroundKey;
+      }
+
+      const inkKey = `${frameKey}|${inkLayer.version}`;
+      if (inkLayer.key !== inkKey) {
+        if (!paintInk(inkCanvas, { ...base, strokes })) {
+          paintDocument(canvas, { ...base, strokes, draft: draftRef.current });
+          return;
+        }
+        inkLayer.key = inkKey;
+      }
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(backgroundCanvas, 0, 0);
+      ctx.drawImage(inkCanvas, 0, 0);
+
+      const draft = draftRef.current;
+      if (draft) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.save();
+        ctx.translate(viewport.x, viewport.y);
+        ctx.scale(viewport.zoom, viewport.zoom);
+        drawStroke(ctx, draft);
+        ctx.restore();
+      }
+    }, [boardId, document, size.height, size.width]);
 
     const paintRef = useRef(paint);
     useEffect(() => {

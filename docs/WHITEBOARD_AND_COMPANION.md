@@ -23,10 +23,13 @@ src/lib/whiteboard.ts          Pure document model: strokes, history, viewport,
                                eraser, sanitisation, storage schema. No React.
 src/lib/whiteboard.test.ts     16 unit tests over the model.
 src/lib/whiteboard-render.ts   Canvas painting, pressure-aware ink, backgrounds,
-                               PNG export, AI snapshot rendering.
+                               PNG export, AI snapshot rendering. Exposes
+                               separate paper and ink layers for caching.
 src/components/whiteboard/
   WhiteboardCanvas.tsx         Pointer/pinch canvas with imperative API
                                (fitToContent, zoomIn/Out/Reset, getSize).
+                               Caches paper and committed ink offscreen, then
+                               composites them plus the live draft per frame.
   WhiteboardToolbar.tsx        Tools, colours, sizes, backgrounds, zoom, export,
                                save status, "Ask Kito".
   WhiteboardAIPanel.tsx        Board-aware chat: snapshot toggle, streaming,
@@ -83,10 +86,10 @@ keys pan (Shift for a larger step) and `+`/`-` zoom.
 
 ## Verification
 
-- `npx vitest run` — 91 files / 708 tests pass (incl. 16 whiteboard model
-  tests, 7 canvas-rendering/snapshot tests, 9 canvas interaction/keyboard
-  tests, 29 companion/hero/mascot tests, 3 review-semantics tests and 5
-  due-review session tests).
+- `npx vitest run` — 91 files / 709 tests pass (incl. 16 whiteboard model
+  tests, 8 canvas-rendering/layer tests, 9 canvas interaction/keyboard tests,
+  29 companion/hero/mascot tests, 3 review-semantics tests and 5 due-review
+  session tests).
 - `npm run typecheck` — clean (`tsc -p tsconfig.app.json --noEmit`).
 - `npx vite build` — production bundle builds; service worker precaches 173
   entries.

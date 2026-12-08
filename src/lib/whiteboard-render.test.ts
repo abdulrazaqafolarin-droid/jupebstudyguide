@@ -8,7 +8,9 @@ import {
 } from "./whiteboard";
 import {
   downloadDocumentSnapshot,
+  paintBackground,
   paintDocument,
+  paintInk,
   renderDocumentSnapshot,
 } from "./whiteboard-render";
 
@@ -104,6 +106,34 @@ describe("whiteboard rendering", () => {
     expect(ctx.calls[1]).toEqual({ name: "clearRect", args: [0, 0, 100, 50] });
     // Blank paper still receives a base fill so transparent exports stay legible.
     expect(callNames(ctx)).toContain("fillRect");
+  });
+
+  it("paints paper and ink into separate cache layers", () => {
+    const paper = document.createElement("canvas");
+    expect(paintBackground(paper, {
+      width: 200,
+      height: 120,
+      viewport: { x: 0, y: 0, zoom: 1 },
+      background: "grid",
+      devicePixelRatio: 1,
+    })).toBe(true);
+    expect(callNames(ctx)).toContain("fillRect");
+    expect(callNames(ctx)).toContain("stroke");
+
+    ctx.calls.length = 0;
+    const ink = document.createElement("canvas");
+    expect(paintInk(ink, {
+      width: 200,
+      height: 120,
+      viewport: { x: 0, y: 0, zoom: 1 },
+      background: "grid",
+      strokes: [penStroke()],
+      devicePixelRatio: 1,
+    })).toBe(true);
+    expect(callNames(ctx)).toContain("clearRect");
+    expect(callNames(ctx)).toContain("stroke");
+    // The ink layer stays transparent; the cached paper shows through.
+    expect(ctx.calls.filter((call) => call.name === "fillRect")).toHaveLength(0);
   });
 
   it("paints the background, every committed stroke, then the draft", () => {

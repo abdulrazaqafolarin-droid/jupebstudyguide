@@ -77,7 +77,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | --- | --- | --- | --- |
 | P2-1 | Dedicated spaced-repetition review queue screen | JUPEB `/review` ships an overdue-only deck (oldest first), honest completion summary, "review missed again", and direct links from the home tile and Kito. JAMB now surfaces a cross-subject "Due across all subjects" deck on the revision screen: reviewed due IDs are snapshotted oldest-first, fetched in bounded batches of 30 published questions (60-ID cap per request), and run through the same card, AI tutor and rating flow. Subject/year pickers remain the default entry | **Done** + batch query test |
 | P2-2 | Graph-paper / programme-aware whiteboard templates | Graph paper added as a fifth background with minor squares and a heavier every-fifth line; templates beyond paper (planners, axes) remain future work | **Done** (graph paper) |
-| P2-3 | Screen-by-screen IA/visual pass beyond home | Past questions, study chat, stats, friends, leaderboard, subscription, onboarding, profile, settings | **Partial** (home + navigation landed) |
+| P2-3 | Screen-by-screen IA/visual pass beyond home | Home, navigation and the auth screen received visual checks; the auth screen was rendered at 360×764 in both themes after the token pass. Remaining authenticated screens are still gated | **Partial** (home + navigation + auth) |
 | P2-4 | Design-token/theme audit with light + dark screenshots | Semantic tokens now pass a measured WCAG AA check for 12 text pairs in both themes, enforced by `design-tokens-contrast.test.ts`. Light action gold/teal deepened, dark muted/destructive adjusted, display gradient follows the theme, and onboarding preview tokens are parity-tested | **Done** (token math; live-screen screenshots still blocked by auth) |
 | P2-5 | Motion accessibility sweep | Mascot and navy panels honour reduced motion; broader audit outstanding | **Partial** |
 | P2-6 | End-to-end browser journeys | Auth-gated app; no test account, so only public screens are verifiable here | **Blocked** (credentials) |
@@ -117,6 +117,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | Due review | `npx vitest run src/components/DueReview.test.tsx src/hooks/useStudyProgress.test.tsx` | 8/8 |
 | JAMB question service | `npx vitest run src/lib/jamb-question-service.test.ts` | 14/14 incl. due-batch ordering |
 | Design tokens | `npx vitest run src/lib/design-tokens-contrast.test.ts` | 25/25 (12 AA pairs × 2 themes + preview parity) |
+| Auth visual check | placeholder-env dev server, Playwright at 360×764 | light + dark render correctly; gold pill, fields and gradient CTA readable |
 | Lint (touched files) | `npx eslint <files>` | no errors; pre-existing warnings only |
 | Production build | `npx vite build` | passes; SW precaches 173 entries |
 | Reference repo integrity | not cloned; API inventory only | no changes, no assets committed |
@@ -135,10 +136,10 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
    need manual correction.
 5. **Published APK untouched** — 332301 / 2.0.1323.1, SHA-256
    `91d655abb3d87a4c4a45147df60ee7fa4943f65e1b11a67e8dba5730ac6c41ca`.
-6. **Authenticated browser journeys remain unverified** — Playwright MCP is
-   connected, but the local dev server has no Supabase environment values, so
-   only static/public visual checks are available here. Component, canvas and
-   token tests compensate.
+6. **Authenticated browser journeys remain unverified** — `/auth` was rendered
+   at 360×764 in dark and light with placeholder Supabase values. The Playwright
+   MCP catalog was removed after that pass, and real account data is unavailable,
+   so remaining screens still rely on component, canvas and token tests.
 
 ---
 

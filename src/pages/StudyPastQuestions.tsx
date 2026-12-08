@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -98,7 +98,12 @@ export default function StudyPastQuestions() {
   // and timer-expiry paths fire.
   const awardedRef = useRef(false);
 
-  const [view, setView] = useState<View>("subjects");
+  // Deep link support: /past-questions?view=bookmarks opens the saved list
+  // directly (used by Kito quick actions and the toolkit "saved" slide).
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<View>(
+    searchParams.get("view") === "bookmarks" ? "bookmarks" : "subjects",
+  );
   const [quizComplete, setQuizComplete] = useState(false);
   const [quizResults, setQuizResults] = useState<AnswerEntry[]>([]);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});

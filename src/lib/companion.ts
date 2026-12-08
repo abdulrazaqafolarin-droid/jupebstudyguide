@@ -124,7 +124,9 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
   const prefix = context.programId === "jamb" ? "/jamb" : "";
   const whiteboardPath = `${prefix}/whiteboard`;
   const questionsPath = `${prefix}/past-questions`;
-  const duePath = `${questionsPath}?review=due`;
+  // "Saved questions" is the bookmark list — an honest revision entry point
+  // until a dedicated spaced-repetition queue screen exists.
+  const savedPath = `${questionsPath}?view=bookmarks`;
 
   if (context.page === "whiteboard") {
     return [
@@ -153,11 +155,11 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
         includeSnapshot: true,
       },
       {
-        id: "due",
-        label: "Review due questions",
-        description: "Switch to questions that are ready for revision.",
-        icon: "refresh",
-        to: duePath,
+        id: "saved",
+        label: "Revisit saved questions",
+        description: "Open the questions you bookmarked for revision.",
+        icon: "book",
+        to: savedPath,
       },
     ];
   }
@@ -179,11 +181,11 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
         to: whiteboardPath,
       },
       {
-        id: "due",
-        label: "Review due questions",
-        description: "Focus on what is ready for revision.",
-        icon: "refresh",
-        to: duePath,
+        id: "saved",
+        label: "Revisit saved questions",
+        description: "Focus on the ones you bookmarked.",
+        icon: "book",
+        to: savedPath,
       },
       {
         id: "plan",
@@ -219,11 +221,11 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
         to: whiteboardPath,
       },
       {
-        id: "due",
-        label: "Review due questions",
-        description: "Clear the revision queue.",
-        icon: "refresh",
-        to: duePath,
+        id: "saved",
+        label: "Revisit saved questions",
+        description: "Work through your bookmarked list.",
+        icon: "book",
+        to: savedPath,
       },
     ];
   }
@@ -251,11 +253,11 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
       to: whiteboardPath,
     },
     {
-      id: "due",
-      label: "Review due questions",
-      description: "Spend a few minutes on what is ready.",
-      icon: "refresh",
-      to: duePath,
+      id: "saved",
+      label: "Revisit saved questions",
+      description: "Spend a few minutes on your bookmarked list.",
+      icon: "book",
+      to: savedPath,
     },
   ];
 }
@@ -306,7 +308,7 @@ export const COMPANION_STARTERS = [
   "Help me plan today",
   "Explain a concept",
   "Check my working",
-  "Review due questions",
+  "Revisit saved questions",
 ];
 
 export function openCompanion(): void {

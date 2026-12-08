@@ -7,7 +7,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { StudyToolkitCarousel, STUDY_TOOLKIT_SLIDE_COUNT } from "@/components/study-toolkit/StudyToolkitCarousel";
+import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
+import { STUDY_TOOLKIT_SLIDE_COUNT } from "@/components/study-toolkit/study-toolkit-slides";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { usePageActivity } from "@/hooks/usePageActivity";
 import { useScrollCache } from "@/hooks/useScrollCache";

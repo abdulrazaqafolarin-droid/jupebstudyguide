@@ -65,7 +65,9 @@ export default function JambPastQuestionsPage() {
   const requestedYear = Number(searchParams.get("year")) || null;
   const [subject, setSubject] = useState<JambSubject>(isJambSubject(requestedSubject) ? requestedSubject : "physics");
   const [view, setView] = useState<View>(
-    isJambSubject(requestedSubject) ? (requestedYear ? "questions" : "years") : "subjects",
+    searchParams.get("view") === "bookmarks"
+      ? "bookmarks"
+      : isJambSubject(requestedSubject) ? (requestedYear ? "questions" : "years") : "subjects",
   );
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [loadingSummaries, setLoadingSummaries] = useState(true);

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { StudyToolkitCarousel } from "./StudyToolkitCarousel";
 
 // jsdom does not ship PointerEvent; testing-library then falls back to a
@@ -26,24 +27,33 @@ const SLIDE_NAMES = [
   "Study progress tracking",
   "Quizzes and CBT practice",
   "Revision cards",
+  "Whiteboard working",
   "Friends and classmates",
 ] as const;
+
+function renderCarousel(props?: Parameters<typeof StudyToolkitCarousel>[0]) {
+  return render(
+    <MemoryRouter initialEntries={["/"]}>
+      <Routes>
+        <Route path="*" element={<StudyToolkitCarousel {...props} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
 
 function slideButton(name: (typeof SLIDE_NAMES)[number]) {
   return screen.getByRole("button", { name: `Go to slide ${SLIDE_NAMES.indexOf(name) + 1}: ${name}` });
 }
 
 describe("StudyToolkitCarousel", () => {
-  it("renders the five study tools with home-page heading semantics", () => {
-    render(
-      <StudyToolkitCarousel
-        headingLevel="h2"
-        eyebrow="Study toolkit"
-        title="More ways to prepare"
-        description="Swipe or use the arrows to explore your study tools."
-        ariaLabel="Study toolkit"
-      />,
-    );
+  it("renders the six study tools with home-page heading semantics", () => {
+    renderCarousel({
+      headingLevel: "h2",
+      eyebrow: "Study toolkit",
+      title: "More ways to prepare",
+      description: "Swipe or use the arrows to explore your study tools.",
+      ariaLabel: "Study toolkit",
+    });
 
     expect(screen.getByRole("region", { name: "Study toolkit" })).toBeInTheDocument();
     const region = screen.getByRole("region", { name: "Study toolkit" });
@@ -63,7 +73,7 @@ describe("StudyToolkitCarousel", () => {
   it("yields autoplay and ambient motion while the page is scrolling, then resumes", () => {
     vi.useFakeTimers();
     try {
-      render(<StudyToolkitCarousel ariaLabel="Study toolkit" />);
+      renderCarousel({ ariaLabel: "Study toolkit" });
       const region = screen.getByRole("region", { name: "Study toolkit" });
 
       fireEvent.scroll(window);
@@ -79,7 +89,7 @@ describe("StudyToolkitCarousel", () => {
   });
 
   it("moves forward and backward with the arrow controls", () => {
-    render(<StudyToolkitCarousel />);
+    renderCarousel();
 
     fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
     expect(slideButton("Study progress tracking")).toHaveAttribute("aria-pressed", "true");
@@ -89,7 +99,7 @@ describe("StudyToolkitCarousel", () => {
   });
 
   it("moves between slides with a horizontal swipe", () => {
-    render(<StudyToolkitCarousel ariaLabel="Study toolkit" />);
+    renderCarousel({ ariaLabel: "Study toolkit" });
 
     const viewport = screen.getByRole("region", { name: "Study toolkit" }).querySelector(".benefits-carousel-viewport");
     expect(viewport).not.toBeNull();
@@ -98,5 +108,26 @@ describe("StudyToolkitCarousel", () => {
     fireEvent.pointerUp(viewport as Element, { clientX: 120, clientY: 120, pointerType: "touch" });
 
     expect(slideButton("Study progress tracking")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the active slide's destination", () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route
+            path="*"
+            element={<StudyToolkitCarousel ariaLabel="Study toolkit" programId="jamb" />}
+          />
+          <Route path="/jamb/whiteboard" element={<div>JAMB whiteboard page</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // Walk to the whiteboard slide, then open it.
+    for (let i = 0; i < 4; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Open whiteboard" }));
+    expect(screen.getByText("JAMB whiteboard page")).toBeInTheDocument();
   });
 });

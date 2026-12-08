@@ -7,7 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
+import { StudyToolkitCarousel, STUDY_TOOLKIT_SLIDE_COUNT } from "@/components/study-toolkit/StudyToolkitCarousel";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { usePageActivity } from "@/hooks/usePageActivity";
 import { useScrollCache } from "@/hooks/useScrollCache";
@@ -341,7 +341,7 @@ export function SubscriptionPlans({ programId, compact = false }: SubscriptionPl
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/10 text-accent">
               <Check className="h-3.5 w-3.5" />
             </span>
-            6 study tools included
+            {STUDY_TOOLKIT_SLIDE_COUNT} study tools included
           </div>
         </div>
 

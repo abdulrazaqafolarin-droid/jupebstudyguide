@@ -11,18 +11,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Pause,
+  PenLine,
   Play,
   TrendingUp,
   Users,
   Zap,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { usePageActivity } from "@/hooks/usePageActivity";
 import { useScrollCache } from "@/hooks/useScrollCache";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
+import type { ExamProgramId } from "@/lib/exam-program";
 import { cn } from "@/lib/utils";
 
+/**
+ * Every slide leads somewhere real. Routes are per-programme so the JUPEB and
+ * JAMB dashboards each open their own surface.
+ */
 const STUDY_TOOLKIT_SLIDES = [
   {
     id: "questions",
@@ -33,6 +40,8 @@ const STUDY_TOOLKIT_SLIDES = [
     accent: "primary",
     eyebrow: "A library built for practice",
     artworkCaption: "Explore by subject",
+    actionLabel: "Open library",
+    route: { jupeb: "/past-questions", jamb: "/jamb/past-questions" },
   },
   {
     id: "progress",
@@ -43,6 +52,8 @@ const STUDY_TOOLKIT_SLIDES = [
     accent: "accent",
     eyebrow: "See how far you have come",
     artworkCaption: "Keep your momentum",
+    actionLabel: "Open stats",
+    route: { jupeb: "/stats", jamb: "/jamb/stats" },
   },
   {
     id: "cbt",
@@ -53,6 +64,8 @@ const STUDY_TOOLKIT_SLIDES = [
     accent: "violet",
     eyebrow: "Turn practice into confidence",
     artworkCaption: "Practise with purpose",
+    actionLabel: "Start practice",
+    route: { jupeb: "/past-questions", jamb: "/jamb/cbt/setup" },
   },
   {
     id: "revision",
@@ -63,6 +76,20 @@ const STUDY_TOOLKIT_SLIDES = [
     accent: "sky",
     eyebrow: "Make important ideas stick",
     artworkCaption: "Recall it with confidence",
+    actionLabel: "Review due",
+    route: { jupeb: "/past-questions?review=due", jamb: "/jamb/past-questions?review=due" },
+  },
+  {
+    id: "whiteboard",
+    icon: PenLine,
+    title: "Whiteboard working",
+    description: "Sketch problems by hand and ask Kito to check your working.",
+    detail: "Draw, annotate and reason visually — then get a hint, not the answer.",
+    accent: "primary",
+    eyebrow: "Think it through on canvas",
+    artworkCaption: "Sketch, then check",
+    actionLabel: "Open whiteboard",
+    route: { jupeb: "/whiteboard", jamb: "/jamb/whiteboard" },
   },
   {
     id: "community",
@@ -73,10 +100,15 @@ const STUDY_TOOLKIT_SLIDES = [
     accent: "amber",
     eyebrow: "Better together",
     artworkCaption: "Learn alongside others",
+    actionLabel: "Open friends",
+    route: { jupeb: "/friends", jamb: "/jamb/friends" },
   },
 ] as const;
 
 type StudyToolkitSlide = (typeof STUDY_TOOLKIT_SLIDES)[number];
+
+/** Shared count so plan copy never drifts from the actual slide list. */
+export const STUDY_TOOLKIT_SLIDE_COUNT = STUDY_TOOLKIT_SLIDES.length;
 
 const accentStyles: Record<
   StudyToolkitSlide["accent"],
@@ -129,6 +161,8 @@ interface StudyToolkitCarouselProps {
   title?: string;
   description?: string;
   ariaLabel?: string;
+  /** Selects each slide's destination route. */
+  programId?: ExamProgramId;
 }
 
 /**
@@ -149,7 +183,9 @@ export function StudyToolkitCarousel({
   title = "Explore what else is included",
   description = "Swipe or use the arrows to explore.",
   ariaLabel = "Explore the rest of your study tools",
+  programId = "jupeb",
 }: StudyToolkitCarouselProps) {
+  const navigate = useNavigate();
   const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("0px", active === undefined);
   useScrollCache(sectionRef);
   const pageBusy = usePageActivity();
@@ -307,9 +343,20 @@ export function StudyToolkitCarousel({
                     <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {benefit.detail}
                     </p>
-                    <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-semibold text-foreground/75">
-                      <span className="h-px w-6 bg-primary/70" />
-                      {benefit.artworkCaption}
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-foreground/75">
+                        <span className="h-px w-6 bg-primary/70" />
+                        {benefit.artworkCaption}
+                      </span>
+                      {isActive && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(benefit.route[programId])}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        >
+                          {benefit.actionLabel}
+                        </button>
+                      )}
                     </div>
                   </div>
                   <div className="hidden shrink-0 sm:block">

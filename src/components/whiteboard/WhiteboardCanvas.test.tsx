@@ -150,6 +150,29 @@ describe("WhiteboardCanvas", () => {
     expect(onEraseAt.mock.calls[0][1]).toBeGreaterThan(0);
   });
 
+  it("pans with arrow keys and zooms from the keyboard", () => {
+    const onViewportChange = vi.fn();
+    const document = { ...createEmptyDocument(), viewport: { x: 100, y: 80, zoom: 1 } };
+    render(
+      <WhiteboardCanvas
+        {...baseProps}
+        document={document}
+        tool="pen"
+        onViewportChange={onViewportChange}
+      />,
+    );
+    const canvas = screen.getByRole("application");
+
+    fireEvent.keyDown(canvas, { key: "ArrowRight" });
+    expect(onViewportChange).toHaveBeenCalledWith({ x: 60, y: 80, zoom: 1 });
+
+    fireEvent.keyDown(canvas, { key: "ArrowUp", shiftKey: true });
+    expect(onViewportChange).toHaveBeenCalledWith({ x: 100, y: 200, zoom: 1 });
+
+    fireEvent.keyDown(canvas, { key: "+" });
+    expect(onViewportChange).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 1.25 }));
+  });
+
   it("exposes imperative fit, zoom and size helpers", () => {
     const ref = createRef<WhiteboardCanvasHandle>();
     const onViewportChange = vi.fn();

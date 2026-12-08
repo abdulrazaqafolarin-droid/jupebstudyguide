@@ -539,7 +539,11 @@ export default function WhiteboardPage() {
           aiAbortRef.current = null;
           if (!assistantContentRef.current.trim()) {
             setAiMessages((previous) => previous.filter((message) => message.id !== assistantId));
-            setAiError("I couldn’t read that clearly. Add a little more to the board, or tell me what you tried.");
+            setAiError(
+              attachment
+                ? "I didn’t get a reply that time. Try again, or send a clearer snapshot with a short note about what you tried."
+                : "I didn’t get a reply that time. Try again, or rephrase your question.",
+            );
           }
         },
         onError: (error) => {
@@ -823,7 +827,7 @@ export default function WhiteboardPage() {
       </Sheet>
 
       <Sheet open={aiOpen} onOpenChange={setAiOpen}>
-        <SheetContent side="bottom" className="h-[88dvh] gap-0 p-0 md:hidden">
+        <SheetContent side="bottom" className="h-[88dvh] gap-0 p-0 md:hidden" hideClose>
           <SheetHeader className="sr-only">
             <SheetTitle>Kito whiteboard assistant</SheetTitle>
             <SheetDescription>Ask Kito to review your whiteboard working.</SheetDescription>

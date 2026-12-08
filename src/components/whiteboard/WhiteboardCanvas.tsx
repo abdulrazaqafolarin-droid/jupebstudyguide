@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { cn } from "@/lib/utils";
@@ -494,6 +495,30 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onViewportChange(zoomViewportAt(document.viewport, center, document.viewport.zoom * factor));
     }, [document.viewport, onViewportChange, size.height, size.width]);
 
+    // Keyboard users can move around the board without a pointer. Arrow keys
+    // pan (Shift for a larger step); + and - zoom around the centre.
+    const handleCanvasKeyDown = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
+      if (readOnly || event.target !== event.currentTarget) return;
+      const step = event.shiftKey ? 120 : 40;
+      let next: WhiteboardViewport | null = null;
+      if (event.key === "ArrowLeft") next = { ...document.viewport, x: document.viewport.x + step };
+      else if (event.key === "ArrowRight") next = { ...document.viewport, x: document.viewport.x - step };
+      else if (event.key === "ArrowUp") next = { ...document.viewport, y: document.viewport.y + step };
+      else if (event.key === "ArrowDown") next = { ...document.viewport, y: document.viewport.y - step };
+      if (next) {
+        event.preventDefault();
+        onViewportChange(next);
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomBy(1.25);
+      } else if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        zoomBy(0.8);
+      }
+    };
+
     useImperativeHandle(ref, () => ({
       fitToContent,
       zoomIn: () => zoomBy(1.25),
@@ -528,9 +553,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           ref={canvasRef}
           role="application"
           aria-label="Whiteboard drawing canvas"
-          aria-description="Draw with the selected tool. Use the toolbar to change tools, undo, or zoom."
+          aria-description="Draw with the selected tool. Use the toolbar to change tools, undo, or zoom. Arrow keys pan and plus or minus zoom."
           tabIndex={0}
           className={cn("h-full w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset", cursorClass)}
+          onKeyDown={handleCanvasKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}

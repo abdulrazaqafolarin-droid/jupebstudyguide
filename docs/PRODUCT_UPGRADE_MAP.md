@@ -103,7 +103,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | Gate | Command | Result |
 | --- | --- | --- |
 | Types | `npm run typecheck` (`tsc -p tsconfig.app.json --noEmit`) | clean; the PR workflow uses the same command |
-| Unit/component | `npx vitest run` | 707/707 across 91 files |
+| Unit/component | `npx vitest run` | 708/708 across 91 files |
 | Whiteboard model | `npx vitest run src/lib/whiteboard.test.ts` | 16/16 |
 | Whiteboard render | `npx vitest run src/lib/whiteboard-render.test.ts` | 7/7 |
 | Whiteboard canvas | `npx vitest run src/components/whiteboard/WhiteboardCanvas.test.tsx` | 8/8 |

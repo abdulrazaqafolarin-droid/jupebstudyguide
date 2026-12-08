@@ -78,14 +78,15 @@ src/hooks/useCompanion.ts      useCompanionContext() + useCompanionOpen(handler)
 
 `P` pen · `H` highlighter · `E` eraser · `L` line · `R` rectangle · `O` ellipse
 · `A` arrow · `T` text · `V` pan · `Ctrl/Cmd+Z` undo · `Ctrl/Cmd+Shift+Z` or
-`Ctrl/Cmd+Y` redo · `Esc` closes the AI sheet.
+`Ctrl/Cmd+Y` redo · `Esc` closes the AI sheet. With the canvas focused, Arrow
+keys pan (Shift for a larger step) and `+`/`-` zoom.
 
 ## Verification
 
-- `npx vitest run` — 91 files / 707 tests pass (incl. 16 whiteboard model
-  tests, 7 canvas-rendering/snapshot tests, 8 canvas interaction smoke tests,
-  29 companion/hero/mascot tests, 3 review-semantics tests and 5 due-review
-  session tests).
+- `npx vitest run` — 91 files / 708 tests pass (incl. 16 whiteboard model
+  tests, 7 canvas-rendering/snapshot tests, 9 canvas interaction/keyboard
+  tests, 29 companion/hero/mascot tests, 3 review-semantics tests and 5
+  due-review session tests).
 - `npm run typecheck` — clean (`tsc -p tsconfig.app.json --noEmit`).
 - `npx vite build` — production bundle builds; service worker precaches 173
   entries.

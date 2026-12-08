@@ -87,11 +87,15 @@ export function JambFloatingAITutor() {
     [companionContext],
   );
   const starterPrompts = useMemo(() => {
-    const actions = getCompanionQuickActions(companionContext)
+    const prompts = getCompanionQuickActions(companionContext)
       .map((action) => action.prompt)
       .filter((prompt): prompt is string => Boolean(prompt));
-    return actions.length ? [...actions, ...JAMB_TUTOR_STARTERS].slice(0, 4) : JAMB_TUTOR_STARTERS;
+    return prompts.length ? [...prompts, ...JAMB_TUTOR_STARTERS].slice(0, 4) : JAMB_TUTOR_STARTERS;
   }, [companionContext]);
+  const quickDestinations = useMemo(
+    () => getCompanionQuickActions(companionContext).filter((action) => action.to),
+    [companionContext],
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -575,6 +579,25 @@ export function JambFloatingAITutor() {
                         compact
                       />
                     </main>
+                    {messages.length === 0 && !isStreaming && quickDestinations.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Quick destinations">
+                        {quickDestinations.map((action) => (
+                          <Button
+                            key={action.id}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 rounded-full px-3 text-[11px]"
+                            onClick={() => {
+                              setIsOpen(false);
+                              navigate(action.to!);
+                            }}
+                          >
+                            {action.label}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                     <StaggerContent delay={0.25} reduced={shouldReduceMotion} className="shrink-0">
                       <Composer
                         value={input}

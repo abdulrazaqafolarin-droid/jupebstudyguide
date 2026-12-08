@@ -114,9 +114,25 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     const frameRef = useRef<number>(0);
     const initialFitRef = useRef<string | null>(null);
     const viewportRef = useRef(document.viewport);
+    const pendingViewportRef = useRef<WhiteboardViewport | null>(null);
+    const viewportFrameRef = useRef<number>(0);
     useEffect(() => {
       viewportRef.current = document.viewport;
     }, [document.viewport]);
+
+    // Pan, pinch and wheel can outpace React. Commit at most one viewport per
+    // animation frame so a gesture does not trigger a full repaint per event.
+    const emitViewport = useCallback((next: WhiteboardViewport) => {
+      viewportRef.current = next;
+      pendingViewportRef.current = next;
+      if (typeof window === "undefined" || viewportFrameRef.current) return;
+      viewportFrameRef.current = window.requestAnimationFrame(() => {
+        viewportFrameRef.current = 0;
+        const pending = pendingViewportRef.current;
+        pendingViewportRef.current = null;
+        if (pending) onViewportChange(pending);
+      });
+    }, [onViewportChange]);
 
     const setDraft = useCallback((next: WhiteboardStroke | null) => {
       draftRef.current = next;
@@ -152,6 +168,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     useEffect(() => () => {
       if (frameRef.current) window.cancelAnimationFrame(frameRef.current);
+      if (viewportFrameRef.current) window.cancelAnimationFrame(viewportFrameRef.current);
     }, []);
 
     // Keep the canvas backing store in sync with its CSS box. ResizeObserver
@@ -350,7 +367,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         const currentMidpoint = midpoint(first, second);
         const nextZoom = clampZoom(pinch.startZoom * (currentDistance / pinch.startDistance));
         const worldAnchor = screenToWorld(pinch.startMidpoint, pinch.startViewport);
-        onViewportChange({
+        emitViewport({
           zoom: nextZoom,
           x: currentMidpoint.x - worldAnchor.x * nextZoom,
           y: currentMidpoint.y - worldAnchor.y * nextZoom,
@@ -360,7 +377,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
       if (panRef.current) {
         const pan = panRef.current;
-        onViewportChange({
+        emitViewport({
           ...pan.startViewport,
           x: pan.startViewport.x + (point.x - pan.startX),
           y: pan.startViewport.y + (point.y - pan.startY),
@@ -456,12 +473,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         const factor = Math.exp(-event.deltaY * 0.0016);
         const base = viewportRef.current;
         const next = zoomViewportAt(base, point, base.zoom * factor);
-        viewportRef.current = next;
-        onViewportChange(next);
+        emitViewport(next);
       };
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       return () => canvas.removeEventListener("wheel", handleWheel);
-    }, [onViewportChange, readOnly]);
+    }, [emitViewport, readOnly]);
 
     const fitToContent = useCallback(() => {
       if (size.width <= 0 || size.height <= 0) return;

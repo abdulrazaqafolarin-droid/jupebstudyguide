@@ -67,6 +67,8 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | P1-10 | Snapshots cropped wide boards because fitting reused the interactive 25% zoom floor | `fitViewport` accepts a floor; snapshots fit the whole working area | **Done** |
 | P1-11 | FAB/panel reserve used a breakpoint guess, so desktop and notched phones still overlapped the nav | Reserve is measured from the live nav height (including safe area) in both tutors | **Done** |
 | P1-12 | Two Kito surfaces competed on the whiteboard route | Global tutor is suppressed on `/whiteboard` and `/jamb/whiteboard`; the board-aware panel is the only tutor there | **Done** |
+| P1-13 | JAMB Kito dropped navigation actions (whiteboard, saved questions) | Empty JAMB tutor now shows quick-destination chips that close the panel and navigate | **Done** |
+| P1-14 | Pan/pinch/wheel committed a React state update per pointer event | Canvas batches viewport commits to one per animation frame; gesture handlers read a live ref | **Done** (full repaint/background caching still open) |
 
 ### P2 — Valuable enhancements (sequence)
 

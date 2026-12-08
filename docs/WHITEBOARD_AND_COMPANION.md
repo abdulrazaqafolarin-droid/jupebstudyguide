@@ -80,8 +80,9 @@ src/hooks/useCompanion.ts      useCompanionContext() + useCompanionOpen(handler)
 
 ## Verification
 
-- `npx vitest run` — 86 files / 665 tests pass (incl. 16 whiteboard model
-  tests, 7 canvas-rendering/snapshot tests, 3 review-semantics tests).
+- `npx vitest run` — 89 files / 693 tests pass (incl. 16 whiteboard model
+  tests, 7 canvas-rendering/snapshot tests, 28 companion/hero/mascot tests,
+  3 review-semantics tests).
 - `npx tsc --noEmit` — clean.
 - `npx vite build` — production bundle builds; service worker precaches 171
   entries.

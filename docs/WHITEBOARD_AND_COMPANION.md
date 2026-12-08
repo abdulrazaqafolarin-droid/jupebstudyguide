@@ -86,7 +86,7 @@ keys pan (Shift for a larger step) and `+`/`-` zoom.
 
 ## Verification
 
-- `npx vitest run` — 91 files / 709 tests pass (incl. 16 whiteboard model
+- `npx vitest run` — 91 files / 710 tests pass (incl. 16 whiteboard model
   tests, 8 canvas-rendering/layer tests, 9 canvas interaction/keyboard tests,
   29 companion/hero/mascot tests, 3 review-semantics tests and 5 due-review
   session tests).

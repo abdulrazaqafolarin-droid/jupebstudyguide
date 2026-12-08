@@ -75,7 +75,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 
 | # | Opportunity | Notes | Status |
 | --- | --- | --- | --- |
-| P2-1 | Dedicated spaced-repetition review queue screen | JUPEB `/review` ships an overdue-only deck (oldest first), honest completion summary, "review missed again", and direct links from the home tile and Kito. JAMB review remains inside its per-subject study screen because the bank loads by subject/year | **Partial** |
+| P2-1 | Dedicated spaced-repetition review queue screen | JUPEB `/review` ships an overdue-only deck (oldest first), honest completion summary, "review missed again", and direct links from the home tile and Kito. JAMB now surfaces a cross-subject "Due across all subjects" deck on the revision screen: reviewed due IDs are snapshotted oldest-first, fetched in bounded batches of 30 published questions (60-ID cap per request), and run through the same card, AI tutor and rating flow. Subject/year pickers remain the default entry | **Done** + batch query test |
 | P2-2 | Graph-paper / programme-aware whiteboard templates | Graph paper added as a fifth background with minor squares and a heavier every-fifth line; templates beyond paper (planners, axes) remain future work | **Done** (graph paper) |
 | P2-3 | Screen-by-screen IA/visual pass beyond home | Past questions, study chat, stats, friends, leaderboard, subscription, onboarding, profile, settings | **Partial** (home + navigation landed) |
 | P2-4 | Design-token/theme audit with light + dark screenshots | Tokens exist (`index.css`); no measured contrast pass yet | **Open** |
@@ -103,7 +103,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | Gate | Command | Result |
 | --- | --- | --- |
 | Types | `npm run typecheck` (`tsc -p tsconfig.app.json --noEmit`) | clean; the PR workflow uses the same command |
-| Unit/component | `npx vitest run` | 709/709 across 91 files |
+| Unit/component | `npx vitest run` | 710/710 across 91 files |
 | Whiteboard model | `npx vitest run src/lib/whiteboard.test.ts` | 16/16 |
 | Whiteboard render | `npx vitest run src/lib/whiteboard-render.test.ts` | 7/7 |
 | Whiteboard canvas | `npx vitest run src/components/whiteboard/WhiteboardCanvas.test.tsx` | 8/8 |
@@ -135,10 +135,8 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 
 ## 6. Remaining work order
 
-1. JAMB cross-subject due-review queue (P2-1 remainder) — reuse the `/review`
-   session UI and add a bank query for due IDs.
-2. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
+1. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
    contrast checks (P2-3, P2-4).
-3. Whiteboard templates beyond graph paper; measure the new layered renderer on
+2. Whiteboard templates beyond graph paper; measure the new layered renderer on
    the low-end test device and tune only if pan/zoom regresses.
-4. On-device whiteboard, companion and review QA once a device is attached.
+3. On-device whiteboard, companion and review QA once a device is attached.

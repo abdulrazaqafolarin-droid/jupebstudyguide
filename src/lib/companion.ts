@@ -319,13 +319,6 @@ When a snapshot is present:
 
 When there is no snapshot, ask the student to describe or sketch the problem. Keep replies short and concrete. Never claim to see something that is not visible.`;
 
-export const COMPANION_STARTERS = [
-  "Help me plan today",
-  "Explain a concept",
-  "Check my working",
-  "Revisit saved questions",
-];
-
 export function openCompanion(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(COMPANION_OPEN_EVENT));

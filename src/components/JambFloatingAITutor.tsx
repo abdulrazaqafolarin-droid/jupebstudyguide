@@ -32,15 +32,18 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Bottom space held by the fixed navigation bar on phones. */
+/** Space held by the fixed bottom navigation, measured so safe areas count. */
 function bottomReserve() {
-  return typeof window !== "undefined" && window.innerWidth < 768 ? 84 : 0;
+  if (typeof document === "undefined") return 0;
+  const nav = document.querySelector<HTMLElement>("nav.fixed.bottom-0");
+  const measured = nav?.getBoundingClientRect().height ?? 0;
+  return measured > 0 ? Math.ceil(measured + 8) : 84;
 }
 
 function getInitialPosition(): Point {
   const fallback = {
     x: typeof window === "undefined" ? 0 : Math.max(0, window.innerWidth - 80),
-    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - 80 - bottomReserve()),
+    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve() - 12),
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -249,6 +252,15 @@ export function JambFloatingAITutor() {
     void switchChat(chats[0].id);
   }, [isOpen, listLoading, activeChatId, chats, switchChat]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
+
   const close = useCallback(() => {
     setIsOpen(false);
     setIsMinimized(false);
@@ -301,8 +313,8 @@ export function JambFloatingAITutor() {
     const vh = window.innerHeight;
     const width = Math.min(PANEL_WIDTH, Math.max(240, vw - PANEL_GUTTER * 2));
     const height = Math.min(PANEL_HEIGHT, Math.max(240, vh - 100));
-    // The bottom navigation is fixed on phones; keep the panel above it.
-    const bottomInset = vw < 768 ? 84 : PANEL_GUTTER;
+    // The bottom navigation is fixed at every width; keep the panel above it.
+    const bottomInset = bottomReserve();
     const fabCenterX = fabPosition.x + FAB_SIZE / 2;
     const fabCenterY = fabPosition.y + FAB_SIZE / 2;
     const nearLeft = fabCenterX < vw / 2;

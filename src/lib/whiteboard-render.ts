@@ -281,7 +281,7 @@ export function renderDocumentSnapshot(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   ctx.scale(scale, scale);
-  const viewport = fitViewport(bounds, width, height, padding);
+  const viewport = fitViewport(bounds, width, height, padding, 0.01);
   ctx.fillStyle = WHITEBOARD_PAPER;
   ctx.fillRect(0, 0, width, height);
   drawBackground(ctx, width, height, doc.background, viewport);

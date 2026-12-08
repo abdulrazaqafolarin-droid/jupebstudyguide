@@ -124,7 +124,10 @@ export function WhiteboardAIPanel({
   useEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
-    node.scrollTo({ top: node.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
+    node.scrollTo({
+      top: node.scrollHeight,
+      behavior: reduceMotion || isLoading ? "auto" : "smooth",
+    });
   }, [messages, isLoading, reduceMotion]);
 
   const submit = (text: string, snapshot = includeSnapshot) => {

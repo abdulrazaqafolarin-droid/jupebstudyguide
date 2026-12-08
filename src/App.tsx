@@ -408,6 +408,13 @@ function ProgramAwareFloatingTutor() {
   const { isJambWorkspace } = useExamProgram();
   const location = useLocation();
 
+  // The whiteboard has its own board-aware tutor; a second floating Kito would
+  // open a different thread and float over the canvas.
+  if (
+    location.pathname === "/whiteboard" ||
+    location.pathname === "/jamb/whiteboard"
+  ) return null;
+
   if (isJambWorkspace) {
     if (
       location.pathname === "/jamb/ai" ||

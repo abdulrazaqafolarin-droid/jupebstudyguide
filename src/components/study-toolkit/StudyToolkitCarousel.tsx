@@ -80,7 +80,7 @@ interface StudyToolkitCarouselProps {
 }
 
 /**
- * The five-slide study toolkit showcase. It is shared by the subscription
+ * The study toolkit showcase. It is shared by the subscription
  * screen and the JUPEB/JAMB home pages, so the slides, artwork, navigation
  * and glass motion exist in exactly one place.
  *

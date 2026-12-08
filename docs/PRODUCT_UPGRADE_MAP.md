@@ -48,6 +48,8 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | P0-8 | Presence could fail open (mark online without a live channel) | Verified: DB write only after `SUBSCRIBED` | **Verified** |
 | P0-9 | Achievements/progress could leak across programmes | Verified: JAMB achievements/stats use JAMB hooks; JAMB routes gated by `VITE_ENABLE_JAMB` | **Verified** |
 | P0-10 | CBT submission could dead-end | Verified: submit/expiry/error states all expose a route back to setup or JAMB home | **Verified** |
+| P0-11 | Whiteboard route crashed on render: `onWheel` referenced a handler scoped inside an effect, so every entry point hit the error boundary | Removed the stray prop; the native non-passive wheel listener remains | **Done** + canvas smoke test |
+| P0-12 | `npx tsc --noEmit` at the repo root checked zero files (solution tsconfig), hiding real type errors from the PR gate | Added `npm run typecheck` using `tsconfig.app.json`; PR workflow now uses it | **Done** |
 
 ### P1 — High impact
 
@@ -58,7 +60,13 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | P1-3 | No AI mascot/companion; tutor FAB was a generic chat icon | Original Kito mascot (7 states), contextual greetings/quick actions, persona prompts, global open event, whiteboard tutor mode | **Done** `83d6526` |
 | P1-4 | No whiteboard on mobile web or either workspace | Full vector whiteboard with persistence, export, keyboard shortcuts, board-aware AI snapshot analysis | **Done** `83d6526` |
 | P1-5 | Bottom-nav safe-area/crowding on narrow phones | Safe-area already consumed via `pb-safe`; tap padding tightened; nav/FAB/panel offsets unified | **Done** `ce446df`, `e4bfd43` |
-| P1-6 | Toolkit/test coverage for rendering layer | 7 canvas/snapshot/export tests added with a mocked 2D context | **Done** `c5effac` |
+| P1-6 | Toolkit/test coverage for rendering layer | 7 canvas/snapshot/export tests plus 8 canvas interaction tests (draw, text, erase, Esc, click-away, imperative API) | **Done** `c5effac` + review pass |
+| P1-7 | Whiteboard persistence wrote raw JSON: no sanitising, no stroke cap on write, silent quota failures | Storage codec (`parseStore`/`serializeStore`), in-memory cap with notice, "Not saved" state on write failure, flush on pagehide/visibility/unmount | **Done** |
+| P1-8 | Text annotations exported/erased in the wrong box (bounds sat above the ink) | Bounds now follow the top-baseline paint direction, including multiline height; hit-test and export tests updated | **Done** |
+| P1-9 | `?view=bookmarks` did nothing when the questions page was already mounted | Query-string effect switches both JUPEB and JAMB pages without a reload | **Done** |
+| P1-10 | Snapshots cropped wide boards because fitting reused the interactive 25% zoom floor | `fitViewport` accepts a floor; snapshots fit the whole working area | **Done** |
+| P1-11 | FAB/panel reserve used a breakpoint guess, so desktop and notched phones still overlapped the nav | Reserve is measured from the live nav height (including safe area) in both tutors | **Done** |
+| P1-12 | Two Kito surfaces competed on the whiteboard route | Global tutor is suppressed on `/whiteboard` and `/jamb/whiteboard`; the board-aware panel is the only tutor there | **Done** |
 
 ### P2 — Valuable enhancements (sequence)
 
@@ -91,10 +99,11 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Types | `npx tsc --noEmit` | clean |
-| Unit/component | `npx vitest run` | 693/693 across 89 files |
+| Types | `npm run typecheck` (`tsc -p tsconfig.app.json --noEmit`) | clean; the PR workflow uses the same command |
+| Unit/component | `npx vitest run` | 701/701 across 90 files |
 | Whiteboard model | `npx vitest run src/lib/whiteboard.test.ts` | 16/16 |
 | Whiteboard render | `npx vitest run src/lib/whiteboard-render.test.ts` | 7/7 |
+| Whiteboard canvas | `npx vitest run src/components/whiteboard/WhiteboardCanvas.test.tsx` | 8/8 |
 | Companion/hero/mascot | `npx vitest run src/lib/companion.test.ts src/components/home/TodayHeader.test.tsx src/components/companion/Mascot.test.tsx` | 28/28 |
 | Lint (touched files) | `npx eslint <files>` | no errors; pre-existing warnings only |
 | Production build | `npx vite build` | passes; SW precaches 171 entries |
@@ -114,6 +123,9 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
    need manual correction.
 5. **Published APK untouched** — 332301 / 2.0.1323.1, SHA-256
    `91d655abb3d87a4c4a45147df60ee7fa4943f65e1b11a67e8dba5730ac6c41ca`.
+6. **Browser/device automation unavailable in this session** — Playwright MCP is
+   not connected and the gstack browse binary is not built, so authenticated
+   visual journeys remain unverified (component and canvas tests compensate).
 
 ---
 
@@ -123,4 +135,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 2. Whiteboard templates + graph paper (P2-2).
 3. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
    contrast checks (P2-3, P2-4).
-4. Independent review findings from the session reviewer, fixed and re-tested.
+4. JAMB tutor navigation chips (the shared JAMB chat shell currently only
+   surfaces prompt actions).
+5. Whiteboard paint performance on dense boards (viewport commit and background
+   caching).

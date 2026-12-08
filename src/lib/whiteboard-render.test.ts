@@ -44,7 +44,7 @@ function createMockContext() {
       calls.push({ name: method, args });
     };
   }
-  return ctx as CanvasRenderingContext2D & { calls: Calls[] };
+  return ctx as unknown as CanvasRenderingContext2D & { calls: Calls[] };
 }
 
 function penStroke(overrides: Partial<WhiteboardStroke> = {}): WhiteboardStroke {
@@ -146,6 +146,13 @@ describe("whiteboard rendering", () => {
     expect(lastCanvas()!.height).toBeGreaterThan(480);
     expect(lastCanvas()!.height).toBeLessThanOrEqual(300 * 2);
     expect(HTMLCanvasElement.prototype.toDataURL).toHaveBeenCalledWith("image/jpeg", 0.74);
+    // The working area needs ~0.125 zoom; the snapshot must not clamp to the
+    // interactive 0.25 floor or the right/bottom of the ink is cropped.
+    const scales = ctx.calls
+      .filter((call) => call.name === "scale")
+      .map((call) => Number(call.args[0]))
+      .filter((value) => value < 1);
+    expect(scales.some((value) => value < 0.25 && value > 0.05)).toBe(true);
   });
 
   it("uses the full canvas budget for a board with no ink yet", () => {

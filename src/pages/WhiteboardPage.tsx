@@ -49,6 +49,7 @@ import {
   type CompanionContext,
 } from "@/lib/companion";
 import {
+  WHITEBOARD_MAX_STROKES,
   WHITEBOARD_VERSION,
   commitHistory,
   createBoard,
@@ -58,10 +59,12 @@ import {
   createWhiteboardStore,
   eraseStrokesAt,
   normalizeBoardTitle,
+  parseStore,
   redoHistory,
   replaceBoardInStore,
   replacePresent,
   screenToWorld,
+  serializeStore,
   undoHistory,
   type WhiteboardBackground,
   type WhiteboardDocument,
@@ -121,9 +124,15 @@ export default function WhiteboardPage() {
   const isMobile = useIsMobile();
 
   const defaultStore = useMemo(() => createWhiteboardStore(), []);
+  const storageOptions = useMemo(() => ({
+    parse: parseStore,
+    serialize: serializeStore,
+    onWriteError: () => setSavedState("error"),
+  }), []);
   const [store, setStore, { isReady }] = useUserStorage<WhiteboardStore>(
     boardStorageKey(programId),
     defaultStore,
+    storageOptions,
   );
 
   const [history, setHistory] = useState<WhiteboardHistory | null>(null);
@@ -148,16 +157,68 @@ export default function WhiteboardPage() {
   const aiAbortRef = useRef<AbortController | null>(null);
   const aiGenerationRef = useRef(0);
   const assistantContentRef = useRef("");
-  const lastAiPromptRef = useRef("");
+  const storeRef = useRef(store);
+  const latestBoardRef = useRef<{ boardId: string; document: WhiteboardDocument } | null>(null);
+  const capWarnedRef = useRef(false);
+  const eraserSnapshotRef = useRef(false);
 
   useEffect(() => {
     aiMessagesRef.current = aiMessages;
   }, [aiMessages]);
 
+  useEffect(() => {
+    storeRef.current = store;
+  }, [store]);
+
+  const flushLatestBoard = useCallback(() => {
+    const latest = latestBoardRef.current;
+    const userId = user?.id;
+    if (!latest || !userId) return;
+    try {
+      const next = replaceBoardInStore(storeRef.current, latest.boardId, latest.document);
+      localStorage.setItem(
+        `u:${userId}:${boardStorageKey(programId)}`,
+        serializeStore(next),
+      );
+    } catch {
+      // Best-effort final write; the debounced save already reports failures.
+    }
+  }, [programId, user?.id]);
+
+  useEffect(() => {
+    const onPageHide = () => flushLatestBoard();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushLatestBoard();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flushLatestBoard();
+    };
+  }, [flushLatestBoard]);
+
+  // Leaving the board mid-answer must not keep a stream alive in the
+  // background, and the mobile AI sheet must not linger when the layout
+  // switches to the desktop side panel.
+  useEffect(() => () => aiAbortRef.current?.abort(), []);
+  useEffect(() => {
+    if (!isMobile) setAiOpen(false);
+  }, [isMobile]);
+
   const activeBoard = useMemo(() => {
     if (!store.boards.length) return null;
     return store.boards.find((board) => board.id === store.activeBoardId) ?? store.boards[0];
   }, [store.activeBoardId, store.boards]);
+
+  // Always keep the newest document available for a last-chance flush when the
+  // tab is hidden, the app is backgrounded or the page unmounts.
+  useEffect(() => {
+    if (activeBoard?.id && history) {
+      latestBoardRef.current = { boardId: activeBoard.id, document: history.present };
+    }
+  }, [activeBoard?.id, history]);
 
   const doc = history?.present ?? null;
 
@@ -216,24 +277,30 @@ export default function WhiteboardPage() {
   const commitStroke = useCallback((stroke: WhiteboardStroke) => {
     setHistory((previous) => {
       if (!previous) return previous;
+      const strokes = [...previous.present.strokes, stroke];
+      if (strokes.length > WHITEBOARD_MAX_STROKES) {
+        // Keep the newest work and tell the student once, rather than letting
+        // an ever-growing document hit the storage quota or the reload sanitiser.
+        strokes.splice(0, strokes.length - WHITEBOARD_MAX_STROKES);
+        if (!capWarnedRef.current) {
+          capWarnedRef.current = true;
+          queueMicrotask(() => {
+            toast.info("This board keeps the newest strokes. Export it or start a new board to keep older work.");
+          });
+        }
+      }
       const next: WhiteboardDocument = {
         ...previous.present,
-        strokes: [...previous.present.strokes, stroke],
+        strokes,
       };
       return commitHistory(previous, next);
     });
   }, []);
 
   const eraseStart = useCallback(() => {
-    setHistory((previous) => {
-      if (!previous) return previous;
-      // One undo entry for the whole eraser gesture.
-      return {
-        past: [...previous.past, previous.present].slice(-60),
-        present: previous.present,
-        future: [],
-      };
-    });
+    // The undo entry is created on the first real erase so a tap on empty
+    // space does not produce a no-op undo step.
+    eraserSnapshotRef.current = false;
   }, []);
 
   const eraseAt = useCallback((point: { x: number; y: number }, radius: number) => {
@@ -241,7 +308,16 @@ export default function WhiteboardPage() {
       if (!previous) return previous;
       const strokes = eraseStrokesAt(previous.present.strokes, point, radius);
       if (strokes.length === previous.present.strokes.length) return previous;
-      return replacePresent(previous, { ...previous.present, strokes });
+      const present = { ...previous.present, strokes };
+      if (!eraserSnapshotRef.current) {
+        eraserSnapshotRef.current = true;
+        return {
+          past: [...previous.past, previous.present].slice(-60),
+          present,
+          future: [],
+        };
+      }
+      return replacePresent(previous, present);
     });
   }, []);
 
@@ -397,7 +473,6 @@ export default function WhiteboardPage() {
     const cleaned = text.trim();
     if (!cleaned) return;
 
-    lastAiPromptRef.current = cleaned;
     const userMessage: WhiteboardAIMessage = {
       id: createWhiteboardId("ai"),
       role: "user",

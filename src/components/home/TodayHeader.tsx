@@ -26,7 +26,7 @@ interface TodayHeaderProps {
 
 const CTA_CLASS: Record<NonNullable<TodayHeaderCta["variant"]>, string> = {
   primary:
-    "bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow shadow-lg shadow-primary/25",
+    "bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow motion-reduce:animate-none shadow-lg shadow-primary/25",
   "outline-primary":
     "border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200",
   "outline-accent":

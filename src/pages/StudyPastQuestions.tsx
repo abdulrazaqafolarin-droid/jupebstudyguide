@@ -101,9 +101,16 @@ export default function StudyPastQuestions() {
   // Deep link support: /past-questions?view=bookmarks opens the saved list
   // directly (used by Kito quick actions and the toolkit "saved" slide).
   const [searchParams] = useSearchParams();
+  const requestedBookmarks = searchParams.get("view") === "bookmarks";
   const [view, setView] = useState<View>(
-    searchParams.get("view") === "bookmarks" ? "bookmarks" : "subjects",
+    requestedBookmarks ? "bookmarks" : "subjects",
   );
+
+  // The page stays mounted while its query string changes, so the companion's
+  // "Revisit saved questions" action must re-open the list without a reload.
+  useEffect(() => {
+    if (requestedBookmarks) setView("bookmarks");
+  }, [requestedBookmarks]);
   const [quizComplete, setQuizComplete] = useState(false);
   const [quizResults, setQuizResults] = useState<AnswerEntry[]>([]);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});

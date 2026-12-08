@@ -273,11 +273,14 @@ export function strokeBounds(stroke: WhiteboardStroke): WhiteboardBounds | null 
     const point = stroke.points[0];
     const fontSize = Math.max(14, stroke.width * 5);
     const textWidth = Math.max(40, (stroke.text?.length ?? 1) * fontSize * 0.56);
+    // drawStroke paints text from point.y downwards with textBaseline "top".
+    const lineHeight = fontSize * 1.28;
+    const lines = Math.min(12, Math.max(1, (stroke.text || "").split("\n").length));
     return {
       minX: point.x - padding,
-      minY: point.y - fontSize - padding,
+      minY: point.y - padding,
       maxX: point.x + textWidth + padding,
-      maxY: point.y + padding,
+      maxY: point.y + lines * lineHeight + padding,
     };
   }
   let minX = Infinity;
@@ -370,15 +373,17 @@ export function fitViewport(
   width: number,
   height: number,
   padding = 48,
+  minZoom: number = WHITEBOARD_MIN_ZOOM,
 ): WhiteboardViewport {
   if (!bounds || width <= 0 || height <= 0) {
     return { x: width / 2, y: height / 2, zoom: 1 };
   }
   const availableWidth = Math.max(1, width - padding * 2);
   const availableHeight = Math.max(1, height - padding * 2);
-  const zoom = clampZoom(
-    Math.min(availableWidth / boundsWidth(bounds), availableHeight / boundsHeight(bounds), 2),
-  );
+  const rawZoom = Math.min(availableWidth / boundsWidth(bounds), availableHeight / boundsHeight(bounds), 2);
+  // Exports and AI snapshots must fit the whole working, so they pass a much
+  // lower floor than the interactive viewport allows.
+  const zoom = Math.min(WHITEBOARD_MAX_ZOOM, Math.max(minZoom, rawZoom));
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
   return {

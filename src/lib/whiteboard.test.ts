@@ -59,7 +59,13 @@ describe("whiteboard strokes", () => {
     const textBounds = strokeBounds(text);
     expect(textBounds).not.toBeNull();
     expect(textBounds!.maxX).toBeGreaterThan(100);
-    expect(textBounds!.minY).toBeLessThan(100);
+    // Text is painted below its anchor (textBaseline "top"), so the box must
+    // extend downwards, not sit above the ink.
+    expect(textBounds!.minY).toBeLessThanOrEqual(100);
+    expect(textBounds!.maxY).toBeGreaterThan(100 + 14);
+
+    const multiline = createStroke("text", "#000000", 4, [point(100, 100)], "one\ntwo\nthree");
+    expect(strokeBounds(multiline)!.maxY).toBeGreaterThan(textBounds!.maxY);
 
     expect(documentBounds([pen, text])).toMatchObject({ minX: 8, minY: expect.any(Number) });
   });
@@ -74,7 +80,9 @@ describe("whiteboard strokes", () => {
     expect(strokeIntersectsPoint(rect, point(50, 50), 3)).toBe(false);
 
     const text = createStroke("text", "#000000", 4, [point(20, 20)], "Note");
-    expect(strokeIntersectsPoint(text, point(30, 10), 2)).toBe(true);
+    // Text is painted from its anchor downwards.
+    expect(strokeIntersectsPoint(text, point(30, 30), 2)).toBe(true);
+    expect(strokeIntersectsPoint(text, point(30, 5), 2)).toBe(false);
   });
 
   it("erases every stroke touched by the eraser without touching neighbours", () => {

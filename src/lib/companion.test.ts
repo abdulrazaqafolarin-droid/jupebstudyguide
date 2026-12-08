@@ -182,7 +182,7 @@ describe("companion quick actions", () => {
 });
 
 describe("companion prompts", () => {
-  it("tells the tutor who it is, where the student is and which programme", () => {
+  it("tells the tutor where the student is and which programme, without a name", () => {
     const prompt = buildCompanionSystemPrompt("Base system prompt.", context({
       programId: "jamb",
       page: "whiteboard",
@@ -190,7 +190,8 @@ describe("companion prompts", () => {
     }));
 
     expect(prompt.startsWith("Base system prompt.")).toBe(true);
-    expect(prompt).toContain("Amina");
+    expect(prompt).not.toContain("Amina");
+    expect(prompt).toContain("a student");
     expect(prompt).toContain("JAMB workspace");
     expect(prompt).toContain("the whiteboard");
     expect(prompt).toContain(COMPANION_NAME);

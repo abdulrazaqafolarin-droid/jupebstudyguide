@@ -64,11 +64,18 @@ export default function JambPastQuestionsPage() {
   const requestedSubject = routeParams.subject?.toLowerCase() ?? searchParams.get("subject")?.toLowerCase();
   const requestedYear = Number(searchParams.get("year")) || null;
   const [subject, setSubject] = useState<JambSubject>(isJambSubject(requestedSubject) ? requestedSubject : "physics");
+  const requestedBookmarks = searchParams.get("view") === "bookmarks";
   const [view, setView] = useState<View>(
-    searchParams.get("view") === "bookmarks"
+    requestedBookmarks
       ? "bookmarks"
       : isJambSubject(requestedSubject) ? (requestedYear ? "questions" : "years") : "subjects",
   );
+
+  // Navigating to ?view=bookmarks while the page is already mounted (for
+  // example from a Kito quick action) must switch the visible view.
+  useEffect(() => {
+    if (requestedBookmarks) setView("bookmarks");
+  }, [requestedBookmarks]);
   const [summaries, setSummaries] = useState<JambSubjectSummary[]>([]);
   const [loadingSummaries, setLoadingSummaries] = useState(true);
   const [years, setYears] = useState<number[]>([]);

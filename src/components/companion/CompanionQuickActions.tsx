@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   BarChart3,
   Lightbulb,
@@ -37,6 +37,7 @@ export function CompanionQuickActions({
   disabled = false,
   className,
 }: CompanionQuickActionsProps) {
+  const reduceMotion = useReducedMotion();
   return (
     <div
       className={cn("grid w-full grid-cols-2 gap-2", className)}
@@ -51,10 +52,10 @@ export function CompanionQuickActions({
             type="button"
             onClick={() => onAction(action)}
             disabled={disabled}
-            whileHover={disabled ? undefined : { scale: 1.03, borderColor: "hsla(38, 92%, 50%, 0.4)" }}
-            whileTap={disabled ? undefined : { scale: 0.97 }}
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 200, damping: 24, delay: 0.05 * index } }}
+            whileHover={disabled || reduceMotion ? undefined : { scale: 1.03, borderColor: "hsla(38, 92%, 50%, 0.4)" }}
+            whileTap={disabled || reduceMotion ? undefined : { scale: 0.97 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.95 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 200, damping: 24, delay: 0.05 * index } }}
             className={cn(
               "flex min-h-12 items-start gap-1.5 rounded-lg border border-white/10 bg-white/[0.03]",
               "p-2 text-left text-xs transition-colors",

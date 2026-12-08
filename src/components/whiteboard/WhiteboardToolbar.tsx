@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Check,
   Circle,
   Download,
   Eraser,
@@ -38,14 +39,13 @@ const TOOLS: Array<{ tool: WhiteboardTool; label: string; icon: typeof Pen; shor
 ];
 
 const COLORS = [
-  "#1f2937",
-  "#b45309",
-  "#b91c1c",
-  "#047857",
-  "#1d4ed8",
-  "#6d28d9",
-  "#be185d",
-  "#f8fafc",
+  { value: "#1f2937", name: "Ink black" },
+  { value: "#b45309", name: "Amber" },
+  { value: "#b91c1c", name: "Red" },
+  { value: "#047857", name: "Green" },
+  { value: "#1d4ed8", name: "Blue" },
+  { value: "#6d28d9", name: "Violet" },
+  { value: "#be185d", name: "Pink" },
 ];
 
 const BACKGROUNDS: Array<{ value: WhiteboardBackground; label: string }> = [
@@ -186,23 +186,28 @@ export function WhiteboardToolbar({
         <div className="flex items-center gap-1">
           {COLORS.map((swatch) => (
             <button
-              key={swatch}
+              key={swatch.value}
               type="button"
-              onClick={() => onColorChange(swatch)}
-              aria-label={`Ink colour ${swatch}`}
-              aria-pressed={color.toLowerCase() === swatch.toLowerCase()}
+              onClick={() => onColorChange(swatch.value)}
+              aria-label={`Ink colour ${swatch.name}`}
+              aria-pressed={color.toLowerCase() === swatch.value.toLowerCase()}
               className={cn(
-                "h-6 w-6 shrink-0 rounded-full border transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-                color.toLowerCase() === swatch.toLowerCase()
+                "relative h-8 w-8 shrink-0 rounded-full border transition-transform duration-150 hover:scale-110",
+                "after:absolute after:-inset-1.5 after:content-['']",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                color.toLowerCase() === swatch.value.toLowerCase()
                   ? "scale-110 border-foreground/70 ring-2 ring-primary/40"
                   : "border-black/10",
-                swatch === "#f8fafc" && "border-foreground/20",
               )}
-              style={{ backgroundColor: swatch }}
-            />
+              style={{ backgroundColor: swatch.value }}
+            >
+              {color.toLowerCase() === swatch.value.toLowerCase() && (
+                <Check className="mx-auto h-4 w-4 text-white/90" aria-hidden="true" />
+              )}
+            </button>
           ))}
           <label
-            className="relative inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-border text-[10px] font-bold text-muted-foreground hover:border-primary hover:text-primary"
+            className="relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-border text-[10px] font-bold text-muted-foreground hover:border-primary hover:text-primary"
             title="Custom ink colour"
           >
             +

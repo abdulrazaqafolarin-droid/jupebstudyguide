@@ -110,8 +110,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     const panRef = useRef<PanState | null>(null);
     const erasingRef = useRef(false);
     const spacePressedRef = useRef(false);
+    const penGestureRef = useRef(false);
     const frameRef = useRef<number>(0);
     const initialFitRef = useRef<string | null>(null);
+    const viewportRef = useRef(document.viewport);
+    useEffect(() => {
+      viewportRef.current = document.viewport;
+    }, [document.viewport]);
 
     const setDraft = useCallback((next: WhiteboardStroke | null) => {
       draftRef.current = next;
@@ -192,11 +197,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       const handleKeyUp = (event: KeyboardEvent) => {
         if (event.code === "Space") spacePressedRef.current = false;
       };
+      // Losing focus while Space is held would otherwise leave the canvas
+      // stuck in pan mode.
+      const handleBlur = () => {
+        spacePressedRef.current = false;
+      };
       window.addEventListener("keydown", handleKeyDown);
       window.addEventListener("keyup", handleKeyUp);
+      window.addEventListener("blur", handleBlur);
       return () => {
         window.removeEventListener("keydown", handleKeyDown);
         window.removeEventListener("keyup", handleKeyUp);
+        window.removeEventListener("blur", handleBlur);
       };
     }, []);
 
@@ -209,6 +221,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     }, []);
 
     const openTextEditor = useCallback((screen: { x: number; y: number }) => {
+      // Clicking the canvas to finish a note fires this handler before the
+      // textarea's blur. Commit the previous note here so that gesture cannot
+      // throw away what the student just typed.
+      const previous = textEditorRef.current;
+      if (previous?.value.trim()) {
+        onCommitStroke(
+          createStroke("text", color, previous.width, [previous.world], previous.value.trim()),
+        );
+      }
       const next: TextEditorState = {
         world: screenToWorld(screen, document.viewport),
         screen,
@@ -218,7 +239,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       textEditorRef.current = next;
       setTextEditor(next);
       onTextEditingChange?.(true);
-    }, [document.viewport, onTextEditingChange, width]);
+    }, [color, document.viewport, onCommitStroke, onTextEditingChange, width]);
 
     const updateTextEditor = useCallback((value: string) => {
       const current = textEditorRef.current;
@@ -260,6 +281,12 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       const canvas = canvasRef.current;
       if (!canvas) return;
       const point = localPoint(event);
+      if (pointersRef.current.size === 0) {
+        penGestureRef.current = event.pointerType === "pen";
+      } else if (penGestureRef.current && event.pointerType === "touch") {
+        // A resting palm must not cancel the stroke being drawn with a stylus.
+        return;
+      }
       pointersRef.current.set(event.pointerId, point);
       canvas.setPointerCapture?.(event.pointerId);
 
@@ -384,6 +411,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     const handlePointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
       pointersRef.current.delete(event.pointerId);
+      if (pointersRef.current.size === 0) penGestureRef.current = false;
       canvasRef.current?.releasePointerCapture?.(event.pointerId);
 
       if (pinchRef.current) {
@@ -416,6 +444,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     // React attaches wheel listeners as passive at the root, so preventDefault
     // must happen on a native non-passive listener to stop the page scrolling.
+    // The live ref lets rapid wheel events accumulate instead of each one
+    // recomputing from the same rendered viewport.
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas || readOnly) return;
@@ -424,11 +454,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         const rect = canvas.getBoundingClientRect();
         const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
         const factor = Math.exp(-event.deltaY * 0.0016);
-        onViewportChange(zoomViewportAt(document.viewport, point, document.viewport.zoom * factor));
+        const base = viewportRef.current;
+        const next = zoomViewportAt(base, point, base.zoom * factor);
+        viewportRef.current = next;
+        onViewportChange(next);
       };
       canvas.addEventListener("wheel", handleWheel, { passive: false });
       return () => canvas.removeEventListener("wheel", handleWheel);
-    }, [document.viewport, onViewportChange, readOnly]);
+    }, [onViewportChange, readOnly]);
 
     const fitToContent = useCallback(() => {
       if (size.width <= 0 || size.height <= 0) return;
@@ -489,7 +522,6 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           onPointerLeave={() => {
             if (!erasingRef.current) setEraserCursor(null);
           }}
-          onWheel={handleWheel}
           onContextMenu={(event) => event.preventDefault()}
         />
 
@@ -513,6 +545,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             onChange={(event) => updateTextEditor(event.target.value)}
             onBlur={() => closeTextEditor(true)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
               if (event.key === "Escape") {
                 event.preventDefault();
                 closeTextEditor(false);

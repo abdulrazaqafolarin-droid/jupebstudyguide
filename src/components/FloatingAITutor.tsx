@@ -16,7 +16,7 @@ import {
   Copy, Pencil, Library, ChevronDown, Square, PenLine
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence, animate, useMotionValue, useMotionValueEvent, type PanInfo, type Variants } from 'framer-motion';
+import { motion, AnimatePresence, animate, useMotionValue, useMotionValueEvent, useReducedMotion, type PanInfo, type Variants } from 'framer-motion';
 import { toast } from 'sonner';
 import { streamChat as aiStreamChat, type QuestionRef } from '@/lib/ai-service';
 
@@ -73,9 +73,12 @@ const FRICTION = 0.96;
 const MOMENTUM_VEL_THRESHOLD = 0.8;
 const SNAP_SPRING = { type: "spring" as const, stiffness: 220, damping: 22, mass: 0.85 };
 
-/** Bottom space held by the fixed navigation bar on phones. */
+/** Space held by the fixed bottom navigation, measured so safe areas count. */
 function bottomReserve() {
-  return window.innerWidth < 768 ? 84 : 0;
+  if (typeof document === "undefined") return 0;
+  const nav = document.querySelector<HTMLElement>("nav.fixed.bottom-0");
+  const measured = nav?.getBoundingClientRect().height ?? 0;
+  return measured > 0 ? Math.ceil(measured + 8) : 84;
 }
 
 function findNearestCorner(x: number, y: number, btnSize: number) {
@@ -131,13 +134,14 @@ function getInitialPosition() {
   } catch { /* JSON parse may fail for first-time users */ }
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  return { x: vw - 80, y: vh - 80 - bottomReserve() };
+  return { x: vw - 80, y: vh - BTN_SIZE - bottomReserve() - 12 };
 }
 
 export const FloatingAITutor = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const companionContext = useCompanionContext();
+  const reduceMotion = useReducedMotion();
   const quickActions = useMemo(
     () => getCompanionQuickActions(companionContext),
     [companionContext],
@@ -183,7 +187,7 @@ export const FloatingAITutor = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const assistantContentRef = useRef('');
-  const fabRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
 
   const initialPos = getInitialPosition();
   const x = useMotionValue(initialPos.x);
@@ -254,8 +258,8 @@ export const FloatingAITutor = () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 16;
-    // The bottom navigation is fixed on phones; keep the panel above it.
-    const bottomInset = vw < 768 ? 84 : pad;
+    // The bottom navigation is fixed at every width; keep the panel above it.
+    const bottomInset = bottomReserve();
     const fabCx = fabPos.x + BTN_SIZE / 2;
     const fabCy = fabPos.y + BTN_SIZE / 2;
     const nearLeft = fabCx < vw / 2;
@@ -443,6 +447,15 @@ export const FloatingAITutor = () => {
     const id = setTimeout(() => inputRef.current?.focus(), 100);
     return () => clearTimeout(id);
   }, [isOpen, isMinimized, showChatList]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen]);
 
   const showTyping = isLoading && (
     messages.length === 0 ||
@@ -643,9 +656,12 @@ export const FloatingAITutor = () => {
     <>
       <AnimatePresence mode="wait">
         {!isOpen ? (
-          <motion.div
+          <motion.button
             key="fab"
+            type="button"
             ref={fabRef}
+            aria-label="Open Kito, your study companion"
+            aria-haspopup="dialog"
             drag
             dragMomentum={false}
             dragElastic={0}
@@ -698,10 +714,10 @@ export const FloatingAITutor = () => {
               style={{
                 boxShadow: `0 0 0 2px hsla(38, 92%, 50%, ${isSettling ? 0.5 : 0.3})`,
               }}
-              animate={{ scale: [1, isSettling ? 1.8 : 1.55], opacity: [0.7, 0] }}
+              animate={reduceMotion ? { opacity: 0 } : { scale: [1, isSettling ? 1.8 : 1.55], opacity: [0.7, 0] }}
               transition={{
                 duration: isSettling ? 0.5 : 2.2,
-                repeat: Infinity,
+                repeat: reduceMotion ? 0 : Infinity,
                 ease: "easeOut",
               }}
             />
@@ -712,16 +728,19 @@ export const FloatingAITutor = () => {
             />
             <motion.span
               className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-background z-10"
-              animate={{
+              animate={reduceMotion ? { opacity: 1 } : {
                 scale: [1, 1.2, 1],
                 opacity: [1, 0.85, 1],
               }}
-              transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+              transition={{ duration: 2.5, repeat: reduceMotion ? 0 : Infinity, ease: "easeInOut" }}
             />
-          </motion.div>
+          </motion.button>
         ) : (
           <motion.div
             key="panel"
+            role="dialog"
+            aria-modal={false}
+            aria-label="Kito study companion"
             custom={originPct}
             initial={{ opacity: 0, scale: 0.06 }}
             animate={{ opacity: 1, scale: 1 }}

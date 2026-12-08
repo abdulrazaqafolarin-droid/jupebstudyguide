@@ -280,15 +280,16 @@ export function buildCompanionSystemPrompt(
   basePrompt: string,
   context: CompanionContext,
 ): string {
-  const name = getFirstName(context.displayName);
   const page = companionPageLabel(context.page);
+  // Deliberately no display name: only the workspace and page context are sent
+  // to the tutor, keeping personal identifiers out of third-party prompts.
   return `${basePrompt}
 
 ---
 
 ## Kito companion context
 
-You are speaking with ${name ? name : "a student"} in the ${context.programId === "jamb" ? "JAMB" : "JUPEB"} workspace. They are currently on ${page}. Use that context only when it helps; do not announce it mechanically.
+You are speaking with a student in the ${context.programId === "jamb" ? "JAMB" : "JUPEB"} workspace. They are currently on ${page}. Use that context only when it helps; do not announce it mechanically.
 
 ${COMPANION_PERSONA}`;
 }

@@ -32,10 +32,15 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Bottom space held by the fixed navigation bar on phones. */
+function bottomReserve() {
+  return typeof window !== "undefined" && window.innerWidth < 768 ? 84 : 0;
+}
+
 function getInitialPosition(): Point {
   const fallback = {
     x: typeof window === "undefined" ? 0 : Math.max(0, window.innerWidth - 80),
-    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - 80),
+    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - 80 - bottomReserve()),
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -45,7 +50,7 @@ function getInitialPosition(): Point {
     if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) return fallback;
     return {
       x: clamp(parsed.x as number, 0, Math.max(0, window.innerWidth - FAB_SIZE)),
-      y: clamp(parsed.y as number, 0, Math.max(0, window.innerHeight - FAB_SIZE)),
+      y: clamp(parsed.y as number, 0, Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve())),
     };
   } catch {
     return fallback;
@@ -60,8 +65,8 @@ function findNearestCorner(x: number, y: number): Point {
   const corners = [
     { x: 0, y: 0 },
     { x: vw - FAB_SIZE, y: 0 },
-    { x: 0, y: vh - FAB_SIZE },
-    { x: vw - FAB_SIZE, y: vh - FAB_SIZE },
+    { x: 0, y: vh - FAB_SIZE - bottomReserve() },
+    { x: vw - FAB_SIZE, y: vh - FAB_SIZE - bottomReserve() },
   ];
   return corners.reduce((best, corner) => {
     const bestDistance = Math.hypot(centerX - (best.x + FAB_SIZE / 2), centerY - (best.y + FAB_SIZE / 2));
@@ -170,7 +175,7 @@ export function JambFloatingAITutor() {
     let vx = momentumVelocity.current.vx * DRAG_FRICTION;
     let vy = momentumVelocity.current.vy * DRAG_FRICTION;
     const maxX = Math.max(0, window.innerWidth - FAB_SIZE);
-    const maxY = Math.max(0, window.innerHeight - FAB_SIZE);
+    const maxY = Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve());
     let nextX = currentX + vx;
     let nextY = currentY + vy;
 
@@ -225,7 +230,7 @@ export function JambFloatingAITutor() {
       }
       const current = {
         x: clamp(x.get(), 0, Math.max(0, window.innerWidth - FAB_SIZE)),
-        y: clamp(y.get(), 0, Math.max(0, window.innerHeight - FAB_SIZE)),
+        y: clamp(y.get(), 0, Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve())),
       };
       const target = findNearestCorner(current.x, current.y);
       animate(x, target.x, shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 250, damping: 26, mass: 0.8 });
@@ -296,12 +301,14 @@ export function JambFloatingAITutor() {
     const vh = window.innerHeight;
     const width = Math.min(PANEL_WIDTH, Math.max(240, vw - PANEL_GUTTER * 2));
     const height = Math.min(PANEL_HEIGHT, Math.max(240, vh - 100));
+    // The bottom navigation is fixed on phones; keep the panel above it.
+    const bottomInset = vw < 768 ? 84 : PANEL_GUTTER;
     const fabCenterX = fabPosition.x + FAB_SIZE / 2;
     const fabCenterY = fabPosition.y + FAB_SIZE / 2;
     const nearLeft = fabCenterX < vw / 2;
     const nearTop = fabCenterY < vh / 2;
     const left = clamp(nearLeft ? vw - width - PANEL_GUTTER : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vw - width - PANEL_GUTTER));
-    const top = clamp(nearTop ? vh - height - PANEL_GUTTER : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vh - height - PANEL_GUTTER));
+    const top = clamp(nearTop ? vh - height - bottomInset : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vh - height - bottomInset));
     return { top, left, width, height };
   }, [fabPosition]);
 
@@ -324,7 +331,7 @@ export function JambFloatingAITutor() {
               left: 0,
               right: Math.max(0, typeof window !== "undefined" ? window.innerWidth - FAB_SIZE : 1000),
               top: 0,
-              bottom: Math.max(0, typeof window !== "undefined" ? window.innerHeight - FAB_SIZE : 1000),
+              bottom: Math.max(0, typeof window !== "undefined" ? window.innerHeight - FAB_SIZE - bottomReserve() : 1000),
             }}
             onDragEnd={handleDragEnd}
             onTap={handleFabTap}

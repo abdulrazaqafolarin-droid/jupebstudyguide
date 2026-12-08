@@ -73,6 +73,11 @@ const FRICTION = 0.96;
 const MOMENTUM_VEL_THRESHOLD = 0.8;
 const SNAP_SPRING = { type: "spring" as const, stiffness: 220, damping: 22, mass: 0.85 };
 
+/** Bottom space held by the fixed navigation bar on phones. */
+function bottomReserve() {
+  return window.innerWidth < 768 ? 84 : 0;
+}
+
 function findNearestCorner(x: number, y: number, btnSize: number) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -81,8 +86,8 @@ function findNearestCorner(x: number, y: number, btnSize: number) {
   const corners = [
     { x: 0, y: 0 },
     { x: vw - btnSize, y: 0 },
-    { x: 0, y: vh - btnSize },
-    { x: vw - btnSize, y: vh - btnSize },
+    { x: 0, y: vh - btnSize - bottomReserve() },
+    { x: vw - btnSize, y: vh - btnSize - bottomReserve() },
   ];
   let best = corners[0];
   let bestDist = Infinity;
@@ -120,13 +125,13 @@ function getInitialPosition() {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       pos.x = Math.min(Math.max(pos.x, 0), vw - BTN_SIZE);
-      pos.y = Math.min(Math.max(pos.y, 0), vh - BTN_SIZE);
+      pos.y = Math.min(Math.max(pos.y, 0), vh - BTN_SIZE - bottomReserve());
       return pos;
     }
   } catch { /* JSON parse may fail for first-time users */ }
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  return { x: vw - 80, y: vh - 80 };
+  return { x: vw - 80, y: vh - 80 - bottomReserve() };
 }
 
 export const FloatingAITutor = () => {
@@ -249,6 +254,8 @@ export const FloatingAITutor = () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 16;
+    // The bottom navigation is fixed on phones; keep the panel above it.
+    const bottomInset = vw < 768 ? 84 : pad;
     const fabCx = fabPos.x + BTN_SIZE / 2;
     const fabCy = fabPos.y + BTN_SIZE / 2;
     const nearLeft = fabCx < vw / 2;
@@ -256,9 +263,9 @@ export const FloatingAITutor = () => {
     const minLeft = pad;
     const maxLeft = Math.max(pad, vw - pw - pad);
     const minTop = pad;
-    const maxTop = Math.max(pad, vh - ph - pad);
+    const maxTop = Math.max(pad, vh - ph - bottomInset);
     const left = clamp(nearLeft ? vw - pw - pad : pad, minLeft, maxLeft);
-    const top = clamp(nearTop ? vh - ph - pad : pad, minTop, maxTop);
+    const top = clamp(nearTop ? vh - ph - bottomInset : pad, minTop, maxTop);
     return { top, left, width: pw };
   }, [fabPos]);
 
@@ -329,7 +336,7 @@ export const FloatingAITutor = () => {
     if (nx < 0) { nx = 0; vx = -vx * 0.5; }
     else if (nx + BTN_SIZE > vw) { nx = vw - BTN_SIZE; vx = -vx * 0.5; }
     if (ny < 0) { ny = 0; vy = -vy * 0.5; }
-    else if (ny + BTN_SIZE > vh) { ny = vh - BTN_SIZE; vy = -vy * 0.5; }
+    else if (ny + BTN_SIZE > vh - bottomReserve()) { ny = vh - BTN_SIZE - bottomReserve(); vy = -vy * 0.5; }
 
     x.set(nx);
     y.set(ny);
@@ -394,7 +401,7 @@ export const FloatingAITutor = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const clampedX = Math.min(Math.max(currentX, 0), vw - BTN_SIZE);
-      const clampedY = Math.min(Math.max(currentY, 0), vh - BTN_SIZE);
+      const clampedY = Math.min(Math.max(currentY, 0), vh - BTN_SIZE - bottomReserve());
       const resizeTarget = findNearestCorner(clampedX, clampedY, BTN_SIZE);
       animate(x, resizeTarget.x, { type: "spring", stiffness: 250, damping: 26, mass: 0.8 });
       animate(y, resizeTarget.y, { type: "spring", stiffness: 250, damping: 26, mass: 0.8 });
@@ -646,7 +653,7 @@ export const FloatingAITutor = () => {
               left: 0,
               right: typeof window !== 'undefined' ? window.innerWidth - BTN_SIZE : 1000,
               top: 0,
-              bottom: typeof window !== 'undefined' ? window.innerHeight - BTN_SIZE : 1000,
+              bottom: typeof window !== 'undefined' ? window.innerHeight - BTN_SIZE - bottomReserve() : 1000,
             }}
             onDragEnd={handleDragEnd}
             onTap={handleFabTap}

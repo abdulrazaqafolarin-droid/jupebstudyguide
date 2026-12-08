@@ -574,6 +574,10 @@ const Index = () => {
     setCurrentView('study');
   };
 
+  const handleOpenReview = () => {
+    navigate('/review');
+  };
+
   const handleStartQuiz = (subject?: Subject) => {
     if (subject) {
       const pool = getQuizQuestionsBySubject(subject);
@@ -907,7 +911,17 @@ const Index = () => {
             { label: "Total Questions", value: overallStats.total, icon: BookOpen, palette: "primary" },
             { label: "Studied", value: overallStats.studied, icon: Brain, palette: "physics" },
             { label: "Mastered", value: overallStats.learned, icon: Target, palette: "accent" },
-            { label: "Due Today", value: overallStats.dueToday, icon: Flame, palette: "destructive" },
+            {
+              label: "Due Today",
+              value: overallStats.dueToday,
+              icon: Flame,
+              palette: "destructive" as const,
+              onClick: handleOpenReview,
+              hint: overallStats.dueToday > 0 ? "Review now" : "All caught up",
+              ariaLabel: overallStats.dueToday > 0
+                ? `Review ${overallStats.dueToday} due questions`
+                : "No questions due for review",
+            },
           ]}
           ariaLabel="JUPEB overall study progress"
         />

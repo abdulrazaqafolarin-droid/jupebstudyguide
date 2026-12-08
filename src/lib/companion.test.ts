@@ -169,6 +169,18 @@ describe("companion quick actions", () => {
     }
   });
 
+  it("links JUPEB due review to the real queue and keeps JAMB in its study screen", () => {
+    const jupeb = getCompanionQuickActions(context({ programId: "jupeb", page: "home" })).find(
+      (action) => action.id === "due-review",
+    );
+    expect(jupeb?.to).toBe("/review");
+
+    const jamb = getCompanionQuickActions(context({ programId: "jamb", page: "home" })).find(
+      (action) => action.id === "due-review",
+    );
+    expect(jamb).toBeUndefined();
+  });
+
   it("only asks for a snapshot where the board is visible", () => {
     const boardActions = getCompanionQuickActions(context({ page: "whiteboard" }));
     expect(boardActions.some((action) => action.includeSnapshot)).toBe(true);

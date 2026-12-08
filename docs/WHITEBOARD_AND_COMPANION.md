@@ -6,8 +6,8 @@ Two linked features shipped together:
 
 1. **Whiteboard** (`/whiteboard`, JAMB alias `/jamb/whiteboard`) — a real drawing
    workspace with pen, highlighter, shapes, text, a stroke-based eraser,
-   undo/redo, pan/zoom, backgrounds, PNG export, multiple boards, and a
-   board-aware AI panel.
+   undo/redo, pan/zoom, grid/dots/ruled/graph/blank paper, PNG export, multiple
+   boards, and a board-aware AI panel.
 2. **Kito companion** — the app-wide AI tutor persona. Kito appears in the
    floating tutor FAB and panel (both workspaces), greets contextually, offers
    page-aware quick actions, and can be summoned from the sidebar menu
@@ -71,6 +71,8 @@ src/hooks/useCompanion.ts      useCompanionContext() + useCompanionOpen(handler)
 - `HamburgerMenu`: "Ask Kito" dispatches `COMPANION_OPEN_EVENT`; every floating
   tutor listens via `useCompanionOpen`.
 - Whiteboard page: dedicated Kito panel (desktop inline, mobile bottom sheet).
+- Home due-review: Kito offers "Review due questions" in the JUPEB workspace,
+  routing to `/review`; the dashboard "Due Today" tile opens the same queue.
 
 ## Keyboard shortcuts (whiteboard)
 
@@ -80,9 +82,10 @@ src/hooks/useCompanion.ts      useCompanionContext() + useCompanionOpen(handler)
 
 ## Verification
 
-- `npx vitest run` — 90 files / 701 tests pass (incl. 16 whiteboard model
+- `npx vitest run` — 91 files / 707 tests pass (incl. 16 whiteboard model
   tests, 7 canvas-rendering/snapshot tests, 8 canvas interaction smoke tests,
-  28 companion/hero/mascot tests, 3 review-semantics tests).
+  29 companion/hero/mascot tests, 3 review-semantics tests and 5 due-review
+  session tests).
 - `npm run typecheck` — clean (`tsc -p tsconfig.app.json --noEmit`).
-- `npx vite build` — production bundle builds; service worker precaches 171
+- `npx vite build` — production bundle builds; service worker precaches 173
   entries.

@@ -9,6 +9,11 @@ export interface DashboardProgressMetric {
   value: ReactNode;
   icon: LucideIcon;
   palette: DashboardProgressPalette;
+  /** When provided, the tile becomes an action (for example, open due review). */
+  onClick?: () => void;
+  /** Short supporting line under the label. */
+  hint?: ReactNode;
+  ariaLabel?: string;
 }
 
 interface DashboardProgressPanelProps {
@@ -67,14 +72,31 @@ export function DashboardProgressPanel({
             {metrics.map((metric) => {
               const palette = paletteClasses[metric.palette];
               const Icon = metric.icon;
-              return (
-                <div
-                  key={metric.label}
-                  className={`rounded-xl border p-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${palette.card}`}
-                >
+              const body = (
+                <>
                   <Icon className={`mx-auto mb-2 h-6 w-6 ${palette.icon}`} />
                   <p className={`text-2xl font-bold tabular-nums ${palette.value}`}>{metric.value}</p>
                   <p className="text-xs text-muted-foreground">{metric.label}</p>
+                  {metric.hint ? (
+                    <p className="mt-0.5 text-[11px] font-medium text-foreground/60">{metric.hint}</p>
+                  ) : null}
+                </>
+              );
+              const className = `w-full rounded-xl border p-4 text-center transition-all duration-200 hover:-translate-y-0.5 ${palette.card}`;
+
+              return metric.onClick ? (
+                <button
+                  key={metric.label}
+                  type="button"
+                  onClick={metric.onClick}
+                  aria-label={metric.ariaLabel ?? metric.label}
+                  className={`${className} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 active:translate-y-0 active:scale-[0.99]`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div key={metric.label} className={className}>
+                  {body}
                 </div>
               );
             })}

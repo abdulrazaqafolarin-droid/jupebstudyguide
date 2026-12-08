@@ -171,6 +171,35 @@ function drawBackground(
     return;
   }
 
+  // Graph paper uses a light minor lattice with a heavier line every five
+  // squares, which gives science students something to scale a sketch against
+  // without the grid competing with the ink.
+  if (background === "graph") {
+    const drawSpacing = (spacing: number, alpha: number) => {
+      ctx.globalAlpha = alpha;
+      const firstX = Math.floor(visible.minX / spacing) * spacing;
+      const firstY = Math.floor(visible.minY / spacing) * spacing;
+      for (let x = firstX; x <= visible.maxX; x += spacing) {
+        const screenX = x * zoom + viewport.x;
+        ctx.beginPath();
+        ctx.moveTo(screenX, 0);
+        ctx.lineTo(screenX, height);
+        ctx.stroke();
+      }
+      for (let y = firstY; y <= visible.maxY; y += spacing) {
+        const screenY = y * zoom + viewport.y;
+        ctx.beginPath();
+        ctx.moveTo(0, screenY);
+        ctx.lineTo(width, screenY);
+        ctx.stroke();
+      }
+    };
+    drawSpacing(step, 0.2);
+    drawSpacing(step * 5, 0.48);
+    ctx.restore();
+    return;
+  }
+
   const startX = Math.floor(visible.minX / step) * step;
   const startY = Math.floor(visible.minY / step) * step;
 

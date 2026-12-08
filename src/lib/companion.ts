@@ -124,9 +124,21 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
   const prefix = context.programId === "jamb" ? "/jamb" : "";
   const whiteboardPath = `${prefix}/whiteboard`;
   const questionsPath = `${prefix}/past-questions`;
-  // "Saved questions" is the bookmark list — an honest revision entry point
-  // until a dedicated spaced-repetition queue screen exists.
+  // Bookmarks remain the cross-programme revision entry point. JUPEB also has
+  // a dedicated spaced-repetition queue; JAMB keeps its review inside the study
+  // screen because its bank is loaded per subject and year.
   const savedPath = `${questionsPath}?view=bookmarks`;
+  const dueReviewActions: CompanionQuickAction[] = context.programId === "jamb"
+    ? []
+    : [
+        {
+          id: "due-review",
+          label: "Review due questions",
+          description: "Clear the cards scheduled for today.",
+          icon: "refresh",
+          to: "/review",
+        },
+      ];
 
   if (context.page === "whiteboard") {
     return [
@@ -220,6 +232,7 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
         icon: "pen",
         to: whiteboardPath,
       },
+      ...dueReviewActions,
       {
         id: "saved",
         label: "Revisit saved questions",
@@ -252,6 +265,7 @@ export function getCompanionQuickActions(context: CompanionContext): CompanionQu
       icon: "pen",
       to: whiteboardPath,
     },
+    ...dueReviewActions,
     {
       id: "saved",
       label: "Revisit saved questions",

@@ -38,7 +38,7 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 
 | # | Situation | Action | Status |
 | --- | --- | --- | --- |
-| P0-1 | Due-question counts treated every never-studied question as "due", inflating stats and review queues | `getDueQuestions` now requires an existing schedule; `getNewQuestions` exposes unseen work; stats are honest | **Done** `83d6526` + tests |
+| P0-1 | Due-question counts treated every never-studied question as "due", inflating stats and review queues | `getDueQuestions` now requires an existing schedule; `getNewQuestions` exposes unseen work; stats are honest, and the home "Due Today" tile now opens a real overdue-only queue | **Done** `83d6526` + `/review` + tests |
 | P0-2 | JUPEB home "Upload Textbook" quick action was a toast-only fake | Replaced with a working Whiteboard entry | **Done** `83d6526` |
 | P0-3 | Companion quick actions and toolkit linked to `?review=due`, which no page implemented | Both past-question pages now support `?view=bookmarks`; links and copy target the real bookmarks list | **Done** `ce446df` |
 | P0-4 | Message copy/edit/delete buttons were hover-only and unreachable on touch | Coarse-pointer media makes them visible on touch devices | **Done** `83d6526` |
@@ -69,13 +69,14 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | P1-12 | Two Kito surfaces competed on the whiteboard route | Global tutor is suppressed on `/whiteboard` and `/jamb/whiteboard`; the board-aware panel is the only tutor there | **Done** |
 | P1-13 | JAMB Kito dropped navigation actions (whiteboard, saved questions) | Empty JAMB tutor now shows quick-destination chips that close the panel and navigate | **Done** |
 | P1-14 | Pan/pinch/wheel committed a React state update per pointer event | Canvas batches viewport commits to one per animation frame; gesture handlers read a live ref | **Done** (full repaint/background caching still open) |
+| P1-15 | The dashboard showed a "Due Today" number but offered no way to act on it | Tile is now a labelled button that opens `/review`; schedule hydration is awaited so the queue never locks empty before dates load | **Done** + 5 tests |
 
 ### P2 — Valuable enhancements (sequence)
 
 | # | Opportunity | Notes | Status |
 | --- | --- | --- | --- |
-| P2-1 | Dedicated spaced-repetition review queue screen | Stats are now honest; a real `/review` (and JAMB alias) should consume `getDueQuestions` / `getJambDueQuestionIds` instead of bookmarks | **Open** |
-| P2-2 | Graph-paper / programme-aware whiteboard templates | Science students need graph paper; add a template picker and JAMB default | **Open** |
+| P2-1 | Dedicated spaced-repetition review queue screen | JUPEB `/review` ships an overdue-only deck (oldest first), honest completion summary, "review missed again", and direct links from the home tile and Kito. JAMB review remains inside its per-subject study screen because the bank loads by subject/year | **Partial** |
+| P2-2 | Graph-paper / programme-aware whiteboard templates | Graph paper added as a fifth background with minor squares and a heavier every-fifth line; templates beyond paper (planners, axes) remain future work | **Done** (graph paper) |
 | P2-3 | Screen-by-screen IA/visual pass beyond home | Past questions, study chat, stats, friends, leaderboard, subscription, onboarding, profile, settings | **Partial** (home + navigation landed) |
 | P2-4 | Design-token/theme audit with light + dark screenshots | Tokens exist (`index.css`); no measured contrast pass yet | **Open** |
 | P2-5 | Motion accessibility sweep | Mascot and navy panels honour reduced motion; broader audit outstanding | **Partial** |
@@ -102,13 +103,14 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 | Gate | Command | Result |
 | --- | --- | --- |
 | Types | `npm run typecheck` (`tsc -p tsconfig.app.json --noEmit`) | clean; the PR workflow uses the same command |
-| Unit/component | `npx vitest run` | 701/701 across 90 files |
+| Unit/component | `npx vitest run` | 707/707 across 91 files |
 | Whiteboard model | `npx vitest run src/lib/whiteboard.test.ts` | 16/16 |
 | Whiteboard render | `npx vitest run src/lib/whiteboard-render.test.ts` | 7/7 |
 | Whiteboard canvas | `npx vitest run src/components/whiteboard/WhiteboardCanvas.test.tsx` | 8/8 |
-| Companion/hero/mascot | `npx vitest run src/lib/companion.test.ts src/components/home/TodayHeader.test.tsx src/components/companion/Mascot.test.tsx` | 28/28 |
+| Companion/hero/mascot | `npx vitest run src/lib/companion.test.ts src/components/home/TodayHeader.test.tsx src/components/companion/Mascot.test.tsx` | 29/29 |
+| Due review | `npx vitest run src/components/DueReview.test.tsx src/hooks/useStudyProgress.test.tsx` | 8/8 |
 | Lint (touched files) | `npx eslint <files>` | no errors; pre-existing warnings only |
-| Production build | `npx vite build` | passes; SW precaches 171 entries |
+| Production build | `npx vite build` | passes; SW precaches 173 entries |
 | Reference repo integrity | not cloned; API inventory only | no changes, no assets committed |
 
 ---
@@ -133,11 +135,10 @@ a meaningful slice, more remains; **Open** = identified, not yet implemented;
 
 ## 6. Remaining work order
 
-1. Due-review queue (P2-1) — now unblocked by honest stats.
-2. Whiteboard templates + graph paper (P2-2).
-3. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
+1. JAMB cross-subject due-review queue (P2-1 remainder) — reuse the `/review`
+   session UI and add a bank query for due IDs.
+2. Screen-by-screen P1/P2 visual pass with public-screen screenshots and
    contrast checks (P2-3, P2-4).
-4. JAMB tutor navigation chips (the shared JAMB chat shell currently only
-   surfaces prompt actions).
-5. Whiteboard paint performance on dense boards (viewport commit and background
-   caching).
+3. Whiteboard templates beyond graph paper, and paint performance on dense
+   boards (background/committed-ink layer caching).
+4. On-device whiteboard, companion and review QA once a device is attached.

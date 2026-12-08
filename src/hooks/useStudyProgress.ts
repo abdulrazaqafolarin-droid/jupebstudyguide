@@ -19,22 +19,28 @@ export const useStudyProgress = () => {
 
   // Hydrate Date objects for consumers.
   const [progress, setProgress] = useState<Record<string, StudyProgress>>({});
+  // Storage readiness and date hydration are separate effects. Consumers that
+  // build a review queue must wait for the dates, or they will see an empty
+  // schedule for one render and cache the wrong deck.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     if (!isReady) {
       setProgress(EMPTY_PROGRESS);
+      setHydrated(false);
       return;
     }
 
-    const hydrated: Record<string, StudyProgress> = {};
+    const hydratedProgress: Record<string, StudyProgress> = {};
     for (const k in stored) {
-      hydrated[k] = {
+      hydratedProgress[k] = {
         ...stored[k],
         lastReviewed: new Date(stored[k].lastReviewed),
         nextReview: new Date(stored[k].nextReview),
       };
     }
-    setProgress(hydrated);
+    setProgress(hydratedProgress);
+    setHydrated(true);
   }, [stored, isReady]);
 
   const persist = useCallback(
@@ -158,6 +164,6 @@ export const useStudyProgress = () => {
     getStats,
     getQuestionProgress,
     resetProgress,
-    isLoaded: isReady,
+    isLoaded: isReady && hydrated,
   };
 };

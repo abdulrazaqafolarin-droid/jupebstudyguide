@@ -49,6 +49,7 @@ const AchievementsPage = lazy(() => import("./pages/AchievementsPage"));
 const StudyStatsDashboard = lazy(() => import("./pages/StudyStatsDashboard"));
 const DiscoverPage = lazy(() => import("./pages/DiscoverPage"));
 const StudyPastQuestions = lazy(() => import("./pages/StudyPastQuestions"));
+const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const FriendsPage = lazy(() => import("./pages/FriendsPage"));
 const DownloadApp = lazy(() => import("./pages/DownloadApp"));
 const InstallPWA = lazy(() => import("./pages/InstallPWA"));
@@ -241,6 +242,18 @@ function AnimatedRoutes() {
               </ErrorBoundary>
             </ProtectedRoute>
           } 
+        />
+        <Route
+          path="/review"
+          element={
+            <ProtectedRoute>
+              <ErrorBoundary>
+                <ProtectedLayout>
+                  <ReviewPage />
+                </ProtectedLayout>
+              </ErrorBoundary>
+            </ProtectedRoute>
+          }
         />
         {JAMB_ENABLED && (
           <>

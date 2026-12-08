@@ -25,7 +25,7 @@ export type WhiteboardTool =
   | "text"
   | "pan";
 
-export type WhiteboardBackground = "blank" | "grid" | "dots" | "ruled";
+export type WhiteboardBackground = "blank" | "grid" | "graph" | "dots" | "ruled";
 
 export interface WhiteboardPoint {
   x: number;
@@ -101,7 +101,7 @@ const TOOL_SET = new Set<WhiteboardTool>([
   "text",
   "pan",
 ]);
-const BACKGROUND_SET = new Set<WhiteboardBackground>(["blank", "grid", "dots", "ruled"]);
+const BACKGROUND_SET = new Set<WhiteboardBackground>(["blank", "grid", "graph", "dots", "ruled"]);
 
 export function createWhiteboardId(prefix = "wb"): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {

@@ -347,6 +347,8 @@ export default function JambPastQuestionsPage() {
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
+    if (view === "bookmarks") next.set("view", "bookmarks");
+    else next.delete("view");
     if (view === "subjects") {
       next.delete("subject");
       next.delete("year");

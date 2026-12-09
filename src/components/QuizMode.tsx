@@ -5,7 +5,7 @@ import { ProgressRing } from './ProgressRing';
 import { Check, X, Clock, RotateCcw, ArrowRight, Timer, AlertTriangle, BookOpen } from 'lucide-react';
 import { Button } from './ui/button';
 import { useQuizTimer } from '@/hooks/useQuizTimer';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { QuestionMath } from '@/components/QuestionMath';
 import { QuestionImage } from '@/components/QuestionImage';
@@ -59,6 +59,7 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
 
   const timer = useQuizTimer();
   const isMobile = useIsMobile();
+  const reduceMotion = useReducedMotion();
 
   const currentQuestion = questions[currentIndex];
   const progress = ((currentIndex + 1) / questions.length) * 100;
@@ -342,14 +343,14 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
               )}
               initial={false}
               animate={{ width: `${(1 - timer.progress) * 100}%` }}
-              transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.23, 1, 0.32, 1] }}
             />
           </div>
         )}
         {timerCrit && timer.state === "running" && (
           <motion.p
-            animate={{ opacity: [0.4, 1, 0.4] }}
-            transition={{ duration: 0.6, repeat: Infinity }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, repeat: reduceMotion ? 0 : Infinity }}
             className="text-[11px] font-medium text-destructive text-right mt-1"
           >
             Time almost up!

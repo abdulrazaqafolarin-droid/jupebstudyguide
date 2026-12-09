@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Award, BookOpen, Brain, Pencil,
   Target, Trophy, Zap,
@@ -54,6 +54,7 @@ function formatScoreDate(value: string) {
 }
 
 export default function JambStatsPage() {
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { savedAnswers, isReady: answersReady } = useJambPracticeProgress();
@@ -330,9 +331,9 @@ export default function JambStatsPage() {
 
         {/* Same score-card layout as JUPEB, using only this user's JAMB CBT results. */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
+          transition={{ delay: reduceMotion ? 0 : 0.1 }}
           className="bg-card rounded-2xl border p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
@@ -384,9 +385,9 @@ export default function JambStatsPage() {
 
         {/* Performance by subject */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
+          transition={{ delay: reduceMotion ? 0 : 0.15 }}
           className="bg-card rounded-2xl border p-5 space-y-4"
         >
           <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -426,9 +427,9 @@ export default function JambStatsPage() {
             return (
               <motion.div
                 key={row.subject}
-                initial={{ opacity: 0, y: 12 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.17 + index * 0.03 }}
+                transition={{ delay: reduceMotion ? 0 : 0.17 + index * 0.03 }}
                 className="bg-card rounded-2xl border p-4 space-y-2"
               >
                 <div className="flex items-center gap-2">

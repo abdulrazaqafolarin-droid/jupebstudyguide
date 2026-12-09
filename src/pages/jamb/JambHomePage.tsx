@@ -4,8 +4,8 @@ import { useUserStorage } from "@/hooks/useUserStorage";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, type Variants, type Transition } from "framer-motion";
 import {
-  ArrowRight, BookOpen, Brain, Bookmark, CalendarDays, Clock3,
-  CheckCircle2, Flame, Library, PenLine, ShieldAlert, ShieldCheck, Sparkles, Target, X,
+  ArrowRight, BookOpen, Brain, Bookmark, Calculator, CalendarDays, Clock3,
+  CheckCircle2, Flame, Library, PenLine, ScanLine, ShieldAlert, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -834,6 +834,18 @@ export default function JambHomePage() {
             })}
             <motion.button
               type="button"
+              onClick={() => navigate("/jamb/snap")}
+              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
+              variants={cardVariants}
+              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
+              whileTap={{ scale: 0.95, transition: fastSpring }}
+            >
+              <ScanLine className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Snap &amp; Solve</p>
+              <p className="text-xs text-muted-foreground">Photograph a question, learn the method</p>
+            </motion.button>
+            <motion.button
+              type="button"
               onClick={() => navigate("/jamb/whiteboard")}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
@@ -843,6 +855,18 @@ export default function JambHomePage() {
               <PenLine className="w-7 h-7 mx-auto text-primary" />
               <p className="font-medium mt-2">Whiteboard</p>
               <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
+            </motion.button>
+            <motion.button
+              type="button"
+              onClick={() => navigate("/jamb/calculator")}
+              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
+              variants={cardVariants}
+              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
+              whileTap={{ scale: 0.95, transition: fastSpring }}
+            >
+              <Calculator className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Calculator</p>
+              <p className="text-xs text-muted-foreground">Trig, logs and powers — with history</p>
             </motion.button>
             <motion.button
               type="button"

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bot, Copy, Pencil, RotateCcw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -33,20 +33,21 @@ const GENERIC_STARTERS = [
 ];
 
 function TypingDots({ compact = false }: { compact?: boolean }) {
+  const reduceMotion = useReducedMotion();
   return (
     <div className={cn('flex items-center', compact ? 'gap-1 px-1' : 'gap-1.5 px-1 py-1')} aria-label="Tutor is thinking">
       {[0, 1, 2].map((i) => (
         compact ? (
           <motion.span
             key={i}
-            animate={{ y: [0, -5, 0] }}
-            transition={{ duration: 0.6, repeat: Infinity, ease: 'easeInOut', delay: i * 0.15 }}
+            animate={reduceMotion ? { y: 0 } : { y: [0, -5, 0] }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, repeat: reduceMotion ? 0 : Infinity, ease: 'easeInOut', delay: reduceMotion ? 0 : i * 0.15 }}
             className="h-1.5 w-1.5 rounded-full bg-primary/60"
           />
         ) : (
           <span
             key={i}
-            className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60"
+            className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60 motion-reduce:animate-none"
             style={{ animationDelay: `${i * 150}ms` }}
           />
         )
@@ -95,6 +96,7 @@ export function ThreadView({
   emptyDescription,
   compact = false,
 }: ThreadViewProps) {
+  const reduceMotion = useReducedMotion();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -112,14 +114,14 @@ export function ThreadView({
       {messages.length === 0 && !isStreaming && (
         <div className={cn('text-center', compact ? 'flex h-full min-h-[240px] flex-col justify-center px-1 py-3' : 'py-8')}>
           <motion.div
-            initial={compact ? { opacity: 0, scale: 0.8 } : false}
+            initial={compact && !reduceMotion ? { opacity: 0, scale: 0.8 } : false}
             animate={compact ? { opacity: 1, scale: 1 } : undefined}
             className={cn('mx-auto flex items-center justify-center rounded-full bg-primary/15', compact ? 'mb-3 h-12 w-12' : 'mb-4 h-12 w-12')}
           >
             {compact ? (
               <motion.span
-                animate={{ scale: [1, 1.08, 1], rotate: [0, 5, -5, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                animate={reduceMotion ? { scale: 1, rotate: 0 } : { scale: [1, 1.08, 1], rotate: [0, 5, -5, 0] }}
+                transition={{ duration: reduceMotion ? 0 : 4, repeat: reduceMotion ? 0 : Infinity, ease: 'easeInOut' }}
               >
                 <Sparkles className="h-6 w-6 text-primary" />
               </motion.span>

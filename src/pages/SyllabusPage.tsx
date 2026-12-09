@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { BookOpen, ChevronDown, Clock, BarChart3, GraduationCap, Search, Sparkles } from 'lucide-react';
 import { WorkspacePageHeader } from '@/components/WorkspacePageHeader';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +33,7 @@ const itemAnim = {
 
 export default function SyllabusPage() {
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
   const [expandedSubject, setExpandedSubject] = useState<Subject | null>(null);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
@@ -81,9 +82,9 @@ export default function SyllabusPage() {
       />
 
       <motion.main
-        initial={{ opacity: 0 }}
+        initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.1 }}
+        transition={{ delay: reduce ? 0 : 0.1 }}
         className="max-w-4xl mx-auto px-4 py-6 space-y-6"
       >
         {/* Search */}
@@ -98,7 +99,7 @@ export default function SyllabusPage() {
         </div>
 
         {/* Subjects */}
-        <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
+        <motion.div variants={stagger} initial={reduce ? false : "hidden"} animate="show" className="space-y-4">
           {filteredSubjects.map((subject) => {
             const meta = SUBJECT_META[subject];
             const topics = SYLLABUSES[subject];
@@ -134,7 +135,7 @@ export default function SyllabusPage() {
                     </div>
                     <motion.div
                       animate={{ rotate: isExpanded ? 180 : 0 }}
-                      transition={{ duration: 0.2 }}
+                      transition={{ duration: reduce ? 0 : 0.2 }}
                     >
                       <ChevronDown className="w-5 h-5 text-muted-foreground" />
                     </motion.div>
@@ -145,10 +146,10 @@ export default function SyllabusPage() {
                 <AnimatePresence>
                   {isExpanded && (
                     <motion.div
-                      initial={{ height: 0, opacity: 0 }}
+                      initial={reduce ? false : { height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                      transition={{ duration: reduce ? 0 : 0.25, ease: [0.23, 1, 0.32, 1] }}
                       className="overflow-hidden"
                     >
                       <div className="mt-2 space-y-2 pl-4">
@@ -157,9 +158,9 @@ export default function SyllabusPage() {
                           return (
                             <motion.div
                               key={topic.id}
-                              initial={{ opacity: 0, x: -10 }}
+                              initial={reduce ? false : { opacity: 0, x: -10 }}
                               animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: idx * 0.02 }}
+                              transition={{ delay: reduce ? 0 : idx * 0.02 }}
                               className={cn(
                                 "rounded-xl border transition-all",
                                 topicOpen
@@ -197,10 +198,10 @@ export default function SyllabusPage() {
                               <AnimatePresence>
                                 {topicOpen && (
                                   <motion.div
-                                    initial={{ height: 0, opacity: 0 }}
+                                    initial={reduce ? false : { height: 0, opacity: 0 }}
                                     animate={{ height: 'auto', opacity: 1 }}
                                     exit={{ height: 0, opacity: 0 }}
-                                    transition={{ duration: 0.2 }}
+                                    transition={{ duration: reduce ? 0 : 0.2 }}
                                     className="overflow-hidden"
                                   >
                                     <div className="px-3.5 pb-3.5 space-y-2">

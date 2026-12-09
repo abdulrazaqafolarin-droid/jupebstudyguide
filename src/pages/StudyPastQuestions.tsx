@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   BookOpen,
@@ -70,6 +70,7 @@ function findQuestionById(id: string): StudyQuestion | null {
 }
 
 export default function StudyPastQuestions() {
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
     initDataLayer("idle");
   }, []);
@@ -876,9 +877,9 @@ export default function StudyPastQuestions() {
                       return (
                         <motion.div
                           key={r.questionId}
-                          initial={{ opacity: 0, x: -10 }}
+                          initial={reduceMotion ? false : { opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.03 }}
+                          transition={{ delay: reduceMotion ? 0 : i * 0.03 }}
                           className={cn(
                             "p-4 rounded-xl border transition-all",
                             r.isGradable === false

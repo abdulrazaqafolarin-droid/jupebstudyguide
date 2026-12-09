@@ -13,7 +13,7 @@ function renderPlans(props: { programId: "jupeb" | "jamb"; compact?: boolean }) 
 }
 
 describe("SubscriptionPlans", () => {
-  it("shows the three published JUPEB prices and all six study benefits", () => {
+  it("shows the three published JUPEB prices and all eight study benefits", () => {
     renderPlans({ programId: "jupeb" });
 
     expect(screen.getByRole("heading", { name: /get more from your JUPEB preparation/i })).toBeInTheDocument();
@@ -23,11 +23,14 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByRole("heading", { name: /meet your personal AI tutor/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Everything you need to study smarter" })).toBeInTheDocument();
     expect(screen.getByText("Past-question library")).toBeInTheDocument();
+    expect(screen.getByText("Snap & Solve")).toBeInTheDocument();
     expect(screen.getByText("Study progress tracking")).toBeInTheDocument();
     expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
     expect(screen.getByText("Revision cards")).toBeInTheDocument();
+    expect(screen.getByText("Whiteboard working")).toBeInTheDocument();
+    expect(screen.getByText("Scientific calculator")).toBeInTheDocument();
     expect(screen.getByText("Friends and classmates")).toBeInTheDocument();
-    expect(screen.getByText(/6 study tools included/)).toBeInTheDocument();
+    expect(screen.getByText(/8 study tools included/)).toBeInTheDocument();
     expect(screen.getByText("No add-on fees for these tools")).toBeInTheDocument();
   });
 
@@ -45,12 +48,12 @@ describe("SubscriptionPlans", () => {
   it("lets students navigate the animated feature carousel", () => {
     renderPlans({ programId: "jupeb" });
 
-    const nextSlide = screen.getByRole("button", { name: "Go to slide 3: Quizzes and CBT practice" });
+    const nextSlide = screen.getByRole("button", { name: "Go to slide 4: Quizzes and CBT practice" });
     fireEvent.click(nextSlide);
     expect(nextSlide).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
-    expect(screen.getByRole("button", { name: "Go to slide 4: Revision cards" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Go to slide 5: Revision cards" })).toHaveAttribute("aria-pressed", "true");
 
     expect(screen.getByRole("button", { name: "Pause slideshow" })).toBeInTheDocument();
   });

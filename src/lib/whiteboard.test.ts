@@ -195,6 +195,18 @@ describe("whiteboard persistence", () => {
     expect(parseStore(null).activeBoardId).toBeTruthy();
   });
 
+  it("accepts the axes and planner template backgrounds", () => {
+    for (const background of ["axes", "planner"] as const) {
+      const parsed = parseStore(JSON.stringify({
+        boards: [{
+          id: `board-${background}`,
+          document: { background, viewport: { x: 0, y: 0, zoom: 1 }, strokes: [] },
+        }],
+      }));
+      expect(parsed.boards[0].document.background).toBe(background);
+    }
+  });
+
   it("repairs unsafe persisted values", () => {
     const parsed = parseStore(JSON.stringify({
       boards: [{

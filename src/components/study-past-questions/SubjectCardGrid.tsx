@@ -1,4 +1,4 @@
-import { motion, type Variants } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 
 import type { Subject } from "@/types/question";
 import { STUDY_SUBJECT_INFO } from "@/types/study-questions";
@@ -50,6 +50,7 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
   countsReady = true,
   items,
 }: SubjectCardGridProps<TSubject>) {
+  const reduceMotion = useReducedMotion();
   const defaultCards: SubjectCardGridItem<TSubject>[] = (Object.keys(STUDY_SUBJECT_INFO) as Subject[]).map((subject) => ({
     subject: subject as TSubject,
     label: subject.charAt(0).toUpperCase() + subject.slice(1),
@@ -61,7 +62,7 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
   return (
     <motion.div
       variants={container}
-      initial="hidden"
+      initial={reduceMotion ? false : "hidden"}
       animate="show"
       className="grid grid-cols-2 md:grid-cols-4 gap-4"
     >
@@ -74,8 +75,8 @@ export function SubjectCardGrid<TSubject extends string = Subject>({
             type="button"
             key={subject}
             variants={item}
-            whileHover={{ y: -6, transition: { duration: 0.2 } }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={reduceMotion ? undefined : { y: -6, transition: { duration: 0.2 } }}
+            whileTap={reduceMotion ? undefined : { scale: 0.97 }}
             onClick={() => onSelect(subject)}
             className="relative group flex flex-col items-start p-5 rounded-2xl border border-border/60 bg-card text-left overflow-hidden"
           >

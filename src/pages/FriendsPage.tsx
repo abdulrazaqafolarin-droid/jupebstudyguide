@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, MessageCircle, Search, UserCheck, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 export default function FriendsPage() {
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isJambWorkspace } = useExamProgram();
@@ -162,7 +163,7 @@ export default function FriendsPage() {
             {friends.incomingRequests.map((req) => (
               <motion.div
                 key={req.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="flex items-center gap-3 p-3 rounded-xl bg-gradient-to-r from-primary/5 to-transparent border border-primary/10 mb-1"
               >

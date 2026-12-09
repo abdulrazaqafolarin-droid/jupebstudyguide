@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Play, Pause, Download } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { claimVoiceNotePlayback, releaseVoiceNotePlayback } from '@/lib/voice-note-audio';
 import { getVoiceNoteFileExtension, formatVoiceNoteDuration } from '@/lib/voice-note';
@@ -16,6 +16,7 @@ interface VoiceNotePlayerProps {
 const BAR_COUNT = 30;
 
 export function VoiceNotePlayer({ src, isOwn, fileName, fileType, hideControls }: VoiceNotePlayerProps) {
+  const reduceMotion = useReducedMotion();
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -261,12 +262,12 @@ export function VoiceNotePlayer({ src, isOwn, fileName, fileType, hideControls }
                     ? isPlayed ? 'bg-white shadow-[0_0_4px_rgba(255,255,255,0.4)]' : 'bg-white/30'
                     : isPlayed ? 'bg-primary shadow-[0_0_4px_hsl(var(--primary)/0.4)]' : 'bg-foreground/20'
                 )}
-                animate={isActive && isPlaying
+                animate={isActive && isPlaying && !reduceMotion
                   ? { scaleY: [1, 1.35, 1], opacity: [1, 0.82, 1] }
                   : { scaleY: 1, opacity: 1 }}
-                transition={isActive && isPlaying
+                transition={isActive && isPlaying && !reduceMotion
                   ? { duration: 0.7, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: 0.12 }}
+                  : { duration: reduceMotion ? 0 : 0.12 }}
               />
             );
           })}

@@ -51,8 +51,10 @@ const COLORS = [
 const BACKGROUNDS: Array<{ value: WhiteboardBackground; label: string }> = [
   { value: "grid", label: "Grid" },
   { value: "graph", label: "Graph" },
-  { value: "dots", label: "Dots" },
+  { value: "axes", label: "Axes" },
   { value: "ruled", label: "Ruled" },
+  { value: "dots", label: "Dots" },
+  { value: "planner", label: "Planner" },
   { value: "blank", label: "Blank" },
 ];
 

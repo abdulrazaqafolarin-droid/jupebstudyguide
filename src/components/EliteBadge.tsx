@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Achievement } from '@/hooks/useAchievements';
 import { cn } from '@/lib/utils';
 import { Sparkles, Star } from 'lucide-react';
@@ -43,6 +43,7 @@ const glowMap = {
 
 const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured = false, onClick }) => {
   const [hovered, setHovered] = useState(false);
+  const reduceMotion = useReducedMotion();
   const isElite = achievement.rarity === 'legendary' || achievement.rarity === 'epic' || achievement.rarity === 'rare';
   const glow = glowMap[achievement.rarity] || glowMap.rare;
 
@@ -68,7 +69,7 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
       onHoverStart={() => setHovered(true)}
       onHoverEnd={() => setHovered(false)}
       className="flex flex-col items-center gap-2 group cursor-default"
-      whileHover={{ scale: 1.08 }}
+      whileHover={reduceMotion ? undefined : { scale: 1.08 }}
       transition={{ type: 'spring', stiffness: 300, damping: 15 }}
     >
       <div className="relative">
@@ -98,14 +99,14 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
                   left: `${20 + i * 30}%`,
                   top: '-10%',
                 }}
-                animate={{
+                animate={reduceMotion ? { y: -8, opacity: 0 } : {
                   y: [-8, -18, -8],
                   opacity: [0, 1, 0],
                 }}
                 transition={{
-                  duration: 2 + i * 0.4,
-                  repeat: Infinity,
-                  delay: i * 0.6,
+                  duration: reduceMotion ? 0 : 2 + i * 0.4,
+                  repeat: reduceMotion ? 0 : Infinity,
+                  delay: reduceMotion ? 0 : i * 0.6,
                   ease: 'easeInOut',
                 }}
               >
@@ -131,7 +132,7 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
               ? `0 0 40px rgba(${achievement.rarity === 'legendary' ? '250,204,21' : '168,85,247'},0.5)`
               : `0 0 20px rgba(${achievement.rarity === 'legendary' ? '250,204,21' : '168,85,247'},0.3)`,
           } : {}}
-          whileHover={featured ? { rotate: [0, -3, 3, 0], transition: { duration: 0.4 } } : {}}
+          whileHover={featured && !reduceMotion ? { rotate: [0, -3, 3, 0], transition: { duration: 0.4 } } : {}}
         >
           {/* Shine overlay */}
           <motion.div
@@ -143,8 +144,8 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
           {/* Legendary animated border */}
           {achievement.rarity === 'legendary' && (
             <>
-              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-40 blur-sm animate-pulse" />
-              <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-yellow-400/20 via-amber-500/20 to-yellow-400/20 opacity-30 blur-md animate-float" />
+              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-yellow-400 via-orange-500 to-yellow-400 opacity-40 blur-sm animate-pulse motion-reduce:animate-none" />
+              <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-yellow-400/20 via-amber-500/20 to-yellow-400/20 opacity-30 blur-md animate-float motion-reduce:animate-none" />
             </>
           )}
 
@@ -166,8 +167,8 @@ const EliteBadge: React.FC<EliteBadgeProps> = ({ achievement, unlocked, featured
           {featured && (
             <motion.div
               className="absolute -top-1 -right-1 z-20"
-              animate={{ rotate: 360, scale: [1, 1.2, 1] }}
-              transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+              animate={reduceMotion ? { rotate: 0, scale: 1 } : { rotate: 360, scale: [1, 1.2, 1] }}
+              transition={{ duration: reduceMotion ? 0 : 3, repeat: reduceMotion ? 0 : Infinity, ease: 'linear' }}
             >
               <Sparkles className={cn('w-3.5 h-3.5', glow.text)} />
             </motion.div>

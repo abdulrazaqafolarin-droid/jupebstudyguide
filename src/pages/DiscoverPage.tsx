@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Search, MessageCircle, User, Users, Trophy, Clock, ArrowLeft, Loader2, Compass } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,7 @@ interface DiscoverUser {
 }
 
 export default function DiscoverPage() {
+  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isJambWorkspace } = useExamProgram();
@@ -230,9 +231,9 @@ export default function DiscoverPage() {
                   {topUsers.slice(0, 5).map((u, i) => (
                     <motion.div
                       key={u.user_id}
-                      initial={{ opacity: 0, y: 8 }}
+                      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.05 }}
+                      transition={{ delay: reduceMotion ? 0 : i * 0.05 }}
                       className="flex items-center gap-3 p-3 rounded-xl bg-card border group hover:bg-accent/50 transition-colors"
                     >
                       <span className={cn(

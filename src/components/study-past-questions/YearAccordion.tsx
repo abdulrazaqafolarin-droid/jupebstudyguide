@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import type { StudyCategory } from "@/types/study-questions";
 
@@ -24,6 +24,7 @@ interface YearAccordionProps {
 }
 
 export function YearAccordion({ years, counts, categoryCounts, selectedYear, onSelectYear, onViewYear }: YearAccordionProps) {
+  const reduceMotion = useReducedMotion();
   return (
     <div className="space-y-1.5">
       {years.map((year, i) => {
@@ -34,9 +35,9 @@ export function YearAccordion({ years, counts, categoryCounts, selectedYear, onS
         return (
           <motion.div
             key={year}
-            initial={{ opacity: 0, y: 10 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.03, duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ delay: reduceMotion ? 0 : i * 0.03, duration: reduceMotion ? 0 : 0.25, ease: [0.23, 1, 0.32, 1] }}
           >
             <button
               type="button"
@@ -53,7 +54,7 @@ export function YearAccordion({ years, counts, categoryCounts, selectedYear, onS
               </div>
               <motion.div
                 animate={{ rotate: isOpen ? 180 : 0 }}
-                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] }}
               >
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </motion.div>
@@ -61,10 +62,10 @@ export function YearAccordion({ years, counts, categoryCounts, selectedYear, onS
             <AnimatePresence>
               {isOpen && (
                 <motion.div
-                  initial={{ height: 0, opacity: 0 }}
+                  initial={reduceMotion ? false : { height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                  exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] }}
                   className="overflow-hidden"
                 >
                   <div className="px-4 py-3 space-y-3">

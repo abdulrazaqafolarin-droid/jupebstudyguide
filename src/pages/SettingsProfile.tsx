@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Loader2, Save, Check, Sun, Moon, Shield, Sparkles, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import {
 } from '@/lib/profile-fields';
 
 export default function SettingsProfile() {
+  const reduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { profile, loading, updateProfile, uploadAvatar } = useProfile();
   const { compressImage } = useImageCompression();
@@ -189,7 +190,7 @@ export default function SettingsProfile() {
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {/* Avatar */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-card rounded-2xl border border-border p-6"
         >
@@ -204,9 +205,9 @@ export default function SettingsProfile() {
 
         {/* Display Name */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
+          transition={{ delay: reduceMotion ? 0 : 0.05 }}
           className="bg-card rounded-2xl border border-border p-6 space-y-3"
         >
           <Label htmlFor="name" className="text-sm font-semibold">Display Name</Label>
@@ -222,9 +223,9 @@ export default function SettingsProfile() {
 
         {/* Bio */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
+          transition={{ delay: reduceMotion ? 0 : 0.1 }}
           className="bg-card rounded-2xl border border-border p-6 space-y-3"
         >
           <Label htmlFor="bio" className="text-sm font-semibold">Bio</Label>
@@ -242,9 +243,9 @@ export default function SettingsProfile() {
 
         {/* School tag + exam seat number */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.115 }}
+          transition={{ delay: reduceMotion ? 0 : 0.115 }}
           className="bg-card rounded-2xl border border-border p-6 space-y-5"
         >
           <div className="space-y-3">
@@ -283,9 +284,9 @@ export default function SettingsProfile() {
 
         {/* Appearance */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.13 }}
+          transition={{ delay: reduceMotion ? 0 : 0.13 }}
           className="bg-card rounded-2xl border border-border p-6"
         >
           <h3 className="text-sm font-semibold mb-4">Appearance</h3>
@@ -317,9 +318,9 @@ export default function SettingsProfile() {
 
         {/* Replay welcome tour */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.14 }}
+          transition={{ delay: reduceMotion ? 0 : 0.14 }}
         >
           <button
             onClick={() => navigate(`${getWorkspacePath('/onboarding', programId)}?replay=1`)}
@@ -340,9 +341,9 @@ export default function SettingsProfile() {
 
         {/* Security */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.12 }}
+          transition={{ delay: reduceMotion ? 0 : 0.12 }}
         >
           <Link
             to={getWorkspacePath('/settings/security', programId)}
@@ -363,9 +364,9 @@ export default function SettingsProfile() {
 
         {/* Privacy */}
         <motion.section
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
+          transition={{ delay: reduceMotion ? 0 : 0.15 }}
           className="bg-card rounded-2xl border border-border p-6 space-y-3"
         >
           <h3 className="text-sm font-semibold mb-1">Privacy Controls</h3>

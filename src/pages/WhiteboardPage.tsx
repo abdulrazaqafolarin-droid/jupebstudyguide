@@ -330,9 +330,22 @@ export default function WhiteboardPage() {
   }, []);
 
   const changeBackground = useCallback((background: WhiteboardBackground) => {
-    setHistory((previous) => (
-      previous ? commitHistory(previous, { ...previous.present, background }) : previous
-    ));
+    const size = canvasRef.current?.getSize();
+    setHistory((previous) => {
+      if (!previous) return previous;
+      // The axes and planner templates are anchored at world 0,0. On an empty
+      // board, put that origin in the middle instead of leaving it at the
+      // top-left corner where the student would only see a quarter of it.
+      const viewport =
+        (background === "axes" || background === "planner") &&
+        previous.present.strokes.length === 0 &&
+        size &&
+        size.width > 0 &&
+        size.height > 0
+          ? { ...previous.present.viewport, x: size.width / 2, y: size.height / 2 }
+          : previous.present.viewport;
+      return commitHistory(previous, { ...previous.present, background, viewport });
+    });
   }, []);
 
   const handleUndo = useCallback(() => {

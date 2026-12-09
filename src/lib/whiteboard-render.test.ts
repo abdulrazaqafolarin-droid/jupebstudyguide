@@ -136,6 +136,47 @@ describe("whiteboard rendering", () => {
     expect(ctx.calls.filter((call) => call.name === "fillRect")).toHaveLength(0);
   });
 
+  it("paints a Cartesian axes template with labels and ticks", () => {
+    const canvas = document.createElement("canvas");
+    expect(paintBackground(canvas, {
+      width: 400,
+      height: 300,
+      viewport: { x: 200, y: 150, zoom: 1 },
+      background: "axes",
+      devicePixelRatio: 1,
+    })).toBe(true);
+
+    const names = callNames(ctx);
+    expect(names).toContain("stroke");
+    expect(names).toContain("fillText");
+    const labels = ctx.calls
+      .filter((call) => call.name === "fillText")
+      .map((call) => call.args[0]);
+    expect(labels).toContain("x");
+    expect(labels).toContain("y");
+  });
+
+  it("paints a finite weekly planner page with day rows", () => {
+    const canvas = document.createElement("canvas");
+    expect(paintBackground(canvas, {
+      width: 500,
+      height: 400,
+      viewport: { x: 250, y: 200, zoom: 0.55 },
+      background: "planner",
+      devicePixelRatio: 1,
+    })).toBe(true);
+
+    const names = callNames(ctx);
+    expect(names).toContain("rect");
+    expect(names).toContain("fillText");
+    const labels = ctx.calls
+      .filter((call) => call.name === "fillText")
+      .map((call) => call.args[0]);
+    expect(labels).toContain("WEEKLY PLAN");
+    expect(labels).toContain("Mon");
+    expect(labels).toContain("Sun");
+  });
+
   it("paints the background, every committed stroke, then the draft", () => {
     const canvas = document.createElement("canvas");
     paintDocument(canvas, {

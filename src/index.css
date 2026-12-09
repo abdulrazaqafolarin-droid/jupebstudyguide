@@ -194,6 +194,12 @@
     scroll-behavior: smooth;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   html, body, * {
     transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease;
   }
@@ -686,8 +692,29 @@
 
   @media (prefers-reduced-motion: reduce) {
     .text-shimmer-sweep,
-    .wave-bar {
-      animation: none;
+    .wave-bar,
+    .animate-in-up,
+    .animate-in-down,
+    .animate-in-left,
+    .animate-in-right,
+    .animate-scale-in,
+    .animate-shimmer,
+    .animate-float,
+    .animate-pulse-glow,
+    .animate-mesh,
+    .animate-spin,
+    .animate-pulse,
+    .animate-bounce,
+    .animate-ping {
+      animation: none !important;
+    }
+
+    .progress-fill {
+      transition: none;
+    }
+
+    .flashcard {
+      transition: none;
     }
   }
 }

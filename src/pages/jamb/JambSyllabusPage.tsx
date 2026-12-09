@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   BookOpen, BarChart3, ChevronDown, CircleCheck, CircleDashed,
   ExternalLink, GraduationCap, Loader2, PlayCircle, RefreshCw,
@@ -62,6 +62,7 @@ function matchesQuery(subject: JambSyllabusSubject, query: string): boolean {
 
 export default function JambSyllabusPage() {
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
   const { stream, setStream } = useSubjectStream();
   const [catalogue, setCatalogue] = useState<JambSyllabusCatalogue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,14 +155,14 @@ export default function JambSyllabusPage() {
       />
 
       <motion.main
-        initial={{ opacity: 0 }}
+        initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.1 }}
+        transition={{ delay: reduce ? 0 : 0.1 }}
         className="mx-auto max-w-4xl space-y-6 px-4 py-6"
       >
         <motion.section
           variants={itemAnim}
-          initial="hidden"
+          initial={reduce ? false : "hidden"}
           animate="show"
           className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4"
         >
@@ -238,7 +239,7 @@ export default function JambSyllabusPage() {
             </Button>
           </div>
         ) : (
-          <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-4">
+          <motion.div variants={stagger} initial={reduce ? false : "hidden"} animate="show" className="space-y-4">
             {visibleSubjects.map((subject) => {
               const tone = JAMB_SUBJECT_TONE_CLASSES[getJambSubjectInfo(subject.id).tone];
               const topicIds = subject.sections.flatMap((section) => section.topics.map((topic) => topic.id));
@@ -279,7 +280,7 @@ export default function JambSyllabusPage() {
                         <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
                           {summary.completed}/{summary.total} complete
                         </span>
-                        <motion.div animate={{ rotate: isExpanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
+                        <motion.div animate={{ rotate: isExpanded ? 180 : 0 }} transition={{ duration: reduce ? 0 : 0.2 }}>
                           <ChevronDown className="h-5 w-5 text-muted-foreground" />
                         </motion.div>
                       </div>
@@ -295,10 +296,10 @@ export default function JambSyllabusPage() {
                   <AnimatePresence>
                     {isExpanded && (
                       <motion.div
-                        initial={{ height: 0, opacity: 0 }}
+                        initial={reduce ? false : { height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+                        transition={{ duration: reduce ? 0 : 0.25, ease: [0.23, 1, 0.32, 1] }}
                         className="overflow-hidden"
                       >
                         <div className="mt-2 space-y-4 pl-4">
@@ -328,9 +329,9 @@ export default function JambSyllabusPage() {
                                 return (
                                   <motion.div
                                     key={topic.id}
-                                    initial={{ opacity: 0, x: -10 }}
+                                    initial={reduce ? false : { opacity: 0, x: -10 }}
                                     animate={{ opacity: 1, x: 0 }}
-                                    transition={{ delay: Math.min(index * 0.02, 0.2) }}
+                                    transition={{ delay: reduce ? 0 : Math.min(index * 0.02, 0.2) }}
                                     className={cn(
                                       "rounded-xl border transition-all",
                                       topicOpen ? "border-border/80 bg-secondary/20" : "border-border/30 bg-card/50 hover:bg-secondary/10",
@@ -369,10 +370,10 @@ export default function JambSyllabusPage() {
                                     <AnimatePresence>
                                       {topicOpen && (
                                         <motion.div
-                                          initial={{ height: 0, opacity: 0 }}
+                                          initial={reduce ? false : { height: 0, opacity: 0 }}
                                           animate={{ height: "auto", opacity: 1 }}
                                           exit={{ height: 0, opacity: 0 }}
-                                          transition={{ duration: 0.2 }}
+                                          transition={{ duration: reduce ? 0 : 0.2 }}
                                           className="overflow-hidden"
                                         >
                                           <div className="space-y-3 px-3.5 pb-3.5">

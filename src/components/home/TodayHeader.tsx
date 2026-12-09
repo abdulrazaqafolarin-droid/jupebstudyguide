@@ -53,7 +53,7 @@ export function TodayHeader({
     <header className="relative flex items-center overflow-hidden min-h-[46vh] md:min-h-[54vh]">
       {/* Animated mesh gradient background */}
       <div
-        className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh"
+        className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh motion-reduce:animate-none"
         style={{ willChange: "transform" }}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
@@ -61,11 +61,11 @@ export function TodayHeader({
 
       {/* Floating decorative orbs */}
       <div
-        className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float"
+        className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float motion-reduce:animate-none"
         style={{ willChange: "transform" }}
       />
       <div
-        className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float"
+        className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float motion-reduce:animate-none"
         style={{ willChange: "transform", animationDelay: "-3s" }}
       />
 

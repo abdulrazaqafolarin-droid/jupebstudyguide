@@ -44,7 +44,7 @@ import { useScoreAwarder } from '@/hooks/useScoreAwarder';
 import LeaderboardPanel from '@/components/LeaderboardPanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserStorage } from '@/hooks/useUserStorage';
-import { BookOpen, Brain, Target, Flame, CalendarDays, FileText, PenLine, Sparkles, X } from 'lucide-react';
+import { BookOpen, Brain, Target, Flame, CalendarDays, FileText, PenLine, ScanLine, Sparkles, X, Calculator } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import rutexLogo from '@/assets/rutex-logo.jpg';
 import { Button } from '@/components/ui/button';
@@ -1028,6 +1028,17 @@ const Index = () => {
               );
             })}
             <motion.button
+              onClick={() => navigate('/snap')}
+              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
+              variants={cardVariants}
+              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
+              whileTap={{ scale: 0.95, transition: fastSpring }}
+            >
+              <ScanLine className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Snap &amp; Solve</p>
+              <p className="text-xs text-muted-foreground">Photograph a question, learn the method</p>
+            </motion.button>
+            <motion.button
               onClick={() => navigate('/whiteboard')}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
@@ -1037,6 +1048,17 @@ const Index = () => {
               <PenLine className="w-7 h-7 mx-auto text-primary" />
               <p className="font-medium mt-2">Whiteboard</p>
               <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
+            </motion.button>
+            <motion.button
+              onClick={() => navigate('/calculator')}
+              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
+              variants={cardVariants}
+              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
+              whileTap={{ scale: 0.95, transition: fastSpring }}
+            >
+              <Calculator className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Calculator</p>
+              <p className="text-xs text-muted-foreground">Trig, logs and powers — with history</p>
             </motion.button>
           </motion.div>
         </section>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Achievement } from '@/hooks/useAchievements';
 import { X, Sparkles, Star, Trophy, Crown, Medal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -45,11 +45,12 @@ const rarityConfig = {
 const particles = ['✨', '⭐', '🌟', '💫', '🔥', '⚡'];
 
 function ParticleBurst({ rarity, fullScreen }: { rarity: Achievement['rarity']; fullScreen?: boolean }) {
+  const reduce = useReducedMotion();
   const [burst, setBurst] = useState<{ id: number; x: number; y: number; emoji: string; delay: number }[]>([]);
 
   useEffect(() => {
     const count = rarity === 'legendary' ? 20 : rarity === 'epic' ? 12 : rarity === 'rare' ? 6 : 0;
-    if (count === 0) return;
+    if (count === 0 || reduce) return;
     const items = Array.from({ length: count }, (_, i) => ({
       id: i,
       x: (Math.random() - 0.5) * (fullScreen ? 500 : 200),
@@ -60,9 +61,9 @@ function ParticleBurst({ rarity, fullScreen }: { rarity: Achievement['rarity']; 
     setBurst(items);
     const timer = setTimeout(() => setBurst([]), 2500);
     return () => clearTimeout(timer);
-  }, [rarity, fullScreen]);
+  }, [rarity, fullScreen, reduce]);
 
-  if (burst.length === 0) return null;
+  if (reduce || burst.length === 0) return null;
 
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -82,6 +83,8 @@ function ParticleBurst({ rarity, fullScreen }: { rarity: Achievement['rarity']; 
 }
 
 function ConfettiRain() {
+  const reduce = useReducedMotion();
+  if (reduce) return null;
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden z-50">
       {Array.from({ length: 30 }).map((_, i) => (
@@ -119,6 +122,7 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
         return order.indexOf(a.rarity) > order.indexOf(b.rarity) ? a : b;
       }).rarity
     : 'common';
+  const reduce = useReducedMotion();
   const cfg = rarityConfig[topRarity];
   const Icon = cfg.icon;
   const isPremium = topRarity === 'legendary' || topRarity === 'epic' || topRarity === 'rare';
@@ -134,13 +138,13 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
     <AnimatePresence>
       {achievements.length > 0 && (
         <>
-          {isPremium && <ConfettiRain />}
+          {isPremium && !reduce && <ConfettiRain />}
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.7, y: -50 }}
+            initial={reduce ? false : { opacity: 0, scale: 0.7, y: -50 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: -30 }}
-            transition={{ type: 'spring', stiffness: 250, damping: 20 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: -30 }}
+            transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 250, damping: 20 }}
             className="fixed top-2 sm:top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-16px)] sm:w-[90%] max-w-xs sm:max-w-sm"
           >
             <motion.div
@@ -151,8 +155,8 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
                 topRarity === 'rare' ? 'border-blue-500/40 bg-gradient-to-br from-blue-500/10 via-indigo-500/5 to-blue-500/10' :
                 'bg-card border-primary/30',
               )}
-              animate={topRarity === 'legendary' ? { boxShadow: ['0 0 20px rgba(250,204,21,0.3)', '0 0 40px rgba(250,204,21,0.5)', '0 0 20px rgba(250,204,21,0.3)'] } : {}}
-              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+              animate={topRarity === 'legendary' && !reduce ? { boxShadow: ['0 0 20px rgba(250,204,21,0.3)', '0 0 40px rgba(250,204,21,0.5)', '0 0 20px rgba(250,204,21,0.3)'] } : {}}
+              transition={{ duration: 2, repeat: reduce ? 0 : Infinity, ease: 'easeInOut' }}
             >
               {isPremium && <ConfettiLine />}
               <ParticleBurst rarity={topRarity} />
@@ -167,7 +171,7 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
               )}>
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <motion.div
-                    animate={isPremium ? { rotate: [0, -10, 10, -10, 0], scale: [1, 1.2, 1] } : {}}
+                    animate={isPremium && !reduce ? { rotate: [0, -10, 10, -10, 0], scale: [1, 1.2, 1] } : {}}
                     transition={{ duration: 0.6, delay: 0.3 }}
                   >
                     <Icon className={cn(
@@ -176,7 +180,7 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
                       topRarity === 'epic' ? 'text-purple-400' :
                       topRarity === 'rare' ? 'text-blue-400' :
                       'text-primary',
-                      isPremium ? 'animate-pulse' : '',
+                      isPremium ? 'animate-pulse motion-reduce:animate-none' : '',
                     )} />
                   </motion.div>
                   <span className="font-bold text-xs sm:text-sm bg-gradient-to-r from-foreground to-foreground/80 bg-clip-text text-transparent">
@@ -206,14 +210,14 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
                 {achievements.map((achievement, index) => (
                   <motion.div
                     key={achievement.id}
-                    initial={{ opacity: 0, x: -20 }}
+                    initial={reduce ? false : { opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.2 + 0.2, type: 'spring', stiffness: 200, damping: 20 }}
+                    transition={reduce ? { duration: 0 } : { delay: index * 0.2 + 0.2, type: 'spring', stiffness: 200, damping: 20 }}
                     className="flex items-center gap-2.5 sm:gap-3"
                   >
                     <motion.div
-                      animate={achievement.rarity === 'legendary' ? { scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] } : {}}
-                      transition={{ duration: 1, repeat: Infinity, repeatDelay: 2, ease: 'easeInOut' }}
+                      animate={achievement.rarity === 'legendary' && !reduce ? { scale: [1, 1.1, 1], rotate: [0, 5, -5, 0] } : {}}
+                      transition={{ duration: 1, repeat: reduce ? 0 : Infinity, repeatDelay: 2, ease: 'easeInOut' }}
                       className={cn(
                         'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-xl sm:text-2xl',
                         'bg-gradient-to-br shadow-lg flex-shrink-0 border border-white/10',
@@ -238,6 +242,8 @@ const AchievementPopup: React.FC<AchievementPopupProps> = ({ achievements, onClo
 };
 
 function ConfettiLine() {
+  const reduce = useReducedMotion();
+  if (reduce) return null;
   return (
     <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 200 60">
       <defs>

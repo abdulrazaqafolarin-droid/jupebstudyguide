@@ -24,10 +24,12 @@ if (typeof window.PointerEvent === "undefined") {
 
 const SLIDE_NAMES = [
   "Past-question library",
+  "Snap & Solve",
   "Study progress tracking",
   "Quizzes and CBT practice",
   "Revision cards",
   "Whiteboard working",
+  "Scientific calculator",
   "Friends and classmates",
 ] as const;
 
@@ -46,7 +48,7 @@ function slideButton(name: (typeof SLIDE_NAMES)[number]) {
 }
 
 describe("StudyToolkitCarousel", () => {
-  it("renders the six study tools with home-page heading semantics", () => {
+  it("renders the eight study tools with home-page heading semantics", () => {
     renderCarousel({
       headingLevel: "h2",
       eyebrow: "Study toolkit",
@@ -92,7 +94,7 @@ describe("StudyToolkitCarousel", () => {
     renderCarousel();
 
     fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
-    expect(slideButton("Study progress tracking")).toHaveAttribute("aria-pressed", "true");
+    expect(slideButton("Snap & Solve")).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Previous study tool" }));
     expect(slideButton("Past-question library")).toHaveAttribute("aria-pressed", "true");
@@ -107,7 +109,7 @@ describe("StudyToolkitCarousel", () => {
     fireEvent.pointerDown(viewport as Element, { clientX: 220, clientY: 120, pointerType: "touch" });
     fireEvent.pointerUp(viewport as Element, { clientX: 120, clientY: 120, pointerType: "touch" });
 
-    expect(slideButton("Study progress tracking")).toHaveAttribute("aria-pressed", "true");
+    expect(slideButton("Snap & Solve")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("opens the active slide's destination", () => {
@@ -124,7 +126,7 @@ describe("StudyToolkitCarousel", () => {
     );
 
     // Walk to the whiteboard slide, then open it.
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
     }
     fireEvent.click(screen.getByRole("button", { name: "Open whiteboard" }));

@@ -131,6 +131,165 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: WhiteboardStro
   ctx.restore();
 }
 
+const AXIS_INK = "#8b7f6c";
+const PLANNER_PAPER = "#fffdf8";
+const PLANNER_LINE = "#c9c0ae";
+const PLANNER_TEXT = "#746957";
+const PLANNER_WIDTH = 960;
+const PLANNER_HEIGHT = 1280;
+const PLANNER_HEADER = 112;
+const PLANNER_LABEL = 132;
+const PLANNER_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * Cartesian paper: a faint lattice with a real origin, axes, ticks and labels.
+ * The axes live at world 0,0 so they pan and zoom with the student's working.
+ */
+function drawAxes(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  viewport: WhiteboardViewport,
+  visible: ReturnType<typeof visibleWorldBounds>,
+  step: number,
+): void {
+  ctx.save();
+  ctx.strokeStyle = WHITEBOARD_GRID;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.2;
+
+  const firstX = Math.floor(visible.minX / step) * step;
+  const firstY = Math.floor(visible.minY / step) * step;
+  for (let x = firstX; x <= visible.maxX; x += step) {
+    const screenX = x * viewport.zoom + viewport.x;
+    ctx.beginPath();
+    ctx.moveTo(screenX, 0);
+    ctx.lineTo(screenX, height);
+    ctx.stroke();
+  }
+  for (let y = firstY; y <= visible.maxY; y += step) {
+    const screenY = y * viewport.zoom + viewport.y;
+    ctx.beginPath();
+    ctx.moveTo(0, screenY);
+    ctx.lineTo(width, screenY);
+    ctx.stroke();
+  }
+
+  const originX = viewport.x;
+  const originY = viewport.y;
+  const xAxisVisible = originY >= 0 && originY <= height;
+  const yAxisVisible = originX >= 0 && originX <= width;
+
+  ctx.globalAlpha = 0.72;
+  ctx.strokeStyle = AXIS_INK;
+  ctx.lineWidth = 1.5;
+  if (xAxisVisible) {
+    ctx.beginPath();
+    ctx.moveTo(0, originY);
+    ctx.lineTo(width, originY);
+    ctx.stroke();
+  }
+  if (yAxisVisible) {
+    ctx.beginPath();
+    ctx.moveTo(originX, 0);
+    ctx.lineTo(originX, height);
+    ctx.stroke();
+  }
+
+  // Ticks every five minor squares, kept readable at any zoom.
+  let tickStep = step * 5;
+  while (tickStep * viewport.zoom < 24) tickStep *= 2;
+  ctx.lineWidth = 1;
+  if (xAxisVisible) {
+    const firstTick = Math.ceil(visible.minX / tickStep) * tickStep;
+    for (let x = firstTick; x <= visible.maxX; x += tickStep) {
+      const screenX = x * viewport.zoom + viewport.x;
+      ctx.beginPath();
+      ctx.moveTo(screenX, originY - 4);
+      ctx.lineTo(screenX, originY + 4);
+      ctx.stroke();
+    }
+  }
+  if (yAxisVisible) {
+    const firstTick = Math.ceil(visible.minY / tickStep) * tickStep;
+    for (let y = firstTick; y <= visible.maxY; y += tickStep) {
+      const screenY = y * viewport.zoom + viewport.y;
+      ctx.beginPath();
+      ctx.moveTo(originX - 4, screenY);
+      ctx.lineTo(originX + 4, screenY);
+      ctx.stroke();
+    }
+  }
+
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = AXIS_INK;
+  ctx.font = "600 13px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+  ctx.textBaseline = "middle";
+  if (xAxisVisible) ctx.fillText("x", width - 18, originY - 10);
+  if (yAxisVisible) ctx.fillText("y", originX + 10, 14);
+  ctx.restore();
+}
+
+/**
+ * A centred weekly planner page. Unlike the repeating lattice papers, this is
+ * a finite page with a header, day labels and writing rows, so a student can
+ * plan a week without drawing every divider by hand.
+ */
+function drawPlanner(
+  ctx: CanvasRenderingContext2D,
+  viewport: WhiteboardViewport,
+): void {
+  const left = -PLANNER_WIDTH / 2;
+  const top = -PLANNER_HEIGHT / 2;
+  const rowHeight = (PLANNER_HEIGHT - PLANNER_HEADER) / PLANNER_DAYS.length;
+
+  ctx.save();
+  ctx.translate(viewport.x, viewport.y);
+  ctx.scale(viewport.zoom, viewport.zoom);
+
+  const hairline = Math.max(0.5, 1 / viewport.zoom);
+  ctx.fillStyle = PLANNER_PAPER;
+  ctx.fillRect(left, top, PLANNER_WIDTH, PLANNER_HEIGHT);
+  ctx.fillStyle = "#f1ecdf";
+  ctx.fillRect(left, top, PLANNER_WIDTH, PLANNER_HEADER);
+
+  ctx.strokeStyle = PLANNER_LINE;
+  ctx.lineWidth = hairline;
+  ctx.beginPath();
+  ctx.rect(left, top, PLANNER_WIDTH, PLANNER_HEIGHT);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(left, top + PLANNER_HEADER);
+  ctx.lineTo(left + PLANNER_WIDTH, top + PLANNER_HEADER);
+  ctx.stroke();
+
+  const rowsTop = top + PLANNER_HEADER;
+  ctx.beginPath();
+  ctx.moveTo(left + PLANNER_LABEL, rowsTop);
+  ctx.lineTo(left + PLANNER_LABEL, top + PLANNER_HEIGHT);
+  ctx.stroke();
+  for (let index = 1; index < PLANNER_DAYS.length; index += 1) {
+    const y = rowsTop + rowHeight * index;
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(left + PLANNER_WIDTH, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = PLANNER_TEXT;
+  ctx.textBaseline = "middle";
+  ctx.font = "700 18px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText("WEEKLY PLAN", left + 24, top + 42);
+  ctx.font = "500 11px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText("Focus · Tasks · Notes", left + 24, top + 66);
+
+  ctx.font = "600 13px 'Space Grotesk', 'Segoe UI', system-ui, sans-serif";
+  PLANNER_DAYS.forEach((day, index) => {
+    ctx.fillText(day, left + 18, rowsTop + rowHeight * index + rowHeight / 2);
+  });
+  ctx.restore();
+}
+
 function drawBackground(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -152,6 +311,18 @@ function drawBackground(
   let step = 32;
   while (step * zoom < 14) step *= 2;
   while (step * zoom > 96) step /= 2;
+
+  if (background === "axes") {
+    drawAxes(ctx, width, height, viewport, visible, step);
+    ctx.restore();
+    return;
+  }
+
+  if (background === "planner") {
+    drawPlanner(ctx, viewport);
+    ctx.restore();
+    return;
+  }
 
   ctx.strokeStyle = WHITEBOARD_GRID;
   ctx.fillStyle = WHITEBOARD_GRID;

@@ -4,8 +4,8 @@ import { useUserStorage } from "@/hooks/useUserStorage";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, type Variants, type Transition } from "framer-motion";
 import {
-  ArrowRight, BookOpen, Brain, Bookmark, Calculator, CalendarDays, Clock3,
-  CheckCircle2, Flame, Library, PenLine, ScanLine, ShieldAlert, ShieldCheck, Sparkles, Target, X,
+  ArrowRight, BookOpen, Brain, Bookmark, CalendarDays, Clock3,
+  CheckCircle2, Flame, GraduationCap, Library, ShieldAlert, ShieldCheck, Sparkles, Target, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,7 +42,6 @@ import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-s
 import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
 import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { DashboardPanelShell } from "@/components/DashboardPanelShell";
-import { TodayHeader } from "@/components/home/TodayHeader";
 import { fetchOnboardingStatus, getCachedOnboardingStatus } from "@/lib/onboardingStatus";
 import rutexLogo from "@/assets/rutex-logo.jpg";
 import {
@@ -444,43 +443,72 @@ export default function JambHomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero — shares the JUPEB dashboard's shell and proportions. */}
-      <TodayHeader
-        badge="JAMB UTME Past Questions"
-        titleLead="Master Your Exams with"
-        titleHighlight="Spaced Repetition"
-        subtitle="Study verified past questions across all 25 JAMB UTME subjects with spaced-repetition revision and timed CBT practice. Build confidence one question at a time."
-        streak={{
-          current: progressReady ? jambActivity.currentStreak : 0,
-          longest: progressReady ? jambActivity.longestStreak : 0,
-          totalDays: progressReady ? jambActivity.totalDaysStudied : 0,
-          studiedToday: progressReady && jambActivity.hasStudiedToday,
-        }}
-        ctas={[
-          {
-            label: activeJambPlan
-              ? `Continue Day ${activeJambPlan.progress.currentDay}`
-              : jambStudySessions.length > 0
-                ? "Review 30-Day Syllabus"
-                : "30-Day Syllabus Plan",
-            onClick: () => navigate("/jamb/30-day-syllabus"),
-            variant: "primary",
-            icon: CalendarDays,
-          },
-          {
-            label: "CBT Practice",
-            onClick: () => navigate("/jamb/cbt/setup"),
-            variant: "outline-primary",
-            icon: Target,
-          },
-          {
-            label: "Past Questions",
-            onClick: () => navigate("/jamb/past-questions"),
-            variant: "outline-accent",
-            icon: BookOpen,
-          },
-        ]}
-      />
+      {/* Hero — shares the JUPEB dashboard's visual language and proportions. */}
+      <header className="relative overflow-hidden min-h-[60vh] flex items-center">
+        <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh" style={{ willChange: "transform" }} />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
+        <div className="absolute inset-0 chalk-texture opacity-30" />
+        <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: "transform" }} />
+        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float" style={{ willChange: "transform", animationDelay: "-3s" }} />
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:64px_64px]" />
+
+        <div className="relative w-full max-w-4xl mx-auto px-4 py-16 md:py-24">
+          <div className="text-center">
+            <div className="flex justify-center mb-6 animate-in-up stagger-1">
+              <StreakDisplay
+                currentStreak={progressReady ? jambActivity.currentStreak : 0}
+                longestStreak={progressReady ? jambActivity.longestStreak : 0}
+                totalDaysStudied={progressReady ? jambActivity.totalDaysStudied : 0}
+                hasStudiedToday={progressReady && jambActivity.hasStudiedToday}
+                compact
+              />
+            </div>
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6 animate-in-up stagger-2">
+              <GraduationCap className="w-5 h-5 text-primary" />
+              <span className="text-sm font-medium text-primary">JAMB UTME Past Questions</span>
+            </div>
+            <h1 className="text-4xl md:text-6xl font-bold mb-4 leading-[1.1] animate-in-up stagger-3">
+              Master Your Exams with
+              <span className="text-gradient-gold block mt-2">Spaced Repetition</span>
+            </h1>
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-in-up stagger-4">
+              Study verified past questions across all 25 JAMB UTME subjects with spaced-repetition revision and timed CBT practice. Build confidence one question at a time.
+            </p>
+            <div className="flex flex-wrap justify-center gap-4 animate-in-up stagger-5">
+              <Button
+                size="lg"
+                onClick={() => navigate("/jamb/30-day-syllabus")}
+                className="bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow shadow-lg shadow-primary/25"
+              >
+                <CalendarDays className="w-5 h-5 mr-2" />
+                {activeJambPlan
+                  ? `Continue Day ${activeJambPlan.progress.currentDay}`
+                  : jambStudySessions.length > 0
+                    ? "Review 30-Day Syllabus"
+                    : "30-Day Syllabus Plan"}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => navigate("/jamb/cbt/setup")}
+                className="border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200"
+              >
+                <Target className="w-5 h-5 mr-2" />
+                CBT Practice
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => navigate("/jamb/past-questions")}
+                className="border-accent/40 text-accent hover:bg-accent/10 hover:border-accent hover:scale-105 active:scale-95 transition-all duration-200"
+              >
+                <BookOpen className="w-5 h-5 mr-2" />
+                Past Questions
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
 
       <main className="max-w-4xl mx-auto px-4 pt-8">
         {showSetupNudge && (
@@ -522,6 +550,17 @@ export default function JambHomePage() {
             </div>
           </section>
         )}
+
+        {/* Study toolkit — reuses the five-slide showcase from the subscription screen. */}
+        <StudyToolkitCarousel
+          compact
+          headingLevel="h2"
+          eyebrow="Study toolkit"
+          title="More ways to prepare"
+          description="Swipe or use the arrows to explore your study tools."
+          ariaLabel="Study toolkit"
+          className="mt-0 mb-6"
+        />
 
         {/* Daily mission uses the shared JUPEB card shell with JAMB-only attempts and answer checks. */}
         <DashboardPanelShell
@@ -670,18 +709,6 @@ export default function JambHomePage() {
               )}
         </DashboardPanelShell>
 
-        {/* Study toolkit — reuses the showcase from the subscription screen. */}
-        <StudyToolkitCarousel
-          compact
-          programId="jamb"
-          headingLevel="h2"
-          eyebrow="Study toolkit"
-          title="More ways to prepare"
-          description="Swipe or use the arrows to explore your study tools."
-          ariaLabel="Study toolkit"
-          className="mt-0 mb-6"
-        />
-
         {/* Programme-specific values inside the shared progress panel — never reads JUPEB data. */}
         <DashboardProgressPanel
           progress={practicePercent}
@@ -777,7 +804,7 @@ export default function JambHomePage() {
           </motion.div>
         </section>
 
-        {/* Quick Actions — subject quiz buttons, whiteboard and textbook library. */}
+        {/* Quick Actions — emulated from JUPEB dashboard: subject quiz buttons + Upload Textbook only. */}
         <section className="mt-12">
           <h2 className="text-2xl font-bold mb-6">Quick Actions</h2>
           {/* Same stream key as the subject grid above — quick actions follow
@@ -832,42 +859,6 @@ export default function JambHomePage() {
                 </motion.button>
               );
             })}
-            <motion.button
-              type="button"
-              onClick={() => navigate("/jamb/snap")}
-              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <ScanLine className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Snap &amp; Solve</p>
-              <p className="text-xs text-muted-foreground">Photograph a question, learn the method</p>
-            </motion.button>
-            <motion.button
-              type="button"
-              onClick={() => navigate("/jamb/whiteboard")}
-              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <PenLine className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Whiteboard</p>
-              <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
-            </motion.button>
-            <motion.button
-              type="button"
-              onClick={() => navigate("/jamb/calculator")}
-              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <Calculator className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Calculator</p>
-              <p className="text-xs text-muted-foreground">Trig, logs and powers — with history</p>
-            </motion.button>
             <motion.button
               type="button"
               onClick={() => navigate("/jamb/ai?textbooks=1")}

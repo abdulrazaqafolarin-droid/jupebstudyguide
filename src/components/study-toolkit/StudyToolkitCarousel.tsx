@@ -6,26 +6,80 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Pause,
   Play,
+  TrendingUp,
+  Users,
+  Zap,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { usePageActivity } from "@/hooks/usePageActivity";
 import { useScrollCache } from "@/hooks/useScrollCache";
 import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
-import type { ExamProgramId } from "@/lib/exam-program";
-import { STUDY_TOOLKIT_SLIDES, type StudyToolkitSlide } from "./study-toolkit-slides";
 import { cn } from "@/lib/utils";
 
-type StudyToolkitSlideId = StudyToolkitSlide["id"];
-type StudyToolkitAccent = StudyToolkitSlide["accent"];
+const STUDY_TOOLKIT_SLIDES = [
+  {
+    id: "questions",
+    icon: BookOpen,
+    title: "Past-question library",
+    description: "Practise with the full published question bank for your selected programme.",
+    detail: "Find questions, practise by subject and build familiarity with the exam.",
+    accent: "primary",
+    eyebrow: "A library built for practice",
+    artworkCaption: "Explore by subject",
+  },
+  {
+    id: "progress",
+    icon: TrendingUp,
+    title: "Study progress tracking",
+    description: "Keep track of your learning, revision and areas that need more attention.",
+    detail: "See how your preparation is moving and know which topics deserve another look.",
+    accent: "accent",
+    eyebrow: "See how far you have come",
+    artworkCaption: "Keep your momentum",
+  },
+  {
+    id: "cbt",
+    icon: Zap,
+    title: "Quizzes and CBT practice",
+    description: "Build speed and confidence with practice sessions and exam-style tests.",
+    detail: "Test what you know and get comfortable answering under exam-style conditions.",
+    accent: "violet",
+    eyebrow: "Turn practice into confidence",
+    artworkCaption: "Practise with purpose",
+  },
+  {
+    id: "revision",
+    icon: Check,
+    title: "Revision cards",
+    description: "Revisit important questions and strengthen long-term recall.",
+    detail: "Keep key ideas close and make revision easier to return to.",
+    accent: "sky",
+    eyebrow: "Make important ideas stick",
+    artworkCaption: "Recall it with confidence",
+  },
+  {
+    id: "community",
+    icon: Users,
+    title: "Friends and classmates",
+    description: "Chat, connect and stay in touch with people preparing alongside you.",
+    detail: "Share the journey, exchange ideas and keep each other motivated.",
+    accent: "amber",
+    eyebrow: "Better together",
+    artworkCaption: "Learn alongside others",
+  },
+] as const;
+
+type StudyToolkitSlide = (typeof STUDY_TOOLKIT_SLIDES)[number];
 
 const accentStyles: Record<
-  StudyToolkitAccent,
+  StudyToolkitSlide["accent"],
   { wash: string; dot: string }
 > = {
   primary: {
@@ -75,12 +129,10 @@ interface StudyToolkitCarouselProps {
   title?: string;
   description?: string;
   ariaLabel?: string;
-  /** Selects each slide's destination route. */
-  programId?: ExamProgramId;
 }
 
 /**
- * The study toolkit showcase. It is shared by the subscription
+ * The five-slide study toolkit showcase. It is shared by the subscription
  * screen and the JUPEB/JAMB home pages, so the slides, artwork, navigation
  * and glass motion exist in exactly one place.
  *
@@ -97,9 +149,7 @@ export function StudyToolkitCarousel({
   title = "Explore what else is included",
   description = "Swipe or use the arrows to explore.",
   ariaLabel = "Explore the rest of your study tools",
-  programId = "jupeb",
 }: StudyToolkitCarouselProps) {
-  const navigate = useNavigate();
   const [sectionRef, sectionVisible] = useOnScreen<HTMLElement>("0px", active === undefined);
   useScrollCache(sectionRef);
   const pageBusy = usePageActivity();
@@ -257,20 +307,9 @@ export function StudyToolkitCarousel({
                     <p className="mt-2 max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {benefit.detail}
                     </p>
-                    <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-foreground/75">
-                        <span className="h-px w-6 bg-primary/70" />
-                        {benefit.artworkCaption}
-                      </span>
-                      {isActive && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(benefit.route[programId])}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                        >
-                          {benefit.actionLabel}
-                        </button>
-                      )}
+                    <div className="mt-4 inline-flex items-center gap-2 text-[10px] font-semibold text-foreground/75">
+                      <span className="h-px w-6 bg-primary/70" />
+                      {benefit.artworkCaption}
                     </div>
                   </div>
                   <div className="hidden shrink-0 sm:block">

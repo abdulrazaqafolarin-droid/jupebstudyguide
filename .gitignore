@@ -55,8 +55,3 @@ client_secret_*.json
 # Python import-script caches.
 __pycache__/
 *.pyc
-
-# Playwright E2E artifacts.
-test-results/
-playwright-report/
-blob-report/

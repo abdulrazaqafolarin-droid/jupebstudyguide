@@ -5,7 +5,7 @@ import { Message, Conversation } from '@/hooks/useChat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useExamProgram } from '@/contexts/ExamProgramContext';
 import { useImageCompression } from '@/hooks/useImageCompression';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -111,14 +111,13 @@ const MessageStatus = memo(function MessageStatus({ message, isOwn, isPending, c
 });
 
 const UploadProgressBar = memo(function UploadProgressBar({ progress }: { progress: number }) {
-  const reduceMotion = useReducedMotion();
   return (
     <div className="w-full h-1 bg-secondary rounded-full overflow-hidden mt-1.5">
       <motion.div
         className="h-full bg-gradient-to-r from-primary to-accent rounded-full"
         initial={{ width: 0 }}
         animate={{ width: `${progress}%` }}
-        transition={{ duration: reduceMotion ? 0 : 0.3 }}
+        transition={{ duration: 0.3 }}
       />
     </div>
   );
@@ -272,7 +271,6 @@ export function ChatArea({
 }: ChatAreaProps) {
   const { user } = useAuth();
   const { isJambWorkspace } = useExamProgram();
-  const reduceMotion = useReducedMotion();
   const { compressImage } = useImageCompression();
   const [input, setInput] = useState('');
   const [replyTo, setReplyTo_] = useState<Message | null>(null);
@@ -533,7 +531,7 @@ export function ChatArea({
     if (currentSearchMsgId) {
       const el = document.getElementById(`msg-${currentSearchMsgId}`);
       if (el) {
-        el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightedMsgId(currentSearchMsgId);
       }
     }
@@ -554,7 +552,7 @@ export function ChatArea({
       const newMsg = isNewMessage ? messages[messages.length - 1] : null;
       if (isNewMessage) {
         if (isNearBottom) {
-          messagesEndRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
         } else {
           setUnreadSinceScroll(prev => prev + 1);
         }
@@ -654,7 +652,7 @@ export function ChatArea({
     if (firstUnreadMsgId) {
       const el = document.getElementById(`msg-${firstUnreadMsgId}`);
       if (el) {
-        el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setUnreadSinceScroll(0);
         setIsNearBottom(false);
       }
@@ -1466,10 +1464,10 @@ export function ChatArea({
                           key={msg.id}
                           id={`msg-${msg.id}`}
                           layout
-                          initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
+                          initial={{ opacity: 0, y: 20, scale: 0.97 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
-                          transition={{ duration: reduceMotion ? 0 : 0.15, ease: 'easeOut' }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          transition={{ duration: 0.15, ease: 'easeOut' }}
                           className={cn('group/message', isSearchMatch && searchQuery && 'scroll-mt-20')}
                         >
                             {['group_created','group_member_added','group_member_removed','group_member_left','group_name_changed','group_photo_changed','group_admin_promoted','group_admin_demoted'].includes(msg.message_type) ? (
@@ -1510,7 +1508,7 @@ export function ChatArea({
                                 setReplyTo(msg);
                               }
                             }}
-                            whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+                            whileTap={{ scale: 0.99 }}
                           >
                             {/* Sender name for groups */}
                             {!isOwn && activeConv?.is_group && !isContinuous && (
@@ -1798,10 +1796,10 @@ export function ChatArea({
               <AnimatePresence>
                 {showTyping && (
                   <motion.div
-                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                    initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.15 }}
                   >
                     <TypingIndicator />
                   </motion.div>
@@ -1818,10 +1816,10 @@ export function ChatArea({
             <div className="absolute bottom-3 right-4 z-20 flex flex-col gap-2">
               {firstUnreadMsgId && unreadSinceScroll > 0 && (
                 <motion.button
-                  initial={reduceMotion ? false : { opacity: 0, scale: 0.8, y: 10 }}
+                  initial={{ opacity: 0, scale: 0.8, y: 10 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8, y: 10 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.15 }}
+                  exit={{ opacity: 0, scale: 0.8, y: 10 }}
+                  transition={{ duration: 0.15 }}
                   onClick={scrollToFirstUnread}
                   className="flex items-center gap-1.5 bg-card border border-border/60 shadow-lg hover:shadow-xl rounded-full px-3 py-1.5 text-xs font-medium text-accent hover:text-accent-foreground transition-all"
                 >
@@ -1877,9 +1875,9 @@ export function ChatArea({
         <AnimatePresence>
           {editingMessage && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-4 py-2 flex items-center gap-2 bg-accent/10">
@@ -1897,9 +1895,9 @@ export function ChatArea({
         <AnimatePresence>
           {replyMsg && !editingMessage && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-4 py-2 flex items-center gap-2 bg-secondary/20">
@@ -1947,9 +1945,9 @@ export function ChatArea({
         <AnimatePresence>
           {showStickers && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-4 py-3">
@@ -1994,9 +1992,9 @@ export function ChatArea({
         <AnimatePresence>
           {pickingLocation && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-4 py-2 flex items-center gap-2 text-xs text-muted-foreground bg-secondary/20">
@@ -2011,9 +2009,9 @@ export function ChatArea({
         <AnimatePresence>
           {cameraPreview && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-3 py-2 flex items-center gap-3">
@@ -2036,9 +2034,9 @@ export function ChatArea({
         <AnimatePresence>
           {galleryPreviews.length > 0 && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-3 py-2">
@@ -2067,9 +2065,9 @@ export function ChatArea({
         <AnimatePresence>
           {pendingLocation && (
             <motion.div
-              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+              initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              exit={{ height: 0, opacity: 0 }}
               className="border-b border-border overflow-hidden"
             >
               <div className="px-3 py-2">

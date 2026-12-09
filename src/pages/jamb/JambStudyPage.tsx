@@ -21,7 +21,6 @@ import { useJambReviewProgress } from "@/hooks/useJambReviewProgress";
 import { supabase } from "@/integrations/supabase/client";
 import { JAMB_QUESTION_BANK_SUBJECTS, JAMB_SUBJECT_INFO } from "@/lib/jamb-config";
 import {
-  getJambPublishedQuestionsByIds,
   getJambQuestionYearSummaries,
   getJambSubjectSummaries,
   searchJambQuestions,
@@ -47,7 +46,6 @@ type AnswerFeedback = {
 };
 
 const PAGE_SIZE = 30;
-const DUE_BATCH_SIZE = 30;
 const RATINGS: Array<{ value: JambReviewQuality; label: string; detail: string; className: string }> = [
   { value: 1, label: "Again", detail: "I did not recall it", className: "px-4 py-2.5 rounded-xl bg-destructive/15 hover:bg-destructive/25 text-destructive border border-destructive/20 hover:border-destructive/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
   { value: 3, label: "Hard", detail: "Needed effort", className: "px-4 py-2.5 rounded-xl bg-primary/15 hover:bg-primary/25 text-primary border border-primary/20 hover:border-primary/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95" },
@@ -75,9 +73,6 @@ export default function JambStudyPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [mode, setMode] = useState<StudyMode>("learn");
   const [reviewQueueIds, setReviewQueueIds] = useState<string[]>([]);
-  const [dueAcrossSubjects, setDueAcrossSubjects] = useState(false);
-  const [dueIds, setDueIds] = useState<string[]>([]);
-  const [dueOffset, setDueOffset] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
@@ -93,7 +88,7 @@ export default function JambStudyPage() {
   const { bookmarks, toggle: toggleBookmark, isReady: bookmarksReady } = useJambBookmarks();
   const { savedAnswers, saveAnswer } = useJambPracticeProgress();
   const {
-    progress, rateQuestion, dueQuestionIds, getStats, isReady: reviewReady,
+    rateQuestion, dueQuestionIds, getStats, isReady: reviewReady,
   } = useJambReviewProgress();
 
   useEffect(() => {
@@ -194,13 +189,8 @@ export default function JambStudyPage() {
   const questionIds = useMemo(() => questions.map((item) => item.id), [questions]);
   const stats = getStats(questionIds);
   const dueCount = dueQuestionIds(questionIds).length;
-  const allDueIds = useMemo(
-    () => (reviewReady ? dueQuestionIds(Object.keys(progress)) : []),
-    [dueQuestionIds, progress, reviewReady],
-  );
   const activityStats = getJambActivityStats(savedAnswers);
   const subjectInfo = selectedSubject ? JAMB_SUBJECT_INFO[selectedSubject] : null;
-  const cardSubjectInfo = question ? JAMB_SUBJECT_INFO[question.subject] : subjectInfo;
   const currentBookmark = Boolean(question && bookmarks.includes(question.id));
 
   useEffect(() => {
@@ -304,74 +294,6 @@ export default function JambStudyPage() {
     }
   };
 
-  const loadDueBatch = useCallback(async (ids: string[], offset: number) => {
-    const batch = ids.slice(offset, offset + DUE_BATCH_SIZE);
-    if (batch.length === 0) return;
-    setLoadingQuestions(true);
-    setPageError(null);
-    answerCheckSequence.current += 1;
-    setChecking(false);
-    try {
-      const loaded = await getJambPublishedQuestionsByIds(batch);
-      const loadedById = new Map(loaded.map((item) => [item.id, item]));
-      const ordered = batch.flatMap((id) => {
-        const item = loadedById.get(id);
-        return item ? [item] : [];
-      });
-      setQuestions((previous) => {
-        if (offset === 0) return ordered;
-        const seen = new Set(previous.map((item) => item.id));
-        return [...previous, ...ordered.filter((item) => !seen.has(item.id))];
-      });
-      setReviewQueueIds((previous) => {
-        if (offset === 0) return ordered.map((item) => item.id);
-        return [...new Set([...previous, ...ordered.map((item) => item.id)])];
-      });
-    } catch (reason) {
-      setPageError(friendlyErrorMessage(reason, "Could not load your due JAMB questions. Please try again."));
-    } finally {
-      setLoadingQuestions(false);
-    }
-  }, []);
-
-  const startDueAcrossSubjects = useCallback(() => {
-    if (!reviewReady || allDueIds.length === 0) return;
-    setDueAcrossSubjects(true);
-    setSelectedSubject(null);
-    setSelectedYear(null);
-    setYearPickerOpen(false);
-    setMode("review");
-    setCurrentIndex(0);
-    setSelectedOption(null);
-    setFeedback(null);
-    setDueIds(allDueIds);
-    setDueOffset(0);
-    setQuestions([]);
-    setReviewQueueIds([]);
-    setTotalCount(allDueIds.length);
-    void loadDueBatch(allDueIds, 0);
-  }, [allDueIds, loadDueBatch, reviewReady]);
-
-  const loadNextDueBatch = useCallback(() => {
-    const nextOffset = dueOffset + DUE_BATCH_SIZE;
-    if (loadingQuestions || nextOffset >= dueIds.length) return;
-    setDueOffset(nextOffset);
-    void loadDueBatch(dueIds, nextOffset);
-  }, [dueIds, dueOffset, loadDueBatch, loadingQuestions]);
-
-  const exitDueAcrossSubjects = useCallback(() => {
-    setDueAcrossSubjects(false);
-    setDueIds([]);
-    setDueOffset(0);
-    setQuestions([]);
-    setTotalCount(0);
-    setReviewQueueIds([]);
-    setMode("learn");
-    setCurrentIndex(0);
-    setSelectedOption(null);
-    setFeedback(null);
-  }, []);
-
   const handleShuffle = () => {
     setQuestions((previous) => [...previous].sort(() => Math.random() - 0.5));
     setCurrentIndex(0);
@@ -382,17 +304,13 @@ export default function JambStudyPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {dueAcrossSubjects || (selectedSubject && subjectInfo) ? (
+      {selectedSubject && subjectInfo ? (
         <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-lg">
           <div className="mx-auto max-w-4xl px-4 py-4">
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => {
-                  if (dueAcrossSubjects) {
-                    exitDueAcrossSubjects();
-                    return;
-                  }
                   if (!yearPickerOpen) {
                     setYearPickerOpen(true);
                     setQuestions([]);
@@ -421,15 +339,9 @@ export default function JambStudyPage() {
                 <span>Back</span>
               </button>
               <div className="flex min-w-0 items-center justify-center gap-2">
-                {dueAcrossSubjects ? (
-                  <span className="rounded-full bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary">
-                    Due review · all subjects
-                  </span>
-                ) : subjectInfo && selectedSubject ? (
-                  <span className={`rounded-full px-3 py-1.5 text-sm font-medium subject-${selectedSubject}`}>
-                    {subjectInfo.icon} {subjectInfo.label}
-                  </span>
-                ) : null}
+                <span className={`rounded-full px-3 py-1.5 text-sm font-medium subject-${selectedSubject}`}>
+                  {subjectInfo.icon} {subjectInfo.label}
+                </span>
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 {activityStats.currentStreak > 0 && (
@@ -456,7 +368,7 @@ export default function JambStudyPage() {
       )}
 
       <main className="max-w-4xl mx-auto px-4 py-8 pb-24 space-y-6">
-        {!selectedSubject && !dueAcrossSubjects ? (
+        {!selectedSubject ? (
           <>
             <section className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-start gap-3">
@@ -469,25 +381,6 @@ export default function JambStudyPage() {
                 </div>
               </div>
             </section>
-            {reviewReady && allDueIds.length > 0 && (
-              <section className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 to-accent/5 p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                    <Flame className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold">Due across all subjects</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {allDueIds.length.toLocaleString()} reviewed {allDueIds.length === 1 ? "card is" : "cards are"} ready.
-                      Clear the oldest first without picking a subject.
-                    </p>
-                  </div>
-                </div>
-                <Button onClick={startDueAcrossSubjects} className="shrink-0 gap-2">
-                  <Brain className="h-4 w-4" /> Review due ({allDueIds.length})
-                </Button>
-              </section>
-            )}
             <section className="space-y-3">
               <h2 className="font-semibold">Choose a subject</h2>
               <SubjectStreamFilter
@@ -515,7 +408,7 @@ export default function JambStudyPage() {
               </div>
             </section>
           </>
-        ) : !dueAcrossSubjects && yearPickerOpen ? (
+        ) : yearPickerOpen ? (
           <>
             <section className="rounded-2xl border border-border bg-card p-5">
               <div className="flex items-start gap-3">
@@ -563,17 +456,11 @@ export default function JambStudyPage() {
           </>
         ) : (
           <>
-            {dueAcrossSubjects ? (
-              <p className="text-center text-xs text-muted-foreground">
-                {questions.length.toLocaleString()} of {dueIds.length.toLocaleString()} due cards loaded, oldest first.
-              </p>
-            ) : (
-              <p className="text-center text-xs text-muted-foreground">
-                {questions.length.toLocaleString()} of {totalCount.toLocaleString()} published questions loaded
-              </p>
-            )}
+            <p className="text-center text-xs text-muted-foreground">
+              {questions.length.toLocaleString()} of {totalCount.toLocaleString()} published questions loaded
+            </p>
 
-            {!dueAcrossSubjects && subjectYears.length > 1 && (
+            {subjectYears.length > 1 && (
               <section className="rounded-2xl border border-border bg-card p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold">Questions by year</h2>
@@ -613,8 +500,6 @@ export default function JambStudyPage() {
               </section>
             )}
 
-            {!dueAcrossSubjects && (
-              <>
             <div className="mb-8 flex justify-center gap-2">
               <Button
                 variant={mode === "learn" ? "default" : "outline"}
@@ -656,8 +541,6 @@ export default function JambStudyPage() {
                 <p className="mt-1 text-xs text-muted-foreground">Due Today</p>
               </div>
             </div>
-              </>
-            )}
 
             {loadingQuestions && questions.length === 0 ? (
               <div className="flex justify-center py-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
@@ -691,7 +574,7 @@ export default function JambStudyPage() {
                     >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{cardSubjectInfo?.label} · {question.year}</span>
+                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{subjectInfo?.label} · {question.year}</span>
                     <span className="text-xs text-muted-foreground">{currentIndex + 1} / {queue.length}</span>
                   </div>
                   <button type="button" onClick={() => toggleBookmark(question.id)} disabled={!bookmarksReady} aria-label={currentBookmark ? "Remove bookmark" : "Bookmark question"} aria-pressed={currentBookmark} className="rounded-lg p-2 hover:bg-accent disabled:opacity-50">
@@ -833,53 +716,22 @@ export default function JambStudyPage() {
             ) : (
               <section className="rounded-2xl border border-dashed border-border p-8 text-center">
                 <Brain className="mx-auto mb-3 h-9 w-9 text-muted-foreground/50" />
-                <h3 className="font-semibold">
-                  {dueAcrossSubjects
-                    ? pageError
-                      ? "Couldn't load due cards"
-                      : "Due queue complete"
-                    : mode === "review"
-                      ? "All due questions reviewed"
-                      : "No reviewed questions available yet"}
-                </h3>
+                <h3 className="font-semibold">{mode === "review" ? "All due questions reviewed" : "No reviewed questions available yet"}</h3>
                 <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                  {dueAcrossSubjects
-                    ? pageError
-                      ? "Your review schedule is still saved. Retry when you are connected."
-                      : "You cleared the loaded cards. Load the next batch now, or come back when more reviews are scheduled."
-                    : mode === "review"
-                      ? "You have completed this review queue. Return later when more questions are due, or switch to Learn All."
-                      : "Revision cards use only published JAMB questions. New source candidates will not appear until an administrator has reviewed and published them."}
+                  {mode === "review"
+                    ? "You have completed this review queue. Return later when more questions are due, or switch to Learn All."
+                    : "Revision cards use only published JAMB questions. New source candidates will not appear until an administrator has reviewed and published them."}
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {dueAcrossSubjects && pageError && (
-                    <Button onClick={() => void loadDueBatch(dueIds, dueOffset)} disabled={loadingQuestions}>
-                      {loadingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                      Try loading again
-                    </Button>
-                  )}
-                  {dueAcrossSubjects && !pageError && dueOffset + DUE_BATCH_SIZE < dueIds.length && (
-                    <Button onClick={loadNextDueBatch} disabled={loadingQuestions}>
-                      {loadingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Brain className="mr-2 h-4 w-4" />}
-                      Load next due cards
-                    </Button>
-                  )}
-                  {dueAcrossSubjects && <Button variant="outline" onClick={exitDueAcrossSubjects}>Back to subjects</Button>}
-                  {!dueAcrossSubjects && mode === "review" && (
-                    <Button variant="outline" onClick={() => { setMode("learn"); setCurrentIndex(0); }}>Learn All</Button>
-                  )}
-                  {!dueAcrossSubjects && questions.length < totalCount && (
-                    <Button onClick={loadMore} disabled={loadingQuestions}>Load more questions</Button>
-                  )}
-                  {!dueAcrossSubjects && mode === "learn" && questions.length > 0 && (
-                    <Button variant="outline" onClick={startReview}>Review Due</Button>
-                  )}
+                  {mode === "review" && <Button variant="outline" onClick={() => { setMode("learn"); setCurrentIndex(0); }}>Learn All</Button>}
+                  {questions.length < totalCount && <Button onClick={loadMore} disabled={loadingQuestions}>Load more questions</Button>}
+                  {mode === "learn" && questions.length > 0 && <Button variant="outline" onClick={startReview}>Review Due</Button>}
                 </div>
               </section>
             )}
 
             {pageError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{pageError}</p>}
-            {!dueAcrossSubjects && questions.length < totalCount && (
+            {questions.length < totalCount && (
               <div className="flex justify-center">
                 <Button variant="outline" onClick={loadMore} disabled={loadingQuestions}>
                   {loadingQuestions ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
@@ -890,7 +742,7 @@ export default function JambStudyPage() {
             <p className="text-center text-[11px] text-muted-foreground">Only approved answer keys can mark a card as mastered.</p>
           </>
         )}
-        {pageError && !selectedSubject && !dueAcrossSubjects && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{pageError}</p>}
+        {pageError && !selectedSubject && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{pageError}</p>}
       </main>
       {tutorQuestion && (
         <AITutor

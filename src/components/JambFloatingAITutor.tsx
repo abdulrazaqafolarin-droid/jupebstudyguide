@@ -5,17 +5,14 @@ import {
   useReducedMotion, type PanInfo,
 } from "framer-motion";
 import {
-  Plus, ChevronLeft, X, Minimize2, Library, Loader2, PenLine,
+  Bot, MessageCircle, Plus, ChevronLeft, X, Minimize2, Library, Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudyChat } from "@/hooks/useStudyChat";
-import { useCompanionContext, useCompanionOpen } from "@/hooks/useCompanion";
-import { Mascot } from "@/components/companion/Mascot";
 import { ThreadView } from "@/components/study-chat/ThreadView";
 import { HistorySidebar } from "@/components/study-chat/HistorySidebar";
 import { Composer } from "@/components/study-chat/Composer";
 import { JAMB_TUTOR_PROMPT, JAMB_TUTOR_STARTERS } from "@/lib/jamb-prompts";
-import { buildCompanionSystemPrompt, getCompanionQuickActions } from "@/lib/companion";
 
 const FAB_SIZE = 56;
 const PANEL_WIDTH = 400;
@@ -32,18 +29,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Space held by the fixed bottom navigation, measured so safe areas count. */
-function bottomReserve() {
-  if (typeof document === "undefined") return 0;
-  const nav = document.querySelector<HTMLElement>("nav.fixed.bottom-0");
-  const measured = nav?.getBoundingClientRect().height ?? 0;
-  return measured > 0 ? Math.ceil(measured + 8) : 84;
-}
-
 function getInitialPosition(): Point {
   const fallback = {
     x: typeof window === "undefined" ? 0 : Math.max(0, window.innerWidth - 80),
-    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve() - 12),
+    y: typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - 80),
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -53,7 +42,7 @@ function getInitialPosition(): Point {
     if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) return fallback;
     return {
       x: clamp(parsed.x as number, 0, Math.max(0, window.innerWidth - FAB_SIZE)),
-      y: clamp(parsed.y as number, 0, Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve())),
+      y: clamp(parsed.y as number, 0, Math.max(0, window.innerHeight - FAB_SIZE)),
     };
   } catch {
     return fallback;
@@ -68,8 +57,8 @@ function findNearestCorner(x: number, y: number): Point {
   const corners = [
     { x: 0, y: 0 },
     { x: vw - FAB_SIZE, y: 0 },
-    { x: 0, y: vh - FAB_SIZE - bottomReserve() },
-    { x: vw - FAB_SIZE, y: vh - FAB_SIZE - bottomReserve() },
+    { x: 0, y: vh - FAB_SIZE },
+    { x: vw - FAB_SIZE, y: vh - FAB_SIZE },
   ];
   return corners.reduce((best, corner) => {
     const bestDistance = Math.hypot(centerX - (best.x + FAB_SIZE / 2), centerY - (best.y + FAB_SIZE / 2));
@@ -81,21 +70,6 @@ function findNearestCorner(x: number, y: number): Point {
 export function JambFloatingAITutor() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
-  const companionContext = useCompanionContext();
-  const companionPrompt = useMemo(
-    () => buildCompanionSystemPrompt(JAMB_TUTOR_PROMPT, companionContext),
-    [companionContext],
-  );
-  const starterPrompts = useMemo(() => {
-    const prompts = getCompanionQuickActions(companionContext)
-      .map((action) => action.prompt)
-      .filter((prompt): prompt is string => Boolean(prompt));
-    return prompts.length ? [...prompts, ...JAMB_TUTOR_STARTERS].slice(0, 4) : JAMB_TUTOR_STARTERS;
-  }, [companionContext]);
-  const quickDestinations = useMemo(
-    () => getCompanionQuickActions(companionContext).filter((action) => action.to),
-    [companionContext],
-  );
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -114,14 +88,11 @@ export function JambFloatingAITutor() {
   const [isSettling, setIsSettling] = useState(false);
   const [settleWobble, setSettleWobble] = useState(0);
 
-  // Menu entries and empty-state buttons summon Kito through this event.
-  useCompanionOpen(useCallback(() => setIsOpen(true), []));
-
   const {
     chats, activeChatId, messages, isStreaming, listLoading, streamError,
     activeTopic, switchChat, newChat, renameChat, deleteChat, sendMessage,
     sendEdited, retry, stop,
-  } = useStudyChat("jamb", companionPrompt);
+  } = useStudyChat("jamb", JAMB_TUTOR_PROMPT);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) ?? null;
 
@@ -182,7 +153,7 @@ export function JambFloatingAITutor() {
     let vx = momentumVelocity.current.vx * DRAG_FRICTION;
     let vy = momentumVelocity.current.vy * DRAG_FRICTION;
     const maxX = Math.max(0, window.innerWidth - FAB_SIZE);
-    const maxY = Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve());
+    const maxY = Math.max(0, window.innerHeight - FAB_SIZE);
     let nextX = currentX + vx;
     let nextY = currentY + vy;
 
@@ -237,7 +208,7 @@ export function JambFloatingAITutor() {
       }
       const current = {
         x: clamp(x.get(), 0, Math.max(0, window.innerWidth - FAB_SIZE)),
-        y: clamp(y.get(), 0, Math.max(0, window.innerHeight - FAB_SIZE - bottomReserve())),
+        y: clamp(y.get(), 0, Math.max(0, window.innerHeight - FAB_SIZE)),
       };
       const target = findNearestCorner(current.x, current.y);
       animate(x, target.x, shouldReduceMotion ? { duration: 0 } : { type: "spring", stiffness: 250, damping: 26, mass: 0.8 });
@@ -255,15 +226,6 @@ export function JambFloatingAITutor() {
     if (!isOpen || listLoading || activeChatId || chats.length === 0) return;
     void switchChat(chats[0].id);
   }, [isOpen, listLoading, activeChatId, chats, switchChat]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen]);
 
   const close = useCallback(() => {
     setIsOpen(false);
@@ -317,14 +279,12 @@ export function JambFloatingAITutor() {
     const vh = window.innerHeight;
     const width = Math.min(PANEL_WIDTH, Math.max(240, vw - PANEL_GUTTER * 2));
     const height = Math.min(PANEL_HEIGHT, Math.max(240, vh - 100));
-    // The bottom navigation is fixed at every width; keep the panel above it.
-    const bottomInset = bottomReserve();
     const fabCenterX = fabPosition.x + FAB_SIZE / 2;
     const fabCenterY = fabPosition.y + FAB_SIZE / 2;
     const nearLeft = fabCenterX < vw / 2;
     const nearTop = fabCenterY < vh / 2;
     const left = clamp(nearLeft ? vw - width - PANEL_GUTTER : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vw - width - PANEL_GUTTER));
-    const top = clamp(nearTop ? vh - height - bottomInset : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vh - height - bottomInset));
+    const top = clamp(nearTop ? vh - height - PANEL_GUTTER : PANEL_GUTTER, PANEL_GUTTER, Math.max(PANEL_GUTTER, vh - height - PANEL_GUTTER));
     return { top, left, width, height };
   }, [fabPosition]);
 
@@ -347,7 +307,7 @@ export function JambFloatingAITutor() {
               left: 0,
               right: Math.max(0, typeof window !== "undefined" ? window.innerWidth - FAB_SIZE : 1000),
               top: 0,
-              bottom: Math.max(0, typeof window !== "undefined" ? window.innerHeight - FAB_SIZE - bottomReserve() : 1000),
+              bottom: Math.max(0, typeof window !== "undefined" ? window.innerHeight - FAB_SIZE : 1000),
             }}
             onDragEnd={handleDragEnd}
             onTap={handleFabTap}
@@ -378,12 +338,12 @@ export function JambFloatingAITutor() {
             }}
             className={[
               "flex h-14 w-14 items-center justify-center rounded-full",
-              "bg-card/85 backdrop-blur-xl border border-primary/25",
-              isSettling ? "shadow-2xl shadow-primary/50" : "shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/40",
+              "bg-gradient-to-br from-primary to-accent text-primary-foreground",
+              isSettling ? "shadow-2xl shadow-primary/60" : "shadow-lg shadow-primary/30 hover:shadow-xl hover:shadow-primary/40",
               "cursor-grab active:cursor-grabbing",
             ].join(" ")}
-            aria-label="Open Kito, your study companion"
-            title="Open Kito, your study companion"
+            aria-label="Open JAMB AI tutor"
+            title="Open JAMB AI tutor"
           >
             <motion.span
               className="absolute inset-0 rounded-full"
@@ -393,11 +353,7 @@ export function JambFloatingAITutor() {
               animate={shouldReduceMotion ? { opacity: 0.45 } : { scale: [1, isSettling ? 1.8 : 1.55], opacity: [0.7, 0] }}
               transition={{ duration: isSettling ? 0.5 : 2.2, repeat: shouldReduceMotion ? 0 : Infinity, ease: "easeOut" }}
             />
-            <Mascot
-              state={isStreaming ? "thinking" : "idle"}
-              size={44}
-              className="relative z-10"
-            />
+            <MessageCircle className="relative z-10 h-6 w-6" />
             <motion.span
               className="absolute -right-0.5 -top-0.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-background bg-green-500"
               animate={shouldReduceMotion ? { opacity: 1 } : { scale: [1, 1.2, 1], opacity: [1, 0.85, 1] }}
@@ -451,15 +407,16 @@ export function JambFloatingAITutor() {
                   <h3 className="truncate text-sm font-semibold text-foreground">Chat History</h3>
                 ) : (
                   <>
-                    <Mascot
-                      state={isStreaming ? "thinking" : "idle"}
-                      size={34}
-                      label="Kito"
-                      decorative={false}
-                    />
+                    <motion.div
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20"
+                      whileHover={shouldReduceMotion ? undefined : { rotate: 15 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 15 }}
+                    >
+                      <Bot className="h-4 w-4 text-primary" />
+                    </motion.div>
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-foreground">{activeChat?.title || "Kito"}</h3>
-                      {!isMinimized && <p className="text-[10px] text-muted-foreground">Your study companion</p>}
+                      <h3 className="truncate text-sm font-semibold text-foreground">{activeChat?.title || "AI Tutor"}</h3>
+                      {!isMinimized && <p className="text-[10px] text-muted-foreground">Ask anything about your studies</p>}
                     </div>
                   </>
                 )}
@@ -499,17 +456,6 @@ export function JambFloatingAITutor() {
                       onClick={() => { close(); navigate("/jamb/ai?textbooks=1"); }}
                     >
                       <Library className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 hover:bg-white/5"
-                      aria-label="Open whiteboard"
-                      title="Open whiteboard"
-                      onClick={() => { close(); navigate("/jamb/whiteboard"); }}
-                    >
-                      <PenLine className="h-4 w-4" />
                     </Button>
                   </>
                 )}
@@ -573,31 +519,12 @@ export function JambFloatingAITutor() {
                         onEdit={(index, text) => { setEditingIndex(index); setInput(text); }}
                         onRetry={() => { void retry(); }}
                         onStarter={(prompt) => { void sendStarter(prompt); }}
-                        starterPrompts={starterPrompts}
-                        emptyTitle="Kito, your study companion"
+                        starterPrompts={JAMB_TUTOR_STARTERS}
+                        emptyTitle="How can I help you today?"
                         emptyDescription="Ask questions, get study tips, or attach documents."
                         compact
                       />
                     </main>
-                    {messages.length === 0 && !isStreaming && quickDestinations.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Quick destinations">
-                        {quickDestinations.map((action) => (
-                          <Button
-                            key={action.id}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8 rounded-full px-3 text-[11px]"
-                            onClick={() => {
-                              setIsOpen(false);
-                              navigate(action.to!);
-                            }}
-                          >
-                            {action.label}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
                     <StaggerContent delay={0.25} reduced={shouldReduceMotion} className="shrink-0">
                       <Composer
                         value={input}

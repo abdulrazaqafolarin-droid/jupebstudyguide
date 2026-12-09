@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Check, Minus, X } from "lucide-react";
 
 export interface QuestionJumpGridItem {
@@ -22,7 +22,6 @@ export function QuestionJumpGrid({
   onClose,
   onSelect,
 }: QuestionJumpGridProps) {
-  const reduceMotion = useReducedMotion();
   return (
     <AnimatePresence>
       {isOpen && (
@@ -34,10 +33,10 @@ export function QuestionJumpGrid({
           onClick={onClose}
         >
           <motion.div
-            initial={reduceMotion ? false : { scale: 0.94, opacity: 0 }}
+            initial={{ scale: 0.94, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            exit={reduceMotion ? { opacity: 0 } : { scale: 0.94, opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+            exit={{ scale: 0.94, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             role="dialog"
             aria-modal="true"
             aria-label="Jump to question"

@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { ChevronRight } from 'lucide-react';
@@ -26,7 +26,6 @@ export const SubjectCard = ({
   questionCountReady = true,
   statsReady = true,
 }: SubjectCardProps) => {
-  const reduce = useReducedMotion();
   const info = infoOverride ?? SUBJECT_INFO[subject];
   const progressPercent = questionCount > 0 ? (learnedCount / questionCount) * 100 : 0;
 
@@ -34,8 +33,8 @@ export const SubjectCard = ({
     <motion.button
       onClick={onClick}
       className="w-full text-left group"
-      whileHover={reduce ? undefined : { y: -10, scale: 1.02, transition: bouncySpring }}
-      whileTap={reduce ? undefined : { scale: 0.96, transition: bouncySpring }}
+      whileHover={{ y: -10, scale: 1.02, transition: bouncySpring }}
+      whileTap={{ scale: 0.96, transition: bouncySpring }}
     >
       <div className={cn(
         "bg-card rounded-2xl border p-6 chalk-texture relative overflow-hidden",
@@ -58,7 +57,7 @@ export const SubjectCard = ({
           <div className="flex items-center justify-between mb-4">
             <motion.div
               className="flex items-center gap-3"
-              whileHover={reduce ? undefined : { x: 4, transition: { type: "spring", stiffness: 300 } }}
+              whileHover={{ x: 4, transition: { type: "spring", stiffness: 300 } }}
             >
               <span className={cn(
                 "text-3xl transition-transform duration-300 group-hover:scale-110",
@@ -72,7 +71,7 @@ export const SubjectCard = ({
               </div>
             </motion.div>
             <motion.div
-              whileHover={reduce ? undefined : { x: 4 }}
+              whileHover={{ x: 4 }}
               transition={{ type: "spring", stiffness: 300 }}
             >
               <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all duration-200" />

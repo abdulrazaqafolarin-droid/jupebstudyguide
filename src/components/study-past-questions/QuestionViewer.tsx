@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { AITutor } from "@/components/AITutor";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, Bookmark, BookmarkCheck, RotateCcw, Check, Bot, Sparkles,
 } from "lucide-react";
@@ -63,7 +63,6 @@ export function QuestionViewer({
   const [showAITutor, setShowAITutor] = useState(false);
   // Practical question headers still render their own image gallery.
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
-  const reduceMotion = useReducedMotion();
   const handleImageError = useCallback((url: string) => {
     setBrokenImages((previous) => new Set(previous).add(url));
   }, []);
@@ -100,7 +99,7 @@ export function QuestionViewer({
   }, [total]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [current]);
 
   useEffect(() => {
@@ -187,7 +186,7 @@ export function QuestionViewer({
     const score = percentageScore(results);
     return (
       <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="space-y-6"
       >
@@ -307,7 +306,7 @@ export function QuestionViewer({
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
             className="space-y-5 protected-study-content"
             onCopy={(event) => { if (!(event.target instanceof HTMLElement && event.target.closest("input,textarea,[contenteditable='true']"))) event.preventDefault(); }}
             onCut={(event) => { if (!(event.target instanceof HTMLElement && event.target.closest("input,textarea,[contenteditable='true']"))) event.preventDefault(); }}

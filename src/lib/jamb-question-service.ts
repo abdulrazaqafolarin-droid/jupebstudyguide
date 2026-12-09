@@ -650,37 +650,6 @@ export async function searchJambQuestions(args: {
   return { questions: pageEntry.questions, count: pageEntry.count };
 }
 
-/**
- * Load a bounded set of published questions by ID, preserving the caller's
- * order. Used by the cross-subject due queue, which knows question IDs from the
- * learner's review schedule but not which subject/year page they belong to.
- */
-export async function getJambPublishedQuestionsByIds(questionIds: string[]): Promise<JambQuestion[]> {
-  const ids = [...new Set(questionIds.filter(Boolean))].slice(0, 60);
-  if (ids.length === 0) return [];
-
-  const userId = await requireJambSession();
-  const { data, error } = await supabase
-    .from("study_questions")
-    .select(QUESTION_COLUMNS)
-    .in("id", ids)
-    .eq("exam_program_id", "jamb")
-    .eq("review_status", JAMB_STUDENT_QUESTION_VISIBILITY.review_status)
-    .eq("hidden", JAMB_STUDENT_QUESTION_VISIBILITY.hidden);
-
-  if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
-  if (error) throw error;
-  assertJambUserUnchanged(userId);
-
-  const byId = new Map(
-    (data ?? []).map((row) => [(row as unknown as QuestionRow).id, mapQuestion(row as unknown as QuestionRow)]),
-  );
-  return ids.flatMap((id) => {
-    const question = byId.get(id);
-    return question ? [question] : [];
-  });
-}
-
 export async function getJambPublishedQuestionById(questionId: string): Promise<JambQuestion | null> {
   const userId = await requireJambSession();
   const { data, error } = await supabase

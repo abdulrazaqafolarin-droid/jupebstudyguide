@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, Square, Clock, AlertTriangle, TimerOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,6 @@ export function StudyTimer({
   onToggleNoTimer,
 }: StudyTimerProps) {
   const [customMinutes, setCustomMinutes] = useState<string>("");
-  const reduceMotion = useReducedMotion();
 
   const handlePreset = (m: number) => {
     onStart?.(m);
@@ -88,7 +87,7 @@ export function StudyTimer({
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={offset}
             initial={false}
-            transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
           />
         </svg>
         <span className={cn(
@@ -112,7 +111,7 @@ export function StudyTimer({
             )}
             initial={false}
             animate={{ width: `${(1 - progress) * 100}%` }}
-            transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.23, 1, 0.32, 1] }}
+            transition={{ duration: 0.4, ease: [0.23, 1, 0.32, 1] }}
           />
         </div>
       )}
@@ -120,8 +119,8 @@ export function StudyTimer({
       {/* Warning pulse */}
       {critThreshold && state === "running" && (
         <motion.div
-          animate={reduceMotion ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: reduceMotion ? 0 : 0.6, repeat: reduceMotion ? 0 : Infinity }}
+          animate={{ opacity: [0.4, 1, 0.4] }}
+          transition={{ duration: 0.6, repeat: Infinity }}
           className="text-xs font-medium text-destructive"
         >
           Time almost up!
@@ -254,8 +253,8 @@ export function StudyTimer({
             className="flex flex-col items-center gap-2"
           >
             <motion.div
-              animate={reduceMotion ? {} : { boxShadow: ["0 0 0 0 hsl(var(--destructive)/0.4)", "0 0 0 12px hsl(var(--destructive)/0)"] }}
-              transition={{ duration: reduceMotion ? 0 : 1.2, repeat: reduceMotion ? 0 : Infinity, ease: [0.23, 1, 0.32, 1] }}
+              animate={{ boxShadow: ["0 0 0 0 hsl(var(--destructive)/0.4)", "0 0 0 12px hsl(var(--destructive)/0)"] }}
+              transition={{ duration: 1.2, repeat: Infinity, ease: [0.23, 1, 0.32, 1] }}
               className="flex items-center gap-2 px-4 py-2 rounded-lg bg-destructive/10 text-destructive text-sm font-medium"
             >
               <AlertTriangle className="h-4 w-4" />

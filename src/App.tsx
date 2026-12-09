@@ -7,7 +7,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { NotificationsProvider } from "@/contexts/NotificationsContext";
 import { ChatUnreadProvider } from "@/contexts/ChatUnreadContext";
@@ -49,7 +49,6 @@ const AchievementsPage = lazy(() => import("./pages/AchievementsPage"));
 const StudyStatsDashboard = lazy(() => import("./pages/StudyStatsDashboard"));
 const DiscoverPage = lazy(() => import("./pages/DiscoverPage"));
 const StudyPastQuestions = lazy(() => import("./pages/StudyPastQuestions"));
-const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const FriendsPage = lazy(() => import("./pages/FriendsPage"));
 const DownloadApp = lazy(() => import("./pages/DownloadApp"));
 const InstallPWA = lazy(() => import("./pages/InstallPWA"));
@@ -57,9 +56,6 @@ const ActivationCodes = lazy(() => import("./pages/admin/ActivationCodes"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const SyllabusPage = lazy(() => import("./pages/SyllabusPage"));
 const StudyChatPage = lazy(() => import("./pages/StudyChatPage"));
-const WhiteboardPage = lazy(() => import("./pages/WhiteboardPage"));
-const CalculatorPage = lazy(() => import("./pages/CalculatorPage"));
-const SnapSolvePage = lazy(() => import("./pages/SnapSolvePage"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const ExamProgramSelectionPage = lazy(() => import("./pages/ExamProgramSelectionPage"));
 const JambHomePage = lazy(() => import("./pages/jamb/JambHomePage"));
@@ -245,18 +241,6 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           } 
         />
-        <Route
-          path="/review"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <ProtectedLayout>
-                  <ReviewPage />
-                </ProtectedLayout>
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
         {JAMB_ENABLED && (
           <>
             <Route path="/jamb" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambHomePage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
@@ -277,9 +261,6 @@ function AnimatedRoutes() {
             <Route path="/jamb/onboarding" element={<ProtectedRoute><ErrorBoundary><Onboarding /></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/friends" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><FriendsPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/chat/:conversationId?" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><Chat /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
-            <Route path="/jamb/whiteboard" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><WhiteboardPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
-            <Route path="/jamb/calculator" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><CalculatorPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
-            <Route path="/jamb/snap" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><SnapSolvePage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission/:missionId" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/ai" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><JambAITutorPage /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
@@ -359,42 +340,6 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           } 
         />
-        <Route
-          path="/whiteboard"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <ProtectedLayout>
-                  <WhiteboardPage />
-                </ProtectedLayout>
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/calculator"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <ProtectedLayout>
-                  <CalculatorPage />
-                </ProtectedLayout>
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/snap"
-          element={
-            <ProtectedRoute>
-              <ErrorBoundary>
-                <ProtectedLayout>
-                  <SnapSolvePage />
-                </ProtectedLayout>
-              </ErrorBoundary>
-            </ProtectedRoute>
-          }
-        />
         <Route 
           path="/admin/codes" 
           element={
@@ -429,7 +374,6 @@ function AnimatedRoutes() {
 }
 
 function PageTransition({ children }: { children: React.ReactNode }) {
-  const reduce = useReducedMotion();
   // No exit animation, deliberately: AnimatePresence runs in wait mode, so a
   // fade-out would hold the previous page for its full duration before the
   // next one could mount — a guaranteed stall on every tap. Native screens
@@ -437,9 +381,9 @@ function PageTransition({ children }: { children: React.ReactNode }) {
   // navigation feels immediate.
   return (
     <motion.div
-      initial={reduce ? false : { opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={reduce ? { duration: 0 } : { duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
     >
       {children}
     </motion.div>
@@ -449,13 +393,6 @@ function PageTransition({ children }: { children: React.ReactNode }) {
 function ProgramAwareFloatingTutor() {
   const { isJambWorkspace } = useExamProgram();
   const location = useLocation();
-
-  // The whiteboard has its own board-aware tutor; a second floating Kito would
-  // open a different thread and float over the canvas.
-  if (
-    location.pathname === "/whiteboard" ||
-    location.pathname === "/jamb/whiteboard"
-  ) return null;
 
   if (isJambWorkspace) {
     if (

@@ -1,20 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { MemoryRouter } from "react-router-dom";
 import { SubscriptionPlans } from "./SubscriptionPlans";
 
-// The plans screen embeds the study-toolkit carousel, which navigates.
-function renderPlans(props: { programId: "jupeb" | "jamb"; compact?: boolean }) {
-  return render(
-    <MemoryRouter>
-      <SubscriptionPlans {...props} />
-    </MemoryRouter>,
-  );
-}
-
 describe("SubscriptionPlans", () => {
-  it("shows the three published JUPEB prices and all eight study benefits", () => {
-    renderPlans({ programId: "jupeb" });
+  it("shows the three published JUPEB prices and all six study benefits", () => {
+    render(<SubscriptionPlans programId="jupeb" />);
 
     expect(screen.getByRole("heading", { name: /get more from your JUPEB preparation/i })).toBeInTheDocument();
     expect(screen.getByText("500")).toBeInTheDocument();
@@ -23,19 +13,16 @@ describe("SubscriptionPlans", () => {
     expect(screen.getByRole("heading", { name: /meet your personal AI tutor/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Everything you need to study smarter" })).toBeInTheDocument();
     expect(screen.getByText("Past-question library")).toBeInTheDocument();
-    expect(screen.getByText("Snap & Solve")).toBeInTheDocument();
     expect(screen.getByText("Study progress tracking")).toBeInTheDocument();
     expect(screen.getByText("Quizzes and CBT practice")).toBeInTheDocument();
     expect(screen.getByText("Revision cards")).toBeInTheDocument();
-    expect(screen.getByText("Whiteboard working")).toBeInTheDocument();
-    expect(screen.getByText("Scientific calculator")).toBeInTheDocument();
     expect(screen.getByText("Friends and classmates")).toBeInTheDocument();
-    expect(screen.getByText(/8 study tools included/)).toBeInTheDocument();
+    expect(screen.getByText("6 study tools included")).toBeInTheDocument();
     expect(screen.getByText("No add-on fees for these tools")).toBeInTheDocument();
   });
 
   it("lets students switch the personal AI tutor example interactively", async () => {
-    renderPlans({ programId: "jupeb" });
+    render(<SubscriptionPlans programId="jupeb" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Solve a question" }));
     expect(await screen.findByText("Can you walk me through this exam question?")).toBeInTheDocument();
@@ -46,20 +33,20 @@ describe("SubscriptionPlans", () => {
   });
 
   it("lets students navigate the animated feature carousel", () => {
-    renderPlans({ programId: "jupeb" });
+    render(<SubscriptionPlans programId="jupeb" />);
 
-    const nextSlide = screen.getByRole("button", { name: "Go to slide 4: Quizzes and CBT practice" });
+    const nextSlide = screen.getByRole("button", { name: "Go to slide 3: Quizzes and CBT practice" });
     fireEvent.click(nextSlide);
     expect(nextSlide).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Next study tool" }));
-    expect(screen.getByRole("button", { name: "Go to slide 5: Revision cards" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Go to slide 4: Revision cards" })).toHaveAttribute("aria-pressed", "true");
 
     expect(screen.getByRole("button", { name: "Pause slideshow" })).toBeInTheDocument();
   });
 
   it("creates programme-specific WhatsApp requests for the selected JAMB plans", () => {
-    renderPlans({ programId: "jamb" });
+    render(<SubscriptionPlans programId="jamb" />);
 
     const weekly = screen.getByRole("link", { name: /get 7 days jamb \/ utme access for ₦500/i });
     const quarterly = screen.getByRole("link", { name: /get 3 months jamb \/ utme access for ₦2,500/i });
@@ -73,7 +60,7 @@ describe("SubscriptionPlans", () => {
   });
 
   it("supports the compact activation-screen layout without hiding plan details", () => {
-    renderPlans({ programId: "jamb", compact: true });
+    render(<SubscriptionPlans programId="jamb" compact />);
 
     expect(screen.getByRole("region", { name: "JAMB / UTME subscription plans" })).toBeInTheDocument();
     expect(screen.getByText("90-day access")).toBeInTheDocument();

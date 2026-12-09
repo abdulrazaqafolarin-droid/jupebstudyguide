@@ -19,28 +19,22 @@ export const useStudyProgress = () => {
 
   // Hydrate Date objects for consumers.
   const [progress, setProgress] = useState<Record<string, StudyProgress>>({});
-  // Storage readiness and date hydration are separate effects. Consumers that
-  // build a review queue must wait for the dates, or they will see an empty
-  // schedule for one render and cache the wrong deck.
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     if (!isReady) {
       setProgress(EMPTY_PROGRESS);
-      setHydrated(false);
       return;
     }
 
-    const hydratedProgress: Record<string, StudyProgress> = {};
+    const hydrated: Record<string, StudyProgress> = {};
     for (const k in stored) {
-      hydratedProgress[k] = {
+      hydrated[k] = {
         ...stored[k],
         lastReviewed: new Date(stored[k].lastReviewed),
         nextReview: new Date(stored[k].nextReview),
       };
     }
-    setProgress(hydratedProgress);
-    setHydrated(true);
+    setProgress(hydrated);
   }, [stored, isReady]);
 
   const persist = useCallback(
@@ -111,40 +105,29 @@ export const useStudyProgress = () => {
 
   const visibleProgress = isReady ? progress : EMPTY_PROGRESS;
 
-  /**
-   * Questions scheduled for spaced-repetition review. A question only becomes
-   * "due" after it has been studied once; never-seen questions are new work,
-   * not due revisions, so they are excluded here (see getNewQuestions).
-   */
   const getDueQuestions = useCallback(<T extends Pick<Question, 'id'>>(questions: T[]): T[] => {
     const now = new Date();
     return questions.filter(q => {
       const p = visibleProgress[q.id];
-      return Boolean(p) && p.nextReview <= now;
+      if (!p) return true;
+      return p.nextReview <= now;
     });
   }, [visibleProgress]);
-
-  /** Questions the student has not attempted yet — new material, not revisions. */
-  const getNewQuestions = useCallback(<T extends Pick<Question, 'id'>>(questions: T[]): T[] => (
-    questions.filter(q => !visibleProgress[q.id])
-  ), [visibleProgress]);
 
   const getStats = useCallback((questions: Pick<Question, 'id'>[]) => {
     const total = questions.length;
     const studied = questions.filter(q => visibleProgress[q.id]).length;
     const learned = questions.filter(q => visibleProgress[q.id]?.isLearned).length;
     const dueToday = getDueQuestions(questions).length;
-    const newCount = getNewQuestions(questions).length;
     return {
       total,
       studied,
       learned,
       dueToday,
-      newCount,
       studiedPercentage: total > 0 ? (studied / total) * 100 : 0,
       learnedPercentage: total > 0 ? (learned / total) * 100 : 0,
     };
-  }, [visibleProgress, getDueQuestions, getNewQuestions]);
+  }, [visibleProgress, getDueQuestions]);
 
   const getQuestionProgress = useCallback(
     (questionId: string): StudyProgress | undefined => visibleProgress[questionId],
@@ -160,10 +143,9 @@ export const useStudyProgress = () => {
     progress: visibleProgress,
     updateProgress,
     getDueQuestions,
-    getNewQuestions,
     getStats,
     getQuestionProgress,
     resetProgress,
-    isLoaded: isReady && hydrated,
+    isLoaded: isReady,
   };
 };

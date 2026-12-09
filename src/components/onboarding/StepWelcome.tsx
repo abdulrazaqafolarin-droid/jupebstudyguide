@@ -19,7 +19,7 @@ export function StepWelcome({ displayName, programLabel }: { displayName: string
         transition={{ type: 'spring', stiffness: 180, damping: 24, mass: 0.9 }}
         className="mx-auto w-24 h-24 rounded-full bg-gradient-gold flex items-center justify-center glow-gold shadow-lg shadow-primary/25"
       >
-        <GraduationCap className="w-12 h-12 text-slate-900" strokeWidth={1.75} />
+        <GraduationCap className="w-12 h-12 text-primary-foreground" strokeWidth={1.75} />
       </motion.div>
 
       <div className="space-y-3">

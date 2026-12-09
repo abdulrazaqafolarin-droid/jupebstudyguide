@@ -26,7 +26,6 @@ export const StudyView = ({ questions, subject, onBack, consecutiveCorrect, onCo
 
   const subjectInfo = SUBJECT_INFO[subject];
   const stats = getStats(questions);
-  const dueCount = getDueQuestions(questions).length;
 
   const studyQueue = useMemo(() => {
     if (mode === 'review') {
@@ -115,7 +114,7 @@ export const StudyView = ({ questions, subject, onBack, consecutiveCorrect, onCo
             )}
           >
             <Brain className="w-4 h-4" />
-            Review Due ({dueCount})
+            Review Due ({getDueQuestions(questions).length})
           </Button>
           <Button variant="outline" onClick={handleShuffle} size="icon">
             <Shuffle className="w-4 h-4" />
@@ -165,10 +164,8 @@ export const StudyView = ({ questions, subject, onBack, consecutiveCorrect, onCo
               {mode === 'review' ? 'All Reviewed!' : 'Amazing Work!'}
             </h2>
             <p className="text-muted-foreground mb-8 max-w-md mx-auto text-lg">
-              {mode === 'review'
-                ? dueCount === 0
-                  ? "Nothing is due for review yet. Questions appear here after you've studied them once."
-                  : "You've reviewed all due questions. Come back later or switch to Learn mode."
+              {mode === 'review' 
+                ? "You've reviewed all due questions. Come back later or switch to Learn mode."
                 : "Great job studying! Keep up the good work."}
             </p>
             <div className="flex gap-3 justify-center">

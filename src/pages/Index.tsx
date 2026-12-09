@@ -9,7 +9,6 @@ import { filterObjectiveQuizQuestions } from '@/lib/quiz-question-filter';
 import { Subject, SUBJECT_INFO, Question } from '@/types/question';
 import type { DailyTask, StudySessionData } from '@/types/syllabus';
 import { SubjectCard } from '@/components/SubjectCard';
-import { TodayHeader } from '@/components/home/TodayHeader';
 import { StudyView } from '@/components/StudyView';
 import { QuizMode, QuizResult } from '@/components/QuizMode';
 import { QuizSetup, QuizPlan } from '@/components/QuizSetup';
@@ -44,7 +43,7 @@ import { useScoreAwarder } from '@/hooks/useScoreAwarder';
 import LeaderboardPanel from '@/components/LeaderboardPanel';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserStorage } from '@/hooks/useUserStorage';
-import { BookOpen, Brain, Target, Flame, CalendarDays, FileText, PenLine, ScanLine, Sparkles, X, Calculator } from 'lucide-react';
+import { BookOpen, Brain, Target, Flame, GraduationCap, CalendarDays, FileText, Library, Sparkles, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import rutexLogo from '@/assets/rutex-logo.jpg';
 import { Button } from '@/components/ui/button';
@@ -574,10 +573,6 @@ const Index = () => {
     setCurrentView('study');
   };
 
-  const handleOpenReview = () => {
-    navigate('/review');
-  };
-
   const handleStartQuiz = (subject?: Subject) => {
     if (subject) {
       const pool = getQuizQuestionsBySubject(subject);
@@ -814,39 +809,85 @@ const Index = () => {
         onClose={clearNewlyUnlocked} 
       />
       
-      {/* Hero Section — shared shell with the JAMB workspace */}
-      <TodayHeader
-        badge="JUPEB Past Questions"
-        titleLead="Master Your Exams with"
-        titleHighlight="Spaced Repetition"
-        subtitle="Study Physics, Chemistry, Biology & Mathematics past questions with scientifically proven learning techniques. Never forget what you've learned."
-        streak={{
-          current: currentStreak,
-          longest: longestStreak,
-          totalDays: totalDaysStudied,
-          studiedToday: hasStudiedToday(),
-        }}
-        ctas={[
-          {
-            label: isSyllabusStarted ? 'Continue 30-Day Syllabus' : '30-Day Syllabus Plan',
-            onClick: () => isSyllabusStarted ? setCurrentView('syllabus') : setCurrentView('syllabus-setup'),
-            variant: 'primary',
-            icon: CalendarDays,
-          },
-          {
-            label: 'Quick Quiz',
-            onClick: () => handleStartQuiz(),
-            variant: 'outline-primary',
-            icon: Target,
-          },
-          {
-            label: 'Past Questions',
-            onClick: () => navigate('/past-questions'),
-            variant: 'outline-accent',
-            icon: BookOpen,
-          },
-        ]}
-      />
+      {/* Hero Section */}
+      <header className="relative overflow-hidden min-h-[60vh] flex items-center">
+        {/* Animated mesh gradient background */}
+        <div className="absolute left-0 -top-1/2 h-[200%] w-[200%] bg-gradient-to-br from-primary/15 via-background to-accent/10 animate-mesh" style={{ willChange: 'transform' }} />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20" />
+        <div className="absolute inset-0 chalk-texture opacity-30" />
+        
+        {/* Floating decorative orbs */}
+        <div className="absolute top-20 left-10 w-72 h-72 rounded-full bg-primary/5 blur-3xl animate-float" style={{ willChange: 'transform' }} />
+        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-accent/5 blur-3xl animate-float" style={{ willChange: 'transform', animationDelay: '-3s' }} />
+        
+        {/* Subtle grid */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:64px_64px]" />
+        
+
+        
+        <div className="relative w-full max-w-4xl mx-auto px-4 py-16 md:py-24">
+          <div className="text-center">
+            {/* Streak Badge */}
+            <div className="flex justify-center mb-6 animate-in-up stagger-1">
+              <StreakDisplay 
+                currentStreak={currentStreak}
+                longestStreak={longestStreak}
+                totalDaysStudied={totalDaysStudied}
+                hasStudiedToday={hasStudiedToday()}
+                compact
+              />
+            </div>
+            
+            {/* Badge */}
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6 animate-in-up stagger-2">
+              <GraduationCap className="w-5 h-5 text-primary" />
+              <span className="text-sm font-medium text-primary">JUPEB Past Questions</span>
+            </div>
+            
+            {/* Heading */}
+            <h1 className="text-4xl md:text-6xl font-bold mb-4 leading-[1.1] animate-in-up stagger-3">
+              Master Your Exams with
+              <span className="text-gradient-gold block mt-2">Spaced Repetition</span>
+            </h1>
+            
+            {/* Subtitle */}
+            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 animate-in-up stagger-4">
+              Study Physics, Chemistry, Biology & Mathematics past questions with scientifically proven 
+              learning techniques. Never forget what you've learned.
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-wrap justify-center gap-4 animate-in-up stagger-5">
+              <Button
+                size="lg"
+                onClick={() => isSyllabusStarted ? setCurrentView('syllabus') : setCurrentView('syllabus-setup')}
+                className="bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 hover:scale-105 active:scale-95 transition-all duration-200 glow-gold animate-pulse-glow shadow-lg shadow-primary/25"
+              >
+                <CalendarDays className="w-5 h-5 mr-2" />
+                {isSyllabusStarted ? 'Continue 30-Day Syllabus' : '30-Day Syllabus Plan'}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => handleStartQuiz()}
+                className="border-primary/40 text-primary hover:bg-primary/10 hover:border-primary hover:scale-105 active:scale-95 transition-all duration-200"
+              >
+                <Target className="w-5 h-5 mr-2" />
+                Quick Quiz
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => navigate('/past-questions')}
+                className="border-accent/40 text-accent hover:bg-accent/10 hover:border-accent hover:scale-105 active:scale-95 transition-all duration-200"
+              >
+                <BookOpen className="w-5 h-5 mr-2" />
+                Past Questions
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
 
       <main className="max-w-4xl mx-auto px-4 pt-8">
         {/* Finish-setup nudge — shown only when the welcome flow was skipped */}
@@ -878,7 +919,18 @@ const Index = () => {
           </section>
         )}
 
-        {/* Daily Mission — today's actionable work leads the page */}
+        {/* Study toolkit — reuses the five-slide showcase from the subscription screen. */}
+        <StudyToolkitCarousel
+          compact
+          headingLevel="h2"
+          eyebrow="Study toolkit"
+          title="More ways to prepare"
+          description="Swipe or use the arrows to explore your study tools."
+          ariaLabel="Study toolkit"
+          className="mt-0 mb-6"
+        />
+
+        {/* Daily Mission */}
         <DailyMissionCard
           session={activeDailySession}
           todayTask={todayMissionTask}
@@ -890,18 +942,6 @@ const Index = () => {
           onOpenMissionReview={handleOpenMissionReview}
         />
 
-        {/* Study toolkit — reuses the showcase from the subscription screen. */}
-        <StudyToolkitCarousel
-          compact
-          programId="jupeb"
-          headingLevel="h2"
-          eyebrow="Study toolkit"
-          title="More ways to prepare"
-          description="Swipe or use the arrows to explore your study tools."
-          ariaLabel="Study toolkit"
-          className="mt-0 mb-6"
-        />
-
         {/* JUPEB mastery values inside the shared programme progress panel. */}
         <DashboardProgressPanel
           progress={overallStats.learnedPercentage}
@@ -911,17 +951,7 @@ const Index = () => {
             { label: "Total Questions", value: overallStats.total, icon: BookOpen, palette: "primary" },
             { label: "Studied", value: overallStats.studied, icon: Brain, palette: "physics" },
             { label: "Mastered", value: overallStats.learned, icon: Target, palette: "accent" },
-            {
-              label: "Due Today",
-              value: overallStats.dueToday,
-              icon: Flame,
-              palette: "destructive" as const,
-              onClick: handleOpenReview,
-              hint: overallStats.dueToday > 0 ? "Review now" : "All caught up",
-              ariaLabel: overallStats.dueToday > 0
-                ? `Review ${overallStats.dueToday} due questions`
-                : "No questions due for review",
-            },
+            { label: "Due Today", value: overallStats.dueToday, icon: Flame, palette: "destructive" },
           ]}
           ariaLabel="JUPEB overall study progress"
         />
@@ -1028,37 +1058,15 @@ const Index = () => {
               );
             })}
             <motion.button
-              onClick={() => navigate('/snap')}
+              onClick={() => toast("Textbook upload coming soon!")}
               className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
               variants={cardVariants}
               whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
               whileTap={{ scale: 0.95, transition: fastSpring }}
             >
-              <ScanLine className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Snap &amp; Solve</p>
-              <p className="text-xs text-muted-foreground">Photograph a question, learn the method</p>
-            </motion.button>
-            <motion.button
-              onClick={() => navigate('/whiteboard')}
-              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <PenLine className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Whiteboard</p>
-              <p className="text-xs text-muted-foreground">Sketch problems, get Kito's feedback</p>
-            </motion.button>
-            <motion.button
-              onClick={() => navigate('/calculator')}
-              className="p-4 rounded-xl border border-primary/30 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-primary hover:bg-primary/5"
-              variants={cardVariants}
-              whileHover={{ scale: 1.05, y: -4, transition: fastSpring }}
-              whileTap={{ scale: 0.95, transition: fastSpring }}
-            >
-              <Calculator className="w-7 h-7 mx-auto text-primary" />
-              <p className="font-medium mt-2">Calculator</p>
-              <p className="text-xs text-muted-foreground">Trig, logs and powers — with history</p>
+              <Library className="w-7 h-7 mx-auto text-primary" />
+              <p className="font-medium mt-2">Upload Textbook</p>
+              <p className="text-xs text-muted-foreground">PDF for AI reference</p>
             </motion.button>
           </motion.div>
         </section>

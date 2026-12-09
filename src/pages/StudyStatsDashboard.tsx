@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Trophy, BookOpen, Brain, Target, Award, Zap } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, Area, AreaChart, CartesianGrid } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,7 +33,6 @@ interface WeeklyScore {
 }
 
 export default function StudyStatsDashboard() {
-  const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { getStats, progress, isLoaded } = useStudyProgress();
@@ -139,9 +138,9 @@ export default function StudyStatsDashboard() {
 
         {/* Score Card */}
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduceMotion ? 0 : 0.1 }}
+          transition={{ delay: 0.1 }}
           className="bg-card rounded-2xl border p-5 space-y-4"
         >
           <div className="flex items-center justify-between">
@@ -200,9 +199,9 @@ export default function StudyStatsDashboard() {
 
         {/* Subject Performance */}
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduceMotion ? 0 : 0.15 }}
+          transition={{ delay: 0.15 }}
           className="bg-card rounded-2xl border p-5 space-y-4"
         >
           <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -252,7 +251,7 @@ export default function StudyStatsDashboard() {
             return (
               <motion.div
                 key={s.subject}
-                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-card rounded-2xl border p-4 space-y-2"
               >

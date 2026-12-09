@@ -3,18 +3,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getLegacyProgramStorageKey } from '@/lib/user-storage-keys';
 
 /**
- * Optional storage codec. The default is `JSON.parse`/`JSON.stringify`; a
- * feature that needs validation or compaction supplies its own pair so the
- * hook never stores an unsanitised value.
- */
-export interface UserStorageOptions<T> {
-  parse?: (raw: string) => T;
-  serialize?: (value: T) => string;
-  /** Called when a write fails (for example, the storage quota is full). */
-  onWriteError?: (error: unknown) => void;
-}
-
-/**
  * Per-user namespaced localStorage hook.
  *
  * Storage key shape:  `u:<userId>:<key>`
@@ -30,7 +18,6 @@ export interface UserStorageOptions<T> {
 export function useUserStorage<T>(
   key: string,
   defaultValue: T,
-  options?: UserStorageOptions<T>,
 ): [T, (value: T | ((prev: T) => T)) => void, { isReady: boolean; reset: () => void }] {
   const { user, loading } = useAuth();
   const userId = user?.id ?? null;
@@ -38,11 +25,6 @@ export function useUserStorage<T>(
   const [value, setValue] = useState<T>(defaultValue);
   const [loadedStorageKey, setLoadedStorageKey] = useState<string | null | undefined>(undefined);
   const isReady = !loading && loadedStorageKey === storageKey;
-
-  // Keep the latest codec without making it an effect dependency; callers
-  // commonly create the options object inline.
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
 
   useEffect(() => {
     if (loading) return;
@@ -72,8 +54,7 @@ export function useUserStorage<T>(
         }
       }
 
-      const parse = optionsRef.current?.parse;
-      setValue(raw !== null ? (parse ? parse(raw) : (JSON.parse(raw) as T)) : defaultValue);
+      setValue(raw !== null ? (JSON.parse(raw) as T) : defaultValue);
     } catch (err) {
       console.warn('Failed to read user storage:', err);
       setValue(defaultValue);
@@ -93,12 +74,9 @@ export function useUserStorage<T>(
           typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
         if (storageKey) {
           try {
-            const serialize = optionsRef.current?.serialize;
-            localStorage.setItem(storageKey, serialize ? serialize(resolved) : JSON.stringify(resolved));
+            localStorage.setItem(storageKey, JSON.stringify(resolved));
           } catch (err) {
             console.warn('Failed to write user storage:', err);
-            // Report outside the render-phase state updater.
-            queueMicrotask(() => optionsRef.current?.onWriteError?.(err));
           }
         }
         return resolved;

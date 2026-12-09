@@ -1,4 +1,4 @@
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { formatVoiceNoteDuration } from '@/lib/voice-note';
@@ -38,7 +38,6 @@ export function VoiceRecorder({
   onLock,
 }: VoiceRecorderProps) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const reduceMotion = useReducedMotion();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [audioProgress, setAudioProgress] = useState(0);
 
@@ -118,8 +117,8 @@ export function VoiceRecorder({
         aria-live="polite"
       >
         <motion.div
-          animate={reduceMotion ? { rotate: 0 } : { rotate: 360 }}
-          transition={{ repeat: reduceMotion ? 0 : Infinity, duration: 1, ease: 'linear' }}
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
           className="w-5 h-5 rounded-full border-2 border-primary border-t-transparent shrink-0"
         />
         <div className="flex-1 min-w-0">
@@ -146,8 +145,8 @@ export function VoiceRecorder({
         className="flex items-center gap-3 px-4 py-3"
       >
         <motion.div
-          animate={reduceMotion ? { rotate: 0 } : { rotate: 360 }}
-          transition={{ repeat: reduceMotion ? 0 : Infinity, duration: 1, ease: 'linear' }}
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
           className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent shrink-0"
           role="status"
           aria-label="Sending voice note"
@@ -263,8 +262,8 @@ export function VoiceRecorder({
 
         <motion.div
           className="w-2 h-2 rounded-full bg-destructive shrink-0"
-          animate={reduceMotion ? { opacity: 1 } : { opacity: [1, 0.2, 1] }}
-          transition={{ repeat: reduceMotion ? 0 : Infinity, duration: 1.1, ease: 'easeInOut' }}
+          animate={{ opacity: [1, 0.2, 1] }}
+          transition={{ repeat: Infinity, duration: 1.1, ease: 'easeInOut' }}
         />
 
         <span className="text-sm font-mono tabular-nums font-semibold min-w-[38px] shrink-0">

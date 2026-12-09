@@ -10,7 +10,7 @@ import { GraduationCap, Mail, Lock, Eye, EyeOff, Loader2, ArrowLeft, CheckCircle
 import rutexLogo from '@/assets/rutex-logo.jpg';
 import { useToast } from '@/hooks/use-toast';
 import * as z from 'zod';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 
 const authSchema = z.object({
   email: z.string().trim().email({ message: "Please enter a valid email address" }).max(255),
@@ -20,7 +20,6 @@ const authSchema = z.object({
 type AuthMode = 'login' | 'signup' | 'forgot' | 'forgot-sent' | 'mfa' | 'recovery';
 
 const Auth = () => {
-  const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -245,21 +244,21 @@ const Auth = () => {
           </div>
           <AnimatePresence mode="wait">
             {isMfa ? (
-              <motion.div key="mfa" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}>
+              <motion.div key="mfa" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                 <CardTitle className="text-2xl font-bold">Two-Factor Authentication</CardTitle>
                 <CardDescription className="mt-2">
                   Enter the 6-digit code from your authenticator app
                 </CardDescription>
               </motion.div>
             ) : isForgotSent ? (
-              <motion.div key="sent" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}>
+              <motion.div key="sent" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                 <CardTitle className="text-2xl font-bold">Check Your Email</CardTitle>
                 <CardDescription className="mt-2">
                   We've sent a password reset link to <strong className="text-foreground">{email}</strong>
                 </CardDescription>
               </motion.div>
             ) : (
-              <motion.div key="main" initial={reduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}>
+              <motion.div key="main" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                 <CardTitle className="text-2xl font-bold">
                   {isRecovery ? 'Choose a new password' : isLogin ? 'Welcome Back' : isSignup ? 'Create Account' : 'Reset Password'}
                 </CardTitle>
@@ -279,9 +278,9 @@ const Auth = () => {
             {isForgotSent ? (
               <motion.div
                 key="forgot-sent"
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
+                initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+                exit={{ opacity: 0, scale: 0.95 }}
                 className="space-y-6"
               >
                 <div className="flex flex-col items-center py-4">
@@ -304,9 +303,9 @@ const Auth = () => {
             ) : isMfa ? (
               <motion.div
                 key="mfa"
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.95 }}
+                initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+                exit={{ opacity: 0, scale: 0.95 }}
                 className="space-y-6"
               >
                 <div className="flex flex-col items-center py-4 space-y-6">
@@ -352,9 +351,9 @@ const Auth = () => {
             ) : (
               <motion.form
                 key={mode}
-                initial={reduceMotion ? false : { opacity: 0, x: 20 }}
+                initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                exit={{ opacity: 0, x: -20 }}
                 onSubmit={handleSubmit}
                 className="space-y-4"
               >
@@ -388,7 +387,6 @@ const Auth = () => {
                     <Input
                       id="email"
                       type="email"
-                      autoComplete="email"
                       placeholder="Email address"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -398,7 +396,7 @@ const Auth = () => {
                     />
                   </div>
                   {errors.email && (
-                    <motion.p initial={reduceMotion ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-xs text-destructive flex items-center gap-1">
+                    <motion.p initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-xs text-destructive flex items-center gap-1">
                       <ShieldAlert className="w-3 h-3" /> {errors.email}
                     </motion.p>
                   )}
@@ -445,7 +443,6 @@ const Auth = () => {
                       <Input
                         id="password"
                         type={showPassword ? 'text' : 'password'}
-                        autoComplete={isLogin ? 'current-password' : 'new-password'}
                         placeholder="Password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -461,7 +458,7 @@ const Auth = () => {
                       </button>
                     </div>
                     {errors.password && (
-                      <motion.p initial={reduceMotion ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-xs text-destructive">{errors.password}</motion.p>
+                      <motion.p initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-xs text-destructive">{errors.password}</motion.p>
                     )}
                     {isLogin && (
                       <div className="flex justify-end">

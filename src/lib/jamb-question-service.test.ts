@@ -20,7 +20,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import {
   compareJambQuestionOrder,
-  getJambPublishedQuestionsByIds,
   getJambSubjectSummaries,
   invalidateJambQuestionSearchCache,
   isJambCbtQuestionCandidate,
@@ -50,47 +49,6 @@ describe("JAMB question session-aware loading", () => {
     await expect(getJambSubjectSummaries()).rejects.toThrow(/sign-in session is unavailable/i);
     expect(supabaseMocks.rpc).not.toHaveBeenCalled();
     expect(supabaseMocks.from).not.toHaveBeenCalled();
-  });
-
-  it("loads a due-review batch by ID, preserving order and de-duplicating", async () => {
-    supabaseMocks.getSession.mockResolvedValue({
-      data: { session: { user: { id: "student-due" } } },
-      error: null,
-    });
-    const rows = ["q2", "q1"].map((id) => ({
-      id,
-      subject: "physics",
-      year: 2021,
-      category: "objective",
-      question: `Question ${id}`,
-      options: [{ label: "A", text: "Current" }],
-      course: null,
-      sort_order: 0,
-      image_url: null,
-      image_urls: [],
-      image_position: null,
-      source_ref: null,
-      source_document: null,
-      source_page: null,
-      source_question_number: null,
-    }));
-    const chain = {
-      select: vi.fn(),
-      in: vi.fn(),
-      eq: vi.fn(),
-      then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-        Promise.resolve({ data: rows, error: null }).then(resolve, reject),
-    };
-    chain.select.mockReturnValue(chain);
-    chain.in.mockReturnValue(chain);
-    chain.eq.mockReturnValue(chain);
-    supabaseMocks.from.mockReturnValue(chain);
-
-    const result = await getJambPublishedQuestionsByIds(["q1", "missing", "q2", "q1"]);
-
-    expect(chain.in).toHaveBeenCalledWith("id", ["q1", "missing", "q2"]);
-    expect(chain.eq).toHaveBeenCalledWith("exam_program_id", "jamb");
-    expect(result.map((item) => item.id)).toEqual(["q1", "q2"]);
   });
 
   it("loads only the requested question page through the protected JAMB RPC", async () => {

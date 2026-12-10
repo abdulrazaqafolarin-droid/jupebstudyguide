@@ -439,6 +439,284 @@
     }
   }
 
+  /* ---------------------------------------------------------------------
+     Whiteboard Tutor — paper surface, iOS 26 launcher tiles, tutor orb and
+     tool dock. These extend the glass tokens above; they do not fork them.
+     --------------------------------------------------------------------- */
+
+  /* The board is the hero: warm paper, a faint dot grid, a ruled margin and a
+     top-light so the glass notes read like they are resting on paper. */
+  .board-paper {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 1.6rem;
+    border: 1px solid hsl(0 0% 100% / 0.55);
+    background-color: hsl(var(--card));
+    background-image:
+      radial-gradient(circle at 1px 1px, hsl(var(--foreground) / 0.11) 1px, transparent 1.6px),
+      radial-gradient(120% 90% at 12% 0%, hsl(var(--primary) / 0.09), transparent 55%),
+      radial-gradient(110% 90% at 100% 100%, hsl(var(--accent) / 0.07), transparent 58%),
+      linear-gradient(165deg, hsl(0 0% 100% / 0.6), transparent 42%);
+    background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%;
+    box-shadow:
+      0 26px 60px -34px hsl(var(--foreground) / 0.5),
+      inset 0 1px 0 hsl(0 0% 100% / 0.7);
+  }
+
+  .board-paper::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 1.9rem;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, hsl(var(--primary) / 0.22) 12%, hsl(var(--primary) / 0.22) 88%, transparent);
+    pointer-events: none;
+  }
+
+  .board-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.028'/%3E%3C/svg%3E");
+  }
+
+  .dark .board-paper {
+    border-color: hsl(0 0% 100% / 0.1);
+    background-color: hsl(220 18% 12%);
+    background-image:
+      radial-gradient(circle at 1px 1px, hsl(0 0% 100% / 0.09) 1px, transparent 1.6px),
+      radial-gradient(120% 90% at 12% 0%, hsl(var(--primary) / 0.12), transparent 55%),
+      radial-gradient(110% 90% at 100% 100%, hsl(var(--accent) / 0.1), transparent 58%),
+      linear-gradient(165deg, hsl(0 0% 100% / 0.05), transparent 42%);
+    box-shadow:
+      0 26px 60px -34px hsl(0 0% 0% / 0.9),
+      inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  }
+
+  .dark .board-paper::before {
+    background: linear-gradient(180deg, transparent, hsl(var(--primary) / 0.28) 12%, hsl(var(--primary) / 0.28) 88%, transparent);
+  }
+
+  /* Launcher tiles: iPhone-home squircles with a glass gloss. The tone comes
+     from the subject colour classes in the component. */
+  .launcher-tile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 1.35rem;
+    border: 1px solid hsl(0 0% 100% / 0.55);
+    box-shadow:
+      0 16px 30px -22px hsl(var(--foreground) / 0.55),
+      inset 0 1px 0 hsl(0 0% 100% / 0.65);
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
+  }
+
+  .launcher-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(120% 80% at 22% 0%, hsl(0 0% 100% / 0.36), transparent 58%);
+    pointer-events: none;
+  }
+
+  .launcher-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(160deg, hsl(0 0% 100% / 0.12), transparent 46%);
+    pointer-events: none;
+  }
+
+  .dark .launcher-tile {
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow:
+      0 16px 30px -22px hsl(0 0% 0% / 0.9),
+      inset 0 1px 0 hsl(0 0% 100% / 0.14);
+  }
+
+  .dark .launcher-tile::before {
+    background: radial-gradient(120% 80% at 22% 0%, hsl(0 0% 100% / 0.14), transparent 58%);
+  }
+
+  /* Tutor orb: an original glassy presence with two blinking eyes and a state
+     glyph. Only transforms/opacity animate; reduced motion freezes it. */
+  .tutor-orb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--orb-size, 44px);
+    height: var(--orb-size, 44px);
+    border-radius: 9999px;
+    background:
+      radial-gradient(120% 120% at 26% 18%, hsl(45 100% 88%) 0%, hsl(var(--primary) / 0.9) 32%, hsl(28 90% 45%) 62%, hsl(var(--accent) / 0.85) 100%);
+    box-shadow:
+      0 10px 22px -12px hsl(var(--primary) / 0.75),
+      inset 0 1px 2px hsl(0 0% 100% / 0.8),
+      inset 0 -6px 12px hsl(20 80% 30% / 0.35);
+    animation: tutor-orb-breathe 5.2s ease-in-out infinite;
+  }
+
+  .tutor-orb::after {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border-radius: inherit;
+    background: radial-gradient(90% 70% at 30% 12%, hsl(0 0% 100% / 0.55), transparent 55%);
+    pointer-events: none;
+  }
+
+  .tutor-orb--still {
+    animation: none;
+  }
+
+  .tutor-orb__face {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--orb-size, 44px) * 0.13);
+    height: 100%;
+    width: 100%;
+  }
+
+  .tutor-orb__eye {
+    width: calc(var(--orb-size, 44px) * 0.13);
+    height: calc(var(--orb-size, 44px) * 0.17);
+    border-radius: 9999px;
+    background: hsl(24 70% 18%);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.35);
+    animation: tutor-orb-blink 6.4s infinite;
+  }
+
+  .tutor-orb__bars {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--orb-size, 44px) * 0.06);
+    height: calc(var(--orb-size, 44px) * 0.4);
+  }
+
+  .tutor-orb__bar {
+    width: calc(var(--orb-size, 44px) * 0.075);
+    border-radius: 9999px;
+    background: hsl(24 80% 16% / 0.85);
+    transform-origin: center;
+    animation: tutor-orb-eq 0.9s ease-in-out infinite;
+  }
+
+  .tutor-orb__bar:nth-child(1) { animation-delay: 0s; height: 42%; }
+  .tutor-orb__bar:nth-child(2) { animation-delay: 0.16s; height: 88%; }
+  .tutor-orb__bar:nth-child(3) { animation-delay: 0.32s; height: 58%; }
+  .tutor-orb__bar:nth-child(4) { animation-delay: 0.48s; height: 74%; }
+
+  .tutor-orb__dots {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: calc(var(--orb-size, 44px) * 0.08);
+  }
+
+  .tutor-orb__dot {
+    width: calc(var(--orb-size, 44px) * 0.11);
+    height: calc(var(--orb-size, 44px) * 0.11);
+    border-radius: 9999px;
+    background: hsl(24 80% 16% / 0.85);
+    animation: tutor-orb-dot 1.05s ease-in-out infinite;
+  }
+
+  .tutor-orb__dot:nth-child(2) { animation-delay: 0.14s; }
+  .tutor-orb__dot:nth-child(3) { animation-delay: 0.28s; }
+
+  .tutor-orb__glyph {
+    position: relative;
+    z-index: 1;
+    color: hsl(24 80% 16% / 0.9);
+  }
+
+  .tutor-orb--error {
+    filter: saturate(0.35);
+    opacity: 0.85;
+  }
+
+  @keyframes tutor-orb-breathe {
+    0%, 100% { transform: scale(1) translateY(0); }
+    50% { transform: scale(1.035) translateY(-1px); }
+  }
+
+  @keyframes tutor-orb-blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    94%, 96% { transform: scaleY(0.12); }
+  }
+
+  @keyframes tutor-orb-eq {
+    0%, 100% { transform: scaleY(0.55); }
+    50% { transform: scaleY(1); }
+  }
+
+  @keyframes tutor-orb-dot {
+    0%, 100% { transform: translateY(0); opacity: 0.55; }
+    50% { transform: translateY(-26%); opacity: 1; }
+  }
+
+  /* Strokes must never be smoothed away by the browser. */
+  .ink-stroke {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .ink-surface {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+  }
+
+  .ink-surface--drawing {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .ink-surface--erasing {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: cell;
+  }
+
+  .ink-surface--idle {
+    pointer-events: none;
+  }
+
+  /* MathRenderer reserves generous display-math spacing for long-form reading;
+     board notes need a tighter rhythm so two notes fit one page. */
+  .board-paper .math-content > div {
+    margin: 0.3rem 0;
+    padding: 0;
+  }
+
+  .board-paper .katex-display {
+    margin: 0.2rem 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tutor-orb,
+    .tutor-orb__eye,
+    .tutor-orb__bar,
+    .tutor-orb__dot {
+      animation: none;
+    }
+    .launcher-tile {
+      transition: none;
+    }
+  }
+
   /* Chalk texture overlay */
   .chalk-texture {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");

@@ -14,6 +14,7 @@ import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { cn } from "@/lib/utils";
 import { DashboardProgressPanel } from "@/components/DashboardProgressPanel";
 import { StudyToolkitCarousel } from "@/components/study-toolkit/StudyToolkitCarousel";
+import { WhiteboardTutorSpotlight } from "@/components/whiteboard/WhiteboardTutorSpotlight";
 import StreakDisplay from "@/components/StreakDisplay";
 import AchievementsPanel from "@/components/AchievementsPanel";
 import { LeaderboardPanelFrame } from "@/components/LeaderboardPanelFrame";
@@ -561,6 +562,9 @@ export default function JambHomePage() {
           ariaLabel="Study toolkit"
           className="mt-0 mb-6"
         />
+
+        {/* Whiteboard Tutor — JAMB-scoped AI workspace. */}
+        <WhiteboardTutorSpotlight to="/jamb/whiteboard" className="mb-6 animate-in-up" />
 
         {/* Daily mission uses the shared JUPEB card shell with JAMB-only attempts and answer checks. */}
         <DashboardPanelShell

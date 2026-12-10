@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+const mocks = vi.hoisted(() => ({
+  streamChat: vi.fn(),
+  navigate: vi.fn(),
+  toast: vi.fn(),
+  useAuth: vi.fn(),
+}));
+
+vi.mock("@/lib/ai-service", () => ({
+  streamChat: mocks.streamChat,
+}));
+
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: mocks.useAuth,
+}));
+
+vi.mock("@/contexts/ExamProgramContext", () => ({
+  useExamProgram: () => ({
+    programId: "jupeb",
+    isJambWorkspace: false,
+    program: { id: "jupeb", label: "JUPEB" },
+  }),
+}));
+
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router-dom")>()),
+  useNavigate: () => mocks.navigate,
+}));
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(mocks.toast, {
+    success: vi.fn(),
+    error: vi.fn(),
+  }),
+}));
+
+import WhiteboardTutorPage from "./WhiteboardTutorPage";
+
+const BOARD_REPLY =
+  '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"The idea","body":"Horizontal and vertical motion are independent."},{"kind":"equation","label":"Formula","body":"Vertical displacement","latex":"y = ut + \\\\frac{1}{2}at^2"},{"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}]}</board>' +
+  "<lesson>Start with the vertical motion because gravity only acts downwards.</lesson>";
+
+function emitReply(parts: string[] = [BOARD_REPLY]) {
+  mocks.streamChat.mockImplementationOnce(
+    async (_system: string, _messages: unknown, callbacks: { onDelta: (text: string) => void; onDone: () => void }) => {
+      for (const part of parts) callbacks.onDelta(part);
+      callbacks.onDone();
+    },
+  );
+}
+
+describe("WhiteboardTutorPage", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
+    mocks.toast.mockReturnValue(undefined);
+  });
+
+  it("starts a lesson from the launcher and draws the parsed board", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    expect(await screen.findByText("What should we work through?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("<board>");
+    expect(systemPrompt).toContain("JUPEB");
+
+    expect(await screen.findByText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+
+    // jsdom reports a zero-height board, so the adaptive paginator shows one
+    // note per page and the remaining notes are reachable with the pager.
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(await screen.findByText("Vertical displacement")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(await screen.findByText("Time of flight is 2.0 s.")).toBeInTheDocument();
+
+    // The lesson is spoken in the transcript; the board JSON never leaks into it.
+    expect(await screen.findByText(/Start with the vertical motion/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('"steps"');
+    expect(document.body.textContent).not.toContain("<board>");
+  });
+
+  it("sends a follow-up from the composer and keeps the lesson", async () => {
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Maths lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+
+    const input = screen.getByLabelText("Ask the whiteboard tutor");
+    fireEvent.change(input, { target: { value: "Why is the time doubled?" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [, messages] = mocks.streamChat.mock.calls[1];
+    const history = messages as Array<{ role: string; content: string }>;
+    expect(history[history.length - 1]).toMatchObject({
+      role: "user",
+      content: "Why is the time doubled?",
+    });
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+  });
+
+  it("shows one calm error with a retry when the stream fails", async () => {
+    mocks.streamChat.mockImplementationOnce(
+      async (_system: string, _messages: unknown, callbacks: { onError: (message: string) => void }) => {
+        callbacks.onError("The connection dropped. Check your internet and try again.");
+      },
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Chemistry lesson" }));
+
+    expect(
+      await screen.findByText("The connection dropped. Check your internet and try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+
+    emitReply();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+  });
+
+  it("persists the lesson for the signed-in user", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Biology lesson" }));
+
+    await waitFor(
+      () => {
+        const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+        expect(raw).toBeTruthy();
+        expect(raw).toContain("Projectiles");
+      },
+      { timeout: 3000 },
+    );
+  });
+});

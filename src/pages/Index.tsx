@@ -14,6 +14,7 @@ import { QuizMode, QuizResult } from '@/components/QuizMode';
 import { QuizSetup, QuizPlan } from '@/components/QuizSetup';
 import { DashboardProgressPanel } from '@/components/DashboardProgressPanel';
 import { StudyToolkitCarousel } from '@/components/study-toolkit/StudyToolkitCarousel';
+import { WhiteboardTutorSpotlight } from '@/components/whiteboard/WhiteboardTutorSpotlight';
 import StreakDisplay from '@/components/StreakDisplay';
 import AchievementsPanel from '@/components/AchievementsPanel';
 import AchievementPopup from '@/components/AchievementPopup';
@@ -929,6 +930,9 @@ const Index = () => {
           ariaLabel="Study toolkit"
           className="mt-0 mb-6"
         />
+
+        {/* Whiteboard Tutor — the AI workspace gets a dedicated entry, not a toast. */}
+        <WhiteboardTutorSpotlight to="/whiteboard" className="mb-6 animate-in-up" />
 
         {/* Daily Mission */}
         <DailyMissionCard

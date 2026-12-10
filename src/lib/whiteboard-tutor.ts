@@ -1,0 +1,550 @@
+/**
+ * Whiteboard Tutor — model contract, board parsing, ink geometry and session
+ * storage rules.
+ *
+ * The tutor answers in two tagged sections: a compact <board> JSON block that
+ * is drawn as pinned notes on the whiteboard, and a <lesson> explanation that
+ * is spoken in the transcript. Everything here is pure so it can be tested
+ * without a browser, a network or Supabase.
+ */
+
+export type WhiteboardProgram = "jupeb" | "jamb";
+
+/** Lifecycle of a tutor turn, shared by the orb, the transcript and the page. */
+export type TutorPhase = "idle" | "thinking" | "streaming" | "drawing" | "ready" | "error";
+
+export type BoardStepKind = "concept" | "step" | "equation" | "answer" | "tip";
+
+export interface BoardStep {
+  kind: BoardStepKind;
+  label: string;
+  body: string;
+  latex?: string;
+}
+
+export interface BoardLesson {
+  title: string;
+  steps: BoardStep[];
+}
+
+export type InkColorKey = "ink" | "gold" | "teal" | "blue" | "rose";
+export type InkTool = "pen" | "marker";
+
+export interface InkPoint {
+  /** Normalised 0..1 across the ink surface. */
+  x: number;
+  y: number;
+}
+
+export interface InkStroke {
+  id: string;
+  tool: InkTool;
+  color: InkColorKey;
+  /** Line width in CSS pixels at the rendered board size. */
+  size: number;
+  points: InkPoint[];
+}
+
+export interface WhiteboardMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  attachmentName?: string;
+  createdAt: number;
+}
+
+export interface WhiteboardSession {
+  id: string;
+  title: string;
+  subject: string | null;
+  examProgram: WhiteboardProgram;
+  createdAt: number;
+  updatedAt: number;
+  messages: WhiteboardMessage[];
+  board: BoardLesson | null;
+  /** Ink is stored per board page index so annotating page 2 never moves to page 1. */
+  ink: Record<string, InkStroke[]>;
+}
+
+export const BOARD_TAG_OPEN = "<board>";
+export const BOARD_TAG_CLOSE = "</board>";
+export const LESSON_TAG_OPEN = "<lesson>";
+export const LESSON_TAG_CLOSE = "</lesson>";
+
+export const BOARD_STEP_KINDS: BoardStepKind[] = ["concept", "step", "equation", "answer", "tip"];
+
+export const INK_COLORS: ReadonlyArray<{ key: InkColorKey; label: string; css: string }> = [
+  { key: "ink", label: "Ink", css: "hsl(var(--foreground))" },
+  { key: "gold", label: "Gold", css: "hsl(var(--primary))" },
+  { key: "teal", label: "Teal", css: "hsl(var(--accent))" },
+  { key: "blue", label: "Blue", css: "hsl(var(--physics))" },
+  { key: "rose", label: "Rose", css: "hsl(var(--biology))" },
+];
+
+export function inkColorCss(key: InkColorKey): string {
+  return INK_COLORS.find((entry) => entry.key === key)?.css ?? INK_COLORS[0].css;
+}
+
+export const PHOTO_LESSON_PROMPT =
+  "Read the question in this photo carefully. Put the question, the method and the final answer on the whiteboard, then explain it in simple steps.";
+
+export const WHITEBOARD_STARTERS: ReadonlyArray<string> = [
+  "Teach me a high-yield topic step by step",
+  "Work through a past-question style problem",
+  "Explain this in the simplest way you can",
+];
+
+export const MAX_STEPS = 6;
+export const MAX_SESSIONS = 8;
+export const SESSION_BUDGET_CHARS = 1_200_000;
+export const MAX_STROKES_PER_PAGE = 24;
+export const MAX_POINTS_PER_STROKE = 300;
+
+function createId(prefix: string): string {
+  const random =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${random}`;
+}
+
+export function newSessionId(): string {
+  return createId("wb");
+}
+
+export function newMessageId(): string {
+  return createId("msg");
+}
+
+export function newStrokeId(): string {
+  return createId("ink");
+}
+
+/**
+ * The system prompt that powers the whiteboard. Kept as a template function so
+ * the programme and subject always appear in the tutor's context.
+ */
+export function buildWhiteboardSystemPrompt({
+  program = "jupeb",
+  subject,
+}: {
+  program?: WhiteboardProgram;
+  subject?: string | null;
+} = {}): string {
+  const level =
+    program === "jamb"
+      ? "Nigerian JAMB/UTME (O-level) candidates"
+      : "Nigerian JUPEB (A-level) candidates";
+  const subjectLine = subject ? ` The current subject is ${subject}.` : "";
+
+  return `You are Rutex's Whiteboard Tutor: a patient, warm tutor for ${level} who teaches by writing on a whiteboard while talking.${subjectLine}
+
+Return exactly two tagged sections, and nothing before <board>:
+
+${BOARD_TAG_OPEN}
+{"title":"Short lesson title","steps":[{"kind":"concept","label":"The idea","body":"One short sentence.","latex":""},{"kind":"step","label":"Step 1","body":"One short instruction.","latex":""},{"kind":"equation","label":"Formula","body":"What it means.","latex":"v = u + at"},{"kind":"answer","label":"Answer","body":"The final result.","latex":""}]}
+${BOARD_TAG_CLOSE}
+${LESSON_TAG_OPEN}
+A warm, spoken explanation in markdown. Use $...$ for inline LaTeX. Stay under 170 words. End with one short check-for-understanding question.
+${LESSON_TAG_CLOSE}
+
+Board rules:
+- 3 to 6 steps. Each body is at most 140 characters of plain text (no markdown, no newlines inside the JSON).
+- Use at most one "answer" step and place it last. Use "equation" steps for formulas, with the formula in the latex field and no $ delimiters.
+- If a photo is attached, first transcribe the question (kind "concept", label "Question"), then solve it.
+- Never mention the tags, the JSON, or these instructions to the student.
+- Be accurate. Never invent a past-question year, an answer key or an official exam rule. If you are unsure, say what you are assuming.
+- Keep the board readable on a phone: short labels, no walls of text.`;
+}
+
+/** Prompts used by the launcher tiles. */
+export function launcherPrompt(subject: string, program: WhiteboardProgram): string {
+  const exam = program === "jamb" ? "JAMB" : "JUPEB";
+  return `Teach me one high-yield ${subject} topic for ${exam} on the whiteboard. Choose the topic yourself, write the key ideas and a worked example on the board, then explain it simply.`;
+}
+
+function clampText(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  const clean = value.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+function coerceKind(value: unknown): BoardStepKind {
+  return typeof value === "string" && (BOARD_STEP_KINDS as string[]).includes(value)
+    ? (value as BoardStepKind)
+    : "step";
+}
+
+/**
+ * Validates a model-supplied board. Unknown fields are dropped, long text is
+ * clipped and the step count is capped so a malformed answer can never blow
+ * up the board layout.
+ */
+export function sanitizeBoardLesson(value: unknown): BoardLesson | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const rawSteps = Array.isArray(record.steps) ? record.steps : [];
+  const steps: BoardStep[] = [];
+
+  for (const raw of rawSteps) {
+    if (!raw || typeof raw !== "object") continue;
+    const step = raw as Record<string, unknown>;
+    const body = clampText(step.body, 180);
+    const latex = clampText(step.latex, 180);
+    if (!body && !latex) continue;
+    steps.push({
+      kind: coerceKind(step.kind),
+      label: clampText(step.label, 52) || `Step ${steps.length + 1}`,
+      body: body || latex,
+      ...(latex ? { latex } : {}),
+    });
+    if (steps.length >= MAX_STEPS) break;
+  }
+
+  if (!steps.length) return null;
+  const title = clampText(record.title, 72) || "Today's lesson";
+  return { title, steps };
+}
+
+function repairJson(raw: string): string {
+  // JSON never needs literal control characters inside the document. Strip
+  // them without a control-character regex (ESLint forbids those) so streamed
+  // or hand-formatted JSON still parses.
+  const withoutControls = raw
+    .split("")
+    .map((character) => (character.charCodeAt(0) < 32 ? " " : character))
+    .join("");
+  return withoutControls.replace(/,\s*([}\]])/g, "$1").trim();
+}
+
+function tryParseJson(raw: string): unknown {
+  const cleaned = raw
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "")
+    .trim();
+  if (!cleaned) return null;
+
+  for (const candidate of [cleaned, repairJson(cleaned)]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // Try the next repair strategy.
+    }
+  }
+  return null;
+}
+
+/** Extracts the <board> payload, tolerating a streamed block with no close tag. */
+export function extractBoardPayload(raw: string): string {
+  const start = raw.indexOf(BOARD_TAG_OPEN);
+  if (start < 0) return "";
+  const contentStart = start + BOARD_TAG_OPEN.length;
+  const end = raw.indexOf(BOARD_TAG_CLOSE, contentStart);
+  return (end >= 0 ? raw.slice(contentStart, end) : raw.slice(contentStart)).trim();
+}
+
+/** Parses the board block only; returns null when the model ignored the contract. */
+export function parseBoardLesson(raw: string): BoardLesson | null {
+  const payload = extractBoardPayload(raw);
+  if (!payload) return null;
+  return sanitizeBoardLesson(tryParseJson(payload));
+}
+
+function stripInlineMarkdown(line: string): string {
+  return line
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(.+?)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Deterministic fallback: if the model answers in plain markdown instead of
+ * the <board> contract, the lesson is still turned into usable board notes.
+ * This keeps the feature working even when a provider ignores formatting.
+ */
+export function deriveBoardFromLesson(lesson: string, fallbackTitle: string): BoardLesson | null {
+  const cleaned = lesson.replace(/\r/g, "").trim();
+  if (!cleaned) return null;
+
+  const lines = cleaned
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  let title = fallbackTitle;
+  const heading = lines.find((line) => /^#{1,3}\s+/.test(line));
+  if (heading) title = clampText(heading.replace(/^#{1,3}\s+/, ""), 72) || fallbackTitle;
+
+  const steps: BoardStep[] = [];
+  const pushStep = (kind: BoardStepKind, label: string, body: string, latex?: string) => {
+    const cleanBody = clampText(body, 180);
+    const cleanLatex = clampText(latex, 180);
+    if ((!cleanBody && !cleanLatex) || steps.length >= MAX_STEPS) return;
+    steps.push({
+      kind,
+      label: clampText(label, 52) || `Step ${steps.length + 1}`,
+      body: cleanBody || cleanLatex,
+      ...(cleanLatex ? { latex: cleanLatex } : {}),
+    });
+  };
+
+  for (const line of lines) {
+    if (/^#{1,3}\s+/.test(line)) continue;
+    const isBullet = /^(?:\d+[.)]|[-*•])\s+/.test(line);
+    const equation =
+      line.match(/^\$\$([^$]+)\$\$$/) ||
+      line.match(/^\\\[([\s\S]+)\\\]$/) ||
+      line.match(/^\$([^$\n]+)\$$/);
+    if (equation) {
+      pushStep("equation", "Formula", stripInlineMarkdown(line), equation[1].trim());
+      continue;
+    }
+    if (!isBullet) continue;
+    const body = stripInlineMarkdown(line.replace(/^(?:\d+[.)]|[-*•])\s+/, ""));
+    if (body.length < 3 || body.length > 180) continue;
+    const looksLikeAnswer = /\b(final answer|therefore|hence|answer is)\b/i.test(body);
+    const kind: BoardStepKind = looksLikeAnswer
+      ? "answer"
+      : body.length <= 48
+        ? "concept"
+        : "step";
+    pushStep(kind, kind === "answer" ? "Answer" : `Step ${steps.length + 1}`, body);
+  }
+
+  if (steps.length < 2) {
+    const sentences = stripInlineMarkdown(cleaned)
+      .split(/(?<=[.!?])\s+/)
+      .filter((sentence) => sentence.length >= 16)
+      .slice(0, 4);
+    for (const sentence of sentences) {
+      pushStep("concept", `Note ${steps.length + 1}`, sentence);
+    }
+  }
+
+  if (!steps.length) return null;
+  if (!steps.some((step) => step.kind === "answer") && steps.length >= 3) {
+    steps[steps.length - 1] = { ...steps[steps.length - 1], kind: "answer", label: "Answer" };
+  }
+  return { title, steps };
+}
+
+/** Best board available for a completed reply: structured first, then derived. */
+export function resolveBoard(raw: string, fallbackTitle: string): BoardLesson | null {
+  const structured = parseBoardLesson(raw);
+  if (structured) return structured;
+  return deriveBoardFromLesson(extractLessonText(raw) || raw, fallbackTitle);
+}
+
+/**
+ * The text shown in the transcript while the reply streams. Board JSON is
+ * never shown to the student, and nothing is shown until the lesson section
+ * begins (the tutor is "preparing the board" during that gap).
+ */
+export function extractLessonText(raw: string): string {
+  if (!raw) return "";
+  const lessonStart = raw.indexOf(LESSON_TAG_OPEN);
+  if (lessonStart >= 0) {
+    const contentStart = lessonStart + LESSON_TAG_OPEN.length;
+    const lessonEnd = raw.indexOf(LESSON_TAG_CLOSE, contentStart);
+    return (lessonEnd >= 0 ? raw.slice(contentStart, lessonEnd) : raw.slice(contentStart)).trimStart();
+  }
+  if (raw.includes(BOARD_TAG_OPEN)) return "";
+  return raw;
+}
+
+export function pageSteps(steps: BoardStep[], perPage = 2): BoardStep[][] {
+  const size = Math.max(1, Math.floor(perPage));
+  const pages: BoardStep[][] = [];
+  for (let index = 0; index < steps.length; index += size) {
+    pages.push(steps.slice(index, index + size));
+  }
+  return pages.length ? pages : [[]];
+}
+
+export function sessionTitleFromPrompt(prompt: string, subjectLabel?: string | null): string {
+  const clean = prompt.replace(/\s+/g, " ").trim();
+  if (!clean) return subjectLabel ? `${subjectLabel} lesson` : "Whiteboard lesson";
+  if (clean.length <= 56) return clean;
+  return `${clean.slice(0, 55).trimEnd()}…`;
+}
+
+export function createSession({
+  title,
+  subject = null,
+  examProgram,
+  now = Date.now(),
+}: {
+  title: string;
+  subject?: string | null;
+  examProgram: WhiteboardProgram;
+  now?: number;
+}): WhiteboardSession {
+  return {
+    id: newSessionId(),
+    title,
+    subject,
+    examProgram,
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+    board: null,
+    ink: {},
+  };
+}
+
+export function clipSession(session: WhiteboardSession): WhiteboardSession {
+  const ink: Record<string, InkStroke[]> = {};
+  for (const [page, strokes] of Object.entries(session.ink ?? {})) {
+    ink[page] = strokes.slice(-MAX_STROKES_PER_PAGE).map((stroke) => ({
+      ...stroke,
+      points: stroke.points.slice(0, MAX_POINTS_PER_STROKE),
+    }));
+  }
+  return {
+    ...session,
+    messages: session.messages.slice(-24),
+    ink,
+  };
+}
+
+export function estimateSessionsChars(sessions: WhiteboardSession[]): number {
+  try {
+    return JSON.stringify(sessions).length;
+  } catch {
+    return Number.MAX_SAFE_INTEGER;
+  }
+}
+
+/**
+ * Newest-first session list under a fixed budget. Local storage is shared with
+ * the rest of the app, so old lessons are dropped rather than risking a quota
+ * error that would look like data loss.
+ */
+export function trimSessions(
+  sessions: WhiteboardSession[],
+  {
+    maxSessions = MAX_SESSIONS,
+    budgetChars = SESSION_BUDGET_CHARS,
+  }: { maxSessions?: number; budgetChars?: number } = {},
+): WhiteboardSession[] {
+  const clipped = [...sessions]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, maxSessions)
+    .map(clipSession);
+
+  while (clipped.length > 1 && estimateSessionsChars(clipped) > budgetChars) {
+    clipped.pop();
+  }
+  return clipped;
+}
+
+/** Point is clamped into the surface; a stroke can never leave the paper. */
+export function clampPoint(point: InkPoint): InkPoint {
+  return {
+    x: Math.min(1, Math.max(0, point.x)),
+    y: Math.min(1, Math.max(0, point.y)),
+  };
+}
+
+export function simplifyPoints(
+  points: InkPoint[],
+  minDistance = 0.0022,
+  maxPoints = MAX_POINTS_PER_STROKE,
+): InkPoint[] {
+  if (!points.length) return [];
+  const output: InkPoint[] = [clampPoint(points[0])];
+  for (let index = 1; index < points.length && output.length < maxPoints; index += 1) {
+    const point = clampPoint(points[index]);
+    const previous = output[output.length - 1];
+    if (Math.hypot(point.x - previous.x, point.y - previous.y) >= minDistance) {
+      output.push(point);
+    }
+  }
+  // Always finish the stroke at the finger's last sample so the line does not
+  // stop short when the distance filter skipped the final points.
+  const last = clampPoint(points[points.length - 1]);
+  const keptLast = output[output.length - 1];
+  if (Math.hypot(last.x - keptLast.x, last.y - keptLast.y) > 1e-6 && output.length < maxPoints) {
+    output.push(last);
+  }
+  return output;
+}
+
+/** Smooth quadratic path so finger strokes do not look like polygons. */
+export function buildStrokePath(points: InkPoint[], width: number, height: number): string {
+  if (!points.length) return "";
+  const px = points.map((point) => ({
+    x: point.x * width,
+    y: point.y * height,
+  }));
+  if (px.length === 1) {
+    return `M ${px[0].x.toFixed(2)} ${px[0].y.toFixed(2)} l 0.01 0.01`;
+  }
+  let d = `M ${px[0].x.toFixed(2)} ${px[0].y.toFixed(2)}`;
+  for (let index = 1; index < px.length - 1; index += 1) {
+    const current = px[index];
+    const next = px[index + 1];
+    const midX = (current.x + next.x) / 2;
+    const midY = (current.y + next.y) / 2;
+    d += ` Q ${current.x.toFixed(2)} ${current.y.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`;
+  }
+  const last = px[px.length - 1];
+  d += ` L ${last.x.toFixed(2)} ${last.y.toFixed(2)}`;
+  return d;
+}
+
+function distanceToSegment(
+  pointX: number,
+  pointY: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  if (dx === 0 && dy === 0) return Math.hypot(pointX - ax, pointY - ay);
+  const t = Math.max(0, Math.min(1, ((pointX - ax) * dx + (pointY - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(pointX - (ax + t * dx), pointY - (ay + t * dy));
+}
+
+/** Pixel-space hit test used by the eraser. Whole strokes are removed. */
+export function strokeHitsPoint(
+  stroke: InkStroke,
+  point: InkPoint,
+  width: number,
+  height: number,
+  radiusPx = 18,
+): boolean {
+  if (!stroke.points.length) return false;
+  const x = point.x * width;
+  const y = point.y * height;
+  const radius = radiusPx + stroke.size / 2;
+  if (stroke.points.length === 1) {
+    return Math.hypot(x - stroke.points[0].x * width, y - stroke.points[0].y * height) <= radius;
+  }
+  for (let index = 1; index < stroke.points.length; index += 1) {
+    const a = stroke.points[index - 1];
+    const b = stroke.points[index];
+    if (distanceToSegment(x, y, a.x * width, a.y * height, b.x * width, b.y * height) <= radius) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Human-readable date for the history drawer. */
+export function formatSessionDate(timestamp: number, now = Date.now()): string {
+  const diff = Math.max(0, now - timestamp);
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (diff < minute) return "Just now";
+  if (diff < hour) return `${Math.floor(diff / minute)}m ago`;
+  if (diff < day) return `${Math.floor(diff / hour)}h ago`;
+  if (diff < 7 * day) return `${Math.floor(diff / day)}d ago`;
+  return new Date(timestamp).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}

@@ -71,6 +71,7 @@ const JambStatsPage = lazy(() => import("./pages/jamb/JambStatsPage"));
 const JambLeaderboardPage = lazy(() => import("./pages/jamb/JambLeaderboardPage"));
 const JambDailyMissionPage = lazy(() => import("./pages/jamb/JambDailyMissionPage"));
 const JambAdminQuestionPage = lazy(() => import("./pages/admin/JambQuestionBankAdminPage"));
+const WhiteboardTutorPage = lazy(() => import("./pages/WhiteboardTutorPage"));
 const JambFloatingAITutor = lazy(() =>
   import("./components/JambFloatingAITutor").then((m) => ({ default: m.JambFloatingAITutor }))
 );
@@ -183,6 +184,18 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           } 
         />
+        <Route
+          path="/whiteboard"
+          element={
+            <ProtectedRoute>
+              <ErrorBoundary>
+                <ProtectedChatLayout>
+                  <WhiteboardTutorPage />
+                </ProtectedChatLayout>
+              </ErrorBoundary>
+            </ProtectedRoute>
+          }
+        />
         <Route 
           path="/settings/profile" 
           element={
@@ -264,6 +277,7 @@ function AnimatedRoutes() {
             <Route path="/jamb/daily-mission" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission/:missionId" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/ai" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><JambAITutorPage /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
+            <Route path="/jamb/whiteboard" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><WhiteboardTutorPage /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/admin" element={<AdminRoute><Navigate to="/admin" replace /></AdminRoute>} />
             <Route path="/admin/jamb-questions" element={<AdminRoute><ErrorBoundary><ProtectedLayout><JambAdminQuestionPage /></ProtectedLayout></ErrorBoundary></AdminRoute>} />
           </>
@@ -397,6 +411,7 @@ function ProgramAwareFloatingTutor() {
   if (isJambWorkspace) {
     if (
       location.pathname === "/jamb/ai" ||
+      location.pathname === "/jamb/whiteboard" ||
       location.pathname.startsWith("/jamb/chat") ||
       location.pathname.startsWith("/jamb/cbt/")
     ) return null;
@@ -407,6 +422,10 @@ function ProgramAwareFloatingTutor() {
       </Suspense>
     );
   }
+
+  // The whiteboard is a full-screen workspace with its own composer; a floating
+  // tutor on top of it would fight the board dock for the same corner.
+  if (location.pathname.startsWith("/whiteboard")) return null;
 
   return (
     <ErrorBoundary>

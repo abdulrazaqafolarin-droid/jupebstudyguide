@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, BarChart3,
+  Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, AudioLines, BarChart3,
   BookOpen, CheckCircle2, ClipboardCopy, Crown, KeyRound, LayoutDashboard,
   Loader2, LogOut, RefreshCw, ShieldCheck, Sparkles, Users, UserCheck,
   TrendingUp, WalletCards, X
@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import AIKeyVault from "@/components/admin/AIKeyVault";
+import FishAudioStudio from "@/components/admin/FishAudioStudio";
 import CaptureProtectionControl from "@/components/admin/CaptureProtectionControl";
 import { LocalDataBackup } from "@/components/profile/LocalDataBackup";
 import { cn } from "@/lib/utils";
@@ -65,7 +66,7 @@ type DashboardStats = {
   programs: ProgrammeMetric[];
 };
 
-type DashboardSection = "overview" | "apikey" | "recovery" | "security";
+type DashboardSection = "overview" | "apikey" | "voice" | "recovery" | "security";
 type ProgrammeScope = "all" | ExamProgramId;
 
 const EMPTY_STATS: DashboardStats = {
@@ -160,7 +161,7 @@ function SectionTab({
     <button
       onClick={onClick}
       className={cn(
-        "relative flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm",
+        "relative flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm",
         active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
       )}
     >
@@ -472,18 +473,21 @@ export default function AdminDashboard() {
         </motion.section>
 
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-2xl border border-border/70 bg-muted/60 p-1">
+          <div className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-muted/60 p-1">
             <SectionTab active={section === "overview"} onClick={() => setSection("overview")}>
               <span className="flex items-center gap-2"><LayoutDashboard className="h-4 w-4" />Overview</span>
+            </SectionTab>
+            <SectionTab active={section === "voice"} onClick={() => setSection("voice")}>
+              <span className="flex items-center gap-2"><AudioLines className="h-4 w-4" />Voice studio</span>
+            </SectionTab>
+            <SectionTab active={section === "apikey"} onClick={() => setSection("apikey")}>
+              <span className="flex items-center gap-2"><KeyRound className="h-4 w-4" />API vault</span>
             </SectionTab>
             <SectionTab active={section === "recovery"} onClick={() => setSection("recovery")}>
               <span className="flex items-center gap-2"><ArrowDownToLine className="h-4 w-4" />Recovery</span>
             </SectionTab>
             <SectionTab active={section === "security"} onClick={() => setSection("security")}>
               <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />Security</span>
-            </SectionTab>
-            <SectionTab active={section === "apikey"} onClick={() => setSection("apikey")}>
-              <span className="flex items-center gap-2"><KeyRound className="h-4 w-4" />API vault</span>
             </SectionTab>
           </div>
           {statsError && section === "overview" && (
@@ -493,7 +497,9 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        {section === "apikey" ? (
+        {section === "voice" ? (
+          <FishAudioStudio />
+        ) : section === "apikey" ? (
           <AIKeyVault />
         ) : section === "recovery" ? (
           <LocalDataBackup />

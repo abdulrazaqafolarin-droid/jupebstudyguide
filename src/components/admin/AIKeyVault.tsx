@@ -159,8 +159,15 @@ export default function AIKeyVault() {
         callAdminManager("list-keys") as Promise<{ keys: ApiKey[] }>,
         callAdminManager("get-usage-summary") as Promise<UsageSummary>,
       ]);
-      if (keysResult.keys) setKeys(keysResult.keys);
-      if (summaryResult) setSummary(summaryResult);
+      const visibleKeys = (keysResult.keys ?? []).filter((key) => key.provider !== "fish");
+      if (keysResult.keys) setKeys(visibleKeys);
+      if (summaryResult) {
+        const visibleKeyIds = new Set(visibleKeys.map((key) => key.id));
+        setSummary({
+          ...summaryResult,
+          byKey: (summaryResult.byKey || []).filter((entry) => visibleKeyIds.has(entry.keyId)),
+        });
+      }
       try {
         const healthResult = await callAdminManager("get-key-health", { days: 7 }) as {
           health?: KeyHealthEntry[];
@@ -382,7 +389,7 @@ export default function AIKeyVault() {
               <Key className="w-4 h-4 text-primary" />
               Key Pool
             </CardTitle>
-            <CardDescription>Manage your Gemini, Groq and Kimi API keys. Keys are encrypted at rest using AES-256-GCM. Requests rotate across the least-recently-used healthy key; priority sets first-use order.</CardDescription>
+            <CardDescription>Manage your Gemini, Groq and Kimi API keys. Keys are encrypted at rest using AES-256-GCM. Requests rotate across the least-recently-used healthy key; priority sets first-use order. Fish Audio keys live in the Voice Studio.</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             {hasAnyExhausted && (

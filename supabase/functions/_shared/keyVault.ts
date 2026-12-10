@@ -75,12 +75,12 @@ export async function decryptApiKey(encrypted: string, secret: string): Promise<
 // Repeated quota failures escalate to token_exhausted (manual reset).
 // ============================================================
 
-export type VaultProvider = "gemini" | "groq" | "nvidia";
+export type VaultProvider = "gemini" | "groq" | "nvidia" | "fish";
 
-export const VAULT_PROVIDERS: VaultProvider[] = ["gemini", "groq", "nvidia"];
+export const VAULT_PROVIDERS: VaultProvider[] = ["gemini", "groq", "nvidia", "fish"];
 
 export function isVaultProvider(value: unknown): value is VaultProvider {
-  return value === "gemini" || value === "groq" || value === "nvidia";
+  return value === "gemini" || value === "groq" || value === "nvidia" || value === "fish";
 }
 
 export interface VaultKey {

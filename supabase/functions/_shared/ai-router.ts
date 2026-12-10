@@ -78,6 +78,7 @@ function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   // used by Groq/NVIDIA. Gemini always uses its own model setting — passing a
   // Groq id to Gemini 404s, so it is deliberately ignored here.
   if (provider === "gemini") return Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
+  if (provider === "fish") return Deno.env.get("FISH_MODEL") || "s3-pro-free";
   if (opts.model) return opts.model;
   if (provider === "groq") return Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
   return Deno.env.get("NVIDIA_MODEL") || "nvidia/kimi-k2-6";
@@ -86,12 +87,14 @@ function modelFor(provider: VaultProvider, opts: RouterOpts): string {
 function envKeyName(provider: VaultProvider): string {
   if (provider === "gemini") return "GEMINI_API_KEY";
   if (provider === "groq") return "GROQ_API_KEY";
+  if (provider === "fish") return "FISH_AUDIO_API_KEY";
   return "NVIDIA_API_KEY";
 }
 
 function providerLabel(provider: VaultProvider): string {
   if (provider === "gemini") return "Gemini";
   if (provider === "groq") return "Groq";
+  if (provider === "fish") return "Fish Audio";
   return "Kimi";
 }
 

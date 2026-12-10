@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { encryptApiKey, decryptApiKey, isVaultProvider } from "../_shared/keyVault.ts";
+import { encryptApiKey, decryptApiKey, isVaultProvider, VAULT_PROVIDERS } from "../_shared/keyVault.ts";
 import { validateKey } from "../_shared/ai-router.ts";
+import { validateFishKey } from "../_shared/fish-audio.ts";
 
 /// DEPLOYMENT — FIRST-TIME SETUP
 /// ==============================
@@ -211,7 +212,9 @@ async function handleTestKey(
     );
   }
 
-  const validation = await validateKey(typed.provider, apiKey);
+  const validation = typed.provider === "fish"
+    ? await validateFishKey(apiKey)
+    : await validateKey(typed.provider, apiKey);
   return new Response(
     JSON.stringify(validation),
     { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
@@ -253,7 +256,7 @@ async function handleAddKey(
   const provider = payload.provider || "gemini";
   if (!isVaultProvider(provider)) {
     return new Response(
-      JSON.stringify({ error: `provider must be one of: gemini, groq, nvidia (got "${payload.provider}")` }),
+      JSON.stringify({ error: `provider must be one of: ${VAULT_PROVIDERS.join(", ")} (got "${payload.provider}")` }),
       { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

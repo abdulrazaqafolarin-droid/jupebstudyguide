@@ -12,7 +12,7 @@ import {
   type InkStroke,
 } from "@/lib/whiteboard-tutor";
 
-export type InkTool = "pen" | "marker" | "eraser" | "hand";
+export type InkTool = "pen" | "marker" | "eraser" | "hand" | "lasso";
 
 interface InkLayerProps {
   strokes: InkStroke[];
@@ -20,7 +20,11 @@ interface InkLayerProps {
   color: InkColorKey;
   onAddStroke: (stroke: InkStroke) => void;
   onErase: (ids: string[]) => void;
+  /** A freehand circle around part of the board. */
+  onLasso?: (points: InkPoint[]) => void;
   className?: string;
+  /** Temporarily yield the surface so an inline checkpoint can be tapped. */
+  disabled?: boolean;
   /** Accessible name for the drawing surface. */
   label?: string;
 }
@@ -40,16 +44,26 @@ export function InkLayer({
   color,
   onAddStroke,
   onErase,
+  onLasso,
   className,
+  disabled = false,
   label = "Whiteboard drawing area",
 }: InkLayerProps) {
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [live, setLive] = useState<InkPoint[] | null>(null);
+  const [settledLasso, setSettledLasso] = useState<InkPoint[] | null>(null);
   const liveRef = useRef<InkPoint[]>([]);
   const activePointer = useRef<number | null>(null);
   const erasing = useRef(false);
   const erased = useRef<Set<string>>(new Set());
+  const lassoTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (lassoTimer.current) window.clearTimeout(lassoTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     const node = surfaceRef.current;
@@ -97,6 +111,7 @@ export function InkLayer({
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (tool === "hand") return;
+      if (disabled) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (activePointer.current !== null) return;
 
@@ -119,8 +134,13 @@ export function InkLayer({
       const first = pointFromEvent(event);
       liveRef.current = [first];
       setLive([first]);
+      if (lassoTimer.current) {
+        window.clearTimeout(lassoTimer.current);
+        lassoTimer.current = null;
+      }
+      setSettledLasso(null);
     },
-    [eraseAt, pointFromEvent, tool],
+    [disabled, eraseAt, pointFromEvent, tool],
   );
 
   const handlePointerMove = useCallback(
@@ -151,7 +171,22 @@ export function InkLayer({
         return;
       }
 
-      const points = simplifyPoints(liveRef.current);
+      const rawPoints = liveRef.current;
+      if (tool === "lasso") {
+        liveRef.current = [];
+        setLive(null);
+        if (rawPoints.length >= 3) {
+          setSettledLasso(rawPoints);
+          onLasso?.(rawPoints);
+          lassoTimer.current = window.setTimeout(() => {
+            setSettledLasso(null);
+            lassoTimer.current = null;
+          }, 1100);
+        }
+        return;
+      }
+
+      const points = simplifyPoints(rawPoints);
       liveRef.current = [];
       setLive(null);
       if (!points.length) return;
@@ -164,15 +199,18 @@ export function InkLayer({
         points,
       });
     },
-    [color, onAddStroke, tool],
+    [color, onAddStroke, onLasso, tool],
   );
 
-  const surfaceClass =
-    tool === "hand"
+  const surfaceClass = disabled
+    ? "ink-surface--idle"
+    : tool === "hand"
       ? "ink-surface--idle"
       : tool === "eraser"
         ? "ink-surface--erasing"
-        : "ink-surface--drawing";
+        : tool === "lasso"
+          ? "ink-surface--lasso"
+          : "ink-surface--drawing";
 
   return (
     <div
@@ -182,8 +220,8 @@ export function InkLayer({
       onPointerMove={handlePointerMove}
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
-      role={tool === "hand" ? undefined : "application"}
-      aria-label={tool === "hand" ? undefined : label}
+      role={tool === "hand" || disabled ? undefined : "application"}
+      aria-label={tool === "hand" || disabled ? undefined : label}
       data-tool={tool}
     >
       <svg
@@ -209,9 +247,20 @@ export function InkLayer({
           <path
             className="ink-stroke"
             d={buildStrokePath(live, size.width, size.height)}
-            stroke={inkColorCss(color)}
-            strokeWidth={tool === "marker" ? MARKER_SIZE : PEN_SIZE}
-            strokeOpacity={tool === "marker" ? 0.34 : 1}
+            stroke={tool === "lasso" ? "hsl(var(--primary))" : inkColorCss(color)}
+            strokeWidth={tool === "lasso" ? 2.2 : tool === "marker" ? MARKER_SIZE : PEN_SIZE}
+            strokeOpacity={tool === "lasso" ? 0.9 : tool === "marker" ? 0.34 : 1}
+            strokeDasharray={tool === "lasso" ? "7 5" : undefined}
+          />
+        )}
+        {size.width > 0 && settledLasso && settledLasso.length > 2 && (
+          <path
+            className="ink-stroke ink-lasso-settled"
+            d={`${buildStrokePath(settledLasso, size.width, size.height)} Z`}
+            stroke="hsl(var(--primary))"
+            strokeWidth={2.2}
+            strokeOpacity={0.75}
+            strokeDasharray="7 5"
           />
         )}
       </svg>

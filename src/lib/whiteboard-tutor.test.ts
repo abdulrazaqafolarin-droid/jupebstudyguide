@@ -6,6 +6,7 @@ import {
   LESSON_TAG_OPEN,
   MAX_STEPS,
   MAX_POINTS_PER_STROKE,
+  MAX_QUESTIONS,
   buildStrokePath,
   buildWhiteboardSystemPrompt,
   clipSession,
@@ -13,15 +14,23 @@ import {
   deriveBoardFromLesson,
   entryStarters,
   estimateSessionsChars,
+  extractBoardDraft,
   extractLessonText,
   findSubjectGuide,
   formatSessionDate,
   guidedLessonPrompt,
+  lassoHitsRect,
   launcherPrompt,
+  normalizeSession,
   pageSteps,
   parseBoardLesson,
+  parseLessonPlan,
+  planFromBoard,
+  pointInPolygon,
   resolveBoard,
+  resolveLessonPlan,
   sanitizeBoardLesson,
+  sanitizeLessonPlan,
   sessionTitleFromPrompt,
   simplifyPoints,
   strokeHitsPoint,
@@ -354,5 +363,106 @@ describe('pageSteps pagination', () => {
 
   it('never returns zero pages for an empty lesson', () => {
     expect(pageSteps([], 1)).toEqual([[]]);
+  });
+});
+
+describe("pre-board planning", () => {
+  const plan = `<plan>{"title":"Projectiles","steps":["Split the motion","Use the vertical equation","Check the time"]}</plan>`;
+
+  it("parses a finished plan and tolerates a streamed one without its close tag", () => {
+    expect(parseLessonPlan(plan)?.steps).toHaveLength(3);
+    expect(parseLessonPlan(plan.replace("</plan>", ""))?.title).toBe("Projectiles");
+  });
+
+  it("drops an empty or malformed plan", () => {
+    expect(parseLessonPlan("<plan>{broken}</plan>")).toBeNull();
+    expect(sanitizeLessonPlan({ steps: [] })).toBeNull();
+    expect(sanitizeLessonPlan({ title: "T", steps: ["  ", null, 42] })).toBeNull();
+  });
+
+  it("falls back to the finished board when the model skips the plan", () => {
+    const board = parseBoardLesson(validBoard);
+    const fallback = planFromBoard(board, "Fallback");
+    expect(fallback?.title).toBe("Projectile motion");
+    expect(fallback?.steps).toContain("Idea");
+    expect(resolveLessonPlan(validBoard, board, "Fallback")?.steps.length).toBeGreaterThan(0);
+  });
+});
+
+describe("live checkpoints", () => {
+  const liveReply = `<board>{"title":"Projectiles","steps":[
+    {"kind":"concept","label":"Idea","body":"Horizontal and vertical motion are independent."},
+    {"kind":"step","label":"Step 1","body":"Resolve the vertical motion first."},
+    {"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}
+  ],"questions":[
+    {"afterStep":2,"prompt":"Which velocity stays constant?","options":["Vertical","Horizontal","Both","Neither"],"correctIndex":1,"explanation":"Gravity only changes the vertical velocity."},
+    {"afterStep":9,"prompt":"Last check","options":["Yes","No"],"correctAnswer":"A","explanation":"A is correct."}
+  ]}</board>`;
+
+  it("parses options, letters and clamps a checkpoint past the last step", () => {
+    const board = parseBoardLesson(liveReply);
+    expect(board?.questions).toHaveLength(2);
+    expect(board?.questions?.[0].correctIndex).toBe(1);
+    expect(board?.questions?.[1].correctIndex).toBe(0);
+    expect(board?.questions?.[1].afterStep).toBe(3);
+  });
+
+  it("caps the number of checkpoints", () => {
+    const questions = Array.from({ length: 8 }, () => ({
+      prompt: "Pick one",
+      options: ["A", "B"],
+      correctIndex: 0,
+      explanation: "Because.",
+      afterStep: 1,
+    }));
+    const board = sanitizeBoardLesson({
+      title: "T",
+      steps: [{ kind: "step", label: "One", body: "Do it." }],
+      questions,
+    });
+    expect(board?.questions).toHaveLength(MAX_QUESTIONS);
+  });
+
+  it("drafts only complete step objects while the reply is still streaming", () => {
+    const streamed = `<board>{"title":"Draft","steps":[{"kind":"concept","label":"Idea","body":"One complete."},{"kind":"step","label":"Step 1","body":"Still ty`;
+    const draft = extractBoardDraft(streamed);
+    expect(draft?.title).toBe("Draft");
+    expect(draft?.steps).toHaveLength(1);
+    expect(draft?.steps[0].body).toBe("One complete.");
+    expect(extractBoardDraft("nothing yet")).toBeNull();
+  });
+});
+
+describe("lasso and older sessions", () => {
+  it("detects notes inside a freehand circle", () => {
+    const circle = [
+      { x: 0.1, y: 0.1 },
+      { x: 0.6, y: 0.1 },
+      { x: 0.6, y: 0.6 },
+      { x: 0.1, y: 0.6 },
+    ];
+    expect(pointInPolygon({ x: 0.3, y: 0.3 }, circle)).toBe(true);
+    expect(pointInPolygon({ x: 0.9, y: 0.9 }, circle)).toBe(false);
+
+    const rect = { left: 10, top: 10, right: 50, bottom: 40 };
+    expect(lassoHitsRect(circle, rect, { width: 100, height: 100 })).toBe(true);
+    expect(
+      lassoHitsRect(circle, { left: 70, top: 70, right: 90, bottom: 90 }, { width: 100, height: 100 }),
+    ).toBe(false);
+  });
+
+  it("normalizes lessons saved before plans, sources and modes existed", () => {
+    const old = {
+      ...createSession({ title: "Old", examProgram: "jupeb" }),
+      mode: undefined,
+      plan: undefined,
+      answers: undefined,
+      sources: undefined,
+    } as unknown as WhiteboardSession;
+    const normalized = normalizeSession(old);
+    expect(normalized.mode).toBe("notes");
+    expect(normalized.plan).toBeNull();
+    expect(normalized.answers).toEqual({});
+    expect(normalized.sources).toEqual([]);
   });
 });

@@ -11,7 +11,10 @@ export interface Attachment {
 
 const VALID_TYPES = [
   'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'text/plain',
+  'text/markdown',
+  'text/csv',
   'image/png',
   'image/jpeg',
   'image/jpg',
@@ -19,7 +22,7 @@ const VALID_TYPES = [
   'image/gif',
 ];
 
-const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_SIZE = 20 * 1024 * 1024; // 20MB
 
 export function useAttachment() {
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -43,13 +46,14 @@ export function useAttachment() {
       URL.revokeObjectURL(attachment.preview);
     }
     const normalizedType = file.type.toLowerCase();
-    const isValid = VALID_TYPES.includes(normalizedType) || (normalizedType === 'image/jpg');
+    const validExtension = /\.(pdf|docx|txt|md|markdown|csv)$/i.test(file.name);
+    const isValid = VALID_TYPES.includes(normalizedType) || normalizedType === 'image/jpg' || validExtension;
     if (!isValid) {
-      toast.error('Supported: PDF, text, images (PNG, JPG, WebP)');
+      toast.error('Supported: PDF, DOCX, text, images (PNG, JPG, WebP)');
       return;
     }
     if (file.size > MAX_SIZE) {
-      toast.error('File must be less than 10MB');
+      toast.error('File must be less than 20MB');
       return;
     }
     if (file.size === 0) {

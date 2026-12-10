@@ -1,0 +1,131 @@
+import { CheckCircle2, Flag, Plus, RotateCcw, Share2, Target } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { WhiteboardSession } from "@/lib/whiteboard-tutor";
+
+interface LessonCompleteSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  session: WhiteboardSession | null;
+  onShare: () => void;
+  onNewLesson: () => void;
+  onReopen: () => void;
+}
+
+export function LessonCompleteSheet({
+  open,
+  onOpenChange,
+  session,
+  onShare,
+  onNewLesson,
+  onReopen,
+}: LessonCompleteSheetProps) {
+  if (!session) return null;
+  const questions = session.board?.questions ?? [];
+  const answered = questions.filter((question) => Number.isInteger(session.answers?.[question.id]));
+  const correct = answered.filter(
+    (question) => session.answers[question.id] === question.correctIndex,
+  ).length;
+  const topics = (session.plan?.steps ?? session.board?.steps.map((step) => step.label) ?? []).slice(0, 5);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-[min(92vw,26rem)] gap-0 overflow-hidden rounded-[1.5rem] border-border/60 bg-card/95 p-0 backdrop-blur-xl">
+        <div className="relative overflow-hidden border-b border-border/60 px-5 pb-4 pt-5">
+          <span
+            className="pointer-events-none absolute -right-9 -top-12 h-32 w-32 rounded-full bg-primary/20 blur-2xl"
+            aria-hidden="true"
+          />
+          <DialogHeader className="relative text-left">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-accent/15 text-accent">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <DialogTitle className="mt-3 text-[19px] leading-tight">Lesson wrapped</DialogTitle>
+            <DialogDescription className="mt-1 text-[12px] leading-relaxed">
+              You worked through <span className="font-semibold text-foreground">{session.title}</span>.
+              The board and transcript are saved in your lesson history.
+            </DialogDescription>
+          </DialogHeader>
+        </div>
+
+        <div className="space-y-3 px-5 py-4">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-border/60 bg-background/55 px-3 py-2.5">
+              <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <Target className="h-3 w-3" aria-hidden="true" />
+                Checkpoints
+              </p>
+              <p className="mt-1 text-[17px] font-bold tabular-nums">
+                {questions.length ? `${correct}/${questions.length}` : "—"}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                {questions.length ? `${answered.length} answered` : "Notes lesson"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-background/55 px-3 py-2.5">
+              <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <Flag className="h-3 w-3" aria-hidden="true" />
+                Board steps
+              </p>
+              <p className="mt-1 text-[17px] font-bold tabular-nums">{session.board?.steps.length ?? 0}</p>
+              <p className="text-[10px] text-muted-foreground">
+                {session.sources.length
+                  ? `${session.sources.length} source${session.sources.length === 1 ? "" : "s"}`
+                  : "No sources attached"}
+              </p>
+            </div>
+          </div>
+
+          {topics.length > 0 && (
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Covered
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {topics.map((topic) => (
+                  <li key={topic} className="flex items-start gap-1.5 text-[11.5px] leading-snug text-foreground/80">
+                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-accent" aria-hidden="true" />
+                    {topic}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="gap-2 border-t border-border/60 bg-background/40 px-5 py-3.5 sm:flex-row sm:justify-stretch">
+          <button
+            type="button"
+            onClick={onShare}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full border border-border/70 bg-card px-3 text-[12px] font-semibold transition-colors hover:bg-secondary"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            Share
+          </button>
+          <button
+            type="button"
+            onClick={onReopen}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full border border-border/70 bg-card px-3 text-[12px] font-semibold transition-colors hover:bg-secondary"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Review
+          </button>
+          <button
+            type="button"
+            onClick={onNewLesson}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-transform active:scale-[0.99]"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New lesson
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

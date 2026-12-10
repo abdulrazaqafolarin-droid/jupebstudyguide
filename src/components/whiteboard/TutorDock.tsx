@@ -1,5 +1,14 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Eraser, Hand, Highlighter, PenLine, Redo2, Trash2, Undo2 } from "lucide-react";
+import {
+  CircleDashed,
+  Eraser,
+  Hand,
+  Highlighter,
+  PenLine,
+  Redo2,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { INK_COLORS, inkColorCss, type InkColorKey } from "@/lib/whiteboard-tutor";
@@ -15,6 +24,7 @@ const TOOLS: ToolDefinition[] = [
   { id: "hand", label: "Scroll and select", icon: Hand },
   { id: "pen", label: "Pen", icon: PenLine },
   { id: "marker", label: "Highlighter", icon: Highlighter },
+  { id: "lasso", label: "Circle something to ask", icon: CircleDashed },
   { id: "eraser", label: "Eraser", icon: Eraser },
 ];
 

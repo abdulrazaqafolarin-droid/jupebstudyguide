@@ -11,14 +11,18 @@ import {
   Camera,
   ChevronRight,
   Dna,
+  FilePlus2,
+  FileText,
   FlaskConical,
   ImagePlus,
   Landmark,
   Loader2,
+  MonitorPlay,
   PenLine,
   Play,
   Sigma,
   Sparkles,
+  StickyNote,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
@@ -28,6 +32,7 @@ import {
   formatSessionDate,
   guidedLessonPrompt,
   subjectGuides,
+  type TutorMode,
   type WhiteboardProgram,
   type WhiteboardSession,
 } from "@/lib/whiteboard-tutor";
@@ -74,6 +79,8 @@ interface BoardLauncherProps {
   onStart: (subject: string | null, prompt: string) => void;
   onOpenSession: (session: WhiteboardSession) => void;
   onOpenHistory: () => void;
+  mode: TutorMode;
+  onModeChange: (mode: TutorMode) => void;
 }
 
 /**
@@ -97,6 +104,8 @@ export function BoardLauncher({
   onStart,
   onOpenSession,
   onOpenHistory,
+  mode,
+  onModeChange,
 }: BoardLauncherProps) {
   const reduceMotion = useReducedMotion();
   const guides = subjectGuides(program);
@@ -111,6 +120,7 @@ export function BoardLauncher({
   const askRef = useRef<HTMLElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -270,9 +280,36 @@ export function BoardLauncher({
           {processing && (
             <span className="wb-ask-status" role="status">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Reading photo
+              Reading your file
             </span>
           )}
+        </div>
+
+        <div className="wb-modes" role="group" aria-label="Lesson style">
+          <button
+            type="button"
+            onClick={() => onModeChange("notes")}
+            aria-pressed={mode === "notes"}
+            className={cn("wb-mode", mode === "notes" && "wb-mode--on")}
+          >
+            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              <strong>Board notes</strong>
+              <small>See the finished steps together</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange("live")}
+            aria-pressed={mode === "live"}
+            className={cn("wb-mode", mode === "live" && "wb-mode--on")}
+          >
+            <MonitorPlay className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              <strong>Live lesson</strong>
+              <small>Write, pause and answer checkpoints</small>
+            </span>
+          </button>
         </div>
 
         <div className="wb-chips" role="group" aria-label="Subject context">
@@ -303,7 +340,7 @@ export function BoardLauncher({
               <img src={attachment.preview} alt="" className="wb-attach-thumb" />
             ) : (
               <span className="wb-attach-icon">
-                <ImagePlus className="h-4 w-4" />
+                <FileText className="h-4 w-4" />
               </span>
             )}
             <span className="wb-attach-name">{attachment.name}</span>
@@ -311,7 +348,7 @@ export function BoardLauncher({
               type="button"
               onClick={onClearAttachment}
               className="wb-attach-x"
-              aria-label="Remove photo"
+              aria-label="Remove attachment"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -332,7 +369,7 @@ export function BoardLauncher({
             rows={1}
             placeholder={
               attachment
-                ? "Tell the tutor what to do with this photo…"
+                ? "Tell the tutor what to do with this file…"
                 : selectedLabel
                   ? `Ask a ${selectedLabel} question…`
                   : "Ask anything — e.g. why does a projectile curve?"
@@ -351,6 +388,23 @@ export function BoardLauncher({
               onChange={pick}
             />
             <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={pick} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.docx,.txt,.md,.markdown,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              className="hidden"
+              onChange={pick}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={disabled || processing}
+              className="wb-tool"
+              aria-label="Attach a PDF or document"
+              title="Attach a file"
+            >
+              <FilePlus2 className="h-[18px] w-[18px]" />
+            </button>
             <button
               type="button"
               onClick={() => cameraRef.current?.click()}
@@ -389,8 +443,10 @@ export function BoardLauncher({
 
         <p className="wb-ask-hint">
           {processing
-            ? "Reading your photo…"
-            : "Your tutor will draw the key steps as it answers."}
+            ? "Reading your file…"
+            : mode === "live"
+              ? "Live lesson writes one step at a time and pauses for checkpoints."
+              : "Your tutor will draw the key steps as it answers."}
         </p>
       </motion.section>
 

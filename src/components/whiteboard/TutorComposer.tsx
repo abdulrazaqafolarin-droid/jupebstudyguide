@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ChangeEvent } from "react";
-import { ArrowUp, Camera, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowUp, Camera, FilePlus2, FileText, ImagePlus, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/hooks/useAttachment";
 
@@ -17,6 +17,9 @@ interface TutorComposerProps {
   onStarter?: (starter: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  /** Increment to move focus into the composer after a board selection. */
+  focusSignal?: number;
+  processingLabel?: string;
 }
 
 /**
@@ -37,10 +40,13 @@ export function TutorComposer({
   onStarter,
   disabled = false,
   placeholder = "Ask the tutor anything…",
+  focusSignal = 0,
+  processingLabel,
 }: TutorComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -48,6 +54,14 @@ export function TutorComposer({
     node.style.height = "0px";
     node.style.height = `${Math.min(node.scrollHeight, 104)}px`;
   }, [value]);
+
+  useEffect(() => {
+    if (!focusSignal) return;
+    const node = textareaRef.current;
+    if (!node) return;
+    node.focus({ preventScroll: true });
+    node.setSelectionRange(node.value.length, node.value.length);
+  }, [focusSignal]);
 
   const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
 
@@ -85,7 +99,7 @@ export function TutorComposer({
               />
             ) : (
               <span className="grid h-9 w-9 place-items-center rounded-lg bg-card ring-1 ring-border/60">
-                <ImagePlus className="h-4 w-4 text-muted-foreground" />
+                <FileText className="h-4 w-4 text-muted-foreground" />
               </span>
             )}
             <span className="min-w-0 flex-1 truncate text-xs font-medium">{attachment.name}</span>
@@ -93,7 +107,7 @@ export function TutorComposer({
               type="button"
               onClick={onClearAttachment}
               className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-background/60 hover:text-foreground"
-              aria-label="Remove photo"
+              aria-label="Remove attachment"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -112,7 +126,7 @@ export function TutorComposer({
               }
             }}
             rows={1}
-            placeholder={attachment ? "Tell the tutor what to do with this photo…" : placeholder}
+            placeholder={attachment ? "Tell the tutor what to do with this file…" : placeholder}
             className="max-h-[104px] min-h-[38px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm leading-snug text-foreground outline-none placeholder:text-muted-foreground"
             aria-label="Ask the whiteboard tutor"
           />
@@ -127,6 +141,23 @@ export function TutorComposer({
               onChange={pick}
             />
             <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={pick} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.docx,.txt,.md,.markdown,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              className="hidden"
+              onChange={pick}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={disabled || processing}
+              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
+              aria-label="Attach a PDF or document"
+              title="Attach a file"
+            >
+              <FilePlus2 className="h-[18px] w-[18px]" />
+            </button>
             <button
               type="button"
               onClick={() => cameraRef.current?.click()}
@@ -157,7 +188,7 @@ export function TutorComposer({
                   ? "bg-primary text-primary-foreground shadow-sm active:scale-95"
                   : "bg-secondary text-muted-foreground",
               )}
-              aria-label="Send to the tutor"
+              aria-label={processing ? processingLabel || "Tutor is working" : "Send to the tutor"}
             >
               {processing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

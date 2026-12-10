@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { encodeSharePayload } from "@/lib/lesson-share";
+import { createSession } from "@/lib/whiteboard-tutor";
 
 const mocks = vi.hoisted(() => ({
   streamChat: vi.fn(),
@@ -42,6 +44,11 @@ const BOARD_REPLY =
   '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"The idea","body":"Horizontal and vertical motion are independent."},{"kind":"equation","label":"Formula","body":"Vertical displacement","latex":"y = ut + \\\\frac{1}{2}at^2"},{"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}]}</board>' +
   "<lesson>Start with the vertical motion because gravity only acts downwards.</lesson>";
 
+const LIVE_REPLY =
+  '<plan>{"title":"Projectiles","steps":["Split the motion","Resolve the vertical part","Finish the check"]}</plan>' +
+  '<board>{"title":"Live projectiles","steps":[{"kind":"concept","label":"The idea","body":"Horizontal and vertical motion are independent."},{"kind":"step","label":"Step 1","body":"Resolve the vertical motion first."},{"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}],"questions":[{"afterStep":2,"prompt":"Which velocity stays constant?","options":["Vertical","Horizontal","Both","Neither"],"correctIndex":1,"explanation":"Gravity only changes the vertical velocity."}]}</board>' +
+  "<lesson>Gravity only acts downwards, so the horizontal velocity is steady.</lesson>";
+
 function emitReply(parts: string[] = [BOARD_REPLY]) {
   mocks.streamChat.mockImplementationOnce(
     async (_system: string, _messages: unknown, callbacks: { onDelta: (text: string) => void; onDone: () => void }) => {
@@ -55,6 +62,7 @@ describe("WhiteboardTutorPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    window.history.replaceState(null, "", "/");
     mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
     mocks.toast.mockReturnValue(undefined);
   });
@@ -215,5 +223,97 @@ describe("WhiteboardTutorPage", () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it("shows the tutor's real plan before opening the board", async () => {
+    let release: () => void = () => {};
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        callbacks: { onDelta: (text: string) => void; onDone: () => void },
+      ) => {
+        callbacks.onDelta(
+          '<plan>{"title":"Projectiles","steps":["Split the motion","Use the vertical equation"]}</plan>',
+        );
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        callbacks.onDelta(BOARD_REPLY);
+        callbacks.onDone();
+      },
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(await screen.findByText("Split the motion")).toBeInTheDocument();
+    expect(screen.getByText("Before we start writing")).toBeInTheDocument();
+    expect(screen.getByText("Use the vertical equation")).toBeInTheDocument();
+    expect(screen.queryByText("Horizontal and vertical motion are independent.")).toBeNull();
+
+    release();
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+  });
+
+  it("writes a live lesson and pauses at its checkpoint", async () => {
+    emitReply([LIVE_REPLY]);
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    const question = await screen.findByText(
+      "Which velocity stays constant?",
+      undefined,
+      { timeout: 8000 },
+    );
+    expect(question).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Horizontal/ }));
+    expect(await screen.findByText(/Gravity only changes the vertical velocity/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(
+      await screen.findByText("Time of flight is 2.0 s.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it("opens a shared lesson as a read-only copy", async () => {
+    const shared = {
+      ...createSession({
+        title: "Shared redox",
+        subject: "Chemistry",
+        examProgram: "jupeb",
+        now: 1,
+      }),
+      board: {
+        title: "Shared redox",
+        steps: [
+          { kind: "concept" as const, label: "The idea", body: "Electrons move between species." },
+        ],
+      },
+      messages: [
+        {
+          id: "shared-message",
+          role: "assistant" as const,
+          content: "Let us look at electron transfer.",
+          createdAt: 2,
+        },
+      ],
+    };
+    window.history.replaceState(null, "", `/#share=${encodeSharePayload(shared)}`);
+    render(<WhiteboardTutorPage />);
+
+    expect(await screen.findByText("Electrons move between species.")).toBeInTheDocument();
+    expect(screen.getByText("Shared lesson · read only")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start my own" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Ask the whiteboard tutor")).toBeNull();
   });
 });

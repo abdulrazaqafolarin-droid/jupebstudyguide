@@ -142,3 +142,18 @@ END $$;
 DROP INDEX IF EXISTS idx_ai_api_keys_priority;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_api_keys_provider_priority
   ON public.ai_api_keys (provider, priority);
+
+-- 6) Fish Audio TTS provider
+--    The admin function now accepts provider = 'fish'; the table constraint
+--    must allow it or every Fish key insert fails.
+--    Source: supabase/migrations/20261210130000_allow_fish_audio_vault_provider.sql
+ALTER TABLE public.ai_api_keys
+  DROP CONSTRAINT IF EXISTS ai_api_keys_provider_check;
+
+ALTER TABLE public.ai_api_keys
+  ADD CONSTRAINT ai_api_keys_provider_check
+  CHECK (provider IN ('gemini', 'groq', 'nvidia', 'fish'));
+
+DROP INDEX IF EXISTS idx_ai_api_keys_priority;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_api_keys_provider_priority
+  ON public.ai_api_keys (provider, priority);

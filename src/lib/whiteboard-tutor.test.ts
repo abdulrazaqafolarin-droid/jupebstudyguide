@@ -11,9 +11,12 @@ import {
   clipSession,
   createSession,
   deriveBoardFromLesson,
+  entryStarters,
   estimateSessionsChars,
   extractLessonText,
+  findSubjectGuide,
   formatSessionDate,
+  guidedLessonPrompt,
   launcherPrompt,
   pageSteps,
   parseBoardLesson,
@@ -22,6 +25,7 @@ import {
   sessionTitleFromPrompt,
   simplifyPoints,
   strokeHitsPoint,
+  subjectGuides,
   trimSessions,
   type InkStroke,
   type WhiteboardSession,
@@ -63,6 +67,50 @@ describe("whiteboard tutor prompt", () => {
   it("builds a launcher prompt for the active programme", () => {
     expect(launcherPrompt("Chemistry", "jupeb")).toContain("JUPEB");
     expect(launcherPrompt("Chemistry", "jamb")).toContain("JAMB");
+  });
+});
+
+describe("entry subject guides", () => {
+  it("gives every subject a unique, complete shelf entry", () => {
+    for (const program of ["jupeb", "jamb"] as const) {
+      const guides = subjectGuides(program);
+      expect(guides.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(guides.map((guide) => guide.id)).size).toBe(guides.length);
+
+      for (const guide of guides) {
+        expect(guide.label.length).toBeGreaterThan(1);
+        expect(guide.blurb.length).toBeGreaterThan(8);
+        expect(guide.focus.length).toBeGreaterThan(8);
+        expect(guide.starters).toHaveLength(3);
+        for (const starter of guide.starters) {
+          expect(starter.length).toBeGreaterThan(12);
+        }
+      }
+    }
+  });
+
+  it("resolves labels and maths aliases to the right guide", () => {
+    expect(findSubjectGuide("jupeb", "Physics")?.id).toBe("physics");
+    expect(findSubjectGuide("jupeb", "maths")?.id).toBe("mathematics");
+    expect(findSubjectGuide("jamb", "Math")?.id).toBe("mathematics");
+    expect(findSubjectGuide("jamb", "English language")?.id).toBe("english");
+    expect(findSubjectGuide("jupeb", "Government")).toBeNull();
+    expect(findSubjectGuide("jamb", "Government")?.id).toBe("government");
+  });
+
+  it("writes a guided prompt that names the exam and the high-yield focus", () => {
+    const prompt = guidedLessonPrompt("Physics", "jamb");
+    expect(prompt).toContain("JAMB");
+    expect(prompt).toContain("Physics");
+    expect(prompt).toContain("projectile motion");
+    expect(guidedLessonPrompt("Further Maths", "jupeb")).toContain("Further Maths");
+  });
+
+  it("swaps starters when a subject is selected", () => {
+    expect(entryStarters("jupeb", null)).toContain("Explain a concept I keep getting wrong");
+    expect(entryStarters("jupeb", "Chemistry")).toContain("Work through a mole calculation step by step");
+    expect(entryStarters("jamb", "government")).toContain("Compare federal and unitary systems");
+    expect(entryStarters("jupeb", "Chemistry")).not.toContain("Explain a concept I keep getting wrong");
   });
 });
 

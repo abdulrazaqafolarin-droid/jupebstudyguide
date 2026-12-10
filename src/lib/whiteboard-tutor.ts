@@ -94,6 +94,175 @@ export const WHITEBOARD_STARTERS: ReadonlyArray<string> = [
   "Explain this in the simplest way you can",
 ];
 
+/** Generic prompts shown on the entry before a subject is chosen. */
+export const WHITEBOARD_ENTRY_STARTERS: ReadonlyArray<string> = [
+  "Teach me a high-yield topic step by step",
+  "Work through a past-question style problem",
+  "Explain a concept I keep getting wrong",
+];
+
+/**
+ * The entry's subject shelves. Each guide owns the copy, the focus of a
+ * guided lesson and three concrete questions, so the launcher never shows a
+ * generic prompt for a subject it claims to know.
+ */
+export interface SubjectGuide {
+  id: string;
+  label: string;
+  /** One-line scope for the subject card. */
+  blurb: string;
+  /** High-yield areas the guided lesson should choose from. */
+  focus: string;
+  starters: ReadonlyArray<string>;
+}
+
+export const WHITEBOARD_SUBJECT_GUIDES: Record<WhiteboardProgram, ReadonlyArray<SubjectGuide>> = {
+  jupeb: [
+    {
+      id: "physics",
+      label: "Physics",
+      blurb: "Forces, waves & electricity",
+      focus: "projectile motion, waves or electricity",
+      starters: [
+        "Why does a projectile follow a curved path?",
+        "Work through a question on Newton's second law",
+        "Explain the difference between e.m.f. and potential difference",
+      ],
+    },
+    {
+      id: "chemistry",
+      label: "Chemistry",
+      blurb: "Bonding, moles & reactions",
+      focus: "bonding, mole calculations or reaction rates",
+      starters: [
+        "Why do atoms form chemical bonds?",
+        "Work through a mole calculation step by step",
+        "Explain the difference between ionic and covalent bonding",
+      ],
+    },
+    {
+      id: "biology",
+      label: "Biology",
+      blurb: "Cells, genetics & ecology",
+      focus: "cells, genetics or ecology",
+      starters: [
+        "Walk me through mitosis versus meiosis",
+        "How does natural selection change a population?",
+        "Explain photosynthesis from light to glucose",
+      ],
+    },
+    {
+      id: "mathematics",
+      label: "Maths",
+      blurb: "Algebra, calculus & probability",
+      focus: "algebra, calculus or probability",
+      starters: [
+        "Solve a quadratic by completing the square",
+        "Explain differentiation from first principles",
+        "Work through a probability question",
+      ],
+    },
+  ],
+  jamb: [
+    {
+      id: "english",
+      label: "English",
+      blurb: "Comprehension, lexis & structure",
+      focus: "comprehension, lexis and structure",
+      starters: [
+        "Explain the difference between a simile and a metaphor",
+        "Show me how to attack a comprehension passage",
+        "Fix the grammar in a sentence I give you",
+      ],
+    },
+    {
+      id: "mathematics",
+      label: "Maths",
+      blurb: "Algebra, calculus & probability",
+      focus: "algebra, calculus or probability",
+      starters: [
+        "Solve a quadratic by completing the square",
+        "Explain differentiation from first principles",
+        "Work through a probability question",
+      ],
+    },
+    {
+      id: "physics",
+      label: "Physics",
+      blurb: "Forces, waves & electricity",
+      focus: "projectile motion, waves or electricity",
+      starters: [
+        "Why does a projectile follow a curved path?",
+        "Work through a question on Newton's second law",
+        "Explain the difference between current and voltage",
+      ],
+    },
+    {
+      id: "chemistry",
+      label: "Chemistry",
+      blurb: "Bonding, moles & reactions",
+      focus: "bonding, mole calculations or reaction rates",
+      starters: [
+        "Why do atoms form chemical bonds?",
+        "Work through a mole calculation step by step",
+        "Explain the difference between ionic and covalent bonding",
+      ],
+    },
+    {
+      id: "biology",
+      label: "Biology",
+      blurb: "Cells, genetics & ecology",
+      focus: "cells, genetics or ecology",
+      starters: [
+        "Walk me through mitosis versus meiosis",
+        "How does natural selection change a population?",
+        "Explain photosynthesis from light to glucose",
+      ],
+    },
+    {
+      id: "government",
+      label: "Government",
+      blurb: "Constitution, federalism & power",
+      focus: "the constitution, federalism or political institutions",
+      starters: [
+        "Explain the separation of powers in Nigeria",
+        "Compare federal and unitary systems",
+        "Work through a question on the 1999 Constitution",
+      ],
+    },
+  ],
+};
+
+function normalizeSubjectKey(subject: string | null | undefined): string {
+  const key = (subject ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (key === "math" || key === "maths") return "mathematics";
+  if (key === "english language") return "english";
+  return key;
+}
+
+export function subjectGuides(program: WhiteboardProgram): ReadonlyArray<SubjectGuide> {
+  return WHITEBOARD_SUBJECT_GUIDES[program];
+}
+
+export function findSubjectGuide(
+  program: WhiteboardProgram,
+  subject: string | null | undefined,
+): SubjectGuide | null {
+  const key = normalizeSubjectKey(subject);
+  if (!key) return null;
+  return subjectGuides(program).find(
+    (guide) => guide.id === key || normalizeSubjectKey(guide.label) === key,
+  ) ?? null;
+}
+
+/** The prompts shown under "Try asking" for the selected subject. */
+export function entryStarters(
+  program: WhiteboardProgram,
+  subject: string | null | undefined,
+): ReadonlyArray<string> {
+  return findSubjectGuide(program, subject)?.starters ?? WHITEBOARD_ENTRY_STARTERS;
+}
+
 export const MAX_STEPS = 6;
 export const MAX_SESSIONS = 8;
 export const SESSION_BUDGET_CHARS = 1_200_000;
@@ -159,8 +328,19 @@ Board rules:
 
 /** Prompts used by the launcher tiles. */
 export function launcherPrompt(subject: string, program: WhiteboardProgram): string {
+  return guidedLessonPrompt(subject, program);
+}
+
+/**
+ * Seeds a guided lesson from a subject card. Naming the high-yield area keeps
+ * the tutor from defaulting to the same opening topic every time.
+ */
+export function guidedLessonPrompt(subject: string, program: WhiteboardProgram): string {
   const exam = program === "jamb" ? "JAMB" : "JUPEB";
-  return `Teach me one high-yield ${subject} topic for ${exam} on the whiteboard. Choose the topic yourself, write the key ideas and a worked example on the board, then explain it simply.`;
+  const guide = findSubjectGuide(program, subject);
+  const label = guide?.label ?? subject;
+  const focus = guide ? `Focus on ${guide.focus}. ` : "";
+  return `Teach me one high-yield ${label} topic for ${exam} on the whiteboard. ${focus}Pick a topic students often get wrong, put the key idea, a worked example and the exam trap on the board, then explain it simply.`;
 }
 
 function clampText(value: unknown, max: number): string {

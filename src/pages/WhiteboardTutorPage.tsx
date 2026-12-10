@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, History, Plus } from "lucide-react";
@@ -99,10 +98,8 @@ export default function WhiteboardTutorPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [undoDepth, setUndoDepth] = useState(0);
   const [redoDepth, setRedoDepth] = useState(0);
-  const [photoProcessingHome, setPhotoProcessingHome] = useState(false);
 
   const { attachment, isProcessing, addAttachment, clearAttachment } = useAttachment();
-  const launcherCameraRef = useRef<HTMLInputElement | null>(null);
 
   const runSeq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -115,7 +112,6 @@ export default function WhiteboardTutorPage() {
   const busy = phase === "thinking" || phase === "streaming";
   const pageKey = String(pageIndex);
   const pageStrokes = active?.ink[pageKey] ?? [];
-  const recent = sessions[0] ?? null;
   const canUndo = undoDepth > 0;
   const canRedo = redoDepth > 0;
 
@@ -373,18 +369,21 @@ export default function WhiteboardTutorPage() {
     ? { base64: attachment.base64, mimeType: attachment.mimeType, name: attachment.name }
     : null), [attachment]);
 
-  const send = useCallback(() => {
-    if (busy || isProcessing) return;
-    const text = input.trim();
-    const payload = pendingPayload();
-    if (!text && !payload) return;
-    const prompt = text || PHOTO_LESSON_PROMPT;
-    setInput("");
-    clearAttachment();
-    const current = activeRef.current;
-    if (current) void runTurn(current, prompt, payload);
-    else startLesson(null, prompt, payload);
-  }, [busy, clearAttachment, input, isProcessing, pendingPayload, runTurn, startLesson]);
+  const send = useCallback(
+    (subjectOverride: string | null = null) => {
+      if (busy || isProcessing) return;
+      const text = input.trim();
+      const payload = pendingPayload();
+      if (!text && !payload) return;
+      const prompt = text || PHOTO_LESSON_PROMPT;
+      setInput("");
+      clearAttachment();
+      const current = activeRef.current;
+      if (current) void runTurn(current, prompt, payload);
+      else startLesson(subjectOverride, prompt, payload);
+    },
+    [busy, clearAttachment, input, isProcessing, pendingPayload, runTurn, startLesson],
+  );
 
   const recordInkAction = useCallback((action: InkHistoryAction) => {
     undoStackRef.current = [...undoStackRef.current, action].slice(-40);
@@ -479,15 +478,6 @@ export default function WhiteboardTutorPage() {
     applyInkAction(action, "redo");
   }, [applyInkAction]);
 
-  const handleLauncherPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setPhotoProcessingHome(true);
-    await addAttachment(file);
-    setPhotoProcessingHome(false);
-  };
-
   const handleToolChange = (next: InkTool) => {
     if (next === tool && (next === "pen" || next === "marker")) {
       setPaletteOpen((open) => !open);
@@ -543,21 +533,30 @@ export default function WhiteboardTutorPage() {
           type="button"
           onClick={() => setHistoryOpen(true)}
           className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground/80 transition-colors hover:bg-secondary/70"
-          aria-label="Lesson history"
+          aria-label={
+            sessions.length > 0 ? `Lesson history, ${sessions.length} saved` : "Lesson history"
+          }
         >
           <History className="h-[19px] w-[19px]" />
           {sessions.length > 0 && (
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+            <span
+              className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-[hsl(28_60%_12%)]"
+              aria-hidden="true"
+            >
+              {sessions.length}
+            </span>
           )}
         </button>
-        <button
-          type="button"
-          onClick={newLesson}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground/80 transition-colors hover:bg-secondary/70"
-          aria-label="New lesson"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
+        {active && (
+          <button
+            type="button"
+            onClick={newLesson}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground/80 transition-colors hover:bg-secondary/70"
+            aria-label="New lesson"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
+        )}
       </header>
 
       <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2.5 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
@@ -589,30 +588,32 @@ export default function WhiteboardTutorPage() {
             ) : (
               <motion.div
                 key="launcher"
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.99 }}
+                initial={false}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, y: reduceMotion ? 0 : -6 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 className="flex min-h-0 flex-1 flex-col overflow-y-auto"
               >
                 <BoardLauncher
                   program={programId}
-                  recentTitle={recent?.title ?? null}
+                  sessions={sessions}
+                  sessionsReady={isReady}
+                  disabled={!user || isProcessing}
+                  value={input}
+                  onChange={setInput}
+                  attachment={attachment}
+                  processing={isProcessing}
+                  onPickFile={(file) => void addAttachment(file)}
+                  onClearAttachment={clearAttachment}
+                  onAsk={(subject) => send(subject)}
                   onStart={(subject, prompt) => {
                     const payload = pendingPayload();
                     if (payload) clearAttachment();
+                    setInput("");
                     startLesson(subject, prompt, payload);
                   }}
-                  onPhoto={() => launcherCameraRef.current?.click()}
-                  onResume={() => recent && openSession(recent)}
-                />
-                <input
-                  ref={launcherCameraRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={(event) => void handleLauncherPhoto(event)}
+                  onOpenSession={openSession}
+                  onOpenHistory={() => setHistoryOpen(true)}
                 />
               </motion.div>
             )}
@@ -648,25 +649,27 @@ export default function WhiteboardTutorPage() {
           />
         )}
 
-        <TutorComposer
-          value={input}
-          onChange={setInput}
-          onSend={send}
-          attachment={attachment}
-          processing={isProcessing || photoProcessingHome}
-          onPickFile={(file) => void addAttachment(file)}
-          onClearAttachment={clearAttachment}
-          starters={starters}
-          showStarters={!active || active.messages.length === 0}
-          onStarter={(starter) => {
-            const payload = pendingPayload();
-            if (payload) clearAttachment();
-            if (active) void runTurn(active, starter, payload);
-            else startLesson(null, starter, payload);
-          }}
-          disabled={!user || busy}
-          placeholder={active ? "Ask a follow-up…" : "Ask anything, or pick a subject above…"}
-        />
+        {active && (
+          <TutorComposer
+            value={input}
+            onChange={setInput}
+            onSend={send}
+            attachment={attachment}
+            processing={isProcessing}
+            onPickFile={(file) => void addAttachment(file)}
+            onClearAttachment={clearAttachment}
+            starters={starters}
+            showStarters={!active || active.messages.length === 0}
+            onStarter={(starter) => {
+              const payload = pendingPayload();
+              if (payload) clearAttachment();
+              if (active) void runTurn(active, starter, payload);
+              else startLesson(null, starter, payload);
+            }}
+            disabled={!user || busy}
+            placeholder={active ? "Ask a follow-up…" : "Ask anything, or pick a subject above…"}
+          />
+        )}
       </main>
 
       <HistoryDrawer

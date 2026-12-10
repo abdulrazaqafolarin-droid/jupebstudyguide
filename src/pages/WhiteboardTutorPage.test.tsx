@@ -109,6 +109,77 @@ describe("WhiteboardTutorPage", () => {
     expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
   });
 
+  it("switches the starter set with the subject and starts that starter", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Chemistry" }));
+    const starter = await screen.findByRole("button", {
+      name: "Why do atoms form chemical bonds?",
+    });
+    fireEvent.click(starter);
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("The current subject is Chemistry.");
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+  });
+
+  it("sends a typed question from the entry with the chosen subject", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Physics" }));
+    const input = screen.getByLabelText("Ask the whiteboard tutor a question");
+    fireEvent.change(input, { target: { value: "Why does a projectile curve?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to the tutor" }));
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("The current subject is Physics.");
+    const history = messages as Array<{ role: string; content: string }>;
+    expect(history[history.length - 1]).toMatchObject({
+      role: "user",
+      content: "Why does a projectile curve?",
+    });
+  });
+
+  it("resumes a saved lesson from the entry", async () => {
+    localStorage.setItem(
+      "u:wb-user:whiteboard-tutor-sessions-v1:jupeb",
+      JSON.stringify([
+        {
+          id: "wb-saved",
+          title: "Redox reactions",
+          subject: "Chemistry",
+          examProgram: "jupeb",
+          createdAt: Date.now() - 60_000,
+          updatedAt: Date.now() - 30_000,
+          messages: [
+            {
+              id: "m-saved",
+              role: "assistant",
+              content: "Let us look at electron transfer.",
+              createdAt: Date.now() - 30_000,
+            },
+          ],
+          board: {
+            title: "Redox reactions",
+            steps: [{ kind: "concept", label: "The idea", body: "Electrons move between species." }],
+          },
+          ink: {},
+        },
+      ]),
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Resume Redox reactions/ }));
+
+    expect(await screen.findByText("Electrons move between species.")).toBeInTheDocument();
+    expect(await screen.findByText("Let us look at electron transfer.")).toBeInTheDocument();
+    expect(mocks.streamChat).not.toHaveBeenCalled();
+  });
+
   it("shows one calm error with a retry when the stream fails", async () => {
     mocks.streamChat.mockImplementationOnce(
       async (_system: string, _messages: unknown, callbacks: { onError: (message: string) => void }) => {

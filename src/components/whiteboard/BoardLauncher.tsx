@@ -1,213 +1,531 @@
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Atom, BookOpen, Camera, Dna, FlaskConical, Landmark, Play, Sigma } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
-import { updateGlassTilt, resetGlassTilt } from "@/lib/glassTilt";
-import { launcherPrompt, type WhiteboardProgram } from "@/lib/whiteboard-tutor";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  Atom,
+  BookOpen,
+  Camera,
+  ChevronRight,
+  Dna,
+  FlaskConical,
+  ImagePlus,
+  Landmark,
+  Loader2,
+  PenLine,
+  Play,
+  Sigma,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
+import {
+  entryStarters,
+  findSubjectGuide,
+  formatSessionDate,
+  guidedLessonPrompt,
+  subjectGuides,
+  type WhiteboardProgram,
+  type WhiteboardSession,
+} from "@/lib/whiteboard-tutor";
+import type { Attachment } from "@/hooks/useAttachment";
 import { cn } from "@/lib/utils";
 import { TutorOrb } from "./TutorOrb";
 
-interface LauncherTile {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  surface: string;
-  iconClass: string;
+const SUBJECT_ICONS: Record<string, LucideIcon> = {
+  physics: Atom,
+  chemistry: FlaskConical,
+  biology: Dna,
+  mathematics: Sigma,
+  english: BookOpen,
+  government: Landmark,
+};
+
+const SUBJECT_HSL: Record<string, string> = {
+  physics: "var(--physics)",
+  chemistry: "var(--chemistry)",
+  biology: "var(--biology)",
+  mathematics: "var(--math)",
+  english: "var(--primary)",
+  government: "var(--accent)",
+};
+
+function subjectHsl(id: string): string {
+  return SUBJECT_HSL[id] ?? "var(--primary)";
 }
-
-const JUPEB_SUBJECT_TILES: LauncherTile[] = [
-  {
-    id: "physics",
-    label: "Physics",
-    icon: Atom,
-    surface: "bg-gradient-to-br from-physics/30 via-physics/5 to-card border-physics/30",
-    iconClass: "text-physics",
-  },
-  {
-    id: "chemistry",
-    label: "Chemistry",
-    icon: FlaskConical,
-    surface: "bg-gradient-to-br from-chemistry/30 via-chemistry/5 to-card border-chemistry/30",
-    iconClass: "text-chemistry",
-  },
-  {
-    id: "biology",
-    label: "Biology",
-    icon: Dna,
-    surface: "bg-gradient-to-br from-biology/30 via-biology/5 to-card border-biology/30",
-    iconClass: "text-biology",
-  },
-  {
-    id: "mathematics",
-    label: "Maths",
-    icon: Sigma,
-    surface: "bg-gradient-to-br from-math/30 via-math/5 to-card border-math/30",
-    iconClass: "text-math",
-  },
-];
-
-const JAMB_SUBJECT_TILES: LauncherTile[] = [
-  {
-    id: "english",
-    label: "English",
-    icon: BookOpen,
-    surface: "bg-gradient-to-br from-primary/30 via-primary/5 to-card border-primary/30",
-    iconClass: "text-primary",
-  },
-  {
-    id: "mathematics",
-    label: "Maths",
-    icon: Sigma,
-    surface: "bg-gradient-to-br from-math/30 via-math/5 to-card border-math/30",
-    iconClass: "text-math",
-  },
-  {
-    id: "physics",
-    label: "Physics",
-    icon: Atom,
-    surface: "bg-gradient-to-br from-physics/30 via-physics/5 to-card border-physics/30",
-    iconClass: "text-physics",
-  },
-  {
-    id: "chemistry",
-    label: "Chemistry",
-    icon: FlaskConical,
-    surface: "bg-gradient-to-br from-chemistry/30 via-chemistry/5 to-card border-chemistry/30",
-    iconClass: "text-chemistry",
-  },
-  {
-    id: "biology",
-    label: "Biology",
-    icon: Dna,
-    surface: "bg-gradient-to-br from-biology/30 via-biology/5 to-card border-biology/30",
-    iconClass: "text-biology",
-  },
-  {
-    id: "government",
-    label: "Government",
-    icon: Landmark,
-    surface: "bg-gradient-to-br from-accent/30 via-accent/5 to-card border-accent/30",
-    iconClass: "text-accent",
-  },
-];
 
 interface BoardLauncherProps {
   program: WhiteboardProgram;
-  recentTitle?: string | null;
-  onStart: (subject: string, prompt: string) => void;
-  onPhoto: () => void;
-  onResume: () => void;
+  sessions: WhiteboardSession[];
+  sessionsReady: boolean;
+  disabled?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  attachment: Attachment | null;
+  processing: boolean;
+  onPickFile: (file: File) => void;
+  onClearAttachment: () => void;
+  /** Send the typed/attached question with the chosen subject context. */
+  onAsk: (subject: string | null) => void;
+  /** Start immediately with a guided prompt or a starter. */
+  onStart: (subject: string | null, prompt: string) => void;
+  onOpenSession: (session: WhiteboardSession) => void;
+  onOpenHistory: () => void;
 }
 
 /**
- * The board's home state, built like an iPhone home screen: squircle icons in
- * a four-column grid, labels underneath, spring press and a mouse-only tilt.
- * Tapping a tile starts the lesson immediately — no extra confirmation sheet.
+ * The board's home. It reads as a place rather than a menu: a chalkboard hero,
+ * one ask box that actually sends, the lessons a student can resume, and
+ * subject shelves whose prompts are written per subject. Everything that looks
+ * tappable does something real.
  */
-export function BoardLauncher({ program, recentTitle, onStart, onPhoto, onResume }: BoardLauncherProps) {
+export function BoardLauncher({
+  program,
+  sessions,
+  sessionsReady,
+  disabled = false,
+  value,
+  onChange,
+  attachment,
+  processing,
+  onPickFile,
+  onClearAttachment,
+  onAsk,
+  onStart,
+  onOpenSession,
+  onOpenHistory,
+}: BoardLauncherProps) {
   const reduceMotion = useReducedMotion();
-  const subjects = program === "jamb" ? JAMB_SUBJECT_TILES : JUPEB_SUBJECT_TILES;
+  const guides = subjectGuides(program);
+  const [subject, setSubject] = useState<string | null>(null);
+  const activeGuide = findSubjectGuide(program, subject);
+  const selectedLabel = activeGuide?.label ?? null;
+  const starters = entryStarters(program, subject);
+  const primaryGuide = activeGuide ?? guides[0] ?? null;
+  const recents = sessions.slice(0, 3);
 
-  const container = {
-    hidden: {},
-    show: { transition: { staggerChildren: reduceMotion ? 0 : 0.045, delayChildren: 0.05 } },
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const askRef = useRef<HTMLElement | null>(null);
+  const cameraRef = useRef<HTMLInputElement | null>(null);
+  const galleryRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const node = textareaRef.current;
+    if (!node) return;
+    node.style.height = "0px";
+    node.style.height = `${Math.min(node.scrollHeight, 120)}px`;
+  }, [value]);
+
+  const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
+
+  const pick = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) onPickFile(file);
   };
-  const item = {
-    hidden: { opacity: 0, y: reduceMotion ? 0 : 14, scale: reduceMotion ? 1 : 0.94 },
+
+  const startGuided = () => {
+    if (!primaryGuide) return;
+    onStart(primaryGuide.label, guidedLessonPrompt(primaryGuide.label, program));
+  };
+
+  const focusAsk = () => {
+    textareaRef.current?.focus({ preventScroll: true });
+    askRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "nearest",
+    });
+  };
+
+  const submit = () => {
+    if (!canSend) return;
+    onAsk(selectedLabel);
+  };
+
+  const container: Variants = {
+    hidden: {},
+    show: { transition: { staggerChildren: reduceMotion ? 0 : 0.055, delayChildren: 0.03 } },
+  };
+  const rise: Variants = {
+    hidden: { opacity: 0, y: reduceMotion ? 0 : 12 },
     show: {
       opacity: 1,
       y: 0,
-      scale: 1,
-      transition: { type: "spring" as const, stiffness: 420, damping: 28 },
+      transition: { type: "spring", stiffness: 320, damping: 30 },
     },
   };
 
-  const renderTile = (
-    { tile, onClick, hint }: { tile: LauncherTile; onClick: () => void; hint: string },
-  ) => {
-    const Icon = tile.icon;
-    return (
-      <motion.button
-        key={tile.id}
-        type="button"
-        variants={item}
-        whileTap={reduceMotion ? undefined : { scale: 0.92 }}
-        transition={{ type: "spring", stiffness: 520, damping: 30 }}
-        onClick={onClick}
-        className="group flex flex-col items-center gap-2 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-2xl"
-        aria-label={hint}
-      >
-        <span
-          onPointerMove={updateGlassTilt}
-          onPointerLeave={resetGlassTilt}
-          className={cn("launcher-tile grid aspect-square w-full place-items-center", tile.surface)}
-          style={{
-            transform: "perspective(560px) rotateX(var(--glass-tilt-y, 0deg)) rotateY(var(--glass-tilt-x, 0deg))",
-          }}
-        >
-          <Icon className={cn("h-7 w-7 sm:h-8 sm:w-8", tile.iconClass)} strokeWidth={1.9} />
-        </span>
-        <span className="w-full truncate text-[11px] font-medium leading-tight text-foreground/75">
-          {tile.label}
-        </span>
-      </motion.button>
-    );
-  };
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center">
-      <div className="mb-5 text-center sm:mb-7">
-        <TutorOrb size={56} className="mx-auto mb-3" decorative />
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          What should we work through?
-        </h2>
-        <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
-          Tap a subject and your tutor will talk it through while drawing the lesson on the board.
-        </p>
-      </div>
+    <motion.div
+      className="wb-home"
+      variants={container}
+      initial={reduceMotion ? false : "hidden"}
+      animate="show"
+    >
+      <motion.section variants={rise} aria-labelledby="wb-hero-title" className="wb-hero">
+        <span className="wb-hero-grid" aria-hidden="true" />
+        <span className="wb-hero-glow" aria-hidden="true" />
 
-      <motion.div
-        variants={container}
-        initial={reduceMotion ? false : "hidden"}
-        animate="show"
-        className="mx-auto grid w-full max-w-md grid-cols-4 gap-x-3 gap-y-5 sm:max-w-xl sm:grid-cols-6 sm:gap-x-5"
+        <div className="wb-hero-inner">
+          <div className="wb-hero-copy">
+            <div className="wb-hero-eyebrow-row">
+              <p className="wb-eyebrow">
+                <span className="wb-live-dot" aria-hidden="true" />
+                Your 1:1 AI tutor
+              </p>
+              <TutorOrb size={38} decorative className="sm:hidden" />
+            </div>
+
+            <h2 id="wb-hero-title" className="wb-hero-title">
+              Every step,
+              <br />
+              <span className="wb-hero-title__accent">
+                drawn out.
+                <svg className="wb-title-underline" viewBox="0 0 180 12" fill="none" aria-hidden="true">
+                  <path
+                    d="M3 8c34-6 94-7 174-3"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </h2>
+
+            <p className="wb-hero-sub">
+              Ask anything. Your tutor works it out on the board, step by step.
+            </p>
+
+            <div className="wb-hero-actions">
+              <button
+                type="button"
+                onClick={startGuided}
+                disabled={disabled || !primaryGuide}
+                className="wb-cta"
+              >
+                <span>{primaryGuide ? `Start with ${primaryGuide.label}` : "Start a lesson"}</span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={focusAsk} disabled={disabled} className="wb-secondary">
+                Ask first
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="wb-hero-art" aria-hidden="true">
+            <div className="wb-art-float">
+              <div className="wb-art-paper">
+                <span className="wb-art-kicker">Step 2 of 4</span>
+                <svg className="wb-art-plot" viewBox="0 0 132 64" fill="none">
+                  <path
+                    d="M10 6v50h114"
+                    stroke="currentColor"
+                    strokeOpacity="0.28"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M18 50c24-40 54-40 104-8"
+                    stroke="hsl(var(--accent))"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="84" cy="26" r="3.4" fill="hsl(var(--primary))" />
+                  <path
+                    d="M84 26c8-8 15-10 22-9"
+                    stroke="currentColor"
+                    strokeOpacity="0.5"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeDasharray="3 4"
+                  />
+                </svg>
+                <p className="wb-art-eq">v = u + at</p>
+                <span className="wb-art-tag">a stays constant</span>
+              </div>
+              <TutorOrb size={58} className="wb-art-orb" decorative />
+              <span className="wb-art-pencil" />
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      <motion.section
+        ref={askRef}
+        variants={rise}
+        aria-labelledby="wb-ask-title"
+        className="wb-ask"
       >
-        {subjects.map((tile) =>
-          renderTile({
-            tile,
-            onClick: () => onStart(tile.label, launcherPrompt(tile.label, program)),
-            hint: `Start a ${tile.label} lesson`,
-          }),
+        <div className="wb-ask-head">
+          <div className="min-w-0">
+            <h3 id="wb-ask-title" className="wb-ask-title">
+              What should we work through?
+            </h3>
+            <p className="wb-ask-sub">Ask your own question, or pick a subject to start guided.</p>
+          </div>
+          {processing && (
+            <span className="wb-ask-status" role="status">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Reading photo
+            </span>
+          )}
+        </div>
+
+        <div className="wb-chips" role="group" aria-label="Subject context">
+          <button
+            type="button"
+            onClick={() => setSubject(null)}
+            aria-pressed={!subject}
+            className={cn("wb-chip", !subject && "wb-chip--on")}
+          >
+            Any
+          </button>
+          {guides.map((guide) => (
+            <button
+              key={guide.id}
+              type="button"
+              onClick={() => setSubject(guide.label)}
+              aria-pressed={activeGuide?.id === guide.id}
+              className={cn("wb-chip", activeGuide?.id === guide.id && "wb-chip--on")}
+            >
+              {guide.label}
+            </button>
+          ))}
+        </div>
+
+        {attachment && (
+          <div className="wb-attach">
+            {attachment.preview ? (
+              <img src={attachment.preview} alt="" className="wb-attach-thumb" />
+            ) : (
+              <span className="wb-attach-icon">
+                <ImagePlus className="h-4 w-4" />
+              </span>
+            )}
+            <span className="wb-attach-name">{attachment.name}</span>
+            <button
+              type="button"
+              onClick={onClearAttachment}
+              className="wb-attach-x"
+              aria-label="Remove photo"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
 
-        {renderTile({
-          tile: {
-            id: "photo",
-            label: "Photo",
-            icon: Camera,
-            surface: "bg-gradient-to-br from-foreground/10 via-card to-card border-foreground/10",
-            iconClass: "text-foreground/70",
-          },
-          onClick: onPhoto,
-          hint: "Solve a question from a photo",
-        })}
+        <div className="wb-ask-box">
+          <textarea
+            ref={textareaRef}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            rows={1}
+            placeholder={
+              attachment
+                ? "Tell the tutor what to do with this photo…"
+                : selectedLabel
+                  ? `Ask a ${selectedLabel} question…`
+                  : "Ask anything — e.g. why does a projectile curve?"
+            }
+            aria-label="Ask the whiteboard tutor a question"
+            className="wb-ask-textarea"
+          />
 
-        {recentTitle &&
-          renderTile({
-            tile: {
-              id: "resume",
-              label: "Resume",
-              icon: Play,
-              surface: "bg-gradient-to-br from-accent/30 via-accent/5 to-card border-accent/30",
-              iconClass: "text-accent",
-            },
-            onClick: onResume,
-            hint: `Resume ${recentTitle}`,
+          <div className="wb-ask-tools">
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={pick}
+            />
+            <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={pick} />
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              disabled={disabled || processing}
+              className="wb-tool"
+              aria-label="Take a photo of the question"
+              title="Take a photo"
+            >
+              <Camera className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => galleryRef.current?.click()}
+              disabled={disabled || processing}
+              className="wb-tool"
+              aria-label="Choose a photo from the gallery"
+              title="Choose a photo"
+            >
+              <ImagePlus className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!canSend}
+              className={cn("wb-send", canSend && "wb-send--ready")}
+              aria-label="Send to the tutor"
+            >
+              {processing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowUp className="h-4 w-4" strokeWidth={2.6} />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <p className="wb-ask-hint">
+          {processing
+            ? "Reading your photo…"
+            : "Your tutor will draw the key steps as it answers."}
+        </p>
+      </motion.section>
+
+      {sessionsReady && recents.length > 0 && (
+        <motion.section variants={rise} aria-labelledby="wb-recent-title" className="wb-section">
+          <header className="wb-section-head">
+            <h3 id="wb-recent-title" className="wb-section-title">
+              Pick up where you left off
+            </h3>
+            <button type="button" onClick={onOpenHistory} className="wb-see-all">
+              All lessons
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="wb-recents">
+            {recents.map((session) => {
+              const notes = session.board?.steps.length ?? 0;
+              const date = formatSessionDate(session.updatedAt);
+              const fullMeta = [session.subject, notes > 0 ? `${notes} notes` : null, date]
+                .filter(Boolean)
+                .join(" · ");
+              // Cards are narrow in the three-up grid; a compact "20m" keeps
+              // the line from orphaning "ago". The full label stays available
+              // to screen readers.
+              const shortDate = date === "Just now" ? "Now" : date.replace(/ ago$/, "");
+              const meta = [session.subject, notes > 0 ? `${notes} notes` : null, shortDate]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <motion.button
+                  key={session.id}
+                  type="button"
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                  transition={{ type: "spring", stiffness: 480, damping: 32 }}
+                  onClick={() => onOpenSession(session)}
+                  className="wb-recent"
+                  aria-label={`Resume ${session.title}${fullMeta ? ` — ${fullMeta}` : ""}`}
+                >
+                  <span className="wb-recent-board" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                    <span className="wb-recent-board-dot" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <span className="wb-recent-title">{session.title}</span>
+                    <span className="wb-recent-meta">{meta}</span>
+                  </span>
+                  <span className="wb-recent-play" aria-hidden="true">
+                    <Play className="h-3.5 w-3.5" />
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
+
+      <motion.section variants={rise} aria-labelledby="wb-subjects-title" className="wb-section">
+        <header className="wb-section-head">
+          <div>
+            <h3 id="wb-subjects-title" className="wb-section-title">
+              Choose a subject
+            </h3>
+            <p className="wb-section-sub">One tap starts a guided lesson on a high-yield topic.</p>
+          </div>
+        </header>
+
+        <div className={cn("wb-subjects", guides.length === 4 && "wb-subjects--4")}>
+          {guides.map((guide) => {
+            const Icon = SUBJECT_ICONS[guide.id] ?? Sparkles;
+            return (
+              <motion.button
+                key={guide.id}
+                type="button"
+                whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                transition={{ type: "spring", stiffness: 480, damping: 30 }}
+                onClick={() => onStart(guide.label, guidedLessonPrompt(guide.label, program))}
+                disabled={disabled}
+                className="wb-subject"
+                style={{ "--subject": subjectHsl(guide.id) } as CSSProperties}
+                aria-label={`Start a ${guide.label} lesson`}
+              >
+                <span className="wb-subject-icon" aria-hidden="true">
+                  <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
+                </span>
+                <span className="wb-subject-label">{guide.label}</span>
+                <span className="wb-subject-blurb">{guide.blurb}</span>
+                <ArrowUpRight className="wb-subject-arrow" aria-hidden="true" />
+              </motion.button>
+            );
           })}
-      </motion.div>
+        </div>
+      </motion.section>
 
-      <p className="mx-auto mt-6 max-w-xs text-center text-[11px] leading-relaxed text-muted-foreground/80">
-        Write on the board with your finger, then ask a follow-up whenever something is unclear.
+      <motion.section variants={rise} aria-labelledby="wb-starters-title" className="wb-section">
+        <header className="wb-section-head">
+          <h3 id="wb-starters-title" className="wb-section-title">
+            Try asking
+          </h3>
+          <span className="wb-context-pill">{selectedLabel ?? "Any subject"}</span>
+        </header>
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.ul
+            key={selectedLabel ?? "any"}
+            initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="wb-starters"
+          >
+            {starters.map((starter) => (
+              <li key={starter}>
+                <button
+                  type="button"
+                  onClick={() => onStart(selectedLabel, starter)}
+                  disabled={disabled}
+                  className="wb-starter"
+                >
+                  <Sparkles className="wb-starter-icon" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">{starter}</span>
+                  <ArrowRight className="wb-starter-arrow" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </motion.ul>
+        </AnimatePresence>
+      </motion.section>
+
+      <p className="wb-home-foot">
+        <PenLine className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+        <span>Once the lesson starts, you can write on the board with your finger.</span>
       </p>
-    </div>
+    </motion.div>
   );
 }

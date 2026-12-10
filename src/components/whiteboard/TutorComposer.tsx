@@ -149,7 +149,7 @@ export function TutorComposer({
             </button>
             <button
               type="button"
-              onClick={onSend}
+              onClick={() => onSend()}
               disabled={!canSend}
               className={cn(
                 "grid h-9 w-9 place-items-center rounded-full transition-all",

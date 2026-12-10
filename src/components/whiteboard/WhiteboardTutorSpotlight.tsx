@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TutorOrb } from "./TutorOrb";
 
@@ -12,50 +12,71 @@ interface WhiteboardTutorSpotlightProps {
 }
 
 /**
- * Home-screen entry point for the whiteboard. It is the only place the tutor
- * orb appears outside the workspace, so the feature reads as a live presence
- * rather than another card in the tool grid.
+ * Home-screen entry point for the whiteboard. It carries the same slate-and-
+ * paper language as the board's own entry: the tutor card is the only dark
+ * surface on the dashboard, and its little board is already mid-explanation.
+ * Original art only — nothing here is borrowed from another product.
  */
 export function WhiteboardTutorSpotlight({ to, className, compact = false }: WhiteboardTutorSpotlightProps) {
   const reduceMotion = useReducedMotion();
 
   return (
     <motion.div
-      whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.988 }}
       transition={{ type: "spring", stiffness: 480, damping: 30 }}
       className={cn("relative", className)}
     >
       <Link
         to={to}
-        className="group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/[0.11] via-card/70 to-accent/[0.11] p-3.5 shadow-sm transition-colors hover:border-primary/40 sm:p-4"
+        className={cn("wb-spotlight group", compact && "wb-spotlight--compact")}
+        aria-label="Open your board — Whiteboard Tutor"
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-6 -top-8 h-24 w-24 rounded-full bg-primary/15 blur-2xl"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-10 right-10 h-24 w-24 rounded-full bg-accent/10 blur-2xl"
-        />
+        <span className="wb-spotlight-grid" aria-hidden="true" />
+        <span className="wb-spotlight-glow" aria-hidden="true" />
 
-        <TutorOrb size={compact ? 44 : 52} decorative className="relative" />
-
-        <span className="relative min-w-0 flex-1">
-          <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-            <Sparkles className="h-3 w-3" />
+        <span className="wb-spotlight-copy">
+          <span className="wb-spotlight-eyebrow">
+            <span className="wb-live-dot" aria-hidden="true" />
             Live AI tutor
           </span>
-          <span className="mt-0.5 block text-[15px] font-bold leading-tight">Whiteboard Tutor</span>
-          <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+          <span className="wb-spotlight-title">Whiteboard Tutor</span>
+          <span className="wb-spotlight-sub">
             {compact
-              ? "Ask anything — the tutor explains and draws it out."
-              : "Ask anything — your tutor explains out loud and draws each step on the board."}
+              ? "Ask anything. Watch it get drawn."
+              : "Ask anything. Your tutor explains while the board fills in."}
+          </span>
+          <span className="wb-spotlight-cta">
+            Open your board
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </span>
 
-        <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-transform group-hover:translate-x-0.5">
-          <ArrowRight className="h-4 w-4" />
+        <span className="wb-spotlight-art" aria-hidden="true">
+          <span className="wb-spotlight-paper">
+            <span className="wb-spotlight-eq">F = ma</span>
+            <span className="wb-spotlight-line" />
+            <span className="wb-spotlight-line wb-spotlight-line--short" />
+            <svg className="wb-spotlight-plot" viewBox="0 0 90 40" fill="none">
+              <path
+                d="M8 4v32h74"
+                stroke="currentColor"
+                strokeOpacity="0.28"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <path
+                d="M14 32c16-25 34-24 58-5"
+                stroke="hsl(var(--accent))"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="53" cy="17" r="2.6" fill="hsl(var(--primary))" />
+            </svg>
+          </span>
+          <TutorOrb size={compact ? 38 : 46} className="wb-spotlight-orb" decorative />
         </span>
+
+        <span className="wb-spotlight-sheen" aria-hidden="true" />
       </Link>
     </motion.div>
   );

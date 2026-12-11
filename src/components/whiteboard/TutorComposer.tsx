@@ -1,8 +1,45 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { ArrowUp, Camera, FilePlus2, FileText, ImagePlus, Loader2, X } from "lucide-react";
+import {
+  ArrowUp,
+  Camera,
+  FilePlus2,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Mic,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/hooks/useAttachment";
+
+type SpeechResultEvent = {
+  resultIndex: number;
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+};
+
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((event: SpeechResultEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+};
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+function speechRecognitionConstructor(): SpeechRecognitionConstructor | null {
+  if (typeof window === "undefined") return null;
+  const scope = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+}
 
 interface TutorComposerProps {
   value: string;
@@ -47,6 +84,9 @@ export function TutorComposer({
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [listening, setListening] = useState(false);
+  const [micSupported, setMicSupported] = useState(false);
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -62,6 +102,56 @@ export function TutorComposer({
     node.focus({ preventScroll: true });
     node.setSelectionRange(node.value.length, node.value.length);
   }, [focusSignal]);
+
+  useEffect(() => {
+    setMicSupported(Boolean(speechRecognitionConstructor()));
+    return () => {
+      recognitionRef.current?.abort();
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  const toggleMic = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const Recognition = speechRecognitionConstructor();
+    if (!Recognition) {
+      setMicSupported(false);
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = "en-NG";
+    let finalText = "";
+    recognition.onresult = (event) => {
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result?.isFinal) finalText += `${result[0]?.transcript ?? ""} `;
+      }
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      const clean = finalText.replace(/\s+/g, " ").trim();
+      if (!clean) return;
+      onChange(`${value}${value.trim() ? " " : ""}${clean}`);
+    };
+    recognitionRef.current = recognition;
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+    }
+  };
 
   const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
 
@@ -148,6 +238,31 @@ export function TutorComposer({
               className="hidden"
               onChange={pick}
             />
+            {micSupported && (
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={disabled || processing}
+                className={cn(
+                  "grid h-9 w-9 place-items-center rounded-full transition-colors disabled:opacity-40",
+                  listening
+                    ? "bg-destructive/12 text-destructive"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+                aria-label={listening ? "Stop and send voice input" : "Turn on microphone"}
+                aria-pressed={listening}
+                title={listening ? "Listening… tap to stop" : "Voice input"}
+              >
+                {listening ? (
+                  <span className="relative grid place-items-center">
+                    <span className="absolute h-6 w-6 animate-ping rounded-full bg-destructive/15" />
+                    <Mic className="relative h-[18px] w-[18px]" />
+                  </span>
+                ) : (
+                  <Mic className="h-[18px] w-[18px]" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => fileRef.current?.click()}

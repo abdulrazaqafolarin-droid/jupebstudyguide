@@ -77,6 +77,14 @@ describe("whiteboard tutor prompt", () => {
     expect(launcherPrompt("Chemistry", "jupeb")).toContain("JUPEB");
     expect(launcherPrompt("Chemistry", "jamb")).toContain("JAMB");
   });
+
+  it("changes teaching strategy with the lesson goal and language", () => {
+    const exam = buildWhiteboardSystemPrompt({ goal: "exam", language: "yo" });
+    expect(exam).toMatch(/EXAM FOCUS/);
+    expect(exam).toContain("Yoruba");
+    const basics = buildWhiteboardSystemPrompt({ goal: "basics" });
+    expect(basics).toMatch(/first principles/i);
+  });
 });
 
 describe("entry subject guides", () => {
@@ -180,6 +188,50 @@ ${BOARD_TAG_CLOSE}`;
     const board = sanitizeBoardLesson({ title: "T", steps });
     expect(board?.steps).toHaveLength(MAX_STEPS);
     expect(board?.steps[0].kind).toBe("step");
+  });
+
+  it("sanitises interactive embeds, related videos and illustration consent", () => {
+    const board = sanitizeBoardLesson({
+      title: "T",
+      steps: [
+        {
+          kind: "step",
+          label: "Explore",
+          body: "Try the model.",
+          visual: {
+            kind: "interactive_lesson",
+            title: "Heart",
+            url: "https://example.com/model",
+            height: 420,
+          },
+          videos: [
+            { title: "Revision", url: "https://example.com/video", duration: "4:20" },
+            { title: "Bad", url: "javascript:alert(1)" },
+          ],
+        },
+        {
+          kind: "step",
+          label: "Illustration",
+          body: "A generated picture.",
+          visual: {
+            kind: "image",
+            src: "https://example.com/illustration.png",
+            confirm: true,
+          },
+        },
+      ],
+    });
+    const embed = board?.steps[0].visual;
+    expect(embed?.kind).toBe("embed");
+    if (embed?.kind === "embed") {
+      expect(embed.url).toBe("https://example.com/model");
+      expect(embed.height).toBe(420);
+    }
+    expect(board?.steps[0].videos).toHaveLength(1);
+    expect(board?.steps[0].videos?.[0].title).toBe("Revision");
+    const image = board?.steps[1].visual;
+    expect(image?.kind).toBe("image");
+    if (image?.kind === "image") expect(image.confirm).toBe(true);
   });
 });
 

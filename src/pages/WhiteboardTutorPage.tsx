@@ -47,12 +47,17 @@ import {
   synthesizeNarrationAudio,
 } from "@/lib/lesson-narration";
 import { parseSharedLesson } from "@/lib/lesson-share";
+import { splitCaptionChunks, captionIndexAtProgress } from "@/lib/board-writing";
+import { countBoardVisuals } from "@/lib/board-tools";
+import { printLesson } from "@/lib/board-export";
+import { track } from "@/lib/telemetry";
 import { BoardLauncher } from "@/components/whiteboard/BoardLauncher";
 import { HistoryDrawer } from "@/components/whiteboard/HistoryDrawer";
-import { LessonBoard } from "@/components/whiteboard/LessonBoard";
+import { LessonBoard, type BoardNarrationStatus } from "@/components/whiteboard/LessonBoard";
 import { LessonCompleteSheet } from "@/components/whiteboard/LessonCompleteSheet";
 import { LessonMaterialsDrawer } from "@/components/whiteboard/LessonMaterialsDrawer";
 import { LessonPlanPreview } from "@/components/whiteboard/LessonPlanPreview";
+import { LessonSettingsSheet } from "@/components/whiteboard/LessonSettingsSheet";
 import { ShareLessonDialog } from "@/components/whiteboard/ShareLessonDialog";
 import { TranscriptPanel } from "@/components/whiteboard/TranscriptPanel";
 import { TutorComposer } from "@/components/whiteboard/TutorComposer";
@@ -153,12 +158,19 @@ export default function WhiteboardTutorPage() {
   const [sharedView, setSharedView] = useState(false);
 
   const [liveAutoPlay, setLiveAutoPlay] = useState(false);
+  const [playbackPaused, setPlaybackPaused] = useState(false);
   const [livePlayKey, setLivePlayKey] = useState(0);
   const [revealedTopic, setRevealedTopic] = useState(0);
   const [focusStep, setFocusStep] = useState<{ index: number; nonce: number } | null>(null);
 
   const [narrationMuted, setNarrationMuted] = useState(false);
-  const [narrationActive, setNarrationActive] = useState(false);
+  const [narrationStatus, setNarrationStatus] = useState<BoardNarrationStatus>("idle");
+  const [narrationProgress, setNarrationProgress] = useState<number | null>(null);
+  const [narrationStepIndex, setNarrationStepIndex] = useState<number | null>(null);
+  const [narrationCaption, setNarrationCaption] = useState<string | null>(null);
+  const [narrationPaused, setNarrationPaused] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const narrationActive = narrationStatus !== "idle";
 
   const { attachment, isProcessing, addAttachment, clearAttachment } = useAttachment();
 
@@ -207,6 +219,7 @@ export default function WhiteboardTutorPage() {
     setPhase("ready");
     setMode(shared.mode);
     setLiveAutoPlay(false);
+    setPlaybackPaused(false);
     setPageIndex(0);
     setHistoryOpen(false);
     toast("Shared lesson", { description: `${shared.title} · read only` });
@@ -240,10 +253,22 @@ export default function WhiteboardTutorPage() {
       URL.revokeObjectURL(narrationUrlRef.current);
       narrationUrlRef.current = null;
     }
-    setNarrationActive(false);
+    setNarrationStatus("idle");
+    setNarrationProgress(null);
+    setNarrationStepIndex(null);
+    setNarrationCaption(null);
+    setNarrationPaused(false);
   }, []);
 
   useEffect(() => () => stopNarration(), [stopNarration]);
+
+  const narrationSpeed = active?.settings?.speed ?? 1;
+
+  useEffect(() => {
+    if (narrationAudioRef.current) {
+      narrationAudioRef.current.playbackRate = narrationSpeed;
+    }
+  }, [narrationSpeed]);
 
   const stopDrawingTimer = useCallback(() => {
     if (drawingTimer.current) {
@@ -268,9 +293,18 @@ export default function WhiteboardTutorPage() {
   );
 
   const speakNarrationText = useCallback(
-    async (text: string, signal: AbortSignal) => {
+    async (text: string, signal: AbortSignal, stepIndex: number | null = null) => {
       if (narrationMuted) return;
       stopNarration();
+      const spoken = narrationTextFromLesson(text);
+      if (!spoken) return;
+      const chunks = splitCaptionChunks(spoken);
+      setNarrationStatus("loading");
+      setNarrationProgress(0);
+      setNarrationStepIndex(stepIndex);
+      setNarrationCaption(chunks[0] ?? null);
+      setNarrationPaused(false);
+
       const controller = new AbortController();
       narrationAbortRef.current = controller;
       const relayAbort = () => controller.abort();
@@ -279,16 +313,38 @@ export default function WhiteboardTutorPage() {
 
       try {
         const audio = await synthesizeNarrationAudio({
-          text,
+          text: spoken,
           examProgramId: programId,
+          voiceId: activeRef.current?.settings?.voiceId ?? null,
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         const url = URL.createObjectURL(audio);
         narrationUrlRef.current = url;
         const element = new Audio(url);
+        element.playbackRate = narrationSpeed;
         narrationAudioRef.current = element;
-        setNarrationActive(true);
+
+        const updateCaption = () => {
+          const duration = element.duration;
+          const progress =
+            Number.isFinite(duration) && duration > 0
+              ? Math.min(1, Math.max(0, element.currentTime / duration))
+              : 0;
+          setNarrationProgress(progress);
+          const index = captionIndexAtProgress(progress, chunks.length);
+          setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
+        };
+        element.addEventListener("loadedmetadata", updateCaption);
+        element.addEventListener("timeupdate", updateCaption);
+
+        setNarrationStatus("playing");
+        track("whiteboard_narration_started", {
+          stepIndex,
+          chars: spoken.length,
+          speed: narrationSpeed,
+        });
+
         await new Promise<void>((resolve) => {
           const finish = () => {
             element.removeEventListener("ended", finish);
@@ -299,32 +355,81 @@ export default function WhiteboardTutorPage() {
           element.addEventListener("error", finish);
           void element.play().catch(() => finish());
         });
+        setNarrationProgress(1);
+        setNarrationCaption(chunks[chunks.length - 1] ?? null);
       } catch {
         // Narration is best effort; the board must keep teaching.
+        if (!controller.signal.aborted) setNarrationStatus("error");
       } finally {
         signal.removeEventListener("abort", relayAbort);
         if (narrationAbortRef.current === controller) narrationAbortRef.current = null;
         stopNarration();
       }
     },
-    [narrationMuted, programId, stopNarration],
+    [narrationMuted, narrationSpeed, programId, stopNarration],
   );
 
   const handleStepSpoken = useCallback(
     (step: BoardStep, index: number, total: number, signal: AbortSignal) => {
       if (narrationMuted) return Promise.resolve();
-      return speakNarrationText(buildStepNarration(step, index, total), signal);
+      return speakNarrationText(buildStepNarration(step, index, total), signal, index);
     },
     [narrationMuted, speakNarrationText],
   );
+
+  const toggleNarrationPause = useCallback(() => {
+    const audio = narrationAudioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      void audio.play().catch(() => undefined);
+      setNarrationPaused(false);
+      setNarrationStatus("playing");
+    } else {
+      audio.pause();
+      setNarrationPaused(true);
+      setNarrationStatus("paused");
+    }
+  }, []);
+
+  const changeNarrationSpeed = useCallback(
+    (speed: number) => {
+      const safe = Math.min(2, Math.max(0.75, speed));
+      setActive((previous) =>
+        previous
+          ? {
+              ...previous,
+              settings: { ...previous.settings, speed: safe },
+              updatedAt: Date.now(),
+            }
+          : previous,
+      );
+      track("whiteboard_narration_speed", { speed: safe });
+    },
+    [setActive],
+  );
+
+  const cycleNarrationSpeed = useCallback(() => {
+    const speeds = [0.75, 1, 1.25, 1.5, 2];
+    const current = activeRef.current?.settings?.speed ?? 1;
+    const next = speeds[(speeds.findIndex((speed) => speed >= current - 0.001) + 1) % speeds.length];
+    changeNarrationSpeed(next ?? 1);
+  }, [changeNarrationSpeed]);
 
   const toggleVoiceMuted = useCallback(() => {
     setNarrationMuted((value) => !value);
   }, []);
 
+  const togglePlaybackPause = useCallback(() => {
+    setPlaybackPaused((value) => !value);
+  }, []);
+
   useEffect(() => {
     if (narrationMuted) stopNarration();
   }, [narrationMuted, stopNarration]);
+
+  useEffect(() => {
+    if (playbackPaused) stopNarration();
+  }, [playbackPaused, stopNarration]);
 
   const runTurn = useCallback(
     async (base: WhiteboardSession, prompt: string, payload: AttachmentPayload | null) => {
@@ -351,6 +456,7 @@ export default function WhiteboardTutorPage() {
       // Keep the previous board fully visible while the next reply streams and
       // restart the reveal only once the new board is complete.
       setLiveAutoPlay(false);
+    setPlaybackPaused(false);
       setRevealedTopic(0);
       setFocusStep(null);
       // The first answer gets a planning pause so the student sees the route
@@ -403,6 +509,10 @@ export default function WhiteboardTutorPage() {
         subject: base.subject,
         mode: base.mode,
         sourceContext,
+        language: base.settings?.language ?? "en",
+        character: base.settings?.character ?? "patient",
+        goal: base.settings?.goal ?? "basics",
+        density: base.settings?.density ?? "comfortable",
       });
       const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
@@ -416,6 +526,7 @@ export default function WhiteboardTutorPage() {
           if (!previous || previous.id !== seed.id) return previous;
           const boardChanged = Boolean(board && !closeEnoughBoard(previous.board, board));
           const sketch = boardChanged ? {} : previous.ink;
+          const counts = boardChanged ? countBoardVisuals(board) : {};
           return {
             ...previous,
             board: board ?? previous.board,
@@ -425,6 +536,29 @@ export default function WhiteboardTutorPage() {
             // Question ids are stable within a board only; a new board needs a
             // fresh answer sheet or an old q-0 would score the new question.
             answers: boardChanged ? {} : previous.answers,
+            answerText: boardChanged ? {} : previous.answerText,
+            checkpointState: boardChanged ? {} : previous.checkpointState,
+            stats: {
+              ...previous.stats,
+              turns: (previous.stats?.turns ?? 0) + 1,
+              ...(boardChanged
+                ? {
+                    diagrams: (previous.stats?.diagrams ?? 0) + (counts.diagram ?? 0),
+                    graphPlots: (previous.stats?.graphPlots ?? 0) + (counts.graph ?? 0),
+                    geometryFigures:
+                      (previous.stats?.geometryFigures ?? 0) + (counts.geometry3d ?? 0),
+                    tables: (previous.stats?.tables ?? 0) + (counts.table ?? 0),
+                    chemistryEquations:
+                      (previous.stats?.chemistryEquations ?? 0) + (counts.chemistry ?? 0),
+                    simulations:
+                      (previous.stats?.simulations ?? 0) +
+                      (counts.interactive ?? 0) +
+                      (counts.embed ?? 0),
+                    annotations: (previous.stats?.annotations ?? 0) + (counts.annotations ?? 0),
+                  }
+                : {}),
+            },
+            boardVersion: boardChanged ? (previous.boardVersion ?? 0) + 1 : previous.boardVersion,
             endedAt: undefined,
             updatedAt: Date.now(),
             messages: previous.messages.map((message) =>
@@ -438,6 +572,7 @@ export default function WhiteboardTutorPage() {
         setPlanBoardReady(false);
         if (base.mode === "live" && board) {
           setLiveAutoPlay(true);
+          setPlaybackPaused(false);
           setLivePlayKey((value) => value + 1);
         }
 
@@ -508,6 +643,12 @@ export default function WhiteboardTutorPage() {
       const session: WhiteboardSession = pendingSources.length
         ? { ...base, sources: pendingSources }
         : base;
+      track("whiteboard_lesson_start", {
+        mode: chosenMode,
+        program: programId,
+        sources: session.sources.length,
+        hasAttachment: Boolean(payload),
+      });
       setPendingSources([]);
       setMode(chosenMode);
       setSharedView(false);
@@ -541,6 +682,7 @@ export default function WhiteboardTutorPage() {
     setCompleteOpen(false);
     setSharedView(false);
     setLiveAutoPlay(false);
+    setPlaybackPaused(false);
     setRevealedTopic(0);
     setFocusStep(null);
     clearAttachment();
@@ -571,6 +713,7 @@ export default function WhiteboardTutorPage() {
       setPaletteOpen(false);
       setPlanPreview(null);
       setLiveAutoPlay(false);
+    setPlaybackPaused(false);
       setLivePlayKey((value) => value + 1);
       setRevealedTopic(0);
       setFocusStep(null);
@@ -738,12 +881,97 @@ export default function WhiteboardTutorPage() {
               ...previous,
               updatedAt: Date.now(),
               answers: { ...previous.answers, [questionId]: optionIndex },
+              checkpointState: { ...previous.checkpointState, [questionId]: "revealed" },
+            }
+          : previous,
+      );
+      track("whiteboard_checkpoint_answered", { kind: "multiple_choice" });
+    },
+    [setActive],
+  );
+
+  const answerTextQuestion = useCallback(
+    (questionId: string, text: string) => {
+      const clean = text.slice(0, 120);
+      setActive((previous) =>
+        previous
+          ? {
+              ...previous,
+              updatedAt: Date.now(),
+              answerText: { ...previous.answerText, [questionId]: clean },
             }
           : previous,
       );
     },
     [setActive],
   );
+
+  const setCheckpointStatus = useCallback(
+    (
+      questionId: string,
+      status: "correct" | "incorrect" | "skipped" | "revealed",
+    ) => {
+      setActive((previous) => {
+        if (!previous) return previous;
+        const before = previous.checkpointState?.[questionId];
+        const alreadyScored = before === "correct" || before === "incorrect";
+        const stats = { ...previous.stats };
+        if (!alreadyScored && (status === "correct" || status === "incorrect")) {
+          stats.checkpointsAnswered = (stats.checkpointsAnswered ?? 0) + 1;
+          if (status === "correct") {
+            stats.checkpointsCorrect = (stats.checkpointsCorrect ?? 0) + 1;
+          }
+        } else if (before === "incorrect" && status === "correct") {
+          stats.checkpointsCorrect = (stats.checkpointsCorrect ?? 0) + 1;
+        }
+        return {
+          ...previous,
+          checkpointState: { ...previous.checkpointState, [questionId]: status },
+          stats,
+          updatedAt: Date.now(),
+        };
+      });
+      track("whiteboard_checkpoint_result", { status });
+    },
+    [setActive],
+  );
+
+  const updateLessonSettings = useCallback(
+    (patch: Partial<NonNullable<WhiteboardSession["settings"]>>) => {
+      setActive((previous) =>
+        previous
+          ? {
+              ...previous,
+              settings: { ...previous.settings, ...patch },
+              updatedAt: Date.now(),
+            }
+          : previous,
+      );
+    },
+    [setActive],
+  );
+
+  const handleExport = useCallback(() => {
+    const current = activeRef.current;
+    if (!current?.board) return;
+    const opened = printLesson(current);
+    if (!opened) {
+      toast.error("Allow pop-ups to export the lesson as a PDF.");
+      return;
+    }
+    setActive((previous) =>
+      previous
+        ? {
+            ...previous,
+            stats: { ...previous.stats, exports: (previous.stats?.exports ?? 0) + 1 },
+          }
+        : previous,
+    );
+    track("whiteboard_lesson_exported", {
+      steps: current.board.steps.length,
+      mode: current.mode,
+    });
+  }, [setActive]);
 
   const askAboutSelection = useCallback(
     (text: string) => {
@@ -761,14 +989,35 @@ export default function WhiteboardTutorPage() {
       if (!clean) return;
       setCollapsed(false);
       setTool("hand");
+      setActive((previous) =>
+        previous
+          ? {
+              ...previous,
+              stats: { ...previous.stats, regionAsks: (previous.stats?.regionAsks ?? 0) + 1 },
+            }
+          : previous,
+      );
+      track("whiteboard_region_ask", { chars: clean.length });
       void runTurn(current, `Explain this part of the board in more detail, as if I circled it: "${clean}"`, null);
     },
-    [busy, runTurn, sharedView],
+    [busy, runTurn, setActive, sharedView],
   );
 
   const handleStepRevealed = useCallback((count: number) => {
     setRevealedTopic(Math.max(0, count - 1));
-  }, []);
+    setActive((previous) =>
+      previous
+        ? {
+            ...previous,
+            stats: {
+              ...previous.stats,
+              stepsRevealed: Math.max(previous.stats?.stepsRevealed ?? 0, count),
+            },
+          }
+        : previous,
+    );
+    track("whiteboard_step_revealed", { step: count });
+  }, [setActive]);
 
   const handleCheckpointActive = useCallback((active: boolean) => {
     if (active) setTool("hand");
@@ -779,12 +1028,21 @@ export default function WhiteboardTutorPage() {
     if (!current || busy || sharedView) return;
     setActive((previous) =>
       previous
-        ? { ...previous, endedAt: Date.now(), updatedAt: Date.now() }
+        ? {
+            ...previous,
+            endedAt: Date.now(),
+            updatedAt: Date.now(),
+            stats: { ...previous.stats, lastActiveAt: Date.now() },
+          }
         : previous,
     );
     setCompleteOpen(true);
     setCollapsed(true);
     setTool("hand");
+    track("whiteboard_lesson_completed", {
+      steps: current.board?.steps.length ?? 0,
+      mode: current.mode,
+    });
   }, [busy, setActive, sharedView]);
 
   const openShare = useCallback(() => {
@@ -951,6 +1209,7 @@ export default function WhiteboardTutorPage() {
     } else {
       setPageIndex(Math.max(0, index));
     }
+    track("whiteboard_topic_jump", { index, mode: current.mode });
   }, []);
 
   const lessonReady = Boolean(active && planPreview?.sessionId === active.id);
@@ -1087,9 +1346,15 @@ export default function WhiteboardTutorPage() {
                     onRetry={retry}
                     mode={active.mode}
                     answers={active.answers}
+                    answerText={active.answerText}
+                    checkpointState={active.checkpointState}
                     onAnswer={answerQuestion}
+                    onAnswerText={answerTextQuestion}
+                    onCheckpointStatus={setCheckpointStatus}
                     onAskSelection={askAboutSelection}
                     autoPlay={active.mode === "live" && liveAutoPlay}
+                    playbackPaused={playbackPaused}
+                    onTogglePlaybackPause={togglePlaybackPause}
                     playKey={`${active.id}:${livePlayKey}`}
                     focusStep={focusStep}
                     onStepRevealed={handleStepRevealed}
@@ -1097,6 +1362,18 @@ export default function WhiteboardTutorPage() {
                     onStepSpoken={handleStepSpoken}
                     voiceMuted={narrationMuted}
                     onToggleVoiceMuted={toggleVoiceMuted}
+                    narrationProgress={narrationProgress}
+                    narrationStepIndex={narrationStepIndex}
+                    narrationStatus={narrationStatus}
+                    narrationCaption={narrationCaption}
+                    narrationSpeed={narrationSpeed}
+                    narrationPaused={narrationPaused}
+                    onNarrationSpeed={cycleNarrationSpeed}
+                    onToggleNarrationPause={toggleNarrationPause}
+                    onStopNarration={stopNarration}
+                    onExport={handleExport}
+                    onOpenSettings={sharedView ? undefined : () => setSettingsOpen(true)}
+                    compact={active.settings?.density === "compact"}
                   />
                 )}
               </motion.div>
@@ -1239,6 +1516,20 @@ export default function WhiteboardTutorPage() {
       />
 
       <ShareLessonDialog open={shareOpen} onOpenChange={setShareOpen} session={active} />
+
+      {active && !sharedView && (
+        <LessonSettingsSheet
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          settings={active.settings ?? {}}
+          onChange={updateLessonSettings}
+          voiceMuted={narrationMuted}
+          onToggleVoice={toggleVoiceMuted}
+          narrationSpeed={narrationSpeed}
+          onSpeedChange={changeNarrationSpeed}
+          disabled={busy}
+        />
+      )}
 
       <LessonCompleteSheet
         open={completeOpen}

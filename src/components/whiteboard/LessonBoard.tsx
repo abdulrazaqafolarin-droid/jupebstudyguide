@@ -7,23 +7,35 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDashed,
+  Crosshair,
   Eye,
+  FileDown,
+  Gauge,
   HelpCircle,
   Lightbulb,
   ListOrdered,
+  Maximize2,
+  Pause,
+  Play,
+  Settings2,
   Sigma,
   SkipForward,
   Sparkles,
+  Square,
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
 import {
+  isShortAnswerCorrect,
   lassoHitsRect,
-  pageSteps,
+  BOARD_HEADING_COLORS,
+  headingColorFor,
   type BoardLesson,
   type BoardQuestion,
   type BoardStep,
@@ -33,7 +45,24 @@ import {
   type InkStroke,
   type TutorMode,
 } from "@/lib/whiteboard-tutor";
+import {
+  CAMERA_DEFAULT_ZOOM,
+  zoomIn as cameraZoomIn,
+  zoomOut as cameraZoomOut,
+  type CameraState,
+} from "@/lib/board-camera";
+import { paginateStepsByHeight } from "@/lib/board-layout";
+import { blocksPlainText, parseBoardMarkdown } from "@/lib/board-markdown";
+import { revealedGraphemeCount, writingDurationMs } from "@/lib/board-writing";
+import { toolLoadingLabels } from "@/lib/board-tools";
+import { useWritingProgress } from "@/hooks/useWritingProgress";
 import { InkLayer, type InkTool } from "./InkLayer";
+import { BoardAnnotations } from "./BoardAnnotations";
+import { BoardCameraViewport } from "./BoardCameraViewport";
+import { BoardObjects } from "./BoardObjects";
+import { BoardRichText } from "./BoardRichText";
+import { BoardVideos } from "./BoardVideos";
+import { BoardVisual } from "./BoardVisual";
 
 const STEP_STYLES: Record<
   BoardStepKind,
@@ -66,58 +95,134 @@ const STEP_STYLES: Record<
   },
 };
 
+export type BoardNarrationStatus = "idle" | "loading" | "playing" | "paused" | "error";
+
+function accentColor(step: BoardStep): string {
+  const heading = headingColorFor(step);
+  if (heading) return BOARD_HEADING_COLORS[heading];
+  if (step.accent) return BOARD_HEADING_COLORS[step.accent];
+  return "hsl(var(--primary))";
+}
+
+function HandUnderline({ color }: { color: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 4"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute -bottom-1 left-0 h-1 w-full opacity-60"
+      aria-hidden="true"
+    >
+      <path d="M1 2.2 C 18 1.1, 31 3.1, 48 2.1 S 79 0.9, 99 2.4" fill="none" stroke={color} strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function StepNote({
   step,
   index,
   writing = false,
   noteRef,
+  compact = false,
+  speechProgress = null,
 }: {
   step: BoardStep;
   index: number;
-  /** The step is being written now, so it wipes in like chalk. */
+  /** The step is being written now, so the text types in like chalk. */
   writing?: boolean;
   noteRef?: RefCallback<HTMLDivElement>;
+  compact?: boolean;
+  /** Playback progress for the voice currently reading this step. */
+  speechProgress?: number | null;
 }) {
   const style = STEP_STYLES[step.kind];
   const Icon = style.icon;
   const reduceMotion = useReducedMotion();
+  const color = accentColor(step);
+  const plain = useMemo(
+    () => `${blocksPlainText(parseBoardMarkdown(step.body))} ${step.latex ?? ""}`.trim(),
+    [step.body, step.latex],
+  );
+  const duration = step.revealMs ?? writingDurationMs(plain);
+  const { progress, finished } = useWritingProgress(
+    writing,
+    duration,
+    speechProgress,
+    reduceMotion,
+  );
+  const revealed = writing
+    ? revealedGraphemeCount(blocksPlainText(parseBoardMarkdown(step.body)), progress)
+    : undefined;
+  const showVisual = !writing || progress >= 0.42;
+  const showAnnotations = !writing || progress >= 0.55;
+
   return (
     <motion.div
       ref={noteRef}
       initial={
         writing && !reduceMotion
-          ? { opacity: 0.35, clipPath: "inset(0 100% 0 0)" }
+          ? { opacity: 0.45, y: 6 }
           : { opacity: 0, y: 10, rotate: -0.5 }
       }
-      animate={{ opacity: 1, y: 0, rotate: 0, clipPath: "inset(0 0% 0 0)" }}
+      animate={{ opacity: 1, y: 0, rotate: 0 }}
       transition={
         writing
-          ? { duration: reduceMotion ? 0.12 : 0.55, ease: [0.22, 1, 0.36, 1] }
+          ? { duration: reduceMotion ? 0.12 : 0.32, ease: [0.22, 1, 0.36, 1] }
           : { type: "spring", stiffness: 380, damping: 30, delay: index * 0.055 }
       }
       className={cn(
-        "rounded-xl border px-3 py-2.5 shadow-[0_10px_24px_-18px_hsl(var(--foreground)/0.55)]",
+        "relative rounded-xl border px-3 py-2.5 shadow-[0_10px_24px_-18px_hsl(var(--foreground)/0.55)]",
         style.card,
+        compact ? "px-2.5 py-2" : "",
         writing && "board-step--writing",
       )}
+      style={{ borderColor: color.startsWith("hsl") ? undefined : `${color}55` }}
     >
-      <div className={cn("flex items-center gap-1.5", style.chip)}>
-        <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
-        <span className="text-[10px] font-semibold uppercase tracking-[0.15em]">{step.label}</span>
+      <div className={cn("relative flex items-center gap-1.5", style.chip)} style={{ color }}>
+        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+        <span className="relative min-w-0 text-[10px] font-semibold uppercase tracking-[0.15em]">
+          {step.label}
+          {!compact && <HandUnderline color={color} />}
+        </span>
+        {step.visual && (
+          <span className="ml-auto rounded-full border border-border/50 bg-card/65 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            {step.visual.kind === "geometry3d"
+              ? "3D"
+              : step.visual.kind === "interactive" || step.visual.kind === "embed"
+                ? "Explore"
+                : step.visual.kind === "chemistry"
+                  ? "Equation"
+                  : step.visual.kind}
+          </span>
+        )}
       </div>
+
       {step.latex && (
         <div className="mt-1.5 overflow-x-auto text-center [&_.katex]:text-[0.98rem] sm:[&_.katex]:text-[1.05rem]">
           <MathRenderer content={`$$${step.latex}$$`} />
         </div>
       )}
-      <p
-        className={cn(
-          "mt-1 text-[13px] leading-snug text-card-foreground sm:text-sm",
-          step.latex && "text-[12px] text-muted-foreground sm:text-[13px]",
-        )}
-      >
-        {step.body}
-      </p>
+
+      {step.body && (
+        <BoardRichText
+          content={step.body}
+          reveal={revealed}
+          typing={writing && !finished}
+          compact={compact}
+          headingColor={step.headingColor ?? null}
+          className={cn(step.latex && "mt-0.5 text-muted-foreground")}
+        />
+      )}
+
+      {showVisual && step.visual && <BoardVisual visual={step.visual} compact={compact} />}
+      {showVisual && step.objects && step.objects.length > 0 && (
+        <BoardObjects objects={step.objects} compact={compact} />
+      )}
+      {showVisual && step.videos && step.videos.length > 0 && (
+        <BoardVideos videos={step.videos} compact={compact} />
+      )}
+      {showAnnotations && step.annotations && step.annotations.length > 0 && (
+        <BoardAnnotations annotations={step.annotations} color={color} visual={Boolean(step.visual)} />
+      )}
     </motion.div>
   );
 }
@@ -127,7 +232,10 @@ function CheckpointPanel({
   position,
   total,
   selected,
+  answerText = "",
   onSelect,
+  onAnswerText,
+  onStatus,
   onContinue,
   continueLabel,
   onClose,
@@ -139,7 +247,10 @@ function CheckpointPanel({
   position: number;
   total: number;
   selected: number | undefined;
+  answerText?: string;
   onSelect: (optionIndex: number) => void;
+  onAnswerText?: (questionId: string, text: string) => void;
+  onStatus?: (status: "correct" | "incorrect" | "skipped" | "revealed") => void;
   onContinue?: () => void;
   continueLabel?: string;
   onClose?: () => void;
@@ -149,8 +260,25 @@ function CheckpointPanel({
   variant?: "inline" | "overlay";
 }) {
   const reduceMotion = useReducedMotion();
-  const answered = typeof selected === "number";
-  const correct = answered && selected === question.correctIndex;
+  const shortAnswer = question.kind === "short_answer";
+  const [checked, setChecked] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
+
+  useEffect(() => {
+    setChecked(false);
+    setHintOpen(false);
+  }, [question.id]);
+
+  const answered = shortAnswer ? checked : typeof selected === "number";
+  const correct = shortAnswer
+    ? isShortAnswerCorrect(question, answerText)
+    : answered && selected === question.correctIndex;
+  const canCheck = answerText.trim().length > 0;
+
+  const checkShortAnswer = () => {
+    setChecked(true);
+    onStatus?.(isShortAnswerCorrect(question, answerText) ? "correct" : "incorrect");
+  };
 
   return (
     <motion.div
@@ -160,9 +288,7 @@ function CheckpointPanel({
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       className={cn(
         "pointer-events-auto",
-        variant === "inline"
-          ? "relative z-30 mt-1"
-          : "absolute inset-x-3 bottom-16 z-40",
+        variant === "inline" ? "relative z-30 mt-1" : "absolute inset-x-3 bottom-16 z-40",
       )}
     >
       <div
@@ -177,6 +303,7 @@ function CheckpointPanel({
           </span>
           <p className="min-w-0 flex-1 truncate text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Checkpoint {position + 1} of {total}
+            {question.skill ? ` · ${question.skill}` : ""}
           </p>
           {onClose && (
             <button
@@ -192,71 +319,141 @@ function CheckpointPanel({
 
         <p className="mt-2 text-[13px] font-semibold leading-snug">{question.prompt}</p>
 
-        <div className="mt-2 grid gap-1.5">
-          {question.options.map((option, optionIndex) => {
-            const isSelected = selected === optionIndex;
-            const isCorrect = answered && optionIndex === question.correctIndex;
-            const isWrong = answered && isSelected && !isCorrect;
-            return (
+        {shortAnswer ? (
+          <div className="mt-2 space-y-1.5">
+            <input
+              type="text"
+              value={answerText}
+              onChange={(event) => onAnswerText?.(question.id, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && canCheck && !answered) checkShortAnswer();
+              }}
+              disabled={answered}
+              placeholder="Type your answer…"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Your answer"
+              className="min-h-10 w-full rounded-xl border border-border/70 bg-background/70 px-2.5 text-[13px] outline-none transition-colors focus:border-primary/55 focus:ring-2 focus:ring-primary/15 disabled:opacity-75"
+            />
+            {!answered && (
               <button
-                key={`${option}-${optionIndex}`}
                 type="button"
-                onClick={() => !answered && onSelect(optionIndex)}
-                disabled={answered}
-                aria-pressed={isSelected}
-                className={cn(
-                  "flex min-h-9 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[12px] leading-snug transition-colors",
-                  isCorrect
-                    ? "border-accent/50 bg-accent/10 text-foreground"
-                    : isWrong
-                      ? "border-destructive/45 bg-destructive/8 text-foreground"
-                      : isSelected
-                        ? "border-primary/45 bg-primary/8 text-foreground"
-                        : "border-border/60 bg-background/55 text-foreground/85 hover:border-border hover:bg-secondary/60",
-                  answered && !isCorrect && !isWrong && "opacity-60",
-                )}
+                onClick={checkShortAnswer}
+                disabled={!canCheck}
+                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-[11px] font-semibold text-primary-foreground transition-transform active:scale-[0.98] disabled:opacity-40"
               >
-                <span
+                Submit answer
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mt-2 grid gap-1.5">
+            {question.options.map((option, optionIndex) => {
+              const isSelected = selected === optionIndex;
+              const isCorrect = answered && optionIndex === question.correctIndex;
+              const isWrong = answered && isSelected && !isCorrect;
+              return (
+                <button
+                  key={`${option}-${optionIndex}`}
+                  type="button"
+                  onClick={() => {
+                    if (answered) return;
+                    onSelect(optionIndex);
+                    onStatus?.(
+                      optionIndex === question.correctIndex ? "correct" : "incorrect",
+                    );
+                  }}
+                  disabled={answered}
+                  aria-pressed={isSelected}
                   className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center rounded-md text-[9px] font-bold",
+                    "flex min-h-9 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[12px] leading-snug transition-colors",
                     isCorrect
-                      ? "bg-accent text-accent-foreground"
+                      ? "border-accent/50 bg-accent/10 text-foreground"
                       : isWrong
-                        ? "bg-destructive text-destructive-foreground"
-                        : "bg-secondary text-muted-foreground",
+                        ? "border-destructive/45 bg-destructive/8 text-foreground"
+                        : isSelected
+                          ? "border-primary/45 bg-primary/8 text-foreground"
+                          : "border-border/60 bg-background/55 text-foreground/85 hover:border-border hover:bg-secondary/60",
+                    answered && !isCorrect && !isWrong && "opacity-60",
                   )}
                 >
-                  {isCorrect ? (
-                    <Check className="h-3 w-3" strokeWidth={3} />
-                  ) : isWrong ? (
-                    <X className="h-3 w-3" strokeWidth={3} />
-                  ) : (
-                    String.fromCharCode(65 + optionIndex)
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">{option}</span>
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={cn(
+                      "grid h-5 w-5 shrink-0 place-items-center rounded-md text-[9px] font-bold",
+                      isCorrect
+                        ? "bg-accent text-accent-foreground"
+                        : isWrong
+                          ? "bg-destructive text-destructive-foreground"
+                          : "bg-secondary text-muted-foreground",
+                    )}
+                  >
+                    {isCorrect ? (
+                      <Check className="h-3 w-3" strokeWidth={3} />
+                    ) : isWrong ? (
+                      <X className="h-3 w-3" strokeWidth={3} />
+                    ) : (
+                      String.fromCharCode(65 + optionIndex)
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">{option}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {question.hint && !answered && (
+          <div className="mt-1.5">
+            <button
+              type="button"
+              onClick={() => setHintOpen((value) => !value)}
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              aria-expanded={hintOpen}
+            >
+              <Lightbulb className="h-3 w-3" aria-hidden="true" />
+              {hintOpen ? "Hide hint" : "Need a hint?"}
+            </button>
+            {hintOpen && (
+              <p className="mt-1 rounded-lg bg-secondary/60 px-2 py-1.5 text-[11px] leading-snug text-foreground/80">
+                {question.hint}
+              </p>
+            )}
+          </div>
+        )}
 
         {answered && (
-          <p
+          <div
             className={cn(
               "mt-2 rounded-xl px-2.5 py-2 text-[11px] leading-relaxed",
               correct ? "bg-accent/10 text-foreground/85" : "bg-primary/[0.07] text-foreground/85",
             )}
+            aria-live="polite"
           >
-            <span className="font-semibold">{correct ? "Correct. " : "Not quite. "}</span>
+            <span className="font-semibold">
+              {correct ? "Correct. " : shortAnswer ? "Not yet. " : "Not quite. "}
+            </span>
             {question.explanation}
-          </p>
+            {!correct && shortAnswer && (
+              <button
+                type="button"
+                onClick={() => setChecked(false)}
+                className="ml-1.5 font-semibold text-primary underline decoration-primary/40 underline-offset-2"
+              >
+                Try again
+              </button>
+            )}
+          </div>
         )}
 
         <div className="mt-2.5 flex items-center justify-end gap-1.5">
           {onContinue && !answered && (
             <button
               type="button"
-              onClick={onContinue}
+              onClick={() => {
+                onStatus?.("skipped");
+                onContinue();
+              }}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
@@ -322,11 +519,21 @@ interface LessonBoardProps {
   /** Notes stays paginated; live writes one step at a time. */
   mode?: TutorMode;
   answers?: Record<string, number>;
+  answerText?: Record<string, string>;
+  checkpointState?: Record<string, "unseen" | "correct" | "incorrect" | "skipped" | "revealed">;
   onAnswer?: (questionId: string, optionIndex: number) => void;
+  onAnswerText?: (questionId: string, text: string) => void;
+  onCheckpointStatus?: (
+    questionId: string,
+    status: "correct" | "incorrect" | "skipped" | "revealed",
+  ) => void;
   /** Circle-to-ask: the student's lasso selected these board notes. */
   onAskSelection?: (text: string) => void;
   /** Play only while a lesson is being delivered, not while reviewing history. */
   autoPlay?: boolean;
+  /** Stop advancing the live board without revealing the rest of the lesson. */
+  playbackPaused?: boolean;
+  onTogglePlaybackPause?: () => void;
   /** Changes whenever a new live turn starts, resetting the reveal. */
   playKey?: string;
   /** Topic drawer jump for live lessons. */
@@ -347,12 +554,30 @@ interface LessonBoardProps {
   /** Voice state shown on the live board so narration can be muted. */
   voiceMuted?: boolean;
   onToggleVoiceMuted?: () => void;
+  /** Playback progress for the step currently being spoken. */
+  narrationProgress?: number | null;
+  /** Absolute step index the voice is reading. */
+  narrationStepIndex?: number | null;
+  narrationStatus?: BoardNarrationStatus;
+  narrationCaption?: string | null;
+  narrationSpeed?: number;
+  narrationPaused?: boolean;
+  onNarrationSpeed?: () => void;
+  onToggleNarrationPause?: () => void;
+  onStopNarration?: () => void;
+  /** Opens the printable lesson. */
+  onExport?: () => void;
+  /** Opens lesson settings (voice, language, tutor style). */
+  onOpenSettings?: () => void;
+  /** Force the compact note style. */
+  compact?: boolean;
 }
 
 /**
- * The paper. Notes mode shows finished notes two per page; live mode writes
- * the real streamed steps one at a time, pauses at checkpoints and lets the
- * student circle any note to ask about it. Ink is layered over the notes.
+ * The paper. Notes mode packs finished notes into pages; live mode writes the
+ * real streamed steps one at a time, types each note in sync with the voice,
+ * pauses at checkpoints and lets the student circle any note to ask about it.
+ * Ink, camera and annotations share one transformed surface.
  */
 export function LessonBoard({
   lesson,
@@ -368,9 +593,15 @@ export function LessonBoard({
   onRetry,
   mode = "notes",
   answers = {},
+  answerText = {},
+  checkpointState = {},
   onAnswer,
+  onAnswerText,
+  onCheckpointStatus,
   onAskSelection,
   autoPlay = false,
+  playbackPaused = false,
+  onTogglePlaybackPause,
   playKey = "",
   focusStep = null,
   onStepRevealed,
@@ -378,6 +609,18 @@ export function LessonBoard({
   onStepSpoken,
   voiceMuted = false,
   onToggleVoiceMuted,
+  narrationProgress = null,
+  narrationStepIndex = null,
+  narrationStatus = "idle",
+  narrationCaption = null,
+  narrationSpeed = 1,
+  narrationPaused = false,
+  onNarrationSpeed,
+  onToggleNarrationPause,
+  onStopNarration,
+  onExport,
+  onOpenSettings,
+  compact: forcedCompact,
 }: LessonBoardProps) {
   const reduceMotion = useReducedMotion();
   const live = mode === "live";
@@ -386,19 +629,25 @@ export function LessonBoard({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const noteRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  // Short phones cannot hold two annotated notes above the dock; drop to one
-  // note per page instead of clipping cards under the board header.
-  const [perPage, setPerPage] = useState(2);
+  const [bodyHeight, setBodyHeight] = useState(600);
+  const [camera, setCamera] = useState<CameraState>({
+    zoom: CAMERA_DEFAULT_ZOOM,
+    x: 0,
+    y: 0,
+  });
+  const [loadingIndex, setLoadingIndex] = useState(0);
 
   const [revealed, setRevealed] = useState(0);
   const [continuedIds, setContinuedIds] = useState<string[]>([]);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const [selection, setSelection] = useState<string | null>(null);
 
+  const toolLabels = useMemo(() => toolLoadingLabels(), []);
+
   useEffect(() => {
     const node = bodyRef.current;
     if (!node) return;
-    const measure = () => setPerPage(node.clientHeight < 300 ? 1 : 2);
+    const measure = () => setBodyHeight(node.clientHeight || 600);
     measure();
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
@@ -409,7 +658,23 @@ export function LessonBoard({
     return () => observer.disconnect();
   }, []);
 
-  // A new turn starts the live reveal again from the first step.
+  useEffect(() => {
+    if (!busy) {
+      setLoadingIndex(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setLoadingIndex((value) => (value + 1) % Math.max(1, toolLabels.length));
+    }, 1_800);
+    return () => window.clearInterval(timer);
+  }, [busy, toolLabels.length]);
+
+  // A new turn starts the live reveal again from the first step and a new
+  // camera; the paper should not stay zoomed into the previous answer.
+  useEffect(() => {
+    setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 });
+  }, [playKey, lesson?.title]);
+
   useEffect(() => {
     if (!live) return;
     setContinuedIds([]);
@@ -452,6 +717,7 @@ export function LessonBoard({
   useEffect(() => {
     if (!live || !autoPlay || revealed >= allSteps.length) return;
     if (gateQuestion && !continuedIds.includes(gateQuestion.id)) return;
+    if (playbackPaused) return;
 
     const step = allSteps[revealed - 1];
     const controller = new AbortController();
@@ -484,6 +750,7 @@ export function LessonBoard({
     gateQuestion,
     live,
     onStepSpoken,
+    playbackPaused,
     reduceMotion,
     revealed,
     voiceMuted,
@@ -525,9 +792,9 @@ export function LessonBoard({
             height: surfaceRect.height,
           })
         ) {
-          picked.push(
-            `${step.label}: ${step.body}${step.latex ? ` (${step.latex})` : ""}`,
-          );
+          const body = blocksPlainText(parseBoardMarkdown(step.body));
+          const visual = step.visual?.title ? ` [${step.visual.title}]` : "";
+          picked.push(`${step.label}: ${body}${step.latex ? ` (${step.latex})` : ""}${visual}`);
         }
       });
       setSelection(picked.length ? picked.join("\n") : null);
@@ -535,23 +802,45 @@ export function LessonBoard({
     [allSteps],
   );
 
-  const pages = !live && lesson ? pageSteps(lesson.steps, perPage) : [];
+  const compact = forcedCompact ?? bodyHeight < 420;
+  const pages = useMemo(
+    () =>
+      !live && lesson
+        ? paginateStepsByHeight(lesson.steps, questions, {
+            maxHeight: Math.max(260, bodyHeight - 12),
+            // Notes keep the two-notes-per-page contract; only very short
+            // phones drop to one so a note is never crushed.
+            perPage: bodyHeight < 300 ? 1 : 2,
+            compact,
+            includeCheckpoints: false,
+          })
+        : [],
+    [bodyHeight, compact, lesson, live, questions],
+  );
   const total = pages.length;
   const safePage = Math.min(Math.max(0, pageIndex), Math.max(0, total - 1));
-  const noteSteps = live ? allSteps.slice(0, revealed) : (pages[safePage] ?? []);
-  const noteOffset = live ? 0 : safePage * perPage;
+  const pagePlan = pages[safePage];
+  const noteSteps = live ? allSteps.slice(0, revealed) : (pagePlan?.steps ?? []);
+  const noteOffset = live
+    ? 0
+    : pages.slice(0, safePage).reduce((sum, page) => sum + page.steps.length, 0);
   const canPage = !live && total > 1;
-  const answeredCount = questions.filter((question) =>
-    Number.isInteger(answers[question.id]),
-  ).length;
+  const answeredCount = questions.filter((question) => {
+    const state = checkpointState[question.id];
+    if (state === "correct" || state === "incorrect") return true;
+    if (question.kind === "short_answer") return false;
+    return Number.isInteger(answers[question.id]);
+  }).length;
 
   const reviewQuestion =
     live && !autoPlay && reviewIndex !== null ? questions[reviewIndex] ?? null : null;
-  // Gate checkpoints are written into the board flow; only reviewed
-  // checkpoints use the floating sheet.
-  const activeQuestion = reviewQuestion;
+  // Checkpoints dock over the paper so a later live step can never overwrite
+  // the question while the student is answering it.
+  const activeQuestion = reviewQuestion ?? gateQuestion;
   const activeIndex = activeQuestion ? questions.indexOf(activeQuestion) : -1;
   const gateId = gateQuestion?.id ?? "";
+  const narrationVisible = narrationStatus !== "idle" && !voiceMuted;
+  const spokenStepIndex = narrationStepIndex ?? (live && autoPlay ? revealed - 1 : null);
 
   // Reveal the question by scrolling to it instead of covering the note.
   useEffect(() => {
@@ -568,6 +857,21 @@ export function LessonBoard({
     return () => window.clearTimeout(timer);
   }, [gateId, reduceMotion]);
 
+  // Camera follow: a new live step should be on screen as it is written.
+  useEffect(() => {
+    if (!live || !autoPlay || revealed <= 0) return;
+    const node = bodyRef.current;
+    if (!node) return;
+    const timer = window.setTimeout(() => {
+      if (typeof node.scrollTo === "function") {
+        node.scrollTo({ top: node.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
+      } else {
+        node.scrollTop = node.scrollHeight;
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [autoPlay, live, reduceMotion, revealed]);
+
   const revealAll = () => {
     setRevealed(allSteps.length);
     setContinuedIds(questions.map((question) => question.id));
@@ -579,6 +883,72 @@ export function LessonBoard({
       previous.includes(gateQuestion.id) ? previous : [...previous, gateQuestion.id],
     );
   };
+
+  const zoomLabel = `${Math.round(camera.zoom * 100)}%`;
+  const boardControls = lesson ? (
+    <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full border border-border/50 bg-card/80 px-1 py-0.5 shadow-sm backdrop-blur">
+      <button
+        type="button"
+        onClick={() => setCamera((state) => cameraZoomOut(state))}
+        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        aria-label="Zoom out"
+        title="Zoom out"
+      >
+        <ZoomOut className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 })}
+        className="min-w-8 rounded-full px-0.5 text-center text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+        aria-label={`Reset zoom, ${zoomLabel}`}
+        title="Reset zoom"
+      >
+        {zoomLabel}
+      </button>
+      <button
+        type="button"
+        onClick={() => setCamera((state) => cameraZoomIn(state))}
+        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        aria-label="Zoom in"
+        title="Zoom in"
+      >
+        <ZoomIn className="h-3.5 w-3.5" />
+      </button>
+      {camera.zoom > 1.01 && (
+        <button
+          type="button"
+          onClick={() => setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 })}
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          aria-label="Fit the board"
+          title="Fit the board"
+        >
+          <Maximize2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+      {onExport && (
+        <button
+          type="button"
+          onClick={onExport}
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          aria-label="Export lesson as PDF"
+          title="Export as PDF"
+        >
+          <FileDown className="h-3.5 w-3.5" />
+        </button>
+      )}
+      {onOpenSettings && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          aria-label="Lesson settings"
+          title="Lesson settings"
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div ref={rootRef} className="board-paper flex min-h-[250px] flex-1 flex-col">
@@ -592,195 +962,303 @@ export function LessonBoard({
           </h2>
         </div>
 
-        {live && lesson && (
-          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-full border border-border/50 bg-card/80 px-2 py-1 shadow-sm backdrop-blur">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-            </span>
-            <div className="h-1 w-12 overflow-hidden rounded-full bg-secondary">
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500"
-                style={{ width: `${allSteps.length ? (revealed / allSteps.length) * 100 : 0}%` }}
-              />
-            </div>
-            <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
-              {revealed}/{allSteps.length}
-            </span>
-            {onToggleVoiceMuted && onStepSpoken && (
-              <button
-                type="button"
-                onClick={onToggleVoiceMuted}
-                className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                aria-label={voiceMuted ? "Turn the tutor's voice on" : "Mute the tutor's voice"}
-                aria-pressed={!voiceMuted}
-                title={voiceMuted ? "Turn voice on" : "Mute voice"}
-              >
-                {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-              </button>
-            )}
-            {autoPlay && revealed < allSteps.length && (
-              <button
-                type="button"
-                onClick={revealAll}
-                className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                aria-label="Show the whole board"
-                title="Show the whole board"
-              >
-                <Eye className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {!autoPlay && questions.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setReviewIndex(0)}
-                className="ml-0.5 rounded-full bg-secondary/80 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
-                aria-label={`Review checkpoints, ${answeredCount} of ${questions.length} answered`}
-              >
-                {answeredCount}/{questions.length}
-              </button>
-            )}
-          </div>
-        )}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+          {boardControls}
 
-        {canPage && (
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border/50 bg-card/80 px-1 py-1 shadow-sm backdrop-blur">
-            <button
-              type="button"
-              onClick={() => onPageChange(safePage - 1)}
-              disabled={safePage <= 0}
-              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
-              aria-label="Previous board page"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="px-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
-              {safePage + 1}/{total}
-            </span>
-            <button
-              type="button"
-              onClick={() => onPageChange(safePage + 1)}
-              disabled={safePage >= total - 1}
-              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
-              aria-label="Next board page"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div
-        ref={bodyRef}
-        className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-16 pt-2 sm:px-6"
-      >
-        {lesson && noteSteps.length > 0 ? (
-          live ? (
-            <div className="m-auto flex w-full max-w-2xl flex-col gap-2.5 py-1">
-              {noteSteps.map((step, index) => (
-                <Fragment key={`${step.label}-${index}`}>
-                  <StepNote
-                    step={step}
-                    index={index}
-                    writing={autoPlay && index === noteSteps.length - 1}
-                    noteRef={registerNote(index)}
-                  />
-                  {gateQuestion && gateQuestion.afterStep === index + 1 && (
-                    <CheckpointPanel
-                      key={gateQuestion.id}
-                      question={gateQuestion}
-                      position={questions.indexOf(gateQuestion)}
-                      total={questions.length}
-                      selected={answers[gateQuestion.id]}
-                      onSelect={(optionIndex) => onAnswer?.(gateQuestion.id, optionIndex)}
-                      onContinue={continueGate}
-                      continueLabel={
-                        revealed >= allSteps.length ? "Finish checkpoints" : "Continue"
-                      }
-                      variant="inline"
-                    />
+          {live && lesson && (
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-border/50 bg-card/80 px-2 py-1 shadow-sm backdrop-blur">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+              </span>
+              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-secondary xs:block sm:w-12">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-500"
+                  style={{ width: `${allSteps.length ? (revealed / allSteps.length) * 100 : 0}%` }}
+                />
+              </div>
+              <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
+                {revealed}/{allSteps.length}
+              </span>
+              {onToggleVoiceMuted && onStepSpoken && (
+                <button
+                  type="button"
+                  onClick={onToggleVoiceMuted}
+                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label={voiceMuted ? "Turn the tutor's voice on" : "Mute the tutor's voice"}
+                  aria-pressed={!voiceMuted}
+                  title={voiceMuted ? "Turn voice on" : "Mute voice"}
+                >
+                  {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                </button>
+              )}
+              {autoPlay && onTogglePlaybackPause && revealed < allSteps.length && (
+                <button
+                  type="button"
+                  onClick={onTogglePlaybackPause}
+                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label={playbackPaused ? "Continue the lesson" : "Pause the lesson"}
+                  aria-pressed={!playbackPaused}
+                  title={playbackPaused ? "Continue lesson" : "Pause lesson"}
+                >
+                  {playbackPaused ? (
+                    <Play className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5 fill-current" />
                   )}
-                </Fragment>
-              ))}
+                </button>
+              )}
               {autoPlay && revealed < allSteps.length && !gateQuestion && (
-                <p className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
-                  <span className="inline-flex gap-0.5" aria-hidden="true">
-                    <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.2s]" />
-                    <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.1s]" />
-                    <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60" />
-                  </span>
-                  Writing the next step
-                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 });
+                    const node = bodyRef.current;
+                    node?.scrollTo({
+                      top: node.scrollHeight,
+                      behavior: reduceMotion ? "auto" : "smooth",
+                    });
+                  }}
+                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label="Follow the tutor"
+                  title="Follow the tutor"
+                >
+                  <Crosshair className="h-3.5 w-3.5" />
+                </button>
+              )}
+              {autoPlay && revealed < allSteps.length && (
+                <button
+                  type="button"
+                  onClick={revealAll}
+                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label="Show the whole board"
+                  title="Show the whole board"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </button>
+              )}
+              {!autoPlay && questions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setReviewIndex(0)}
+                  className="ml-0.5 rounded-full bg-secondary/80 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label={`Review checkpoints, ${answeredCount} of ${questions.length} answered`}
+                >
+                  {answeredCount}/{questions.length}
+                </button>
               )}
             </div>
-          ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${lesson.title}-${safePage}`}
-                initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -14 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="m-auto flex w-full max-w-2xl flex-col gap-2.5 py-1"
+          )}
+
+          {canPage && (
+            <div className="flex items-center gap-1 rounded-full border border-border/50 bg-card/80 px-1 py-1 shadow-sm backdrop-blur">
+              <button
+                type="button"
+                onClick={() => onPageChange(safePage - 1)}
+                disabled={safePage <= 0}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
+                aria-label="Previous board page"
               >
-                {noteSteps.map((step, index) => (
-                  <StepNote
-                    key={`${step.label}-${index}`}
-                    step={step}
-                    index={index}
-                    noteRef={registerNote(noteOffset + index)}
-                  />
-                ))}
-              </motion.div>
-            </AnimatePresence>
-          )
-        ) : (
-          <div className="m-auto max-w-xs text-center">
-            {busy ? (
-              <>
-                <div className="mx-auto flex w-full max-w-[220px] flex-col gap-2" aria-hidden="true">
-                  <div className="h-4 w-3/4 animate-pulse rounded-md bg-muted-foreground/15" />
-                  <div className="h-16 animate-pulse rounded-xl bg-muted-foreground/10" />
-                  <div className="h-10 w-5/6 animate-pulse rounded-xl bg-muted-foreground/10" />
-                </div>
-                <p className="mt-4 text-sm text-muted-foreground">Writing the lesson on the board…</p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium">
-                  {error ? "The board could not be drawn" : "No board for this answer"}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {error
-                    ? "The tutor hit a problem before drawing this one. Read the message below, then retry."
-                    : "The tutor replied in chat, but the board came back empty. Try asking again."}
-                </p>
-                {onRetry && (
-                  <button
-                    type="button"
-                    onClick={onRetry}
-                    className="mt-3 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-transform active:scale-95"
-                  >
-                    Try again
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-        )}
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                {safePage + 1}/{total}
+              </span>
+              <button
+                type="button"
+                onClick={() => onPageChange(safePage + 1)}
+                disabled={safePage >= total - 1}
+                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
+                aria-label="Next board page"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {lesson && (
-        <InkLayer
-          strokes={strokes}
-          tool={tool}
-          color={color}
-          onAddStroke={onAddStroke}
-          onErase={onErase}
-          onLasso={handleLasso}
-          disabled={Boolean(gateQuestion)}
-        />
-      )}
+      <BoardCameraViewport
+        state={camera}
+        onStateChange={setCamera}
+        panEnabled={tool === "hand" && camera.zoom > 1.01}
+      >
+        <div
+          ref={bodyRef}
+          className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-16 pt-2 sm:px-6"
+        >
+          {lesson && noteSteps.length > 0 ? (
+            live ? (
+              <div className="m-auto flex w-full max-w-2xl flex-col gap-2.5 py-1">
+                {lesson.objects && lesson.objects.length > 0 && (
+                  <BoardObjects objects={lesson.objects} compact={compact} />
+                )}
+                {noteSteps.map((step, index) => (
+                  <Fragment key={step.id ?? `${step.label}-${index}`}>
+                    <StepNote
+                      step={step}
+                      index={index}
+                      writing={autoPlay && index === noteSteps.length - 1}
+                      compact={compact}
+                      speechProgress={
+                        spokenStepIndex === index ? narrationProgress : null
+                      }
+                      noteRef={registerNote(index)}
+                    />
+                  </Fragment>
+                ))}
+                {autoPlay && revealed < allSteps.length && !gateQuestion && (
+                  <p className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
+                    <span className="inline-flex gap-0.5" aria-hidden="true">
+                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.2s]" />
+                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.1s]" />
+                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60" />
+                    </span>
+                    Writing the next step
+                  </p>
+                )}
+              </div>
+            ) : (
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`${lesson.title}-${safePage}`}
+                  initial={reduceMotion ? false : { opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -14 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="m-auto flex w-full max-w-2xl flex-col gap-2.5 py-1"
+                >
+                  {safePage === 0 && lesson.objects && lesson.objects.length > 0 && (
+                    <BoardObjects objects={lesson.objects} compact={compact} />
+                  )}
+                  {noteSteps.map((step, index) => (
+                    <StepNote
+                      key={step.id ?? `${step.label}-${index}`}
+                      step={step}
+                      index={index}
+                      compact={compact}
+                      noteRef={registerNote(noteOffset + index)}
+                    />
+                  ))}
+                </motion.div>
+              </AnimatePresence>
+            )
+          ) : (
+            <div className="m-auto max-w-xs text-center">
+              {busy ? (
+                <>
+                  <div className="mx-auto flex w-full max-w-[220px] flex-col gap-2" aria-hidden="true">
+                    <div className="h-4 w-3/4 animate-pulse rounded-md bg-muted-foreground/15" />
+                    <div className="h-16 animate-pulse rounded-xl bg-muted-foreground/10" />
+                    <div className="h-10 w-5/6 animate-pulse rounded-xl bg-muted-foreground/10" />
+                  </div>
+                  <p className="mt-4 text-sm text-muted-foreground">
+                    {toolLabels[loadingIndex] ?? "Writing the lesson on the board"}…
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium">
+                    {error ? "The board could not be drawn" : "No board for this answer"}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {error
+                      ? "The tutor hit a problem before drawing this one. Read the message below, then retry."
+                      : "The tutor replied in chat, but the board came back empty. Try asking again."}
+                  </p>
+                  {onRetry && (
+                    <button
+                      type="button"
+                      onClick={onRetry}
+                      className="mt-3 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-transform active:scale-95"
+                    >
+                      Try again
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {lesson && (
+          <InkLayer
+            strokes={strokes}
+            tool={tool}
+            color={color}
+            onAddStroke={onAddStroke}
+            onErase={onErase}
+            onLasso={handleLasso}
+            disabled={Boolean(gateQuestion)}
+          />
+        )}
+      </BoardCameraViewport>
+
+      <AnimatePresence>
+        {narrationVisible && (
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-auto absolute inset-x-2 bottom-1.5 z-40"
+          >
+            <div className="mx-auto flex max-w-lg items-center gap-2 rounded-2xl border border-primary/25 bg-card/95 px-2.5 py-1.5 shadow-[0_18px_38px_-22px_hsl(var(--foreground)/0.55)] backdrop-blur-xl">
+              <button
+                type="button"
+                onClick={onToggleNarrationPause}
+                disabled={narrationStatus === "loading"}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                aria-label={narrationPaused ? "Resume the narration" : "Pause the narration"}
+                title={narrationPaused ? "Resume voice" : "Pause voice"}
+              >
+                {narrationStatus === "loading" ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                ) : narrationPaused ? (
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                ) : (
+                  <Pause className="h-3.5 w-3.5 fill-current" />
+                )}
+              </button>
+              <div className="min-w-0 flex-1" aria-live="polite">
+                <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  {narrationStatus === "loading"
+                    ? "Preparing the voice"
+                    : narrationStatus === "paused"
+                      ? "Voice paused"
+                      : narrationStatus === "error"
+                        ? "Voice unavailable"
+                        : "Tutor speaking"}
+                </p>
+                <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
+                  {narrationCaption?.trim() || "The tutor is explaining this step."}
+                </p>
+              </div>
+              {onNarrationSpeed && (
+                <button
+                  type="button"
+                  onClick={onNarrationSpeed}
+                  className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full border border-border/60 px-1.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label={`Change narration speed, currently ${narrationSpeed} times`}
+                  title="Change speed"
+                >
+                  <Gauge className="h-3 w-3" />
+                  {narrationSpeed}x
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onStopNarration}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label="Stop the narration"
+                title="Stop voice"
+              >
+                <Square className="h-3 w-3 fill-current" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {selection && !activeQuestion && !gateQuestion && (
@@ -835,7 +1313,12 @@ export function LessonBoard({
             position={Math.max(0, activeIndex)}
             total={questions.length}
             selected={answers[activeQuestion.id]}
+            answerText={answerText[activeQuestion.id] ?? ""}
             onSelect={(optionIndex) => onAnswer?.(activeQuestion.id, optionIndex)}
+            onAnswerText={onAnswerText}
+            onStatus={(status) => onCheckpointStatus?.(activeQuestion.id, status)}
+            onContinue={gateQuestion && activeQuestion.id === gateQuestion.id ? continueGate : undefined}
+            continueLabel={revealed >= allSteps.length ? "Finish checkpoints" : "Continue"}
             variant="overlay"
             onClose={reviewQuestion ? () => setReviewIndex(null) : undefined}
             onNext={

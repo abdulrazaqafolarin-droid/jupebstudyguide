@@ -28,9 +28,20 @@ export function LessonCompleteSheet({
 }: LessonCompleteSheetProps) {
   if (!session) return null;
   const questions = session.board?.questions ?? [];
-  const answered = questions.filter((question) => Number.isInteger(session.answers?.[question.id]));
-  const correct = answered.filter(
-    (question) => session.answers[question.id] === question.correctIndex,
+  const answered = questions.filter((question) =>
+    question.kind === "short_answer"
+      ? session.checkpointState?.[question.id] === "correct" ||
+        session.checkpointState?.[question.id] === "incorrect"
+      : Number.isInteger(session.answers?.[question.id]),
+  );
+  const correct = questions.filter((question) =>
+    session.checkpointState?.[question.id] === "correct" ||
+    (question.kind !== "short_answer" &&
+      Number.isInteger(session.answers?.[question.id]) &&
+      session.answers[question.id] === question.correctIndex),
+  ).length;
+  const skipped = questions.filter(
+    (question) => session.checkpointState?.[question.id] === "skipped",
   ).length;
   const topics = (session.plan?.steps ?? session.board?.steps.map((step) => step.label) ?? []).slice(0, 5);
 
@@ -65,7 +76,7 @@ export function LessonCompleteSheet({
                 {questions.length ? `${correct}/${questions.length}` : "—"}
               </p>
               <p className="text-[10px] text-muted-foreground">
-                {questions.length ? `${answered.length} answered` : "Notes lesson"}
+                {questions.length ? `${answered.length} answered${skipped ? ` · ${skipped} skipped` : ""}` : "Notes lesson"}
               </p>
             </div>
             <div className="rounded-xl border border-border/60 bg-background/55 px-3 py-2.5">

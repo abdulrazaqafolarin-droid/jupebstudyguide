@@ -33,7 +33,7 @@ function cleanNarrationText(raw: string): string {
  * energetic for ideas and answers without shouting through every line.
  */
 export function buildStepNarration(
-  step: Pick<BoardStep, "kind" | "label" | "body">,
+  step: Pick<BoardStep, "kind" | "label" | "body" | "speak" | "latex" | "visual">,
   index: number,
   total: number,
 ): string {
@@ -44,8 +44,19 @@ export function buildStepNarration(
       : "";
   const tag = step.kind === "concept" || step.kind === "answer" ? "[excited] " : "";
   const label = step.label?.trim() || `Step ${index + 1}`;
-  const body = step.body?.trim() || "";
-  return cleanNarrationText(`${opener}${tag}${label}. ${body}`);
+  const spoken = step.speak?.trim()
+    ? narrationTextFromLesson(step.speak)
+    : narrationTextFromLesson(step.body?.trim() || step.latex?.trim() || "");
+  const visual = step.visual
+    ? step.visual.kind === "graph"
+      ? " The graph is on the board. "
+      : step.visual.kind === "geometry3d"
+        ? " Look at the solid on the board. "
+        : step.visual.kind === "diagram"
+          ? " The diagram is on the board. "
+          : " The board shows the figure. "
+    : "";
+  return cleanNarrationText(`${opener}${tag}${label}. ${spoken}${visual}`);
 }
 
 /** Removes markdown noise so the spoken narration sounds natural. */

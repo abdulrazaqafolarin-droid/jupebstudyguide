@@ -9,20 +9,28 @@ import {
   Atom,
   BookOpen,
   Camera,
+  ChartNoAxesCombined,
+  CheckCircle2,
   ChevronRight,
+  Cuboid,
   Dna,
   FilePlus2,
   FileText,
   FlaskConical,
   ImagePlus,
   Landmark,
+  ListTree,
   Loader2,
   MonitorPlay,
+  MousePointerClick,
   PenLine,
+  PencilRuler,
   Play,
   Sigma,
   Sparkles,
   StickyNote,
+  Table2,
+  Workflow,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
@@ -36,6 +44,11 @@ import {
   type WhiteboardProgram,
   type WhiteboardSession,
 } from "@/lib/whiteboard-tutor";
+import {
+  BOARD_TOOL_CATALOG,
+  toolPrompt,
+  type BoardToolId,
+} from "@/lib/board-tools";
 import type { Attachment } from "@/hooks/useAttachment";
 import { cn } from "@/lib/utils";
 import { TutorOrb } from "./TutorOrb";
@@ -61,6 +74,18 @@ const SUBJECT_HSL: Record<string, string> = {
 function subjectHsl(id: string): string {
   return SUBJECT_HSL[id] ?? "var(--primary)";
 }
+
+const TOOL_ICONS: Record<BoardToolId, LucideIcon> = {
+  diagram: Workflow,
+  graph: ChartNoAxesCombined,
+  geometry3d: Cuboid,
+  table: Table2,
+  chemistry: FlaskConical,
+  interactive: MousePointerClick,
+  timeline: ListTree,
+  annotate: PencilRuler,
+  checkpoint: CheckCircle2,
+};
 
 interface BoardLauncherProps {
   program: WhiteboardProgram;
@@ -448,6 +473,45 @@ export function BoardLauncher({
               ? "Live lesson writes one step at a time and pauses for checkpoints."
               : "Your tutor will draw the key steps as it answers."}
         </p>
+      </motion.section>
+
+      <motion.section variants={rise} aria-labelledby="wb-tools-title" className="wb-section">
+        <header className="wb-section-head">
+          <div>
+            <h3 id="wb-tools-title" className="wb-section-title">
+              Teach with a tool
+            </h3>
+            <p className="wb-section-sub">
+              Start from any board tool your tutor can draw with.
+            </p>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          {BOARD_TOOL_CATALOG.map((tool) => {
+            const Icon = TOOL_ICONS[tool.id];
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => onStart(selectedLabel, toolPrompt(tool.id, program, selectedLabel))}
+                disabled={disabled}
+                className="group flex items-start gap-2 rounded-xl border border-border/60 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-primary/35 hover:bg-primary/[0.05] disabled:opacity-50"
+                aria-label={`${tool.label}: ${tool.description}`}
+              >
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-secondary/80 text-muted-foreground transition-colors group-hover:bg-primary/12 group-hover:text-primary">
+                  <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11.5px] font-semibold leading-tight">{tool.label}</span>
+                  <span className="mt-0.5 block text-[9.5px] leading-snug text-muted-foreground">
+                    {tool.description}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </motion.section>
 
       {sessionsReady && recents.length > 0 && (

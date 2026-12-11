@@ -14,6 +14,8 @@ import {
   Sigma,
   SkipForward,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -332,6 +334,19 @@ interface LessonBoardProps {
   onStepRevealed?: (stepCount: number) => void;
   /** A checkpoint is gating the board, so drawing is paused. */
   onCheckpointActive?: (active: boolean) => void;
+  /**
+   * Speaks the step the board just wrote. Resolving the promise tells the
+   * board the narration finished, so it can move to the next step.
+   */
+  onStepSpoken?: (
+    step: BoardStep,
+    index: number,
+    total: number,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  /** Voice state shown on the live board so narration can be muted. */
+  voiceMuted?: boolean;
+  onToggleVoiceMuted?: () => void;
 }
 
 /**
@@ -360,6 +375,9 @@ export function LessonBoard({
   focusStep = null,
   onStepRevealed,
   onCheckpointActive,
+  onStepSpoken,
+  voiceMuted = false,
+  onToggleVoiceMuted,
 }: LessonBoardProps) {
   const reduceMotion = useReducedMotion();
   const live = mode === "live";
@@ -429,15 +447,47 @@ export function LessonBoard({
   }, [gateActive, onCheckpointActive]);
 
   // Pause after writing a gated step until the student answers or skips.
+  // When narration is enabled the board follows the tutor's voice instead of a
+  // fixed timer, so the writing and the speaking land on the same beat.
   useEffect(() => {
     if (!live || !autoPlay || revealed >= allSteps.length) return;
     if (gateQuestion && !continuedIds.includes(gateQuestion.id)) return;
-    const timer = window.setTimeout(
-      () => setRevealed((value) => Math.min(allSteps.length, value + 1)),
-      reduceMotion ? 220 : 1_500,
-    );
-    return () => window.clearTimeout(timer);
-  }, [allSteps.length, autoPlay, continuedIds, gateQuestion, live, reduceMotion, revealed]);
+
+    const step = allSteps[revealed - 1];
+    const controller = new AbortController();
+    const spoken = step && onStepSpoken && !voiceMuted
+      ? onStepSpoken(step, revealed - 1, allSteps.length, controller.signal)
+      : null;
+    const advance = () => setRevealed((value) => Math.min(allSteps.length, value + 1));
+    const timer = window.setTimeout(advance, spoken ? 9_000 : reduceMotion ? 220 : 1_500);
+    let settled = false;
+    if (spoken) {
+      void spoken
+        .catch(() => undefined)
+        .finally(() => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          advance();
+        });
+    }
+    return () => {
+      settled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    allSteps,
+    allSteps.length,
+    autoPlay,
+    continuedIds,
+    gateQuestion,
+    live,
+    onStepSpoken,
+    reduceMotion,
+    revealed,
+    voiceMuted,
+  ]);
 
   useEffect(() => {
     if (live) onStepRevealed?.(revealed);
@@ -557,6 +607,18 @@ export function LessonBoard({
             <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
               {revealed}/{allSteps.length}
             </span>
+            {onToggleVoiceMuted && onStepSpoken && (
+              <button
+                type="button"
+                onClick={onToggleVoiceMuted}
+                className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                aria-label={voiceMuted ? "Turn the tutor's voice on" : "Mute the tutor's voice"}
+                aria-pressed={!voiceMuted}
+                title={voiceMuted ? "Turn voice on" : "Mute voice"}
+              >
+                {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              </button>
+            )}
             {autoPlay && revealed < allSteps.length && (
               <button
                 type="button"

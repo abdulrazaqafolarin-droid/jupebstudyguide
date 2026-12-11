@@ -53,6 +53,9 @@ interface TranscriptPanelProps {
   hidden?: boolean;
   /** A reply without a board should not claim the board is ready. */
   hasBoard?: boolean;
+  /** Narration is playing, so the stop control should also stop the voice. */
+  narrationActive?: boolean;
+  onStopNarration?: () => void;
 }
 
 /**
@@ -70,6 +73,8 @@ export function TranscriptPanel({
   onRetry,
   hidden = false,
   hasBoard = true,
+  narrationActive = false,
+  onStopNarration,
 }: TranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -103,7 +108,10 @@ export function TranscriptPanel({
       aria-label="Tutor transcript"
     >
       <div className="flex items-center gap-2.5 px-3 py-2">
-        <TutorOrb size={30} state={ORB_BY_PHASE[phase]} />
+        <TutorOrb
+          size={30}
+          state={narrationActive && !busy ? "speaking" : ORB_BY_PHASE[phase]}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold leading-tight">Rutex tutor</p>
           <p
@@ -113,17 +121,21 @@ export function TranscriptPanel({
             )}
             aria-live="polite"
           >
-            {phase === "ready" && !hasBoard ? "No board this time" : STATUS_BY_PHASE[phase]}
+            {narrationActive && !busy
+              ? "Explaining"
+              : phase === "ready" && !hasBoard
+                ? "No board this time"
+                : STATUS_BY_PHASE[phase]}
           </p>
         </div>
 
-        {busy && (
+        {(busy || narrationActive) && (
           <button
             type="button"
-            onClick={onStop}
+            onClick={narrationActive && !busy && onStopNarration ? onStopNarration : onStop}
             className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            aria-label="Stop the tutor"
-            title="Stop"
+            aria-label={narrationActive && !busy ? "Stop the narration" : "Stop the tutor"}
+            title={narrationActive && !busy ? "Stop voice" : "Stop"}
           >
             <Square className="h-3.5 w-3.5 fill-current" />
           </button>

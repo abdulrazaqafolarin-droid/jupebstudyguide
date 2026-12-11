@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { RefCallback } from "react";
+import type { ReactNode, RefCallback } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
@@ -290,9 +290,12 @@ function CheckpointPanel({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
+      data-board-checkpoint=""
       className={cn(
         "pointer-events-auto",
-        variant === "inline" ? "relative z-30 mt-1" : "absolute inset-x-3 bottom-16 z-40",
+        variant === "inline"
+          ? "relative z-30 mt-1 mb-2 max-h-[56%] shrink-0 overflow-y-auto overscroll-contain px-2 sm:px-3"
+          : "absolute inset-x-3 bottom-16 z-40",
       )}
     >
       <div
@@ -544,6 +547,8 @@ interface LessonBoardProps {
   onStepRevealed?: (stepCount: number) => void;
   /** A checkpoint is gating the board, so drawing is paused. */
   onCheckpointActive?: (active: boolean) => void;
+  /** Floating tools rendered inside the writing viewport, above the footer. */
+  dock?: ReactNode;
   /**
    * Speaks the step the board just wrote. The page owns the audio lifecycle
    * (cache, pause, stop); resolving the promise tells the board the voice for
@@ -607,6 +612,7 @@ export function LessonBoard({
   followNonce = 0,
   onStepRevealed,
   onCheckpointActive,
+  dock,
   onStepSpoken,
   voiceMuted = false,
   onToggleVoiceMuted,
@@ -837,8 +843,8 @@ export function LessonBoard({
 
   const reviewQuestion =
     live && !autoPlay && reviewIndex !== null ? questions[reviewIndex] ?? null : null;
-  // Checkpoints dock over the paper so a later live step can never overwrite
-  // the question while the student is answering it.
+  // The card is a docked footer in the board flow, so it shrinks the writing
+  // area instead of covering the note.
   const activeQuestion = reviewQuestion ?? gateQuestion;
   const activeIndex = activeQuestion ? questions.indexOf(activeQuestion) : -1;
   const gateId = gateQuestion?.id ?? "";
@@ -1065,11 +1071,12 @@ export function LessonBoard({
         </div>
       </div>
 
-      <BoardCameraViewport
-        state={camera}
-        onStateChange={setCamera}
-        panEnabled={tool === "hand" && camera.zoom > 1.01}
-      >
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <BoardCameraViewport
+          state={camera}
+          onStateChange={setCamera}
+          panEnabled={tool === "hand" && camera.zoom > 1.01}
+        >
         <div
           ref={bodyRef}
           className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-16 pt-2 sm:px-6"
@@ -1292,6 +1299,8 @@ export function LessonBoard({
           </motion.div>
         )}
       </AnimatePresence>
+      {dock}
+      </div>
 
       <AnimatePresence>
         {activeQuestion && (
@@ -1307,7 +1316,7 @@ export function LessonBoard({
             onStatus={(status) => onCheckpointStatus?.(activeQuestion.id, status)}
             onContinue={gateQuestion && activeQuestion.id === gateQuestion.id ? continueGate : undefined}
             continueLabel={revealed >= allSteps.length ? "Finish checkpoints" : "Continue"}
-            variant="overlay"
+            variant="inline"
             onClose={reviewQuestion ? () => setReviewIndex(null) : undefined}
             onNext={
               reviewQuestion

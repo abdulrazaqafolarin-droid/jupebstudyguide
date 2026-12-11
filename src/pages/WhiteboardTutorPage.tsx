@@ -626,7 +626,10 @@ export default function WhiteboardTutorPage() {
       setStreamError(null);
       setSharedView(false);
       setPhase("thinking");
-      setCollapsed(false);
+      // A follow-up on a board that is already open should write straight onto
+      // the paper. Only the first turn of a lesson opens the transcript, so the
+      // student can follow the plan and the streamed explanation.
+      if (!base.board) setCollapsed(false);
       setPageIndex(0);
       setTool("hand");
       setRevealedTopic(0);
@@ -1165,7 +1168,6 @@ export default function WhiteboardTutorPage() {
       }
       const clean = text.replace(/\s+/g, " ").trim().slice(0, 600);
       if (!clean) return;
-      setCollapsed(false);
       setTool("hand");
       setActive((previous) =>
         previous
@@ -1568,6 +1570,21 @@ export default function WhiteboardTutorPage() {
                     onExport={handleExport}
                     onOpenSettings={sharedView ? undefined : () => setSettingsOpen(true)}
                     compact={active.settings?.density === "compact"}
+                    dock={
+                      <TutorDock
+                        tool={tool}
+                        onToolChange={handleToolChange}
+                        paused={playbackPaused}
+                        pauseAvailable={
+                          !sharedView &&
+                          active.mode === "live" &&
+                          liveAutoPlay &&
+                          !active.endedAt
+                        }
+                        onTogglePause={togglePlaybackPause}
+                        onFollowTutor={handleFollowTutor}
+                      />
+                    }
                   />
                 )}
               </motion.div>
@@ -1606,19 +1623,6 @@ export default function WhiteboardTutorPage() {
               </motion.div>
             )}
           </AnimatePresence>
-
-          {active && (
-            <TutorDock
-              tool={tool}
-              onToolChange={handleToolChange}
-              paused={playbackPaused}
-              pauseAvailable={
-                !sharedView && active.mode === "live" && liveAutoPlay && !active.endedAt
-              }
-              onTogglePause={togglePlaybackPause}
-              onFollowTutor={handleFollowTutor}
-            />
-          )}
         </div>
 
         {active && !collapsed && (
@@ -1630,10 +1634,15 @@ export default function WhiteboardTutorPage() {
             aria-valuemin={Math.round(SPLIT_MIN * 100)}
             aria-valuemax={Math.round(SPLIT_MAX * 100)}
             tabIndex={0}
-            onPointerDown={handleSplitPointerDown}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              handleSplitPointerDown(event);
+            }}
             onPointerMove={handleSplitPointerMove}
             onPointerUp={handleSplitPointerUp}
             onPointerCancel={handleSplitPointerUp}
+            onLostPointerCapture={handleSplitPointerUp}
             onDoubleClick={() => adjustSplit(SPLIT_DEFAULT - splitFraction)}
             onKeyDown={(event) => {
               if (event.key === "ArrowUp") {
@@ -1644,15 +1653,19 @@ export default function WhiteboardTutorPage() {
                 adjustSplit(-0.05);
               }
             }}
-            className="group -my-1 flex h-5 shrink-0 cursor-row-resize touch-none items-center justify-center"
+            className="group relative z-30 flex h-6 w-full shrink-0 cursor-row-resize touch-none select-none items-center justify-center"
             title="Drag to resize"
           >
             <span
+              className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border/70 transition-colors group-hover:bg-primary/30"
+              aria-hidden="true"
+            />
+            <span
               className={cn(
-                "h-1 w-14 rounded-full bg-border transition-colors",
+                "relative h-1.5 w-16 rounded-full border border-border/70 bg-card shadow-sm transition-colors",
                 splitDragging
-                  ? "bg-primary/60"
-                  : "group-hover:bg-primary/40 group-active:bg-primary/60",
+                  ? "border-primary/40 bg-primary/60"
+                  : "group-hover:border-primary/30 group-hover:bg-primary/40 group-active:bg-primary/60",
               )}
             />
           </div>

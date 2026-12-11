@@ -109,6 +109,11 @@ describe("WhiteboardTutorPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Start a Maths lesson" }));
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
 
+    // Close the transcript so the board is the full stage. A follow-up must
+    // write onto the paper without forcing the transcript back open.
+    fireEvent.click(await screen.findByRole("button", { name: "Collapse transcript" }));
+    expect(screen.getByRole("button", { name: "Expand transcript" })).toBeInTheDocument();
+
     const input = screen.getByLabelText("Ask the whiteboard tutor");
     fireEvent.change(input, { target: { value: "Why is the time doubled?" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -121,6 +126,7 @@ describe("WhiteboardTutorPage", () => {
       content: "Why is the time doubled?",
     });
     expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Expand transcript" })).toBeInTheDocument();
   });
 
   it("switches the starter set with the subject and starts that starter", async () => {
@@ -284,11 +290,19 @@ describe("WhiteboardTutorPage", () => {
     );
     expect(question).toBeInTheDocument();
 
+    // The checkpoint docks into the board flow instead of floating over the
+    // note, and the splitter stays above both panels so it is always grabbable.
+    const checkpointDock = document.querySelector("[data-board-checkpoint]");
+    expect(checkpointDock).toBeInTheDocument();
+    expect(checkpointDock?.className).not.toMatch(/\babsolute\b/);
+
     // The board and the transcript share the page through a draggable split.
     const split = screen.getByRole("separator", {
       name: "Drag to resize the board and the transcript",
     });
     expect(split).toHaveAttribute("aria-valuenow", "62");
+    expect(split.className).toContain("z-30");
+    expect(split.className).not.toContain("-my-1");
     fireEvent.keyDown(split, { key: "ArrowDown" });
     expect(split).toHaveAttribute("aria-valuenow", "57");
     fireEvent.doubleClick(split);

@@ -109,7 +109,7 @@ export function TranscriptPanel({
     <section
       className={cn(
         "glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border-border/60",
-        fillHeight ? "h-full max-h-none" : "shrink-0",
+        fillHeight ? "min-h-0 flex-1 basis-0" : "shrink-0",
       )}
       aria-label="Tutor transcript"
     >

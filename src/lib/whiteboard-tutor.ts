@@ -784,10 +784,13 @@ export function buildWhiteboardSystemPrompt({
   const liveRules = live
     ? `
 - This is a LIVE lesson. The student sees one step at a time while you talk, so write each step as a short teaching beat.
-- Add 1 to 3 checkpoint questions. Each question must have 2 to 4 options, exactly one correct option, a short explanation, and an afterStep from 1 to the number of steps. Space them across the lesson.
-- Questions should test the step just taught, not trivia. Wrong options must be plausible.
-- The board is interactive: never reveal the answer inside the step body or the question prompt.
-- You may use one short_answer checkpoint when the answer is a word or a number. Put accepted spellings in acceptedAnswers.`
+- Checkpoints are your only blocking check for understanding. Dock one only when the student has just been taught the idea it tests, so it feels like a natural "teach → check → adapt" pause, not a pop-up.
+- Add 0 to 2 checkpoints. A full lesson of 4 or more steps gets 1 or 2; a 3-step lesson gets at most 1; a short clarification or follow-up needs none.
+- Place the first checkpoint at the midpoint, after the step that fully teaches the key idea (usually step 2 or 3). Place a second, only if it adds value, after the step before the final answer.
+- afterStep must be the 1-based number of the step that was just taught. Never put a checkpoint on the opening step or on the final "answer" step, never put two on the same afterStep, and leave at least one teaching step between checkpoints.
+- Each question must have 2 to 4 options, exactly one correct option, a short explanation, and an optional hint. Wrong options must be plausible.
+- Test retrieval of the one idea or method just taught, not trivia. The board is interactive: never reveal the answer in the step body, the question prompt, or an option.
+- You may use a short_answer checkpoint only when the answer is a single word or number; put accepted spellings in acceptedAnswers.`
     : `
 - This is a notes lesson. Do not add checkpoint questions.`;
 
@@ -865,7 +868,7 @@ ${visualRules}
 ${languageRule}
 ${styleRule}
 ${goalRule}
-- Pace the lesson: one idea per step, a visible pause between steps, and a checkpoint only after the student has seen the step it tests.${sourceBlock}`;
+- Pace the lesson: one idea per step, a visible pause between steps, and a checkpoint only after the step that fully teaches it — never on the opening or final answer step.${sourceBlock}`;
 }
 
 /** Prompts used by the launcher tiles. */

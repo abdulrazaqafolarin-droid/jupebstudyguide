@@ -85,6 +85,15 @@ describe("whiteboard tutor prompt", () => {
     const basics = buildWhiteboardSystemPrompt({ goal: "basics" });
     expect(basics).toMatch(/first principles/i);
   });
+
+  it("teaches when a live checkpoint belongs on the board", () => {
+    const prompt = buildWhiteboardSystemPrompt({ program: "jupeb", mode: "live" });
+    expect(prompt).toMatch(/0 to 2 checkpoints/i);
+    expect(prompt).toMatch(/first checkpoint at the midpoint/i);
+    expect(prompt).toMatch(/final "answer" step/i);
+    expect(prompt).toMatch(/afterStep/i);
+    expect(prompt).toMatch(/short clarification or follow-up needs none/i);
+  });
 });
 
 describe("entry subject guides", () => {

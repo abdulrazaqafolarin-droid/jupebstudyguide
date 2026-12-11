@@ -8,8 +8,10 @@ import {
   ImagePlus,
   Loader2,
   Mic,
+  Plus,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/hooks/useAttachment";
 
@@ -60,9 +62,9 @@ interface TutorComposerProps {
 }
 
 /**
- * One glass capsule does all the input work: type, attach a photo, or pick a
- * starter. The two photo buttons are separate because "take a photo of the
- * question" and "pick a screenshot" are genuinely different intents.
+ * One glass capsule does all the input work: type, talk, or attach. Camera,
+ * photo and file live behind a single plus button that springs out a tray;
+ * the microphone toggles listening (mute/unmute) right in the bar.
  */
 export function TutorComposer({
   value,
@@ -80,11 +82,13 @@ export function TutorComposer({
   focusSignal = 0,
   processingLabel,
 }: TutorComposerProps) {
+  const reduceMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [listening, setListening] = useState(false);
   const [micSupported, setMicSupported] = useState(false);
 
@@ -110,6 +114,15 @@ export function TutorComposer({
       recognitionRef.current = null;
     };
   }, []);
+
+  const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
+
+  const pick = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    setAttachOpen(false);
+    if (file) onPickFile(file);
+  };
 
   const toggleMic = () => {
     if (listening) {
@@ -153,13 +166,29 @@ export function TutorComposer({
     }
   };
 
-  const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
-
-  const pick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) onPickFile(file);
-    event.target.value = "";
-  };
+  const attachOptions = [
+    {
+      id: "camera",
+      label: "Camera",
+      hint: "Take a photo",
+      icon: Camera,
+      action: () => cameraRef.current?.click(),
+    },
+    {
+      id: "photo",
+      label: "Photo",
+      hint: "From gallery",
+      icon: ImagePlus,
+      action: () => galleryRef.current?.click(),
+    },
+    {
+      id: "file",
+      label: "File",
+      hint: "PDF or document",
+      icon: FilePlus2,
+      action: () => fileRef.current?.click(),
+    },
+  ];
 
   return (
     <div className="shrink-0 space-y-2">
@@ -178,7 +207,7 @@ export function TutorComposer({
         </div>
       )}
 
-      <div className="glass-card rounded-[26px] border-border/60 p-1.5">
+      <div className="glass-card relative rounded-[26px] border-border/60 p-1.5">
         {attachment && (
           <div className="mb-1 flex items-center gap-2 rounded-2xl bg-secondary/60 px-2 py-1.5">
             {attachment.preview ? (
@@ -203,6 +232,46 @@ export function TutorComposer({
             </button>
           </div>
         )}
+
+        <AnimatePresence>
+          {attachOpen && (
+            <motion.div
+              initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.97 }}
+              transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 480, damping: 32 }}
+              className="absolute bottom-[calc(100%+0.5rem)] left-1.5 z-40 w-64 rounded-2xl border border-border/60 bg-card/95 p-1.5 shadow-[0_18px_38px_-22px_hsl(var(--foreground)/0.5)] backdrop-blur-xl"
+              role="group"
+              aria-label="Add a photo or file"
+            >
+              <p className="px-1.5 pb-1 pt-0.5 text-[8.5px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+                Add to your question
+              </p>
+              <div className="grid grid-cols-3 gap-1">
+                {attachOptions.map((option) => {
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={option.action}
+                      disabled={disabled || processing}
+                      className="flex flex-col items-center gap-1 rounded-xl border border-border/50 bg-background/55 px-1.5 py-2.5 transition-colors hover:border-primary/35 hover:bg-primary/[0.06] disabled:opacity-40"
+                    >
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-secondary/80 text-muted-foreground transition-colors hover:text-primary">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="text-[10.5px] font-semibold leading-none">{option.label}</span>
+                      <span className="text-[8.5px] leading-none text-muted-foreground">
+                        {option.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="flex items-end gap-1">
           <textarea
@@ -238,6 +307,28 @@ export function TutorComposer({
               className="hidden"
               onChange={pick}
             />
+            <button
+              type="button"
+              onClick={() => setAttachOpen((open) => !open)}
+              disabled={disabled || processing}
+              aria-label={attachOpen ? "Close the photo and file tray" : "Add a photo or file"}
+              aria-expanded={attachOpen}
+              title="Add photo or file"
+              className={cn(
+                "grid h-9 w-9 place-items-center rounded-full transition-colors disabled:opacity-40",
+                attachOpen
+                  ? "bg-primary/12 text-primary"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              <Plus
+                className={cn(
+                  "h-[19px] w-[19px] transition-transform",
+                  attachOpen && "rotate-45",
+                )}
+                strokeWidth={2.2}
+              />
+            </button>
             {micSupported && (
               <button
                 type="button"
@@ -249,7 +340,7 @@ export function TutorComposer({
                     ? "bg-destructive/12 text-destructive"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
-                aria-label={listening ? "Stop and send voice input" : "Turn on microphone"}
+                aria-label={listening ? "Mute the microphone" : "Unmute the microphone"}
                 aria-pressed={listening}
                 title={listening ? "Listening… tap to stop" : "Voice input"}
               >
@@ -263,36 +354,6 @@ export function TutorComposer({
                 )}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={disabled || processing}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
-              aria-label="Attach a PDF or document"
-              title="Attach a file"
-            >
-              <FilePlus2 className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => cameraRef.current?.click()}
-              disabled={disabled || processing}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
-              aria-label="Take a photo of the question"
-              title="Take a photo"
-            >
-              <Camera className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => galleryRef.current?.click()}
-              disabled={disabled || processing}
-              className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
-              aria-label="Choose a photo from the gallery"
-              title="Choose a photo"
-            >
-              <ImagePlus className="h-[18px] w-[18px]" />
-            </button>
             <button
               type="button"
               onClick={() => onSend()}

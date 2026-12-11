@@ -56,6 +56,8 @@ interface TranscriptPanelProps {
   /** Narration is playing, so the stop control should also stop the voice. */
   narrationActive?: boolean;
   onStopNarration?: () => void;
+  /** Split-screen mode: fill the height the splitter hands over. */
+  fillHeight?: boolean;
 }
 
 /**
@@ -75,6 +77,7 @@ export function TranscriptPanel({
   hasBoard = true,
   narrationActive = false,
   onStopNarration,
+  fillHeight = false,
 }: TranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -104,7 +107,10 @@ export function TranscriptPanel({
 
   return (
     <section
-      className="glass-card flex shrink-0 flex-col overflow-hidden rounded-2xl border-border/60"
+      className={cn(
+        "glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border-border/60",
+        fillHeight ? "h-full max-h-none" : "shrink-0",
+      )}
       aria-label="Tutor transcript"
     >
       <div className="flex items-center gap-2.5 px-3 py-2">
@@ -155,7 +161,10 @@ export function TranscriptPanel({
       {!collapsed && (
         <div
           ref={scrollRef}
-          className="mx-auto max-h-[23dvh] min-h-[46px] w-full max-w-2xl space-y-2.5 overflow-y-auto overscroll-contain px-3 pb-2.5 pt-0.5"
+          className={cn(
+            "mx-auto min-h-[46px] w-full max-w-2xl space-y-2.5 overflow-y-auto overscroll-contain px-3 pb-2.5 pt-0.5",
+            fillHeight ? "min-h-0 flex-1" : "max-h-[23dvh]",
+          )}
         >
           {messages.length === 0 && !busy && !error && (
             <p className="py-2 text-center text-xs text-muted-foreground">

@@ -115,3 +115,54 @@ export async function synthesizeNarrationAudio({
   if (!audio.size) throw new Error("Narration audio was empty.");
   return audio;
 }
+
+const RETRY_DELAYS_MS = [0, 900, 2_500];
+
+/** Permanent failures must fail fast so the board never stalls on them. */
+function isPermanentNarrationError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /no active session|narration text is empty|401|403/i.test(message);
+}
+
+/**
+ * Synthesizes speech with a small retry/backoff so one Fish fair-use 429 or a
+ * network blip does not break the lesson's voice. Permanent failures (no
+ * session, rejected access) fail fast, and the caller's signal aborts
+ * immediately.
+ */
+export async function synthesizeNarrationWithRetry(
+  request: NarrationRequest,
+  { attempts = RETRY_DELAYS_MS.length }: { attempts?: number } = {},
+): Promise<Blob> {
+  let lastError: unknown = null;
+  for (let index = 0; index < Math.max(1, attempts); index += 1) {
+    if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (RETRY_DELAYS_MS[index] > 0) {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, RETRY_DELAYS_MS[index]);
+        request.signal?.addEventListener("abort", () => {
+          window.clearTimeout(timer);
+          resolve();
+        }, { once: true });
+      });
+      if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    }
+    try {
+      return await synthesizeNarrationAudio(request);
+    } catch (error) {
+      if (request.signal?.aborted || isPermanentNarrationError(error)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error("Narration request failed.");
+}
+
+/** Stable, dependency-free cache key so narration can be pre-buffered per step. */
+export function narrationCacheKey(parts: ReadonlyArray<string | number>): string {
+  const seed = parts.join("¦");
+  let hash = 5381;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = ((hash << 5) + hash) ^ seed.charCodeAt(index);
+  }
+  return (hash >>> 0).toString(36);
+}

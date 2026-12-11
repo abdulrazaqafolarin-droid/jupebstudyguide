@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure as configureTestingLibrary } from "@testing-library/react";
+
+// The whiteboard streams, draws and speaks; give async queries real headroom
+// so a loaded CI machine is not mistaken for a broken lesson.
+configureTestingLibrary({ asyncUtilTimeout: 5_000 });
+
+const mocks = vi.hoisted(() => ({
+  streamChat: vi.fn(),
+  navigate: vi.fn(),
+  toast: vi.fn(),
+  useAuth: vi.fn(),
+  synthesize: vi.fn(),
+}));
+
+vi.mock("@/lib/ai-service", () => ({ streamChat: mocks.streamChat }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: mocks.useAuth }));
+vi.mock("@/contexts/ExamProgramContext", () => ({
+  useExamProgram: () => ({
+    programId: "jupeb",
+    isJambWorkspace: false,
+    program: { id: "jupeb", label: "JUPEB" },
+  }),
+}));
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router-dom")>()),
+  useNavigate: () => mocks.navigate,
+}));
+vi.mock("sonner", () => ({
+  toast: Object.assign(mocks.toast, { success: vi.fn(), error: vi.fn() }),
+}));
+vi.mock("@/lib/lesson-narration", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/lesson-narration")>();
+  return { ...actual, synthesizeNarrationWithRetry: mocks.synthesize };
+});
+
+import WhiteboardTutorPage from "./WhiteboardTutorPage";
+
+type Listener = () => void;
+
+/** A minimal media element the page can drive without a browser. */
+class FakeAudio {
+  static instances: FakeAudio[] = [];
+  src: string;
+  playbackRate = 1;
+  paused = true;
+  duration = 6;
+  currentTime = 0;
+  private listeners = new Map<string, Set<Listener>>();
+
+  constructor(src?: string) {
+    this.src = src ?? "";
+    FakeAudio.instances.push(this);
+  }
+
+  addEventListener(type: string, listener: Listener) {
+    const set = this.listeners.get(type) ?? new Set<Listener>();
+    set.add(listener);
+    this.listeners.set(type, set);
+  }
+
+  removeEventListener(type: string, listener: Listener) {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  play() {
+    this.paused = false;
+    return Promise.resolve();
+  }
+
+  pause() {
+    this.paused = true;
+  }
+
+  /** Simulate the voice reaching the end of the beat. */
+  end() {
+    this.currentTime = this.duration;
+    for (const listener of [...(this.listeners.get("ended") ?? [])]) listener();
+  }
+}
+
+const LIVE_REPLY =
+  '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"The idea","body":"Vertical motion decides the flight."},{"kind":"step","label":"Next","body":"Split the motion into two parts."},{"kind":"answer","label":"Answer","body":"The flight time is two seconds."}]}</board>' +
+  "<lesson>Gravity only acts downwards.</lesson>";
+
+function FakeReply() {
+  mocks.streamChat.mockImplementationOnce(
+    async (
+      _system: string,
+      _messages: unknown,
+      callbacks: { onDelta: (text: string) => void; onDone: () => void },
+    ) => {
+      callbacks.onDelta(LIVE_REPLY);
+      callbacks.onDone();
+    },
+  );
+}
+
+function synthesisTexts() {
+  return mocks.synthesize.mock.calls.map(([request]) => String((request as { text: string }).text));
+}
+
+describe("whiteboard narration flow", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    window.history.replaceState(null, "", "/");
+    mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
+    mocks.toast.mockReturnValue(undefined);
+    mocks.synthesize.mockResolvedValue(new Blob(["voice"], { type: "audio/mpeg" }));
+    FakeAudio.instances = [];
+    vi.stubGlobal("Audio", FakeAudio);
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => "blob:voice"),
+      revokeObjectURL: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("pre-buffers the next beat and resumes the paused voice in place", async () => {
+    FakeReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+
+    // The tutor's voice for the first beat is already playing.
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
+    const firstBeat = FakeAudio.instances[0];
+    expect(firstBeat.paused).toBe(false);
+
+    // While the tutor speaks, the following beats are synthesised ahead of
+    // time so the voice can flow into them without a silence.
+    await waitFor(
+      () =>
+        expect(
+          synthesisTexts().some((text) => text.includes("Split the motion into two parts.")),
+        ).toBe(true),
+      { timeout: 8000 },
+    );
+    const callsBeforePause = mocks.synthesize.mock.calls.length;
+
+    // Pause freezes the voice at its current word.
+    fireEvent.click(screen.getByRole("button", { name: "Pause the lesson" }));
+    firstBeat.currentTime = 2.5;
+    await waitFor(() => expect(firstBeat.paused).toBe(true));
+
+    // Continue picks up the same element and the same position; nothing is
+    // re-synthesised, so there is no gap before the voice returns.
+    fireEvent.click(await screen.findByRole("button", { name: "Continue the lesson" }));
+    await waitFor(() => expect(firstBeat.paused).toBe(false));
+    expect(firstBeat.currentTime).toBe(2.5);
+    expect(FakeAudio.instances).toHaveLength(1);
+    expect(mocks.synthesize.mock.calls.length).toBe(callsBeforePause);
+
+    // Finishing the beat moves the board on and the next voice is ready from
+    // the buffer: the second step is synthesised exactly once in total.
+    firstBeat.end();
+    expect(
+      await screen.findByText("Split the motion into two parts.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(2));
+    expect(FakeAudio.instances[1].paused).toBe(false);
+    expect(
+      synthesisTexts().filter((text) => text.includes("Split the motion into two parts.")),
+    ).toHaveLength(1);
+  }, 30_000);
+});

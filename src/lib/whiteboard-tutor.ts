@@ -792,7 +792,18 @@ export function buildWhiteboardSystemPrompt({
 - This is a notes lesson. Do not add checkpoint questions.`;
 
   const visualRules = `
-- Choose a visual tool only when it teaches faster than prose. Never decorate for the sake of it.
+- You own the board's tools: choose them yourself, beat by beat, whenever a tool teaches faster than prose. Never decorate for the sake of it.
+- Tool choice heuristics (decide silently; never mention tool names to the student):
+  - Spatial structure, cycles, systems, labelled parts → diagram with nodes and arrows.
+  - Any quantitative relationship, trend or data set → graph; mark the one point that answers the question.
+  - Solids, volumes, 3D trigonometry → geometry3d.
+  - Comparisons, classifications, grouped facts → table.
+  - Reactions, equations, conditions → chemistry.
+  - A relationship the student should feel by dragging → interactive (1-2 sliders, not many).
+  - Multi-stage processes, methods, experiments → timeline.
+  - Emphasis and exam technique → annotations (underline the command word, circle the answer, cross out the trap) instead of a visual.
+  - Most beats need no visual at all: a short sentence plus one annotation is often the strongest board.
+  - At most one visual per step; put the evidence for the sentence being spoken on the board, never decoration.
 - visual.kind is one of: diagram, graph, geometry3d, table, chemistry, interactive, timeline, image, embed.
 - diagram: nodes 2-14 with x/y between 0 and 1, edges reference node ids.
 - graph: 1-4 functions. expression uses x, numbers, + - * / ^, parentheses and sin, cos, tan, sqrt, log, ln, abs, exp, pi, e. Set xMin/xMax and optionally yMin/yMax. Add labelled points when a value matters.

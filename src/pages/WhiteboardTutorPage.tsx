@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, BookOpen, Flag, History, Plus, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useExamProgram } from "@/contexts/ExamProgramContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
@@ -43,8 +44,9 @@ import {
 } from "@/lib/lesson-materials";
 import {
   buildStepNarration,
+  narrationCacheKey,
   narrationTextFromLesson,
-  synthesizeNarrationAudio,
+  synthesizeNarrationWithRetry,
 } from "@/lib/lesson-narration";
 import { parseSharedLesson } from "@/lib/lesson-share";
 import { splitCaptionChunks, captionIndexAtProgress } from "@/lib/board-writing";
@@ -68,11 +70,6 @@ interface AttachmentPayload {
   base64: string;
   mimeType: string;
   name: string;
-}
-
-interface InkHistoryAction {
-  kind: "remove" | "restore";
-  strokes: InkStroke[];
 }
 
 interface PlanPreviewState {
@@ -135,13 +132,11 @@ export default function WhiteboardTutorPage() {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [input, setInput] = useState("");
-  const [tool, setTool] = useState<InkTool>("pen");
-  const [color, setColor] = useState<InkColorKey>("ink");
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tool, setTool] = useState<InkTool>("hand");
+  const [color] = useState<InkColorKey>("ink");
   const [collapsed, setCollapsed] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [undoDepth, setUndoDepth] = useState(0);
-  const [redoDepth, setRedoDepth] = useState(0);
+  const [followNonce, setFollowNonce] = useState(0);
 
   const [planPreview, setPlanPreview] = useState<PlanPreviewState | null>(null);
   const [plan, setPlan] = useState<LessonPlan | null>(null);
@@ -178,19 +173,30 @@ export default function WhiteboardTutorPage() {
   const abortRef = useRef<AbortController | null>(null);
   const rawRef = useRef("");
   const drawingTimer = useRef<number | null>(null);
-  const undoStackRef = useRef<InkHistoryAction[]>([]);
-  const redoStackRef = useRef<InkHistoryAction[]>([]);
   const attachmentCache = useRef<Map<string, AttachmentPayload>>(new Map());
   const narrationAbortRef = useRef<AbortController | null>(null);
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
-  const narrationUrlRef = useRef<string | null>(null);
   const narratedLessonKeyRef = useRef<string | null>(null);
+  const narrationStatusRef = useRef<BoardNarrationStatus>("idle");
+  // Solvely's tutor never falls silent between beats: the next segment is
+  // already buffered when the current one ends. This cache holds synthesised
+  // beats (newest kept, capped) and the pre-buffer warms upcoming steps while
+  // the tutor is still speaking.
+  const narrationCacheRef = useRef<Map<string, { url: string; blob: Blob }>>(new Map());
+  const narrationBeatRef = useRef<{
+    key: string;
+    done: (() => void) | null;
+    promise: Promise<void> | null;
+  } | null>(null);
+  // Beats already spoken this page visit, so a re-run of the board effect
+  // (continue past a checkpoint, focus a topic) never repeats the tutor.
+  const narrationCompletedRef = useRef<Set<string>>(new Set());
+  const prefetchInFlightRef = useRef<Set<string>>(new Set());
+  const prefetchControllersRef = useRef<Set<AbortController>>(new Set());
 
   const busy = phase === "thinking" || phase === "streaming";
   const pageKey = String(pageIndex);
   const pageStrokes = active?.ink[pageKey] ?? [];
-  const canUndo = undoDepth > 0;
-  const canRedo = redoDepth > 0;
 
   // Persist the active lesson on a short debounce. Streaming updates reset the
   // timer, so the whole reply lands in storage once instead of once per token.
@@ -226,14 +232,6 @@ export default function WhiteboardTutorPage() {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   }, [setActive]);
 
-  // A different page means a different stroke stack.
-  useEffect(() => {
-    undoStackRef.current = [];
-    redoStackRef.current = [];
-    setUndoDepth(0);
-    setRedoDepth(0);
-  }, [pageKey, active?.id]);
-
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
@@ -241,7 +239,15 @@ export default function WhiteboardTutorPage() {
     };
   }, []);
 
+  const applyNarrationStatus = useCallback((status: BoardNarrationStatus) => {
+    narrationStatusRef.current = status;
+    setNarrationStatus(status);
+  }, []);
+
   const stopNarration = useCallback(() => {
+    // Resolve any pending beat first so the board never waits on a dead promise.
+    if (narrationBeatRef.current?.done) narrationBeatRef.current.done();
+    narrationBeatRef.current = null;
     narrationAbortRef.current?.abort();
     narrationAbortRef.current = null;
     if (narrationAudioRef.current) {
@@ -249,18 +255,25 @@ export default function WhiteboardTutorPage() {
       narrationAudioRef.current.src = "";
       narrationAudioRef.current = null;
     }
-    if (narrationUrlRef.current) {
-      URL.revokeObjectURL(narrationUrlRef.current);
-      narrationUrlRef.current = null;
-    }
-    setNarrationStatus("idle");
+    applyNarrationStatus("idle");
     setNarrationProgress(null);
     setNarrationStepIndex(null);
     setNarrationCaption(null);
     setNarrationPaused(false);
-  }, []);
+  }, [applyNarrationStatus]);
 
   useEffect(() => () => stopNarration(), [stopNarration]);
+
+  // Cached blob URLs live for the page's lifetime; revoke them on unmount.
+  useEffect(
+    () => () => {
+      for (const controller of prefetchControllersRef.current) controller.abort();
+      prefetchControllersRef.current.clear();
+      for (const entry of narrationCacheRef.current.values()) URL.revokeObjectURL(entry.url);
+      narrationCacheRef.current.clear();
+    },
+    [],
+  );
 
   const narrationSpeed = active?.settings?.speed ?? 1;
 
@@ -269,6 +282,179 @@ export default function WhiteboardTutorPage() {
       narrationAudioRef.current.playbackRate = narrationSpeed;
     }
   }, [narrationSpeed]);
+
+  const storeNarration = useCallback((key: string, blob: Blob): string => {
+    const cache = narrationCacheRef.current;
+    const existing = cache.get(key);
+    if (existing) return existing.url;
+    const url = URL.createObjectURL(blob);
+    while (cache.size >= 24) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      const entry = cache.get(oldest);
+      cache.delete(oldest);
+      URL.revokeObjectURL(entry.url);
+    }
+    cache.set(key, { url, blob });
+    return url;
+  }, []);
+
+  /**
+   * The voice for one beat. The audio element is kept across pauses (so resume
+   * continues mid-word) and the next beat is usually already cached, which is
+   * what removes the silence between steps.
+   */
+  const playNarration = useCallback(
+    async (text: string, cacheKey: string, stepIndex: number | null, signal: AbortSignal) => {
+      if (narrationMuted) return;
+      const spoken = narrationTextFromLesson(text);
+      if (!spoken) return;
+
+      // Resuming the beat that is already loaded (pause/resume path): continue
+      // the element exactly where it stopped, and hand the board the SAME
+      // completion promise so it waits for the voice instead of skipping on.
+      const beat = narrationBeatRef.current;
+      const element = narrationAudioRef.current;
+      if (beat?.key === cacheKey && beat.promise && element) {
+        setNarrationPaused(false);
+        applyNarrationStatus("playing");
+        if (element.paused) void element.play().catch(() => undefined);
+        await beat.promise;
+        return;
+      }
+      // Already spoken this visit (e.g. continuing past its checkpoint):
+      // never repeat the tutor for the same beat.
+      if (narrationCompletedRef.current.has(cacheKey)) return;
+
+      stopNarration();
+      const chunks = splitCaptionChunks(spoken);
+      applyNarrationStatus("loading");
+      setNarrationProgress(0);
+      setNarrationStepIndex(stepIndex);
+      setNarrationCaption(chunks[0] ?? null);
+      setNarrationPaused(false);
+
+      const controller = new AbortController();
+      narrationAbortRef.current = controller;
+      const relayAbort = () => controller.abort();
+      if (signal.aborted) return;
+      signal.addEventListener("abort", relayAbort, { once: true });
+
+      let beatDone: (() => void) | null = null;
+      try {
+        let url = narrationCacheRef.current.get(cacheKey)?.url;
+        if (!url) {
+          const blob = await synthesizeNarrationWithRetry({
+            text: spoken,
+            examProgramId: programId,
+            voiceId: activeRef.current?.settings?.voiceId ?? null,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          url = storeNarration(cacheKey, blob);
+        }
+        if (controller.signal.aborted) return;
+        const beatPromise = new Promise<void>((resolve) => {
+          beatDone = resolve;
+        });
+        narrationBeatRef.current = {
+          key: cacheKey,
+          done: () => beatDone?.(),
+          promise: beatPromise,
+        };
+
+        const audio = new Audio(url);
+        audio.playbackRate = narrationSpeed;
+        narrationAudioRef.current = audio;
+
+        const updateCaption = () => {
+          const duration = audio.duration;
+          const progress =
+            Number.isFinite(duration) && duration > 0
+              ? Math.min(1, Math.max(0, audio.currentTime / duration))
+              : 0;
+          setNarrationProgress(progress);
+          const index = captionIndexAtProgress(progress, chunks.length);
+          setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
+        };
+        audio.addEventListener("loadedmetadata", updateCaption);
+        audio.addEventListener("timeupdate", updateCaption);
+
+        applyNarrationStatus("playing");
+        track("whiteboard_narration_started", {
+          stepIndex,
+          chars: spoken.length,
+          speed: narrationSpeed,
+        });
+
+        const finish = () => {
+          audio.removeEventListener("ended", finish);
+          audio.removeEventListener("error", finish);
+          beatDone?.();
+        };
+        audio.addEventListener("ended", finish);
+        audio.addEventListener("error", finish);
+        void audio.play().catch(() => finish());
+
+        await beatPromise;
+        // A stop or a jump supersedes this beat; never let a finished beat
+        // paint over the caption of the one that replaced it.
+        if (narrationBeatRef.current?.key !== cacheKey) return;
+        if (narrationBeatRef.current?.promise === beatPromise) {
+          narrationBeatRef.current = { key: cacheKey, done: null, promise: beatPromise };
+        }
+        narrationCompletedRef.current.add(cacheKey);
+        setNarrationProgress(1);
+        setNarrationCaption(chunks[chunks.length - 1] ?? null);
+        // Give the next (usually cached) beat a moment to take over before
+        // settling the bar, so the voice reads as one continuous lesson.
+        window.setTimeout(() => {
+          if (narrationBeatRef.current?.key !== cacheKey) return;
+          narrationBeatRef.current = null;
+          if (narrationAudioRef.current === audio) {
+            audio.pause();
+            audio.src = "";
+            narrationAudioRef.current = null;
+          }
+          applyNarrationStatus("idle");
+          setNarrationProgress(null);
+          setNarrationStepIndex(null);
+          setNarrationCaption(null);
+          setNarrationPaused(false);
+        }, 700);
+      } catch {
+        // Superseded by a newer beat: leave its caption and status alone.
+        if (narrationAbortRef.current !== controller) return;
+        // Narration is best effort; the board must keep teaching. Settle the
+        // bar away so the caption never sits over the same text twice.
+        if (narrationAudioRef.current) {
+          narrationAudioRef.current.pause();
+          narrationAudioRef.current.src = "";
+          narrationAudioRef.current = null;
+        }
+        narrationBeatRef.current = null;
+        applyNarrationStatus("idle");
+        setNarrationProgress(null);
+        setNarrationStepIndex(null);
+        setNarrationCaption(null);
+        setNarrationPaused(false);
+        if (!controller.signal.aborted) {
+          track("whiteboard_narration_failed", { stepIndex, chars: spoken.length });
+        }
+      } finally {
+        signal.removeEventListener("abort", relayAbort);
+        if (narrationAbortRef.current === controller) narrationAbortRef.current = null;
+      }
+    },
+    [
+      applyNarrationStatus,
+      narrationMuted,
+      narrationSpeed,
+      programId,
+      stopNarration,
+      storeNarration,
+    ],
+  );
 
   const stopDrawingTimer = useCallback(() => {
     if (drawingTimer.current) {
@@ -292,104 +478,40 @@ export default function WhiteboardTutorPage() {
     [setActive],
   );
 
-  const speakNarrationText = useCallback(
-    async (text: string, signal: AbortSignal, stepIndex: number | null = null) => {
-      if (narrationMuted) return;
-      stopNarration();
-      const spoken = narrationTextFromLesson(text);
-      if (!spoken) return;
-      const chunks = splitCaptionChunks(spoken);
-      setNarrationStatus("loading");
-      setNarrationProgress(0);
-      setNarrationStepIndex(stepIndex);
-      setNarrationCaption(chunks[0] ?? null);
-      setNarrationPaused(false);
-
-      const controller = new AbortController();
-      narrationAbortRef.current = controller;
-      const relayAbort = () => controller.abort();
-      if (signal.aborted) return;
-      signal.addEventListener("abort", relayAbort, { once: true });
-
-      try {
-        const audio = await synthesizeNarrationAudio({
-          text: spoken,
-          examProgramId: programId,
-          voiceId: activeRef.current?.settings?.voiceId ?? null,
-          signal: controller.signal,
-        });
-        if (controller.signal.aborted) return;
-        const url = URL.createObjectURL(audio);
-        narrationUrlRef.current = url;
-        const element = new Audio(url);
-        element.playbackRate = narrationSpeed;
-        narrationAudioRef.current = element;
-
-        const updateCaption = () => {
-          const duration = element.duration;
-          const progress =
-            Number.isFinite(duration) && duration > 0
-              ? Math.min(1, Math.max(0, element.currentTime / duration))
-              : 0;
-          setNarrationProgress(progress);
-          const index = captionIndexAtProgress(progress, chunks.length);
-          setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
-        };
-        element.addEventListener("loadedmetadata", updateCaption);
-        element.addEventListener("timeupdate", updateCaption);
-
-        setNarrationStatus("playing");
-        track("whiteboard_narration_started", {
-          stepIndex,
-          chars: spoken.length,
-          speed: narrationSpeed,
-        });
-
-        await new Promise<void>((resolve) => {
-          const finish = () => {
-            element.removeEventListener("ended", finish);
-            element.removeEventListener("error", finish);
-            resolve();
-          };
-          element.addEventListener("ended", finish);
-          element.addEventListener("error", finish);
-          void element.play().catch(() => finish());
-        });
-        setNarrationProgress(1);
-        setNarrationCaption(chunks[chunks.length - 1] ?? null);
-      } catch {
-        // Narration is best effort; the board must keep teaching.
-        if (!controller.signal.aborted) setNarrationStatus("error");
-      } finally {
-        signal.removeEventListener("abort", relayAbort);
-        if (narrationAbortRef.current === controller) narrationAbortRef.current = null;
-        stopNarration();
-      }
-    },
-    [narrationMuted, narrationSpeed, programId, stopNarration],
-  );
-
   const handleStepSpoken = useCallback(
-    (step: BoardStep, index: number, total: number, signal: AbortSignal) => {
-      if (narrationMuted) return Promise.resolve();
-      return speakNarrationText(buildStepNarration(step, index, total), signal, index);
+    (step: BoardStep, index: number, total: number) => {
+      if (narrationMuted || sharedView) return Promise.resolve();
+      const text = buildStepNarration(step, index, total);
+      const key = narrationCacheKey([activeRef.current?.id ?? "", livePlayKey, index, text]);
+      return playNarration(text, key, index, new AbortController().signal);
     },
-    [narrationMuted, speakNarrationText],
+    [livePlayKey, narrationMuted, playNarration, sharedView],
   );
+
+  const togglePlaybackPause = useCallback(() => {
+    setPlaybackPaused((value) => !value);
+  }, []);
 
   const toggleNarrationPause = useCallback(() => {
+    // During a live lesson the voice bar and the dock share one pause, so the
+    // voice, the chalk and the pacing can never drift apart. Notes lessons are
+    // already fully written, so there the control pauses just the voice.
+    if (liveAutoPlay) {
+      togglePlaybackPause();
+      return;
+    }
     const audio = narrationAudioRef.current;
     if (!audio) return;
     if (audio.paused) {
       void audio.play().catch(() => undefined);
       setNarrationPaused(false);
-      setNarrationStatus("playing");
+      applyNarrationStatus("playing");
     } else {
       audio.pause();
       setNarrationPaused(true);
-      setNarrationStatus("paused");
+      applyNarrationStatus("paused");
     }
-  }, []);
+  }, [applyNarrationStatus, liveAutoPlay, togglePlaybackPause]);
 
   const changeNarrationSpeed = useCallback(
     (speed: number) => {
@@ -419,17 +541,76 @@ export default function WhiteboardTutorPage() {
     setNarrationMuted((value) => !value);
   }, []);
 
-  const togglePlaybackPause = useCallback(() => {
-    setPlaybackPaused((value) => !value);
-  }, []);
-
   useEffect(() => {
     if (narrationMuted) stopNarration();
   }, [narrationMuted, stopNarration]);
 
+  // Lesson pause freezes the tutor in place: the voice stops at the current
+  // word (position preserved, captions stay up) and the chalk freezes. Resume
+  // continues all three — voice, reveal and pacing — from the same point.
   useEffect(() => {
-    if (playbackPaused) stopNarration();
-  }, [playbackPaused, stopNarration]);
+    const audio = narrationAudioRef.current;
+    if (playbackPaused) {
+      if (audio && !audio.paused) audio.pause();
+      setNarrationPaused(true);
+      if (narrationStatusRef.current === "playing") applyNarrationStatus("paused");
+      return;
+    }
+    setNarrationPaused(false);
+    if (audio && audio.paused && narrationStatusRef.current === "paused") {
+      void audio.play().catch(() => undefined);
+      applyNarrationStatus("playing");
+    }
+  }, [applyNarrationStatus, playbackPaused]);
+
+  // Pre-buffer the current and upcoming beats so the voice flows from one step
+  // into the next without a synthesis gap. Skipped while paused or muted.
+  const prefetchNarrationBeat = useCallback(
+    (step: BoardStep, index: number, total: number, turnKey: number) => {
+      if (narrationMuted || sharedView) return;
+      const text = buildStepNarration(step, index, total);
+      const key = narrationCacheKey([activeRef.current?.id ?? "", turnKey, index, text]);
+      if (narrationCacheRef.current.has(key) || prefetchInFlightRef.current.has(key)) return;
+      prefetchInFlightRef.current.add(key);
+      const controller = new AbortController();
+      prefetchControllersRef.current.add(controller);
+      void synthesizeNarrationWithRetry({
+        text,
+        examProgramId: programId,
+        voiceId: activeRef.current?.settings?.voiceId ?? null,
+        signal: controller.signal,
+      })
+        .then((blob) => {
+          storeNarration(key, blob);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          prefetchInFlightRef.current.delete(key);
+          prefetchControllersRef.current.delete(controller);
+        });
+    },
+    [narrationMuted, programId, sharedView, storeNarration],
+  );
+
+  useEffect(() => {
+    if (!active || sharedView || active.mode !== "live" || !active.board) return;
+    if (!liveAutoPlay || narrationMuted || playbackPaused) return;
+    const steps = active.board.steps;
+    if (!steps.length) return;
+    const current = Math.min(steps.length - 1, Math.max(0, revealedTopic));
+    for (let index = current; index < Math.min(steps.length, current + 3); index += 1) {
+      prefetchNarrationBeat(steps[index], index, steps.length, livePlayKey);
+    }
+  }, [
+    active,
+    liveAutoPlay,
+    livePlayKey,
+    narrationMuted,
+    playbackPaused,
+    prefetchNarrationBeat,
+    revealedTopic,
+    sharedView,
+  ]);
 
   const runTurn = useCallback(
     async (base: WhiteboardSession, prompt: string, payload: AttachmentPayload | null) => {
@@ -446,7 +627,6 @@ export default function WhiteboardTutorPage() {
       setSharedView(false);
       setPhase("thinking");
       setCollapsed(false);
-      setPaletteOpen(false);
       setPageIndex(0);
       setTool("hand");
       setRevealedTopic(0);
@@ -669,7 +849,6 @@ export default function WhiteboardTutorPage() {
     setPageIndex(0);
     setInput("");
     setCollapsed(false);
-    setPaletteOpen(false);
     setHistoryOpen(false);
     setPlanPreview(null);
     setPlan(null);
@@ -710,7 +889,6 @@ export default function WhiteboardTutorPage() {
       setPageIndex(0);
       setHistoryOpen(false);
       setCollapsed(false);
-      setPaletteOpen(false);
       setPlanPreview(null);
       setLiveAutoPlay(false);
     setPlaybackPaused(false);
@@ -1051,16 +1229,8 @@ export default function WhiteboardTutorPage() {
     setShareOpen(true);
   }, []);
 
-  const recordInkAction = useCallback((action: InkHistoryAction) => {
-    undoStackRef.current = [...undoStackRef.current, action].slice(-40);
-    redoStackRef.current = [];
-    setUndoDepth(undoStackRef.current.length);
-    setRedoDepth(0);
-  }, []);
-
   const addStroke = useCallback(
     (stroke: InkStroke) => {
-      recordInkAction({ kind: "remove", strokes: [stroke] });
       setActive((previous) => {
         if (!previous) return previous;
         const strokes = [...(previous.ink[pageKey] ?? []), stroke].slice(-MAX_STROKES_PER_PAGE);
@@ -1071,17 +1241,12 @@ export default function WhiteboardTutorPage() {
         };
       });
     },
-    [pageKey, recordInkAction, setActive],
+    [pageKey, setActive],
   );
 
   const eraseStrokes = useCallback(
     (ids: string[]) => {
       if (!ids.length) return;
-      const current = activeRef.current?.ink[pageKey] ?? [];
-      const removed = current.filter((stroke) => ids.includes(stroke.id));
-      if (removed.length) {
-        recordInkAction({ kind: "restore", strokes: removed });
-      }
       setActive((previous) => {
         if (!previous) return previous;
         return {
@@ -1094,74 +1259,86 @@ export default function WhiteboardTutorPage() {
         };
       });
     },
-    [pageKey, recordInkAction, setActive],
-  );
-
-  const clearInk = useCallback(() => {
-    const current = activeRef.current?.ink[pageKey] ?? [];
-    if (!current.length) return;
-    recordInkAction({ kind: "restore", strokes: current });
-    setActive((previous) => {
-      if (!previous) return previous;
-      return { ...previous, updatedAt: Date.now(), ink: { ...previous.ink, [pageKey]: [] } };
-    });
-  }, [pageKey, recordInkAction, setActive]);
-
-  const applyInkAction = useCallback(
-    (action: InkHistoryAction, direction: "undo" | "redo") => {
-      const removing = direction === "undo" ? action.kind === "remove" : action.kind === "restore";
-      setActive((previous) => {
-        if (!previous) return previous;
-        const current = previous.ink[pageKey] ?? [];
-        const next = removing
-          ? current.filter(
-              (stroke) => !action.strokes.some((removed) => removed.id === stroke.id),
-            )
-          : [...current, ...action.strokes].slice(-MAX_STROKES_PER_PAGE);
-        return { ...previous, updatedAt: Date.now(), ink: { ...previous.ink, [pageKey]: next } };
-      });
-    },
     [pageKey, setActive],
   );
 
-  const undoInk = useCallback(() => {
-    const action = undoStackRef.current[undoStackRef.current.length - 1];
-    if (!action) return;
-    undoStackRef.current = undoStackRef.current.slice(0, -1);
-    redoStackRef.current = [...redoStackRef.current, action].slice(-40);
-    setUndoDepth(undoStackRef.current.length);
-    setRedoDepth(redoStackRef.current.length);
-    applyInkAction(action, "undo");
-  }, [applyInkAction]);
+  const handleToolChange = useCallback(
+    (next: InkTool) => {
+      setTool(next);
+    },
+    [],
+  );
 
-  const redoInk = useCallback(() => {
-    const action = redoStackRef.current[redoStackRef.current.length - 1];
-    if (!action) return;
-    redoStackRef.current = redoStackRef.current.slice(0, -1);
-    undoStackRef.current = [...undoStackRef.current, action].slice(-40);
-    setUndoDepth(undoStackRef.current.length);
-    setRedoDepth(redoStackRef.current.length);
-    applyInkAction(action, "redo");
-  }, [applyInkAction]);
-
-  const handleToolChange = (next: InkTool) => {
-    if (next === tool && (next === "pen" || next === "marker")) {
-      setPaletteOpen((open) => !open);
-      return;
-    }
-    setTool(next);
-    setPaletteOpen(next === "pen" || next === "marker");
-  };
-
-  const handleColorChange = (next: InkColorKey) => {
-    setColor(next);
-    setPaletteOpen(false);
-  };
+  // Dock Follow-tutor: snap the camera back to the newest writing.
+  const handleFollowTutor = useCallback(() => {
+    setFollowNonce((value) => value + 1);
+    track("whiteboard_follow_tutor", {});
+  }, []);
 
   const handlePageChange = (page: number) => {
     if (!active?.board) return;
     setPageIndex(Math.max(0, page));
     setCollapsed(false);
+  };
+
+  // Split-screen drag: the board and the transcript share the page vertically
+  // and the divider can be dragged to any division the student likes.
+  const SPLIT_MIN = 0.3;
+  const SPLIT_MAX = 0.78;
+  const SPLIT_DEFAULT = 0.62;
+  const clampSplit = (value: number) =>
+    Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, Math.round(value * 1000) / 1000));
+  const [splitFraction, setSplitFraction] = useState(() => {
+    if (typeof window === "undefined") return SPLIT_DEFAULT;
+    const stored = Number(window.localStorage.getItem("whiteboard:split"));
+    return Number.isFinite(stored) && stored >= SPLIT_MIN && stored <= SPLIT_MAX
+      ? stored
+      : SPLIT_DEFAULT;
+  });
+  const [splitDragging, setSplitDragging] = useState(false);
+  const splitDragRef = useRef<{ pointerId: number; startY: number; startFraction: number } | null>(
+    null,
+  );
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("whiteboard:split", String(splitFraction));
+    } catch {
+      // Storage may be unavailable; the split still works for this session.
+    }
+  }, [splitFraction]);
+
+  const handleSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    splitDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startFraction: splitFraction,
+    };
+    setSplitDragging(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleSplitPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = splitDragRef.current;
+    const container = mainRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !container) return;
+    const rect = container.getBoundingClientRect();
+    if (!rect.height) return;
+    const delta = (event.clientY - drag.startY) / rect.height;
+    setSplitFraction(clampSplit(drag.startFraction + delta));
+  };
+
+  const handleSplitPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (splitDragRef.current?.pointerId !== event.pointerId) return;
+    splitDragRef.current = null;
+    setSplitDragging(false);
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    track("whiteboard_split_resized", { fraction: splitFraction });
+  };
+
+  const adjustSplit = (delta: number) => {
+    setSplitFraction((value) => clampSplit(value + delta));
   };
 
   const currentBoard = active?.board ?? null;
@@ -1195,8 +1372,9 @@ export default function WhiteboardTutorPage() {
     const key = `${active.id}:${assistant.id}`;
     if (narratedLessonKeyRef.current === key) return;
     narratedLessonKeyRef.current = key;
-    void speakNarrationText(text, new AbortController().signal);
-  }, [active, phase, sharedView, speakNarrationText]);
+    const cacheKey = narrationCacheKey([active.id, assistant.id]);
+    void playNarration(text, cacheKey, null, new AbortController().signal);
+  }, [active, phase, playNarration, sharedView]);
 
   const jumpToTopic = useCallback((index: number) => {
     const current = activeRef.current;
@@ -1308,8 +1486,24 @@ export default function WhiteboardTutorPage() {
         )}
       </header>
 
-      <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2.5 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
-        <div className="relative flex min-h-0 flex-1 flex-col">
+      <main
+        ref={mainRef}
+        className={cn(
+          "mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-2.5 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))]",
+          splitDragging && "select-none",
+        )}
+      >
+        <div
+          className={cn(
+            "relative flex min-h-0 flex-col",
+            active && !collapsed ? "shrink-0" : "flex-1",
+          )}
+          style={
+            active && !collapsed
+              ? { height: `${(splitFraction * 100).toFixed(2)}%`, minHeight: 220 }
+              : undefined
+          }
+        >
           <AnimatePresence mode="wait" initial={false}>
             {active ? (
               <motion.div
@@ -1354,9 +1548,9 @@ export default function WhiteboardTutorPage() {
                     onAskSelection={askAboutSelection}
                     autoPlay={active.mode === "live" && liveAutoPlay}
                     playbackPaused={playbackPaused}
-                    onTogglePlaybackPause={togglePlaybackPause}
                     playKey={`${active.id}:${livePlayKey}`}
                     focusStep={focusStep}
+                    followNonce={followNonce}
                     onStepRevealed={handleStepRevealed}
                     onCheckpointActive={handleCheckpointActive}
                     onStepSpoken={handleStepSpoken}
@@ -1417,18 +1611,52 @@ export default function WhiteboardTutorPage() {
             <TutorDock
               tool={tool}
               onToolChange={handleToolChange}
-              color={color}
-              onColorChange={handleColorChange}
-              paletteOpen={paletteOpen}
-              canUndo={canUndo}
-              onUndo={undoInk}
-              canRedo={canRedo}
-              onRedo={redoInk}
-              canClear={pageStrokes.length > 0}
-              onClear={clearInk}
+              paused={playbackPaused}
+              pauseAvailable={
+                !sharedView && active.mode === "live" && liveAutoPlay && !active.endedAt
+              }
+              onTogglePause={togglePlaybackPause}
+              onFollowTutor={handleFollowTutor}
             />
           )}
         </div>
+
+        {active && !collapsed && (
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Drag to resize the board and the transcript"
+            aria-valuenow={Math.round(splitFraction * 100)}
+            aria-valuemin={Math.round(SPLIT_MIN * 100)}
+            aria-valuemax={Math.round(SPLIT_MAX * 100)}
+            tabIndex={0}
+            onPointerDown={handleSplitPointerDown}
+            onPointerMove={handleSplitPointerMove}
+            onPointerUp={handleSplitPointerUp}
+            onPointerCancel={handleSplitPointerUp}
+            onDoubleClick={() => adjustSplit(SPLIT_DEFAULT - splitFraction)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowUp") {
+                event.preventDefault();
+                adjustSplit(0.05);
+              } else if (event.key === "ArrowDown") {
+                event.preventDefault();
+                adjustSplit(-0.05);
+              }
+            }}
+            className="group -my-1 flex h-5 shrink-0 cursor-row-resize touch-none items-center justify-center"
+            title="Drag to resize"
+          >
+            <span
+              className={cn(
+                "h-1 w-14 rounded-full bg-border transition-colors",
+                splitDragging
+                  ? "bg-primary/60"
+                  : "group-hover:bg-primary/40 group-active:bg-primary/60",
+              )}
+            />
+          </div>
+        )}
 
         {active && (
           <TranscriptPanel
@@ -1445,6 +1673,7 @@ export default function WhiteboardTutorPage() {
             hasBoard={Boolean(currentBoard)}
             narrationActive={narrationActive}
             onStopNarration={stopNarration}
+            fillHeight={Boolean(active && !collapsed)}
           />
         )}
 

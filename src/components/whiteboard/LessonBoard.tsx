@@ -124,6 +124,7 @@ function StepNote({
   noteRef,
   compact = false,
   speechProgress = null,
+  paused = false,
 }: {
   step: BoardStep;
   index: number;
@@ -133,6 +134,8 @@ function StepNote({
   compact?: boolean;
   /** Playback progress for the voice currently reading this step. */
   speechProgress?: number | null;
+  /** Lesson paused: freeze the chalk exactly where it is. */
+  paused?: boolean;
 }) {
   const style = STEP_STYLES[step.kind];
   const Icon = style.icon;
@@ -148,6 +151,7 @@ function StepNote({
     duration,
     speechProgress,
     reduceMotion,
+    paused,
   );
   const revealed = writing
     ? revealedGraphemeCount(blocksPlainText(parseBoardMarkdown(step.body)), progress)
@@ -533,7 +537,6 @@ interface LessonBoardProps {
   autoPlay?: boolean;
   /** Stop advancing the live board without revealing the rest of the lesson. */
   playbackPaused?: boolean;
-  onTogglePlaybackPause?: () => void;
   /** Changes whenever a new live turn starts, resetting the reveal. */
   playKey?: string;
   /** Topic drawer jump for live lessons. */
@@ -542,15 +545,13 @@ interface LessonBoardProps {
   /** A checkpoint is gating the board, so drawing is paused. */
   onCheckpointActive?: (active: boolean) => void;
   /**
-   * Speaks the step the board just wrote. Resolving the promise tells the
-   * board the narration finished, so it can move to the next step.
+   * Speaks the step the board just wrote. The page owns the audio lifecycle
+   * (cache, pause, stop); resolving the promise tells the board the voice for
+   * this step finished, so it can move to the next one.
    */
-  onStepSpoken?: (
-    step: BoardStep,
-    index: number,
-    total: number,
-    signal: AbortSignal,
-  ) => Promise<void>;
+  onStepSpoken?: (step: BoardStep, index: number, total: number) => Promise<void>;
+  /** Increment to snap the camera back to the writing (dock Follow control). */
+  followNonce?: number;
   /** Voice state shown on the live board so narration can be muted. */
   voiceMuted?: boolean;
   onToggleVoiceMuted?: () => void;
@@ -601,9 +602,9 @@ export function LessonBoard({
   onAskSelection,
   autoPlay = false,
   playbackPaused = false,
-  onTogglePlaybackPause,
   playKey = "",
   focusStep = null,
+  followNonce = 0,
   onStepRevealed,
   onCheckpointActive,
   onStepSpoken,
@@ -711,20 +712,23 @@ export function LessonBoard({
     return () => onCheckpointActive?.(false);
   }, [gateActive, onCheckpointActive]);
 
-  // Pause after writing a gated step until the student answers or skips.
-  // When narration is enabled the board follows the tutor's voice instead of a
-  // fixed timer, so the writing and the speaking land on the same beat.
+  // The beat clock. When narration is enabled the board follows the tutor's
+  // voice instead of a fixed timer, so the writing and the speaking land on
+  // the same beat. A gated step is still spoken — the tutor explains, then the
+  // checkpoint docks — but the board never auto-advances past it. Pausing only
+  // freezes the clock; the page keeps the audio alive so resume continues the
+  // voice from the same word instead of restarting the step.
   useEffect(() => {
     if (!live || !autoPlay || revealed >= allSteps.length) return;
-    if (gateQuestion && !continuedIds.includes(gateQuestion.id)) return;
     if (playbackPaused) return;
 
     const step = allSteps[revealed - 1];
-    const controller = new AbortController();
+    const gated = Boolean(gateQuestion && !continuedIds.includes(gateQuestion.id));
     const spoken = step && onStepSpoken && !voiceMuted
-      ? onStepSpoken(step, revealed - 1, allSteps.length, controller.signal)
+      ? onStepSpoken(step, revealed - 1, allSteps.length)
       : null;
     const advance = () => setRevealed((value) => Math.min(allSteps.length, value + 1));
+    if (gated) return; // spoken above; wait for the student's answer
     const timer = window.setTimeout(advance, spoken ? 9_000 : reduceMotion ? 220 : 1_500);
     let settled = false;
     if (spoken) {
@@ -740,7 +744,6 @@ export function LessonBoard({
     return () => {
       settled = true;
       window.clearTimeout(timer);
-      controller.abort();
     };
   }, [
     allSteps,
@@ -884,6 +887,24 @@ export function LessonBoard({
     );
   };
 
+  // Camera follow: snap back to the newest writing, unzoomed.
+  const followTutor = useCallback(() => {
+    setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 });
+    const node = bodyRef.current;
+    node?.scrollTo({
+      top: node.scrollHeight,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [reduceMotion]);
+
+  // The dock's Follow-tutor control snaps the camera through this nonce.
+  const followNonceRef = useRef(0);
+  useEffect(() => {
+    if (!followNonce || followNonce === followNonceRef.current) return;
+    followNonceRef.current = followNonce;
+    followTutor();
+  }, [followNonce, followTutor]);
+
   const zoomLabel = `${Math.round(camera.zoom * 100)}%`;
   const boardControls = lesson ? (
     <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full border border-border/50 bg-card/80 px-1 py-0.5 shadow-sm backdrop-blur">
@@ -992,40 +1013,6 @@ export function LessonBoard({
                   {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
                 </button>
               )}
-              {autoPlay && onTogglePlaybackPause && revealed < allSteps.length && (
-                <button
-                  type="button"
-                  onClick={onTogglePlaybackPause}
-                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  aria-label={playbackPaused ? "Continue the lesson" : "Pause the lesson"}
-                  aria-pressed={!playbackPaused}
-                  title={playbackPaused ? "Continue lesson" : "Pause lesson"}
-                >
-                  {playbackPaused ? (
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5 fill-current" />
-                  )}
-                </button>
-              )}
-              {autoPlay && revealed < allSteps.length && !gateQuestion && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 });
-                    const node = bodyRef.current;
-                    node?.scrollTo({
-                      top: node.scrollHeight,
-                      behavior: reduceMotion ? "auto" : "smooth",
-                    });
-                  }}
-                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  aria-label="Follow the tutor"
-                  title="Follow the tutor"
-                >
-                  <Crosshair className="h-3.5 w-3.5" />
-                </button>
-              )}
               {autoPlay && revealed < allSteps.length && (
                 <button
                   type="button"
@@ -1103,6 +1090,7 @@ export function LessonBoard({
                       speechProgress={
                         spokenStepIndex === index ? narrationProgress : null
                       }
+                      paused={playbackPaused}
                       noteRef={registerNote(index)}
                     />
                   </Fragment>

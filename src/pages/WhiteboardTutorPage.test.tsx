@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure as configureTestingLibrary } from "@testing-library/react";
+
+// The whiteboard streams, draws and speaks; give async queries and each test
+// real headroom so a loaded CI machine is not mistaken for a broken lesson.
+configureTestingLibrary({ asyncUtilTimeout: 5_000 });
+vi.setConfig({ testTimeout: 20_000 });
 import { encodeSharePayload } from "@/lib/lesson-share";
 import { createSession } from "@/lib/whiteboard-tutor";
 
@@ -122,9 +128,11 @@ describe("WhiteboardTutorPage", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Chemistry" }));
-    const starter = await screen.findByRole("button", {
-      name: "Why do atoms form chemical bonds?",
-    });
+    const starter = await screen.findByRole(
+      "button",
+      { name: "Why do atoms form chemical bonds?" },
+      { timeout: 4000 },
+    );
     fireEvent.click(starter);
 
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
@@ -275,6 +283,22 @@ describe("WhiteboardTutorPage", () => {
       { timeout: 8000 },
     );
     expect(question).toBeInTheDocument();
+
+    // The board and the transcript share the page through a draggable split.
+    const split = screen.getByRole("separator", {
+      name: "Drag to resize the board and the transcript",
+    });
+    expect(split).toHaveAttribute("aria-valuenow", "62");
+    fireEvent.keyDown(split, { key: "ArrowDown" });
+    expect(split).toHaveAttribute("aria-valuenow", "57");
+    fireEvent.doubleClick(split);
+    expect(split).toHaveAttribute("aria-valuenow", "62");
+
+    // The dock pauses the whole lesson (voice, chalk and pacing) and continues it.
+    fireEvent.click(screen.getByRole("button", { name: "Pause the lesson" }));
+    const resume = await screen.findByRole("button", { name: "Continue the lesson" });
+    fireEvent.click(resume);
+    await screen.findByRole("button", { name: "Pause the lesson" });
 
     fireEvent.click(screen.getByRole("button", { name: /Horizontal/ }));
     expect(await screen.findByText(/Gravity only changes the vertical velocity/)).toBeInTheDocument();

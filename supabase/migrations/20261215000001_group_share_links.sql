@@ -1,8 +1,13 @@
--- Shareable group invitations.
--- Tokens are only exposed through authenticated SECURITY DEFINER RPCs; the
--- table itself has RLS enabled and no client-facing policies.
+-- Secure reusable group invitations.
+-- The invite records and SECURITY DEFINER implementations live in a
+-- non-exposed schema. Only authenticated callers can reach the thin public
+-- SECURITY INVOKER RPC wrappers.
 
-CREATE TABLE IF NOT EXISTS public.group_invites (
+CREATE SCHEMA IF NOT EXISTS private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
+CREATE TABLE IF NOT EXISTS private.group_invites (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id UUID NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
   token TEXT NOT NULL UNIQUE CHECK (token ~ '^[a-f0-9]{64}$'),
@@ -13,13 +18,13 @@ CREATE TABLE IF NOT EXISTS public.group_invites (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS group_invites_one_active_per_group
-  ON public.group_invites (conversation_id)
+  ON private.group_invites (conversation_id)
   WHERE revoked_at IS NULL;
 
-ALTER TABLE public.group_invites ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.group_invites FROM PUBLIC, anon, authenticated;
+ALTER TABLE private.group_invites ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.group_invites FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.create_group_invite(p_conversation_id UUID)
+CREATE OR REPLACE FUNCTION private.create_group_invite(p_conversation_id UUID)
 RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -56,7 +61,7 @@ BEGIN
 
   SELECT gi.token
     INTO v_token
-    FROM public.group_invites gi
+    FROM private.group_invites gi
     WHERE gi.conversation_id = p_conversation_id
       AND gi.revoked_at IS NULL
       AND (gi.expires_at IS NULL OR gi.expires_at > now())
@@ -66,22 +71,22 @@ BEGIN
     RETURN v_token;
   END IF;
 
-  -- Retire any expired active token before creating its replacement.
-  UPDATE public.group_invites
+  UPDATE private.group_invites
     SET revoked_at = now()
     WHERE conversation_id = p_conversation_id
       AND revoked_at IS NULL;
 
+  -- Two UUIDs provide a 256-bit hexadecimal capability token.
   v_token := lower(replace(gen_random_uuid()::TEXT || gen_random_uuid()::TEXT, '-', ''));
 
-  INSERT INTO public.group_invites (conversation_id, token, created_by)
+  INSERT INTO private.group_invites (conversation_id, token, created_by)
     VALUES (p_conversation_id, v_token, v_user_id);
 
   RETURN v_token;
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.join_group_by_invite(p_token TEXT)
+CREATE OR REPLACE FUNCTION private.join_group_by_invite(p_token TEXT)
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -104,7 +109,7 @@ BEGIN
 
   SELECT gi.conversation_id
     INTO v_conversation_id
-    FROM public.group_invites gi
+    FROM private.group_invites gi
     JOIN public.conversations c ON c.id = gi.conversation_id
     WHERE gi.token = lower(trim(p_token))
       AND gi.revoked_at IS NULL
@@ -132,7 +137,7 @@ BEGIN
     last_read_at
   )
   VALUES (v_conversation_id, v_user_id, now())
-  ON CONFLICT DO NOTHING;
+  ON CONFLICT (conversation_id, user_id) DO NOTHING;
 
   GET DIAGNOSTICS v_inserted_count = ROW_COUNT;
 
@@ -158,6 +163,31 @@ BEGIN
 
   RETURN v_conversation_id;
 END;
+$$;
+
+REVOKE ALL ON FUNCTION private.create_group_invite(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.join_group_by_invite(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.create_group_invite(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.join_group_by_invite(TEXT) TO authenticated;
+
+-- PostgREST calls these public wrappers. They execute as the caller and
+-- delegate to the protected private-schema implementations above.
+CREATE OR REPLACE FUNCTION public.create_group_invite(p_conversation_id UUID)
+RETURNS TEXT
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  SELECT private.create_group_invite(p_conversation_id);
+$$;
+
+CREATE OR REPLACE FUNCTION public.join_group_by_invite(p_token TEXT)
+RETURNS UUID
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+  SELECT private.join_group_by_invite(p_token);
 $$;
 
 REVOKE ALL ON FUNCTION public.create_group_invite(UUID) FROM PUBLIC, anon;

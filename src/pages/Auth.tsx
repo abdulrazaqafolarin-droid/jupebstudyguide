@@ -170,7 +170,7 @@ const Auth = () => {
           navigate(returnTo, { replace: true });
         }
       } else {
-        const { error, needsEmailConfirmation } = await signUp(email, password);
+        const { error, needsEmailConfirmation } = await signUp(email, password, returnTo);
         if (error) {
           toast({
             title: "Sign up failed",

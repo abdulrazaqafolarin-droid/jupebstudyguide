@@ -2477,6 +2477,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      create_group_invite: {
+        Args: { p_conversation_id: string }
+        Returns: string
+      }
+      join_group_by_invite: {
+        Args: { p_token: string }
+        Returns: string
+      }
       is_admin_email: { Args: never; Returns: boolean }
       is_blocked: { Args: { p_target_user_id: string }; Returns: boolean }
       is_conversation_participant: {

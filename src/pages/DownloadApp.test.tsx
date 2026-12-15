@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import DownloadApp from "./DownloadApp";
 import { fetchLatestRelease, getInstalledVersion } from "@/lib/app-updater";
@@ -26,6 +26,14 @@ const RELEASE = {
   sha256: "f".repeat(64),
 };
 
+const UPDATED_RELEASE = {
+  ...RELEASE,
+  versionCode: 334701,
+  versionName: "2.0.1347.1",
+  commit: "abcdef0",
+  url: "https://example.supabase.co/rutex-master-next-334701.apk",
+};
+
 describe("DownloadApp invite landing", () => {
   const originalUserAgent = window.navigator.userAgent;
 
@@ -50,7 +58,11 @@ describe("DownloadApp invite landing", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps the invite, shows plans, and reassures after the download click", async () => {
+  it("keeps the invite, refreshes to the newest APK, and reassures after the download click", async () => {
+    vi.mocked(fetchLatestRelease)
+      .mockResolvedValueOnce(RELEASE)
+      .mockResolvedValueOnce(UPDATED_RELEASE);
+
     render(
       <MemoryRouter initialEntries={[`/download?invite=${TOKEN}&program=jamb`]}>
         <DownloadApp />
@@ -75,7 +87,8 @@ describe("DownloadApp invite landing", () => {
     fireEvent.click(screen.getByRole("button", { name: /Download APK/i }));
 
     expect(screen.getByText(/Seeing an “unsafe app” warning\?/i)).toBeInTheDocument();
-    expect(clickedHrefs).toContain(RELEASE.url);
+    await waitFor(() => expect(clickedHrefs).toContain(UPDATED_RELEASE.url));
+    expect(await screen.findByText(/Latest version: v2\.0\.1347\.1/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Join this group in your browser/i })).toHaveAttribute(
       "href",
       `/group-invite/${TOKEN}?program=jamb&web=1`,

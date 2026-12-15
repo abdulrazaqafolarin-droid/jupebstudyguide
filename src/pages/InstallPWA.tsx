@@ -215,6 +215,19 @@ export default function InstallPWA() {
             Secure installation through your browser
           </span>
         </p>
+
+        {platform !== "ios" && (
+          <p className="mt-4 text-center text-[11px] leading-5 text-white/45">
+            Want the native Android app?{" "}
+            <a
+              href="/download"
+              className="font-semibold text-[#D4A34C] underline underline-offset-2 hover:text-[#e2b761]"
+            >
+              Download the latest APK
+            </a>
+            .
+          </p>
+        )}
       </section>
     </main>
   );

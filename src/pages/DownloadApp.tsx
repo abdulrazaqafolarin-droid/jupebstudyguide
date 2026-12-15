@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -41,6 +41,7 @@ const APP_URL = (
   import.meta.env.VITE_APP_URL || `https://${GROUP_INVITE_PUBLIC_HOST}`
 ).replace(/\/+$/, "");
 const APK_INFO = "Latest build • ~10 MB • Android 8.0+";
+const RELEASE_REFRESH_MS = 5 * 60 * 1000;
 
 function getPlatform(): "android" | "ios" | "desktop" {
   const ua = navigator.userAgent;
@@ -102,8 +103,10 @@ export default function DownloadApp() {
   const [platform, setPlatform] = useState<"android" | "ios" | "desktop">("desktop");
   const [latestRelease, setLatestRelease] = useState<ReleaseInfo | null>(null);
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
+  const [releaseCheckFailed, setReleaseCheckFailed] = useState(false);
   const [requiresReinstall, setRequiresReinstall] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [showSafetyNote, setShowSafetyNote] = useState(false);
   const safetyRef = useRef<HTMLDivElement>(null);
   const reduceMotion = Boolean(useReducedMotion());
@@ -118,46 +121,68 @@ export default function DownloadApp() {
     : "/download";
   const downloadPageUrl = `${APP_URL}${downloadPath}`;
 
-  useEffect(() => {
-    setPlatform(getPlatform());
-    // The mirror workflow publishes version.json next to the APK, so the
-    // page can show the real version instead of a static label.
-    void Promise.all([
+  const refreshRelease = useCallback(async (): Promise<ReleaseInfo | null> => {
+    // Read the manifest every time instead of trusting a page that may have
+    // been left open since the previous release. fetchLatestRelease adds a
+    // cache-busting nonce, so this always resolves the newest published APK.
+    const [release, installed] = await Promise.all([
       fetchLatestRelease({
         baseUrl: DOWNLOAD_RELEASE_BASE_URL,
         apkFileName: DOWNLOAD_APK_FILE_NAME,
       }),
       getInstalledVersion(),
-    ]).then(([release, installed]) => {
-      if (release) {
-        const migrationRequiresReinstall =
-          release.requiresReinstall === true &&
-          (!installed || isNewer(installed.versionCode, release.versionCode));
-        setRequiresReinstall(migrationRequiresReinstall);
-        // The download page is the explicit clean-install path. The native
-        // updater still blocks this release from being installed over the old
-        // package; the page explains the data-loss consequence before download.
-        setLatestRelease(release);
-        const date = release.builtAt ? new Date(release.builtAt) : null;
-        setLatestVersion(
-          `v${release.versionName}` +
-            (date && !Number.isNaN(date.getTime())
-              ? ` · ${date.toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}`
-              : ""),
-        );
-      } else {
-        // Never offer an APK when its release metadata is missing, malformed,
-        // or lacks the checksum required by the updater.
-        setLatestRelease(null);
-        setLatestVersion("Temporarily unavailable");
-        setRequiresReinstall(false);
-      }
-    });
+    ]);
+
+    if (!release) {
+      // Keep the last verified release visible on a transient network error.
+      // The click handler still refuses to start a download without a fresh
+      // manifest, so a stale APK can never be offered as the latest one.
+      setReleaseCheckFailed(true);
+      setLatestVersion((current) => current ?? "Temporarily unavailable");
+      return null;
+    }
+
+    const migrationRequiresReinstall =
+      release.requiresReinstall === true &&
+      (!installed || isNewer(installed.versionCode, release.versionCode));
+    setRequiresReinstall(migrationRequiresReinstall);
+    setReleaseCheckFailed(false);
+    setDownloadError("");
+    // The download page is the explicit clean-install path. The native
+    // updater still blocks this release from being installed over the old
+    // package; the page explains the data-loss consequence before download.
+    setLatestRelease(release);
+    const date = release.builtAt ? new Date(release.builtAt) : null;
+    setLatestVersion(
+      `v${release.versionName}` +
+        (date && !Number.isNaN(date.getTime())
+          ? ` · ${date.toLocaleDateString(undefined, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            })}`
+          : ""),
+    );
+    return release;
   }, []);
+
+  useEffect(() => {
+    setPlatform(getPlatform());
+    void refreshRelease();
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState === "visible") void refreshRelease();
+    };
+
+    const interval = window.setInterval(refreshWhenActive, RELEASE_REFRESH_MS);
+    window.addEventListener("focus", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+    };
+  }, [refreshRelease]);
 
   useEffect(() => {
     if (!showSafetyNote) return;
@@ -168,17 +193,36 @@ export default function DownloadApp() {
     safetyRef.current?.focus({ preventScroll: true });
   }, [showSafetyNote, reduceMotion]);
 
-  const downloadAPK = () => {
-    if (!latestRelease || downloading) return;
+  const downloadAPK = async () => {
+    if (downloading) return;
 
     setShowSafetyNote(true);
     setDownloading(true);
+    setDownloadError("");
+
+    // Resolve the manifest again at click time. A visitor may have opened this
+    // page before a newer build was published; never serve the old URL in that
+    // case. If the fresh check fails, do not fall back to a possibly stale APK.
+    let freshRelease: ReleaseInfo | null = null;
+    try {
+      freshRelease = await refreshRelease();
+    } catch {
+      freshRelease = null;
+    }
+
+    if (!freshRelease) {
+      setDownloadError(
+        "Could not verify the newest APK right now. Check your connection and try again.",
+      );
+      setDownloading(false);
+      return;
+    }
 
     // Use a real link click instead of window.open(): browsers return null
     // from noopener popups even when they succeed, and navigating the page
     // away would hide the Play Protect reassurance below.
     const link = document.createElement("a");
-    link.href = latestRelease.url;
+    link.href = freshRelease.url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     document.body.appendChild(link);
@@ -305,11 +349,27 @@ export default function DownloadApp() {
                 </div>
               )}
 
+              {downloadError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-destructive/10 p-3 text-center text-xs text-destructive"
+                >
+                  {downloadError}
+                </p>
+              )}
+
               {showSafetyNote && <SafetyReassurance cardRef={safetyRef} />}
 
               <div className="space-y-1 text-center text-xs text-muted-foreground">
                 <p>Latest version: {latestVersion ?? "Checking…"}</p>
-                {latestRelease && <p>{APK_INFO}</p>}
+                {latestRelease && (
+                  <p>
+                    {APK_INFO} ·{" "}
+                    {releaseCheckFailed
+                      ? "Could not check for a newer build"
+                      : "Always the newest verified build"}
+                  </p>
+                )}
               </div>
 
               {requiresReinstall ? (
@@ -428,16 +488,44 @@ export default function DownloadApp() {
               {latestRelease ? (
                 <button
                   onClick={downloadAPK}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  disabled={downloading}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                 >
-                  <Download className="h-4 w-4" />
-                  {requiresReinstall ? "Download Fresh APK" : "Download APK for Android"}
+                  {downloading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  {downloading
+                    ? "Checking latest..."
+                    : requiresReinstall
+                      ? "Download Fresh APK"
+                      : "Download APK for Android"}
                 </button>
               ) : (
                 <p role="status" className="text-xs text-muted-foreground">
                   {requiresReinstall
                     ? "The fresh-install APK is not available yet. Keep the older app installed until the new APK download is ready."
                     : "The Android installer is temporarily unavailable while its signing and integrity details are verified."}
+                </p>
+              )}
+              <div className="space-y-1 text-center text-xs text-muted-foreground">
+                <p>Latest version: {latestVersion ?? "Checking…"}</p>
+                {latestRelease && (
+                  <p>
+                    {APK_INFO} ·{" "}
+                    {releaseCheckFailed
+                      ? "Could not check for a newer build"
+                      : "Always the newest verified build"}
+                  </p>
+                )}
+              </div>
+              {downloadError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-destructive/10 p-3 text-center text-xs text-destructive"
+                >
+                  {downloadError}
                 </p>
               )}
               {showSafetyNote && <SafetyReassurance cardRef={safetyRef} />}

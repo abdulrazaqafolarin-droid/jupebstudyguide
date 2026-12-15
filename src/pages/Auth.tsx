@@ -170,7 +170,7 @@ const Auth = () => {
           navigate(returnTo, { replace: true });
         }
       } else {
-        const { error, needsEmailConfirmation } = await signUp(email, password);
+        const { error, needsEmailConfirmation } = await signUp(email, password, returnTo);
         if (error) {
           toast({
             title: "Sign up failed",
@@ -188,7 +188,7 @@ const Auth = () => {
             title: "Account created!",
             description: "Your account is ready. Choose JUPEB or JAMB/UTME next; your one-day trial starts in that programme.",
           });
-          navigate('/');
+          navigate(returnTo, { replace: true });
         }
       }
     } finally {

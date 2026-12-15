@@ -60,6 +60,35 @@ Deno.test("classifyError: 429 quota text is quota even on odd statuses", () => {
 });
 
 
+Deno.test("mixed image and PDF attachments stay on Gemini and block text fallback", () => {
+  const messages: RouterMessage[] = [
+    {
+      role: "user",
+      content: "Use the worksheet and the photo.",
+      attachments: [
+        { base64: "JVBERg==", mimeType: "application/pdf", name: "worksheet.pdf" },
+        { base64: "aGVsbG8=", mimeType: "image/png", name: "question.png" },
+      ],
+    },
+  ];
+  assertEquals(providerOrderForMessages(messages).join(","), "gemini", "mixed attachments use Gemini");
+  assertEquals(canUseTextFallback(messages), false, "mixed attachments cannot drop the image");
+});
+
+Deno.test("PDF-only attachments may fall back to text providers", () => {
+  const messages: RouterMessage[] = [
+    {
+      role: "user",
+      content: "Read the worksheet.",
+      attachments: [
+        { base64: "JVBERg==", mimeType: "application/pdf", name: "worksheet.pdf" },
+      ],
+    },
+  ];
+  assertEquals(providerOrderForMessages(messages).join(","), "gemini", "PDF still starts on Gemini");
+  assertEquals(canUseTextFallback(messages), true, "PDF-only requests can still use text fallback");
+});
+
 Deno.test("image attachments are routed exclusively through Gemini Vision", () => {
   const messages: RouterMessage[] = [{
     role: "user",

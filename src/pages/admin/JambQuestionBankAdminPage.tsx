@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { JAMB_SUBJECT_INFO, JAMB_QUESTION_BANK_SUBJECTS, type JambSubject } from "@/lib/jamb-config";
 import { supportsResumableJambImport } from "@/lib/jamb-import-client";
 import { getQuestionEmbeddingQueueStatus, processPendingQuestionEmbeddings, type QuestionEmbeddingQueueStatus } from "@/lib/question-rag-indexer";
+import { normalizedMimeType } from "@/lib/ai-attachments";
 
 interface ImportPackage {
   schema_version: number;
@@ -214,7 +215,7 @@ export default function JambQuestionBankAdminPage() {
       const storagePath = "jamb/" + user.id + "/" + sourceHash + "/" + safeName;
       const { error: uploadError } = await supabase.storage
         .from("question-source-documents")
-        .upload(storagePath, sourceFile, { upsert: false, contentType: sourceFile.type || "text/plain" });
+        .upload(storagePath, sourceFile, { upsert: false, contentType: normalizedMimeType(sourceFile) });
       if (uploadError && !/already exists/i.test(uploadError.message)) throw uploadError;
 
       // Refresh first so a previous partially uploaded batch can be resumed

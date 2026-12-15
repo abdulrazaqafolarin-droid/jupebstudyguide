@@ -12,6 +12,7 @@ import { streamChat, type AIChatMessage } from "@/lib/ai-service";
 import {
   MAX_SOURCES,
   MAX_STROKES_PER_PAGE,
+  MATERIAL_LESSON_PROMPT,
   PHOTO_LESSON_PROMPT,
   WHITEBOARD_STARTERS,
   buildWhiteboardSystemPrompt,
@@ -36,9 +37,13 @@ import {
   type WhiteboardSession,
 } from "@/lib/whiteboard-tutor";
 import {
+  MAX_TUTOR_PDF_BYTES,
+  buildSourceExcerpt,
+  createPdfSourceMaterial,
   createSourceMaterial,
   extractMaterial,
   materialKindFor,
+  preparePdfForTutor,
   selectSourceContext,
   type MaterialProgress,
 } from "@/lib/lesson-materials";
@@ -72,10 +77,29 @@ interface AttachmentPayload {
   name: string;
 }
 
+interface TurnAttachments {
+  attachment: AttachmentPayload | null;
+  /** Direct PDF materials that belong to the lesson for this turn. */
+  materials: AttachmentPayload[];
+}
+
 interface PlanPreviewState {
   sessionId: string;
   prompt: string;
   subject: string | null;
+}
+
+function uniqueAttachments(candidates: Array<AttachmentPayload | null | undefined>): AttachmentPayload[] {
+  const seen = new Set<string>();
+  const output: AttachmentPayload[] = [];
+  for (const candidate of candidates) {
+    if (!candidate?.base64) continue;
+    const key = candidate.base64;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    output.push(candidate);
+  }
+  return output;
 }
 
 const SUBJECT_KEYS: Record<string, string> = {
@@ -167,13 +191,16 @@ export default function WhiteboardTutorPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const narrationActive = narrationStatus !== "idle";
 
-  const { attachment, isProcessing, addAttachment, clearAttachment } = useAttachment();
+  const { attachment, isProcessing, addAttachment, adoptAttachment, clearAttachment } = useAttachment();
 
   const runSeq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const rawRef = useRef("");
   const drawingTimer = useRef<number | null>(null);
-  const attachmentCache = useRef<Map<string, AttachmentPayload>>(new Map());
+  const attachmentCache = useRef<Map<string, TurnAttachments>>(new Map());
+  /** Prepared PDFs stay in memory for the whole lesson, including follow-ups. */
+  const materialAttachmentsRef = useRef<Map<string, AttachmentPayload>>(new Map());
+  const materialJobRef = useRef(0);
   const narrationAbortRef = useRef<AbortController | null>(null);
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
   const narratedLessonKeyRef = useRef<string | null>(null);
@@ -613,7 +640,12 @@ export default function WhiteboardTutorPage() {
   ]);
 
   const runTurn = useCallback(
-    async (base: WhiteboardSession, prompt: string, payload: AttachmentPayload | null) => {
+    async (
+      base: WhiteboardSession,
+      prompt: string,
+      payload: AttachmentPayload | null,
+      materialsOverride?: AttachmentPayload[],
+    ) => {
       const runId = runSeq.current + 1;
       runSeq.current = runId;
       stopDrawingTimer();
@@ -653,12 +685,19 @@ export default function WhiteboardTutorPage() {
       }
 
       const now = Date.now();
+      const materialAttachments = materialsOverride
+        ?? base.sources
+          .map((source) => materialAttachmentsRef.current.get(source.id))
+          .filter((entry): entry is AttachmentPayload => Boolean(entry));
+      const allAttachments = uniqueAttachments([payload, ...materialAttachments]);
       const userMessage: WhiteboardMessage = {
         id: newMessageId(),
         role: "user",
         content: prompt,
         ...(payload ? { attachmentName: payload.name } : {}),
-        ...(!payload && base.sources.length ? { sourceName: base.sources[base.sources.length - 1].name } : {}),
+        ...(!payload && (materialAttachments.length || base.sources.length)
+          ? { sourceName: materialAttachments[materialAttachments.length - 1]?.name ?? base.sources[base.sources.length - 1].name }
+          : {}),
         createdAt: now,
       };
       const assistantMessage: WhiteboardMessage = {
@@ -667,7 +706,10 @@ export default function WhiteboardTutorPage() {
         content: "",
         createdAt: now,
       };
-      if (payload) attachmentCache.current.set(userMessage.id, payload);
+      attachmentCache.current.set(userMessage.id, {
+        attachment: payload,
+        materials: materialAttachments,
+      });
 
       const titleHint = base.subject ? `${base.subject} lesson` : "Whiteboard lesson";
       const seed: WhiteboardSession = {
@@ -683,7 +725,7 @@ export default function WhiteboardTutorPage() {
         return {
           role: message.role,
           content: message.content,
-          ...(isLast && payload ? { attachment: payload } : {}),
+          ...(isLast && allAttachments.length ? { attachments: allAttachments } : {}),
         };
       });
       const sourceContext = selectSourceContext(base.sources, prompt, 14_000);
@@ -859,6 +901,8 @@ export default function WhiteboardTutorPage() {
     setMaterialsOpen(false);
     setMaterialError(null);
     setMaterialProgress(null);
+    materialJobRef.current += 1;
+    setMaterialBusy(false);
     setPendingSources([]);
     setShareOpen(false);
     setCompleteOpen(false);
@@ -933,7 +977,7 @@ export default function WhiteboardTutorPage() {
       messages: current.messages.slice(0, lastUserIndex),
     };
     setStreamError(null);
-    void runTurn(base, lastUser.content, cached);
+    void runTurn(base, lastUser.content, cached?.attachment ?? null, cached?.materials);
   }, [busy, runTurn]);
 
   const pendingPayload = useCallback((): AttachmentPayload | null => (attachment
@@ -945,11 +989,14 @@ export default function WhiteboardTutorPage() {
       if (busy || isProcessing || sharedView) return;
       const text = input.trim();
       const payload = pendingPayload();
-      if (!text && !payload) return;
-      const prompt = text || PHOTO_LESSON_PROMPT;
+      const current = activeRef.current;
+      const sources = current?.sources ?? pendingSources;
+      const hasDirectFile = sources.some((source) => materialAttachmentsRef.current.has(source.id));
+      if (!text && !payload && !hasDirectFile) return;
+      const directPdf = payload?.mimeType === "application/pdf" || (!payload && hasDirectFile);
+      const prompt = text || (directPdf ? MATERIAL_LESSON_PROMPT : PHOTO_LESSON_PROMPT);
       setInput("");
       clearAttachment();
-      const current = activeRef.current;
       if (current) void runTurn(current, prompt, payload);
       else startLesson(subjectOverride, prompt, payload);
     },
@@ -959,10 +1006,133 @@ export default function WhiteboardTutorPage() {
       input,
       isProcessing,
       pendingPayload,
+      pendingSources,
       runTurn,
       sharedView,
       startLesson,
     ],
+  );
+
+  const patchSource = useCallback(
+    (id: string, patch: Partial<SourceMaterial>) => {
+      setActive((previous) =>
+        previous
+          ? {
+              ...previous,
+              updatedAt: Date.now(),
+              sources: previous.sources.map((source) =>
+                source.id === id ? { ...source, ...patch } : source,
+              ),
+            }
+          : previous,
+      );
+      setPendingSources((previous) =>
+        previous.map((source) => (source.id === id ? { ...source, ...patch } : source)),
+      );
+    },
+    [setActive],
+  );
+
+  /**
+   * PDFs are more than a text extract. The trimmed original goes to the tutor
+   * as an inline PDF, so scanned pages, diagrams and layout survive. Text is
+   * still read in the background for the materials drawer and saved lessons.
+   */
+  const addPdfMaterial = useCallback(
+    async (file: File, { attachToPrompt = false }: { attachToPrompt?: boolean } = {}) => {
+      if (file.size > MAX_TUTOR_PDF_BYTES) {
+        toast.error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
+        return;
+      }
+
+      const job = materialJobRef.current + 1;
+      materialJobRef.current = job;
+      setMaterialBusy(true);
+      setMaterialError(null);
+      setMaterialProgress({ stage: "Preparing the PDF", pct: 2 });
+      if (activeRef.current && !attachToPrompt) setMaterialsOpen(true);
+
+      try {
+        const prepared = await preparePdfForTutor(file, (progress) => {
+          if (materialJobRef.current === job) setMaterialProgress(progress);
+        });
+        const source = createPdfSourceMaterial(prepared);
+        const payload: AttachmentPayload = {
+          base64: prepared.base64,
+          mimeType: "application/pdf",
+          name: prepared.file.name,
+        };
+        materialAttachmentsRef.current.set(source.id, payload);
+
+        const current = activeRef.current;
+        const detail = prepared.trimmed
+          ? `Using the first ${prepared.pageCount} pages, like the tutor's PDF limit.`
+          : "The tutor reads the original PDF pages directly.";
+        if (current) {
+          setActive((previous) => {
+            if (!previous) return previous;
+            return {
+              ...previous,
+              updatedAt: Date.now(),
+              sources: [
+                ...previous.sources.filter(
+                  (entry) => entry.id !== source.id && entry.name !== source.name,
+                ),
+                source,
+              ].slice(-MAX_SOURCES),
+            };
+          });
+          toast.success(`${source.name} added to this lesson`, { description: detail });
+        } else {
+          setPendingSources((previous) =>
+            [
+              ...previous.filter((entry) => entry.name !== source.name),
+              source,
+            ].slice(-MAX_SOURCES),
+          );
+          toast.success(`${source.name} ready`, { description: detail });
+        }
+
+        if (attachToPrompt) {
+          adoptAttachment({
+            file: prepared.file,
+            base64: prepared.base64,
+            mimeType: "application/pdf",
+            name: prepared.file.name,
+          });
+        }
+
+        // Previewing the text is useful for saved lessons and text-only provider
+        // fallback, but it must never delay or block sending the PDF itself.
+        void (async () => {
+          try {
+            const extraction = await extractMaterial(prepared.file, (progress) => {
+              if (materialJobRef.current === job) setMaterialProgress(progress);
+            });
+            patchSource(source.id, {
+              text: extraction.text.slice(0, 500_000),
+              pages: extraction.pages ?? prepared.pageCount,
+              charCount: extraction.charCount,
+              excerpt: buildSourceExcerpt(extraction.text),
+              truncated: prepared.trimmed || extraction.truncated,
+            });
+          } catch (error) {
+            // Some PDFs cannot be text-extracted (for example a pure scan in an
+            // offline WebView). The original PDF was still attached above.
+            console.warn("[whiteboard] PDF preview extraction skipped:", errorMessage(error));
+          } finally {
+            if (materialJobRef.current === job) setMaterialProgress(null);
+          }
+        })();
+      } catch (error) {
+        const message = errorMessage(error);
+        setMaterialError(message);
+        toast.error(message);
+      } finally {
+        if (materialJobRef.current === job) setMaterialBusy(false);
+      }
+    },
+    [adoptAttachment, patchSource, setActive],
   );
 
   const addMaterial = useCallback(
@@ -972,16 +1142,24 @@ export default function WhiteboardTutorPage() {
         toast.error("Use a PDF, DOCX, text file or a clear photo of a page.");
         return;
       }
+      if (kind === "pdf") {
+        await addPdfMaterial(file);
+        return;
+      }
       if (file.size > MAX_MATERIAL_BYTES) {
         toast.error("That file is larger than 50MB.");
         return;
       }
+      const job = materialJobRef.current + 1;
+      materialJobRef.current = job;
       setMaterialBusy(true);
       setMaterialError(null);
       setMaterialProgress({ stage: "Preparing your file", pct: 2 });
       if (activeRef.current) setMaterialsOpen(true);
       try {
-        const extraction = await extractMaterial(file, setMaterialProgress);
+        const extraction = await extractMaterial(file, (progress) => {
+          if (materialJobRef.current === job) setMaterialProgress(progress);
+        });
         const source = createSourceMaterial(file, extraction);
         const current = activeRef.current;
         if (current) {
@@ -1017,29 +1195,37 @@ export default function WhiteboardTutorPage() {
         setMaterialError(message);
         toast.error(message);
       } finally {
-        setMaterialBusy(false);
-        setMaterialProgress(null);
+        if (materialJobRef.current === job) {
+          setMaterialBusy(false);
+          setMaterialProgress(null);
+        }
       }
     },
-    [setActive],
+    [addPdfMaterial, setActive],
   );
 
-  // Documents become parsed lesson sources; images stay vision attachments.
+  // PDFs are sent whole; other documents become parsed lesson sources and
+  // images stay vision attachments. This matches the Solvely tutor split.
   const handlePickFile = useCallback(
     (file: File) => {
       const kind = materialKindFor(file);
+      if (kind === "pdf") {
+        void addPdfMaterial(file, { attachToPrompt: true });
+        return;
+      }
       if (kind && kind !== "image") {
         void addMaterial(file);
         return;
       }
       void addAttachment(file);
     },
-    [addAttachment, addMaterial],
+    [addAttachment, addMaterial, addPdfMaterial],
   );
 
   const removeSource = useCallback(
     (id: string) => {
       setMaterialError(null);
+      materialAttachmentsRef.current.delete(id);
       setPendingSources((previous) => previous.filter((source) => source.id !== id));
       setActive((previous) =>
         previous
@@ -1052,6 +1238,28 @@ export default function WhiteboardTutorPage() {
       );
     },
     [setActive],
+  );
+
+  const askAboutSource = useCallback(
+    (source: SourceMaterial) => {
+      const current = activeRef.current;
+      if (!current || busy) return;
+      if (
+        source.kind === "pdf" &&
+        !materialAttachmentsRef.current.has(source.id) &&
+        !source.text?.trim()
+      ) {
+        toast.error("This PDF needs to be attached again before the tutor can read its pages.");
+        return;
+      }
+      setMaterialsOpen(false);
+      void runTurn(
+        current,
+        `${MATERIAL_LESSON_PROMPT} The file is "${source.name}".`,
+        null,
+      );
+    },
+    [busy, runTurn],
   );
 
   const answerQuestion = useCallback(
@@ -1752,6 +1960,7 @@ export default function WhiteboardTutorPage() {
         sources={active?.sources ?? []}
         onAddMaterial={(file) => void addMaterial(file)}
         onRemoveSource={removeSource}
+        onAskAboutFile={askAboutSource}
         busy={materialBusy}
         progress={materialProgress}
         error={materialError}

@@ -11,10 +11,17 @@ import {
 } from "../_shared/question-retrieve.ts";
 import { generateEmbedding, generateEmbeddings, resolveEmbedKeys, lastEmbedError } from "../_shared/textbook-embed.ts";
 
+interface InboundAttachment {
+  base64?: string;
+  mimeType?: string;
+  name?: string;
+}
+
 interface InboundMessage {
   role: string;
   content?: string;
-  attachment?: { base64?: string; mimeType?: string; name?: string } | null;
+  attachment?: InboundAttachment | null;
+  attachments?: InboundAttachment[] | null;
 }
 
 interface RagOutcome {
@@ -176,11 +183,23 @@ Deno.serve(async (req) => {
       }
     }
 
-    const chatMessages = (messages || []).filter((m: InboundMessage) => m.role !== "system").map((m: InboundMessage) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: m.content ?? "",
-      ...(m.attachment?.base64 ? { attachment: { base64: m.attachment.base64, mimeType: m.attachment.mimeType ?? "application/octet-stream", name: m.attachment.name ?? "attachment" } } : {}),
-    }));
+    const chatMessages = (messages || []).filter((m: InboundMessage) => m.role !== "system").map((m: InboundMessage) => {
+      const attachments = [
+        ...(m.attachment?.base64 ? [m.attachment] : []),
+        ...(Array.isArray(m.attachments) ? m.attachments : []),
+      ]
+        .filter((attachment): attachment is InboundAttachment & { base64: string } => Boolean(attachment?.base64))
+        .map((attachment) => ({
+          base64: attachment.base64,
+          mimeType: attachment.mimeType ?? "application/octet-stream",
+          name: attachment.name ?? "attachment",
+        }));
+      return {
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content ?? "",
+        ...(attachments.length ? { attachments } : {}),
+      };
+    });
 
     // Prepend the RAG reference events to whichever payload stream we end up
     // sending (streamed answer, non-stream fallback, or structured error).

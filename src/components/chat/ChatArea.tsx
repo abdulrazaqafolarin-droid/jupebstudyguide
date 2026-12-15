@@ -8,6 +8,7 @@ import { useImageCompression } from '@/hooks/useImageCompression';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { isPdfFile, normalizedMimeType } from '@/lib/ai-attachments';
 import { UserAvatar } from '@/components/UserAvatar';
 import { MessageReactions } from './MessageReactions';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
@@ -1085,13 +1086,16 @@ export function ChatArea({
   }, []);
 
   const handleFileSelected = useCallback(async (file: File) => {
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('File must be under 10MB');
+    const mimeType = normalizedMimeType(file);
+    const isImage = mimeType.startsWith('image/');
+    const pdf = isPdfFile(file);
+    const maxBytes = (pdf ? 20 : 10) * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error(pdf ? 'PDF must be under 20MB' : 'File must be under 10MB');
       return;
     }
 
-    const isImage = file.type.startsWith('image/');
-    const isValid = isImage || SUPPORTED_FILE_TYPES.some(t => file.type === t);
+    const isValid = isImage || SUPPORTED_FILE_TYPES.includes(mimeType) || pdf;
     if (!isValid) {
       toast.error('Unsupported file type');
       return;
@@ -1101,8 +1105,8 @@ export function ChatArea({
     setUploadProgress(0);
 
     try {
-      let uploadFile = file;
-      if (isImage && file.type !== 'image/gif') {
+      let uploadFile = file.type === mimeType ? file : new File([file], file.name, { type: mimeType });
+      if (isImage && mimeType !== 'image/gif') {
         try {
           const compressed = await compressImage(file, 1920, 0.8);
           uploadFile = new File([compressed], file.name, { type: 'image/jpeg' });
@@ -1119,7 +1123,7 @@ export function ChatArea({
       } else if (onUploadFile) {
         const { url, error } = await onUploadFile(uploadFile);
         setUploadProgress(100);
-        if (url) onSendFile?.(url, file.name, file.size, file.type);
+        if (url) onSendFile?.(url, file.name, file.size, mimeType);
         else toast.error(friendlyErrorMessage(error, 'Upload failed. Please try again.'));
       }
     } catch {

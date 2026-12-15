@@ -30,10 +30,24 @@ const STREAM_IDLE_TIMEOUT_MS = 45_000;
  */
 const ELECTION_DEADLINE_MS = 45_000;
 
+export interface RouterAttachment {
+  base64: string;
+  mimeType: string;
+  name: string;
+}
+
 export interface RouterMessage {
   role: string;
   content: string;
-  attachment?: { base64: string; mimeType: string; name: string };
+  attachment?: RouterAttachment;
+  attachments?: RouterAttachment[];
+}
+
+function messageAttachments(message: RouterMessage): RouterAttachment[] {
+  return [
+    ...(message.attachment ? [message.attachment] : []),
+    ...(Array.isArray(message.attachments) ? message.attachments : []),
+  ].filter((attachment) => Boolean(attachment?.base64));
 }
 
 export interface RouterOpts {
@@ -303,8 +317,10 @@ function buildGeminiBody(systemPrompt: string, messages: RouterMessage[], opts: 
     .filter((m) => m.role !== "system")
     .map((m) => {
       const parts: GeminiPart[] = [];
-      if (m.attachment?.base64 && isGeminiInlineType(m.attachment.mimeType)) {
-        parts.push({ inlineData: { mimeType: m.attachment.mimeType, data: m.attachment.base64 } });
+      for (const attachment of messageAttachments(m)) {
+        if (isGeminiInlineType(attachment.mimeType)) {
+          parts.push({ inlineData: { mimeType: attachment.mimeType, data: attachment.base64 } });
+        }
       }
       parts.push({ text: m.content || "" });
       return { role: m.role === "assistant" ? "model" : "user", parts };
@@ -331,10 +347,14 @@ function buildOpenAIMessages(systemPrompt: string, messages: RouterMessage[]): O
   if (systemPrompt) msgs.push({ role: "system", content: systemPrompt });
   for (const m of messages) {
     let content = m.content || "";
-    if (m.attachment) {
-      const prefix = m.attachment.mimeType?.startsWith("image/")
-        ? `[Image attached: ${m.attachment.name}]`
-        : `[File attached: ${m.attachment.name}]`;
+    const attachments = messageAttachments(m);
+    if (attachments.length) {
+      const prefixes = attachments.map((attachment) =>
+        attachment.mimeType?.startsWith("image/")
+          ? `[Image attached: ${attachment.name}]`
+          : `[File attached: ${attachment.name}]`
+      );
+      const prefix = prefixes.join("\n");
       content = content ? `${prefix}\n${content}` : prefix;
     }
     msgs.push({ role: m.role, content });
@@ -758,11 +778,13 @@ export async function routerJSON(
 // ============================================================
 
 function hasAttachment(messages: RouterMessage[]): boolean {
-  return messages.some((m) => m.attachment?.base64 != null);
+  return messages.some((m) => messageAttachments(m).length > 0);
 }
 
 function hasImageAttachment(messages: RouterMessage[]): boolean {
-  return messages.some((m) => m.attachment?.base64 != null && m.attachment.mimeType.toLowerCase().startsWith("image/"));
+  return messages.some((m) =>
+    messageAttachments(m).some((attachment) => attachment.mimeType.toLowerCase().startsWith("image/"))
+  );
 }
 
 /** Image attachments must never be stripped and sent to a text-only provider. */
@@ -772,7 +794,7 @@ export function canUseTextFallback(messages: RouterMessage[]): boolean {
 
 function stripAttachments(messages: RouterMessage[]): RouterMessage[] {
   return messages.map((m) => {
-    const { attachment: _attachment, ...rest } = m;
+    const { attachment: _attachment, attachments: _attachments, ...rest } = m;
     return rest;
   });
 }

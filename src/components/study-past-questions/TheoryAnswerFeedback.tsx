@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bot, Sparkles, X, RefreshCw, ChevronDown, Loader2, Check, Send, User, ImagePlus, Copy, Pencil, Square } from 'lucide-react';
+import { Bot, Sparkles, X, RefreshCw, ChevronDown, Loader2, Check, Send, User, ImagePlus, FileText, Copy, Pencil, Square } from 'lucide-react';
 import { MathRenderer } from '@/components/MathRenderer';
 import { streamChat, type AIChatMessage } from '@/lib/ai-service';
+import { prepareTutorAttachment } from '@/lib/ai-attachments';
 import { friendlyAIError } from '@/lib/user-facing-error';
 import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
 import { cn } from '@/lib/utils';
@@ -141,25 +142,21 @@ export function TheoryAnswerFeedback({
   const chatHistoryRef = useRef<AIChatMessage[]>([]);
   const chatFileRef = useRef<HTMLInputElement>(null);
 
-  const fileToBase64 = async (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        resolve(result.split(",")[1]);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
-
   const handleChatAttach = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
     const clamped = Array.from(files).slice(0, 3 - chatAttachments.length);
     for (const file of clamped) {
-      const base64 = await fileToBase64(file);
-      setChatAttachments(prev => [...prev, { base64, mimeType: file.type, name: file.name }]);
+      try {
+        const prepared = await prepareTutorAttachment(file);
+        setChatAttachments(prev => [...prev, {
+          base64: prepared.base64,
+          mimeType: prepared.mimeType,
+          name: prepared.name,
+        }]);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "That file could not be read.");
+      }
     }
     e.target.value = '';
   }, [chatAttachments.length]);
@@ -222,23 +219,23 @@ export function TheoryAnswerFeedback({
     const msgs: {role: 'user' | 'assistant', content: string, attachment?: { base64: string; mimeType: string; name: string }}[] = [];
 
     // First message: the student's text answer
-    const imageCount = imageAttachments?.length || 0;
+    const fileCount = imageAttachments?.length || 0;
     let attachNote = '';
-    if (imageCount > 0) {
-      attachNote = `\n\n[The student also submitted ${imageCount} image${imageCount > 1 ? 's' : ''} of their written work — each is attached as a separate message below]`;
+    if (fileCount > 0) {
+      attachNote = `\n\n[The student also submitted ${fileCount} file${fileCount > 1 ? 's' : ''} of their written work — each is attached as a separate message below]`;
     }
     msgs.push({
       role: 'user',
       content: `Student's answer: ${evaluationAnswerRef.current}${attachNote}`,
     });
 
-    // Additional messages: each image as a separate user message
+    // Additional messages: each file as a separate user message
     if (imageAttachments) {
       for (let i = 0; i < imageAttachments.length; i++) {
         const att = imageAttachments[i];
         msgs.push({
           role: 'user',
-          content: `[Image ${i + 1} of ${imageAttachments.length} — student's work]`,
+          content: `[File ${i + 1} of ${imageAttachments.length} — student's work]`,
           attachment: att,
         });
       }
@@ -263,21 +260,21 @@ export function TheoryAnswerFeedback({
         setIsLoading(false);
         setEvaluationInterrupted(!data);
         if (!data) hasStarted.current = false;
-        // Keep every message (text answer + image attachments) so the AI still
+        // Keep every message (text answer + file attachments) so the AI still
         // sees the student's written work during the follow-up chat.
         chatHistoryRef.current = [
           ...msgs,
           { role: 'assistant', content: clean },
         ];
-        // Show initial image attachments as visible user messages
+        // Show initial file attachments as visible user messages
         if (imageAttachments && imageAttachments.length > 0) {
           const initialImageMsgs: ChatMessage[] = imageAttachments.map((att, i) => ({
             role: 'user',
-            content: imageAttachments.length > 1 ? `[Submitted image ${i + 1} of ${imageAttachments.length}]` : '[Submitted image]',
+            content: imageAttachments.length > 1 ? `[Submitted file ${i + 1} of ${imageAttachments.length}]` : '[Submitted file]',
             attachments: [{ base64: att.base64, mimeType: att.mimeType, name: att.name }],
           }));
           setChatMessages(initialImageMsgs);
-          // The image bubbles occupy the first slots of the chat list — advance
+          // The file bubbles occupy the first slots of the chat list — advance
           // the index so the first follow-up reply lands on its own bubble
           // instead of overwriting the student's question.
         }
@@ -448,14 +445,14 @@ export function TheoryAnswerFeedback({
       .filter((attachment) => !!attachment.base64);
     const attachmentsToSend = snapAttachments.length > 0 ? snapAttachments : preservedAttachments;
 
-    // For API: send each image as a separate message (edge function limitation).
+    // For API: send each file as a separate message (edge function limitation).
     const imgMsgs: AIChatMessage[] = attachmentsToSend.map((att, i) => ({
       role: 'user',
-      content: `[Follow-up image ${i + 1} of ${attachmentsToSend.length}]`,
+      content: `[Follow-up file ${i + 1} of ${attachmentsToSend.length}]`,
       attachment: att,
     }));
 
-    const userText = text || '[Image(s) attached]';
+    const userText = text || '[File(s) attached]';
     const userMsg: AIChatMessage = { role: 'user', content: userText };
     const allNewMsgs: AIChatMessage[] = [userMsg, ...imgMsgs];
     const baseHistory = chatHistoryRef.current.slice(0, historyStart);
@@ -473,7 +470,7 @@ export function TheoryAnswerFeedback({
     };
     const displayImgMsgs: ChatMessage[] = attachmentsToSend.map((att, i) => ({
       role: 'user',
-      content: attachmentsToSend.length > 1 ? `[Image ${i + 1} of ${attachmentsToSend.length}]` : '[Image]',
+      content: attachmentsToSend.length > 1 ? `[File ${i + 1} of ${attachmentsToSend.length}]` : '[File]',
       attachments: [{ base64: att.base64, mimeType: att.mimeType, name: att.name }],
       historyStart: historyStart + i + 1,
       historyCount: 1,
@@ -711,7 +708,12 @@ export function TheoryAnswerFeedback({
                             />
                           );
                         }
-                        return null;
+                        return (
+                          <span key={j} className="inline-flex max-w-[220px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] text-muted-foreground">
+                            <FileText className="h-3 w-3 shrink-0 text-primary/80" />
+                            <span className="truncate">{att.name || "Attached file"}</span>
+                          </span>
+                        );
                       })}
                     </div>
                   )}
@@ -794,7 +796,7 @@ export function TheoryAnswerFeedback({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {chatAttachments.map((att, i) => (
                     <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-[10px] text-primary">
-                      <ImagePlus className="w-2.5 h-2.5" />
+                      {att.mimeType.startsWith('image/') ? <ImagePlus className="w-2.5 h-2.5" /> : <FileText className="w-2.5 h-2.5" />}
                       {att.name.length > 16 ? att.name.slice(0, 14) + '..' : att.name}
                       <button onClick={() => removeChatAttachment(i)} className="hover:text-destructive ml-0.5">
                         <X className="w-2.5 h-2.5" />
@@ -817,7 +819,7 @@ export function TheoryAnswerFeedback({
                   onClick={() => chatFileRef.current?.click()}
                   disabled={chatAttachments.length >= 3}
                   className="flex items-center justify-center w-7 h-7 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 flex-shrink-0"
-                  title="Attach image"
+                  title="Attach image or PDF"
                 >
                   <ImagePlus className="w-3.5 h-3.5 text-muted-foreground" />
                 </button>

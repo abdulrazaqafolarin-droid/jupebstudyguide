@@ -1,23 +1,13 @@
 import { useState, useCallback, useRef } from "react";
 import { Camera, Upload, Send, X, Loader2, FileText, Bot, ImagePlus } from "lucide-react";
-import { useImageUpload, type ImageItem } from "@/hooks/useImageUpload";
+import { useImageUpload } from "@/hooks/useImageUpload";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { StudyQuestion } from "@/types/study-questions";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
+import { prepareTutorAttachment } from "@/lib/ai-attachments";
 import { TheoryAnswerFeedback, type EvalData } from "./TheoryAnswerFeedback";
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      resolve(result.split(",")[1]);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 interface ImageAnswerInputProps {
   question: StudyQuestion;
@@ -52,8 +42,8 @@ export function ImageAnswerInput({
   const buildAttachments = useCallback(async (): Promise<{ base64: string; mimeType: string; name: string }[]> => {
     const result: { base64: string; mimeType: string; name: string }[] = [];
     for (const item of images) {
-      const base64 = await fileToBase64(item.file);
-      result.push({ base64, mimeType: item.file.type, name: item.file.name });
+      const prepared = await prepareTutorAttachment(item.file);
+      result.push({ base64: prepared.base64, mimeType: prepared.mimeType, name: prepared.name });
     }
     return result;
   }, [images]);
@@ -62,20 +52,17 @@ export function ImageAnswerInput({
     if (!text.trim() && !images.length) return;
     setSubmitting(true);
     try {
-      const [atts, urls] = await Promise.all([
-        buildAttachments(),
-        images.length > 0 ? uploadAll() : Promise.resolve([] as string[]),
-      ]);
+      const atts = await buildAttachments();
+      const urls = images.length > 0 ? await uploadAll() : [];
       attachmentsRef.current = atts;
       uploadedUrlsRef.current = urls;
-      const answerText = text.trim() || "[Images submitted]";
+      const answerText = text.trim() || "[Files submitted]";
       setSubmittedAnswer(answerText);
       setSubmitted(true);
       setShowFeedback(true);
     } catch (err) {
       console.error('Failed to submit answer:', err);
-      setSubmitted(true);
-      setSubmittedAnswer(text.trim() || "[Images submitted]");
+      toast.error(err instanceof Error ? err.message : "We couldn't read that file. Try a different one.");
     } finally {
       setSubmitting(false);
     }
@@ -175,7 +162,7 @@ export function ImageAnswerInput({
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Type your answer... (or upload images)"
+          placeholder="Type your answer... (or attach photos/PDFs)"
           rows={4}
           className="w-full rounded-xl border bg-background px-4 py-3 pr-12 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/30 transition-shadow"
           disabled={disabled}
@@ -185,7 +172,7 @@ export function ImageAnswerInput({
             type="button"
             onClick={handlePickImage}
             className="p-1.5 rounded-lg hover:bg-accent transition-colors"
-            title="Attach images"
+            title="Attach images or PDFs"
           >
             <Upload className="h-4 w-4 text-muted-foreground" />
           </button>
@@ -280,7 +267,7 @@ export function ImageAnswerInput({
 
       <div className="flex items-center justify-between">
         <span className="text-xs text-muted-foreground">
-          {images.length > 0 ? `${images.length}/3 file${images.length > 1 ? 's' : ''} attached` : "Attach photos of written work (max 3)"}
+          {images.length > 0 ? `${images.length}/3 file${images.length > 1 ? 's' : ''} attached` : "Attach photos or PDFs of written work (max 3)"}
         </span>
         <button
           onClick={handleSubmit}

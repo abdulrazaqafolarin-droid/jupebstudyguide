@@ -3,8 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
+import { normalizedMimeType } from "@/lib/ai-attachments";
 
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_SIZE = 20 * 1024 * 1024;
 const MAX_IMAGES = 3;
 const VALID_TYPES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "application/pdf"];
 
@@ -41,23 +42,25 @@ export function useImageUpload(userId: string | undefined) {
   }, []);
 
   const addImage = useCallback((file: File) => {
-    if (!VALID_TYPES.some((t) => file.type === t)) {
+    const mimeType = normalizedMimeType(file);
+    if (!VALID_TYPES.includes(mimeType)) {
       toast.error("Only PNG, JPG, WebP images and PDF files supported");
       return;
     }
     if (file.size > MAX_SIZE) {
-      toast.error("Each file must be less than 10MB");
+      toast.error("Each file must be less than 20MB");
       return;
     }
+    const normalizedFile = file.type === mimeType ? file : new File([file], file.name, { type: mimeType });
     setImages(prev => {
       if (prev.length >= MAX_IMAGES) {
-        toast.error(`Maximum ${MAX_IMAGES} images allowed`);
+        toast.error(`Maximum ${MAX_IMAGES} files allowed`);
         return prev;
       }
-      const preview = file.type === "application/pdf"
-        ? ""
-        : URL.createObjectURL(file);
-      return [...prev, { file, preview }];
+      const preview = mimeType.startsWith("image/")
+        ? URL.createObjectURL(normalizedFile)
+        : "";
+      return [...prev, { file: normalizedFile, preview }];
     });
   }, []);
 

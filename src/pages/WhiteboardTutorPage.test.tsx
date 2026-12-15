@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { configure as configureTestingLibrary } from "@testing-library/react";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 // The whiteboard streams, draws and speaks; give async queries and each test
 // real headroom so a loaded CI machine is not mistaken for a broken lesson.
@@ -62,6 +63,15 @@ function emitReply(parts: string[] = [BOARD_REPLY]) {
       callbacks.onDone();
     },
   );
+}
+
+async function makePdfFile(name = "worksheet.pdf"): Promise<File> {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const page = pdf.addPage();
+  page.drawText("Projectile motion worksheet", { x: 40, y: 720, size: 12, font });
+  const bytes = await pdf.save();
+  return new File([bytes as BlobPart], name, { type: "application/pdf" });
 }
 
 describe("WhiteboardTutorPage", () => {
@@ -163,6 +173,79 @@ describe("WhiteboardTutorPage", () => {
     expect(history[history.length - 1]).toMatchObject({
       role: "user",
       content: "Why does a projectile curve?",
+    });
+  });
+
+  it("sends a selected PDF to the tutor without needing typed text", async () => {
+    const file = await makePdfFile();
+
+    emitReply();
+    render(<WhiteboardTutorPage />);
+    await screen.findByText("What should we work through?");
+
+    const input = document.querySelector<HTMLInputElement>('input[accept*=".pdf"]');
+    expect(input).not.toBeNull();
+    fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+
+    const send = await screen.findByRole("button", { name: "Send to the tutor" });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [, messages] = mocks.streamChat.mock.calls[0];
+    const history = messages as Array<{
+      role: string;
+      content: string;
+      attachments?: Array<{ base64: string; mimeType: string; name: string }>;
+    }>;
+    const last = history[history.length - 1];
+    expect(last.role).toBe("user");
+    expect(last.content).toBe(
+      "Read the material I attached. Pick the most important examinable idea, put the key method and a worked example on the board, then teach it in simple steps.",
+    );
+    expect(last.attachments).toHaveLength(1);
+    expect(last.attachments?.[0]).toMatchObject({
+      mimeType: "application/pdf",
+      name: "worksheet.pdf",
+    });
+    expect(last.attachments?.[0].base64.length).toBeGreaterThan(100);
+  });
+
+  it("asks the tutor about a PDF added from lesson materials", async () => {
+    const file = await makePdfFile("materials-notes.pdf");
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lesson materials" }));
+    const drawer = await screen.findByRole("dialog", { name: "Lesson materials" });
+    fireEvent.click(within(drawer).getByRole("tab", { name: /Sources/ }));
+    const input = drawer.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input).not.toBeNull();
+    fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+
+    const ask = await within(drawer).findByRole("button", {
+      name: "Ask your tutor about this file",
+    });
+    await waitFor(() => expect(ask).toBeEnabled());
+    fireEvent.click(ask);
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [, messages] = mocks.streamChat.mock.calls[1];
+    const history = messages as Array<{
+      role: string;
+      content: string;
+      attachments?: Array<{ base64: string; mimeType: string; name: string }>;
+    }>;
+    const last = history[history.length - 1];
+    expect(last.content).toContain('materials-notes.pdf');
+    expect(last.attachments).toHaveLength(1);
+    expect(last.attachments?.[0]).toMatchObject({
+      mimeType: "application/pdf",
+      name: "materials-notes.pdf",
     });
   });
 

@@ -1,6 +1,7 @@
 /**
  * Lesson materials — turn the files a student already has into text the tutor
- * can actually use. PDFs are read page by page, DOCX is unzipped in the
+ * can actually use. PDFs are trimmed and sent to the tutor as whole documents,
+ * then read page by page for the saved text preview; DOCX is unzipped in the
  * browser, images go through OCR, and plain text passes straight through.
  *
  * The extracted text is never dumped wholesale into a prompt. `selectSourceContext`
@@ -28,8 +29,45 @@ const MAX_SOURCE_TEXT = 600_000;
 const MAX_PDF_PAGES = 500;
 const MAX_OCR_PDF_PAGES = 12;
 
+/** Solvely's tutor upload contract: one PDF, 20 MB and the first 20 pages. */
+export const MAX_TUTOR_PDF_BYTES = 20 * 1024 * 1024;
+export const MAX_TUTOR_PDF_PAGES = 20;
+
+export interface PreparedPdf {
+  /** The exact file the tutor receives, trimmed to the page limit. */
+  file: File;
+  base64: string;
+  name: string;
+  pageCount: number;
+  originalPageCount: number;
+  trimmed: boolean;
+}
+
 function clampPct(value: number): number {
   return Math.min(99, Math.max(1, Math.round(value)));
+}
+
+function safePdfName(name: string): string {
+  const base = Array.from((name || "document.pdf").trim())
+    .map((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127 ? "_" : character;
+    })
+    .join("")
+    .replace(/[<>:"/\\|?*$+#'`@^{}[\]]/g, "_")
+    .trim();
+  const clean = base || "document.pdf";
+  const named = clean.length > 120 ? `${clean.slice(0, 116)}.pdf` : clean;
+  return named.toLowerCase().endsWith(".pdf") ? named : `${named}.pdf`;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
 }
 
 function materialKind(file: File): MaterialKind | null {
@@ -161,6 +199,77 @@ async function extractPdfText(
     pages: pdf.numPages,
     charCount: clipped.text.length,
     truncated: clipped.truncated || pdf.numPages > pages,
+  };
+}
+
+/**
+ * Prepare a PDF the same way Solvely's tutor does before it reaches the
+ * server: reject anything over 20 MB and keep only the first 20 pages. The
+ * returned base64 is what goes to Gemini as an inline PDF attachment, so a
+ * 300-page handbook costs the same as the pages the student actually asked
+ * about.
+ */
+export async function preparePdfForTutor(
+  file: File,
+  onProgress: (progress: MaterialProgress) => void = () => {},
+): Promise<PreparedPdf> {
+  if (file.size > MAX_TUTOR_PDF_BYTES) {
+    throw new Error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
+  }
+  if (file.size === 0) throw new Error("That PDF is empty.");
+
+  onProgress({ stage: "Checking the PDF", pct: 8 });
+  const { PDFDocument } = await import("pdf-lib");
+  let source: Awaited<ReturnType<typeof PDFDocument.load>>;
+  try {
+    source = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    if (/encrypt|password/i.test(detail)) {
+      throw new Error("This PDF is password-protected. Remove the password and attach it again.");
+    }
+    throw new Error("That PDF is damaged and could not be opened.");
+  }
+
+  const originalPageCount = source.getPageCount();
+  if (originalPageCount === 0) throw new Error("That PDF has no readable pages.");
+  let bytes: Uint8Array;
+  let pageCount = originalPageCount;
+  let trimmed = false;
+
+  if (originalPageCount > MAX_TUTOR_PDF_PAGES) {
+    onProgress({
+      stage: `Keeping the first ${MAX_TUTOR_PDF_PAGES} pages`,
+      pct: 20,
+      pages: MAX_TUTOR_PDF_PAGES,
+    });
+    const clipped = await PDFDocument.create();
+    const copied = await clipped.copyPages(
+      source,
+      Array.from({ length: MAX_TUTOR_PDF_PAGES }, (_, index) => index),
+    );
+    copied.forEach((page) => clipped.addPage(page));
+    bytes = await clipped.save();
+    pageCount = MAX_TUTOR_PDF_PAGES;
+    trimmed = true;
+  } else {
+    bytes = await source.save();
+  }
+
+  const name = safePdfName(file.name);
+  const prepared = new File([bytes as BlobPart], name, { type: "application/pdf" });
+  if (prepared.size > MAX_TUTOR_PDF_BYTES) {
+    throw new Error("That PDF is still larger than 20 MB after trimming. Try a smaller file.");
+  }
+
+  onProgress({ stage: "PDF ready", pct: 99, pages: pageCount });
+  return {
+    file: prepared,
+    base64: bytesToBase64(bytes),
+    name,
+    pageCount,
+    originalPageCount,
+    trimmed,
   };
 }
 
@@ -333,6 +442,27 @@ export function createSourceMaterial(
   };
 }
 
+/** A PDF source can exist before its optional text preview has been read. */
+export function createPdfSourceMaterial(
+  prepared: PreparedPdf,
+  now = Date.now(),
+): SourceMaterial {
+  const source = createSourceMaterial(
+    prepared.file,
+    {
+      text: "",
+      pages: prepared.pageCount,
+      charCount: 0,
+      truncated: prepared.trimmed,
+    },
+    now,
+  );
+  return {
+    ...source,
+    excerpt: "PDF attached — the tutor reads the original pages directly.",
+  };
+}
+
 interface SourceChunk {
   source: SourceMaterial;
   index: number;
@@ -422,7 +552,8 @@ export function selectSourceContext(
 export function describeSource(source: SourceMaterial): string {
   const bits = [source.kind.toUpperCase()];
   if (source.pages) bits.push(`${source.pages} page${source.pages === 1 ? "" : "s"}`);
-  bits.push(`${Math.max(1, Math.round(source.charCount / 1_000))}k chars`);
-  if (source.truncated) bits.push("trimmed");
+  if (source.kind === "pdf" && source.charCount === 0) bits.push("read directly by the tutor");
+  else bits.push(`${Math.max(1, Math.round(source.charCount / 1_000))}k chars`);
+  if (source.truncated) bits.push(source.kind === "pdf" ? "first 20 pages kept" : "trimmed");
   return bits.join(" · ");
 }

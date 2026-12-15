@@ -7,6 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { Subject, SUBJECT_INFO } from '@/types/question';
 import { chatCompletion } from '@/lib/ai-service';
+import { isPdfFile, normalizedMimeType } from '@/lib/ai-attachments';
 import { DOCUMENT_PARSE_PROMPT } from '@/lib/prompts';
 import { friendlyErrorMessage } from '@/lib/user-facing-error';
 
@@ -35,7 +36,8 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
     const file = e.target.files?.[0];
     if (file) {
       const validTypes = ['application/pdf', 'text/plain', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-      const isValid = validTypes.some(type => file.type.includes(type.split('/')[1]) || file.type === type);
+      const mimeType = normalizedMimeType(file);
+      const isValid = validTypes.includes(mimeType) || isPdfFile(file);
       
       if (!isValid) {
         toast.error('Please upload a PDF, text file, or image (PNG, JPG)');
@@ -45,7 +47,7 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
         toast.error('File size must be less than 20MB');
         return;
       }
-      setSelectedFile(file);
+      setSelectedFile(file.type === mimeType ? file : new File([file], file.name, { type: mimeType }));
       setStatus('idle');
       setErrorMessage('');
     }
@@ -114,20 +116,21 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
       setProgress(10);
       
       let textContent: string;
-      const type = selectedFile.type;
+      const type = normalizedMimeType(selectedFile);
+      const pdf = isPdfFile(selectedFile);
 
-      if (type === 'text/plain') {
+      if (pdf) {
+        setStatus('ocr');
+        setProgress(20);
+        textContent = await extractPDFText(selectedFile);
+        setProgress(50);
+      } else if (type === 'text/plain') {
         textContent = await selectedFile.text();
         setProgress(50);
       } else if (type.startsWith('image/')) {
         setStatus('ocr');
         setProgress(20);
         textContent = await ocrImage(selectedFile);
-        setProgress(50);
-      } else if (type === 'application/pdf') {
-        setStatus('ocr');
-        setProgress(20);
-        textContent = await extractPDFText(selectedFile);
         setProgress(50);
       } else {
         throw new Error('Unsupported file type');

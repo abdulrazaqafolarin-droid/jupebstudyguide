@@ -7,6 +7,7 @@ import {
   FileText,
   Loader2,
   ListTree,
+  MessageCircle,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ interface LessonMaterialsDrawerProps {
   sources: SourceMaterial[];
   onAddMaterial: (file: File) => void;
   onRemoveSource: (id: string) => void;
+  onAskAboutFile: (source: SourceMaterial) => void;
   busy: boolean;
   progress: MaterialProgress | null;
   error: string | null;
@@ -44,6 +46,7 @@ export function LessonMaterialsDrawer({
   sources,
   onAddMaterial,
   onRemoveSource,
+  onAskAboutFile,
   busy,
   progress,
   error,
@@ -227,6 +230,15 @@ export function LessonMaterialsDrawer({
                       <p className="mt-1.5 line-clamp-3 text-[10.5px] leading-relaxed text-muted-foreground">
                         {source.excerpt}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => onAskAboutFile(source)}
+                        disabled={busy}
+                        className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.06] px-2.5 text-[10.5px] font-semibold text-primary transition-colors hover:bg-primary/[0.1] disabled:opacity-45"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        Ask your tutor about this file
+                      </button>
                     </li>
                   ))}
                 </ul>

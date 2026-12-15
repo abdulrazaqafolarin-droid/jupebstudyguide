@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
+import { isPdfFile, normalizedMimeType, prepareTutorAttachment } from '@/lib/ai-attachments';
+import { MAX_TUTOR_PDF_BYTES } from '@/lib/lesson-materials';
 
 export interface Attachment {
   file: File;
@@ -28,31 +30,23 @@ export function useAttachment() {
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const fileToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        const base64 = result.split(',')[1];
-        resolve(base64);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
-
   const addAttachment = useCallback(async (file: File) => {
     if (attachment?.preview) {
       URL.revokeObjectURL(attachment.preview);
     }
-    const normalizedType = file.type.toLowerCase();
-    const validExtension = /\.(pdf|docx|txt|md|markdown|csv)$/i.test(file.name);
+    const normalizedType = normalizedMimeType(file);
+    const validExtension = /\.(pdf|docx|txt|md|markdown|csv|png|jpe?g|webp|gif)$/i.test(file.name);
     const isValid = VALID_TYPES.includes(normalizedType) || normalizedType === 'image/jpg' || validExtension;
     if (!isValid) {
       toast.error('Supported: PDF, DOCX, text, images (PNG, JPG, WebP)');
       return;
     }
-    if (file.size > MAX_SIZE) {
+    const pdf = isPdfFile(file);
+    if (pdf && file.size > MAX_TUTOR_PDF_BYTES) {
+      toast.error('That PDF is larger than 20 MB. Choose a smaller file or split it.');
+      return;
+    }
+    if (!pdf && file.size > MAX_SIZE) {
       toast.error('File must be less than 20MB');
       return;
     }
@@ -63,20 +57,28 @@ export function useAttachment() {
 
     setIsProcessing(true);
     try {
-      const base64 = await fileToBase64(file);
-      const preview = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
+      const prepared = await prepareTutorAttachment(file);
+      const preview = prepared.mimeType.startsWith('image/') ? URL.createObjectURL(prepared.file) : undefined;
       setAttachment({
-        file,
-        base64,
-        mimeType: file.type,
-        name: file.name,
+        file: prepared.file,
+        base64: prepared.base64,
+        mimeType: prepared.mimeType,
+        name: prepared.name,
         preview,
       });
-    } catch {
-      toast.error('Failed to process file');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to process file');
     } finally {
       setIsProcessing(false);
     }
+  }, [attachment]);
+
+  /** Adopt a file that was already converted (for example a trimmed PDF). */
+  const adoptAttachment = useCallback((next: Attachment) => {
+    if (attachment?.preview) {
+      URL.revokeObjectURL(attachment.preview);
+    }
+    setAttachment(next);
   }, [attachment]);
 
   const clearAttachment = useCallback(() => {
@@ -86,5 +88,5 @@ export function useAttachment() {
     setAttachment(null);
   }, [attachment]);
 
-  return { attachment, isProcessing, addAttachment, clearAttachment };
+  return { attachment, isProcessing, addAttachment, adoptAttachment, clearAttachment };
 }

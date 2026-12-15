@@ -4,10 +4,19 @@ import { supabase } from '@/integrations/supabase/client';
 import type { ExamProgramId } from '@/lib/exam-program';
 import { friendlyAIError } from '@/lib/user-facing-error';
 
+export interface AIChatAttachment {
+  base64: string;
+  mimeType: string;
+  name: string;
+}
+
 export interface AIChatMessage {
   role: "system" | "user" | "assistant";
   content: string;
-  attachment?: { base64: string; mimeType: string; name: string } | null;
+  /** Kept for older callers that send a single photo. */
+  attachment?: AIChatAttachment | null;
+  /** A photo plus any PDF materials that belong to the lesson. */
+  attachments?: AIChatAttachment[] | null;
 }
 
 export interface QuestionRef {
@@ -29,7 +38,10 @@ export interface StreamCallbacks {
 interface OutboundMessage {
   role: string;
   content: string;
-  attachment?: { base64: string; mimeType: string; name: string };
+  /** Single-file shape kept for deployed chat-proxy versions. */
+  attachment?: AIChatAttachment;
+  /** Additional files when a lesson sends an image and one or more PDFs. */
+  attachments?: AIChatAttachment[];
 }
 
 async function getAuthToken(): Promise<string> {
@@ -47,15 +59,19 @@ function buildMessages(system: string, history: AIChatMessage[], ragContext?: st
   msgs.push({ role: "system", content: systemContent });
   for (const m of history) {
     if (m.role === "system") continue;
-    if (m.attachment?.base64) {
-      msgs.push({
-        role: m.role,
-        content: m.content,
-        attachment: { base64: m.attachment.base64, mimeType: m.attachment.mimeType, name: m.attachment.name },
-      });
-    } else {
-      msgs.push({ role: m.role, content: m.content });
-    }
+    const attachments = [
+      ...(m.attachment?.base64 ? [m.attachment] : []),
+      ...(m.attachments ?? []).filter((attachment) => attachment?.base64),
+    ];
+    msgs.push({
+      role: m.role,
+      content: m.content,
+      ...(attachments.length === 1
+        ? { attachment: attachments[0] }
+        : attachments.length > 1
+          ? { attachment: attachments[0], attachments: attachments.slice(1) }
+          : {}),
+    });
   }
   return msgs;
 }

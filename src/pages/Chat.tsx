@@ -12,7 +12,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { ArrowLeft, MessageCircle, Search, UserCheck, UserPlus, Users, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -78,12 +78,15 @@ const Chat = () => {
   const { markReadByKind } = useNotificationsContext();
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   const [searchParams] = useSearchParams();
+  const { conversationId: routeConversationId } = useParams<{ conversationId?: string }>();
 
-  // Handle URL params from notification bar navigation.
-  // Re-runs when the query string changes so taps while already on /chat
-  // switch conversations instead of being swallowed by the one-shot effect.
+  // Handle conversation routes from group invites, notifications, and links.
+  // Both /chat/:conversationId and /chat?conversation=<id> are supported.
+  // Re-runs when either source changes so taps while already on /chat switch
+  // conversations instead of being swallowed by the one-shot effect.
   useEffect(() => {
-    const convParam = searchParams.get('conversation');
+    const convParam =
+      searchParams.get('conversation') ?? routeConversationId ?? null;
     const tabParam = searchParams.get('tab');
     if (convParam) {
       chat.openConversation(convParam);
@@ -93,9 +96,8 @@ const Chat = () => {
       setTab('friends');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, routeConversationId]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleRealtimeMessage = useCallback((message: Message) => {
     chat.pushMessage(message);
   }, [chat.pushMessage]);

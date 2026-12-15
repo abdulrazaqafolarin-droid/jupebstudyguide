@@ -49,6 +49,10 @@ export function NativeAuthDeepLinkBridge() {
       const tokenHash = params.get("token_hash") ?? hash.get("token_hash");
       const type = params.get("type") ?? hash.get("type");
       const isPasswordRecovery = params.get("flow") === "recovery" || type === "recovery";
+      const requestedReturnTo = params.get("returnTo") ?? "/";
+      const safeReturnTo = requestedReturnTo.startsWith("/") && !requestedReturnTo.startsWith("//")
+        ? requestedReturnTo
+        : "/";
 
       try {
         let error: Error | null = null;
@@ -85,7 +89,7 @@ export function NativeAuthDeepLinkBridge() {
 
         // The successful exchange persists the session through Supabase's
         // normal auth storage and emits AUTH state changes for the whole app.
-        navigate(isPasswordRecovery ? "/auth?flow=recovery" : "/", { replace: true });
+        navigate(isPasswordRecovery ? "/auth?flow=recovery" : safeReturnTo, { replace: true });
       } catch (error) {
         console.warn(
           "[auth] native auth callback failed:",

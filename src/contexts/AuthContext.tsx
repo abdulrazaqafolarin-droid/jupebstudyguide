@@ -10,7 +10,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
+  signUp: (email: string, password: string, redirectPath?: string) => Promise<{ error: Error | null; needsEmailConfirmation?: boolean }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null; needsMfa?: boolean }>;
   verifyMfa: (code: string) => Promise<{ error: Error | null }>;
   signInWithGoogle: (redirectPath?: string) => Promise<{ error: Error | null }>;
@@ -162,18 +162,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [session?.access_token]);
 
-  const signUp = async (email: string, password: string) => {
+  const signUp = async (email: string, password: string, redirectPath = '/') => {
+    const safeRedirectPath = redirectPath.startsWith('/') && !redirectPath.startsWith('//')
+      ? redirectPath
+      : '/';
+    const nativeRedirectUrl = new URL(NATIVE_AUTH_REDIRECT_URI);
+    if (safeRedirectPath !== '/') {
+      nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+    }
+
     try {
       const { data, error } = await withAuthRequestTimeout(
         supabase.auth.signUp({
           email,
           password,
           options: {
-            // iOS email verification must return to the installed app so
-            // NativeAuthDeepLinkBridge can exchange and persist the session.
+            // Preserve the page that initiated signup, including group invites.
+            // Native callbacks carry the return path in a validated query value.
             emailRedirectTo: Capacitor.isNativePlatform()
-              ? NATIVE_AUTH_REDIRECT_URI
-              : window.location.origin,
+              ? nativeRedirectUrl.toString()
+              : safeRedirectPath === '/'
+                ? window.location.origin
+                : new URL(safeRedirectPath, window.location.origin).toString(),
             // The multi-programme trigger must leave the workspace unset. The
             // learner chooses JUPEB or JAMB before either trial begins.
             data: {
@@ -211,7 +221,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Native Android and iOS return through the registered app URL scheme.
             // Browser OAuth returns to the original protected page after session exchange.
             redirectTo: isNativePlatform
-              ? NATIVE_AUTH_REDIRECT_URI
+              ? (() => {
+                  const nativeRedirectUrl = new URL(NATIVE_AUTH_REDIRECT_URI);
+                  if (safeRedirectPath !== '/') {
+                    nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+                  }
+                  return nativeRedirectUrl.toString();
+                })()
               : safeRedirectPath === '/'
                 ? window.location.origin
                 : new URL(safeRedirectPath, window.location.origin).toString(),

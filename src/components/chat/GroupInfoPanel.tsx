@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Users, Edit3, LogOut, Trash2, Check, Loader2, Camera, UserMinus, Plus, Search, Shield, ShieldOff, AlertTriangle, Crown, ArrowRight, MessageSquareOff, MessageSquare } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { X, Users, Edit3, LogOut, Trash2, Check, Loader2, Camera, UserMinus, Plus, Search, Shield, ShieldOff, AlertTriangle, Crown, ArrowRight, MessageSquareOff, MessageSquare, Share2, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -56,6 +57,8 @@ export function GroupInfoPanel({ isOpen, onClose, conversationId, groupName, gro
   const [addingMember, setAddingMember] = useState(false);
   const [muted, setMuted] = useState(false);
   const [profileTarget, setProfileTarget] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [sharingInvite, setSharingInvite] = useState(false);
 
   const isAdmin = members.find(m => m.user_id === user?.id)?.is_admin ?? false;
   const adminCount = members.filter(m => m.is_admin).length;
@@ -152,6 +155,74 @@ export function GroupInfoPanel({ isOpen, onClose, conversationId, groupName, gro
       });
     } catch { /* best effort */ }
   };
+
+  const handleShareGroup = async () => {
+    if (!user || sharingInvite) return;
+    setSharingInvite(true);
+
+    try {
+      const { data, error } = await supabase.rpc('create_group_invite', {
+        p_conversation_id: conversationId,
+      });
+      if (error) throw error;
+
+      const token = typeof data === 'string' ? data : '';
+      if (!/^[a-f0-9]{64}$/i.test(token)) {
+        throw new Error('Could not create a group invite link.');
+      }
+
+      const configuredOrigin = import.meta.env.VITE_APP_URL?.trim();
+      const shareOrigin = (configuredOrigin || (
+        Capacitor.isNativePlatform()
+          ? 'https://rutexjupebmaster.vercel.app'
+          : window.location.origin
+      )).replace(/\/+$/, '');
+      const url = new URL(`/group-invite/${token}`, shareOrigin);
+      url.searchParams.set(
+        'program',
+        window.location.pathname.startsWith('/jamb/') ? 'jamb' : 'jupeb',
+      );
+      const shareUrl = url.toString();
+      setInviteLink(shareUrl);
+
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: `Join ${groupName} on Rutex Master`,
+            text: `Join the ${groupName} group on Rutex Master.`,
+            url: shareUrl,
+          });
+          toast.success('Group invite link shared');
+          return;
+        } catch (shareError) {
+          if ((shareError as { name?: string })?.name === 'AbortError') return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast.success('Group invite link copied');
+      } catch {
+        toast.info('Invite link is ready below. Copy it to share.');
+      }
+    } catch (error) {
+      console.error('Group invite creation failed:', error);
+      toast.error('Could not create a group invite link. Please try again.');
+    } finally {
+      setSharingInvite(false);
+    }
+  };
+
+  const handleCopyInviteLink = async () => {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      toast.success('Group invite link copied');
+    } catch {
+      toast.error('Could not copy the link. Select the link and copy it manually.');
+    }
+  };
+
 
   const handleSaveName = async () => {
     const trimmed = newName.trim();
@@ -539,6 +610,44 @@ export function GroupInfoPanel({ isOpen, onClose, conversationId, groupName, gro
             </div>
 
             <div className="p-4 border-t border-border shrink-0 space-y-2">
+              <div className="space-y-2">
+                <Button
+                  variant="outline"
+                  className="w-full gap-2"
+                  onClick={handleShareGroup}
+                  disabled={sharingInvite}
+                >
+                  {sharingInvite ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Share2 className="h-4 w-4" />
+                  )}
+                  {sharingInvite ? 'Preparing link…' : 'Share group link'}
+                </Button>
+                {inviteLink && (
+                  <div className="flex gap-2">
+                    <Input
+                      value={inviteLink}
+                      readOnly
+                      aria-label="Group invite link"
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="h-9 min-w-0 text-xs"
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      aria-label="Copy group invite link"
+                      onClick={handleCopyInviteLink}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+                <p className="px-1 text-[10px] leading-relaxed text-muted-foreground">
+                  Anyone with this link can join the group after signing in.
+                </p>
+              </div>
               <button
                 onClick={handleToggleMute}
                 className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-accent/50 transition-colors text-sm"

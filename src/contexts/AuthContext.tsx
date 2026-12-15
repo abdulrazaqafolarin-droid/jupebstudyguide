@@ -167,7 +167,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       ? redirectPath
       : '/';
     const nativeRedirectUrl = new URL(NATIVE_AUTH_REDIRECT_URI);
-    nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+    if (safeRedirectPath !== '/') {
+      nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+    }
 
     try {
       const { data, error } = await withAuthRequestTimeout(
@@ -221,7 +223,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             redirectTo: isNativePlatform
               ? (() => {
                   const nativeRedirectUrl = new URL(NATIVE_AUTH_REDIRECT_URI);
-                  nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+                  if (safeRedirectPath !== '/') {
+                    nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
+                  }
                   return nativeRedirectUrl.toString();
                 })()
               : safeRedirectPath === '/'

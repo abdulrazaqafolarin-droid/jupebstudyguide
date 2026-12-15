@@ -74,15 +74,25 @@ export function isNewer(installedCode: number, latestCode: number): boolean {
 }
 
 /** Strict-shape validation so a corrupt version.json can never brick the flow. */
-export function parseReleaseInfo(raw: unknown): ReleaseInfo | null {
+export function parseReleaseInfo(
+  raw: unknown,
+  baseUrl = RELEASE_BASE_URL,
+  apkFileName = APK_FILE_NAME,
+): ReleaseInfo | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  const expectedUrl = getReleaseApkUrl(
+    typeof r.versionCode === "number" ? r.versionCode : 0,
+    baseUrl,
+    apkFileName,
+  );
   if (
     typeof r.versionCode !== "number" ||
     !Number.isSafeInteger(r.versionCode) ||
     r.versionCode < 1 ||
     typeof r.url !== "string" ||
-    r.url !== getReleaseApkUrl(r.versionCode) ||
+    !expectedUrl ||
+    r.url !== expectedUrl ||
     typeof r.sha256 !== "string" ||
     !/^[a-f0-9]{64}$/i.test(r.sha256)
   ) {
@@ -99,14 +109,25 @@ export function parseReleaseInfo(raw: unknown): ReleaseInfo | null {
   };
 }
 
-export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
+interface ReleaseFetchOptions {
+  baseUrl?: string;
+  apkFileName?: string;
+}
+
+export async function fetchLatestRelease(
+  options: ReleaseFetchOptions = {},
+): Promise<ReleaseInfo | null> {
+  const baseUrl = (options.baseUrl ?? RELEASE_BASE_URL).replace(/\/+$/, "");
+  const apkFileName = options.apkFileName ?? APK_FILE_NAME;
+  if (!/^https:\/\//i.test(baseUrl)) return null;
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
     // Supabase's Basic CDN can keep a previously published manifest cached
     // for up to an hour. A unique cacheNonce makes every check resolve the
     // current manifest rather than treating that stale copy as the latest.
-    const manifestUrl = new URL(VERSION_URL);
+    const manifestUrl = new URL(`${baseUrl}/version.json`);
     manifestUrl.searchParams.set(
       "cacheNonce",
       `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
@@ -116,7 +137,7 @@ export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    return parseReleaseInfo(await res.json());
+    return parseReleaseInfo(await res.json(), baseUrl, apkFileName);
   } catch {
     return null;
   } finally {

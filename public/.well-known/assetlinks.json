@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.rutex.jupebmaster",
+      "sha256_cert_fingerprints": [
+        "C1:1D:65:60:8D:B3:2D:24:42:9E:E0:3A:59:7F:A0:7F:EA:42:D0:DA:FE:2E:81:44:3F:BF:54:0D:AB:B7:DE:06"
+      ]
+    }
+  }
+]

@@ -116,6 +116,45 @@ describe("fetchLatestRelease", () => {
     expect(second).toBeTruthy();
     expect(first).not.toBe(second);
   });
+
+  it("can validate an explicit successor release channel", async () => {
+    const baseUrl = "https://example.supabase.co/app-releases/rutex-master-next";
+    const apkFileName = "rutex-master-next.apk";
+    const payload = {
+      versionCode: 334301,
+      versionName: "2.0.1343.1",
+      url: getReleaseApkUrl(334301, baseUrl, apkFileName),
+      sha256: "f".repeat(64),
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const release = await fetchLatestRelease({ baseUrl, apkFileName });
+
+    expect(release).toMatchObject({
+      versionCode: 334301,
+      url: `${baseUrl}/rutex-master-next-334301.apk`,
+    });
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toContain(
+      `${baseUrl}/version.json`,
+    );
+  });
+
+  it("rejects an insecure explicit release channel", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    await expect(
+      fetchLatestRelease({
+        baseUrl: "http://example.supabase.co/app-releases",
+        apkFileName: "jupeb-master.apk",
+      }),
+    ).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("isNewer", () => {

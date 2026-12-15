@@ -14,6 +14,7 @@ import { ChatUnreadProvider } from "@/contexts/ChatUnreadContext";
 import { PushNotificationsProvider } from "@/contexts/PushNotificationsContext";
 import { NativeNotificationBridge } from "@/components/NativeNotificationBridge";
 import { NativeAuthDeepLinkBridge } from "@/components/NativeAuthDeepLinkBridge";
+import { NativeInviteDeepLinkBridge } from "@/components/NativeInviteDeepLinkBridge";
 import { TelemetryMonitor } from "@/components/TelemetryMonitor";
 import { AutoCloudBackup } from "@/components/AutoCloudBackup";
 import { CaptureProtectionController } from "@/components/CaptureProtectionController";
@@ -502,6 +503,7 @@ const App = () => {
                 <NotificationsProvider>
                   <NativeNotificationBridge />
                   <NativeAuthDeepLinkBridge />
+                  <NativeInviteDeepLinkBridge />
                   <ExamProgramProvider>
                     <AnimatedRoutes />
                     <ProgramAwareFloatingTutor />

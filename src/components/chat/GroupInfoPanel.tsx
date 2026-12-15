@@ -9,6 +9,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { UserProfileDialog } from '@/components/profile/UserProfileDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { buildGroupInvitePath, GROUP_INVITE_PUBLIC_HOST } from '@/lib/group-invite';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -174,14 +175,11 @@ export function GroupInfoPanel({ isOpen, onClose, conversationId, groupName, gro
       const configuredOrigin = import.meta.env.VITE_APP_URL?.trim();
       const shareOrigin = (configuredOrigin || (
         Capacitor.isNativePlatform()
-          ? 'https://rutexjupebmaster.vercel.app'
+          ? `https://${GROUP_INVITE_PUBLIC_HOST}`
           : window.location.origin
       )).replace(/\/+$/, '');
-      const url = new URL(`/group-invite/${token}`, shareOrigin);
-      url.searchParams.set(
-        'program',
-        window.location.pathname.startsWith('/jamb/') ? 'jamb' : 'jupeb',
-      );
+      const program = window.location.pathname.startsWith('/jamb/') ? 'jamb' : 'jupeb';
+      const url = new URL(buildGroupInvitePath(token, program), shareOrigin);
       const shareUrl = url.toString();
       setInviteLink(shareUrl);
 

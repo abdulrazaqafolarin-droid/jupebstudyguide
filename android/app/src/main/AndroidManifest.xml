@@ -44,6 +44,28 @@
                 <data android:scheme="${appAuthScheme}" android:host="auth" />
             </intent-filter>
 
+            <!-- Shared group invites open directly in the installed app.
+                 The matching assetlinks.json lives in public/.well-known and
+                 is served from the public Vercel origin. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="rutexjupebmaster.vercel.app"
+                    android:pathPrefix="/group-invite/" />
+            </intent-filter>
+
+            <!-- Fallback for browsers where App Link verification has not
+                 completed yet. The download page offers this custom scheme. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${appAuthScheme}" android:host="group-invite" />
+            </intent-filter>
+
         </activity>
 
         <!-- Replace Capacitor's default FCM handler with the data-only receiver for Android notification actions. -->

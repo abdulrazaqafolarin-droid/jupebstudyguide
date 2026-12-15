@@ -1,27 +1,45 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { Users, Link2, Loader2, ArrowRight, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  buildGroupInviteDownloadPath,
+  normalizeGroupInviteProgram,
+  normalizeGroupInviteToken,
+} from '@/lib/group-invite';
 import { toast } from 'sonner';
 
-const INVITE_TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
 const CONVERSATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export default function GroupInvitePage() {
-  const { token = '' } = useParams<{ token: string }>();
+  const params = useParams<{ token: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const [joining, setJoining] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const tokenIsValid = INVITE_TOKEN_PATTERN.test(token);
+  const token = normalizeGroupInviteToken(params.token);
+  const tokenIsValid = token !== null;
+  const program = normalizeGroupInviteProgram(
+    new URLSearchParams(location.search).get('program'),
+  );
+  const browserJoinRequested =
+    new URLSearchParams(location.search).get('web') === '1';
+
+  // Android App Links deliver this URL inside the app. A browser landing here
+  // means the app is not installed (or verification has not completed yet),
+  // so keep the invite and send the visitor to the official install page.
+  if (!Capacitor.isNativePlatform() && token && !browserJoinRequested) {
+    return <Navigate to={buildGroupInviteDownloadPath(token, program)} replace />;
+  }
 
   const handleJoin = async () => {
-    if (!tokenIsValid || joining) return;
+    if (!token || joining) return;
 
     if (!user) {
       navigate('/auth', {
@@ -51,7 +69,6 @@ export default function GroupInvitePage() {
       }
 
       toast.success('You joined the group');
-      const program = new URLSearchParams(location.search).get('program');
       const chatPath = program === 'jamb' ? '/jamb/chat/' : '/chat/';
       navigate(`${chatPath}${encodeURIComponent(conversationId)}`, { replace: true });
     } catch (error) {

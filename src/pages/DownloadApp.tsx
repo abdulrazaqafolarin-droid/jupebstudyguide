@@ -1,15 +1,46 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Download, Smartphone, Monitor, CheckCircle, Loader2, Shield, Zap } from "lucide-react";
-import { fetchLatestRelease, getInstalledVersion, isNewer } from "@/lib/app-updater";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowRight,
+  CheckCircle,
+  Download,
+  Loader2,
+  Monitor,
+  Shield,
+  ShieldCheck,
+  Smartphone,
+  Users,
+  Zap,
+} from "lucide-react";
+import { SubscriptionPlans } from "@/components/subscription/SubscriptionPlans";
+import {
+  fetchLatestRelease,
+  getInstalledVersion,
+  isNewer,
+  type ReleaseInfo,
+} from "@/lib/app-updater";
+import {
+  buildGroupInviteAppUrl,
+  buildGroupInviteDownloadPath,
+  buildGroupInvitePath,
+  GROUP_INVITE_PUBLIC_HOST,
+  normalizeGroupInviteProgram,
+  normalizeGroupInviteToken,
+} from "@/lib/group-invite";
 
-// Direct, no-login download (APK is mirrored to public Supabase storage on
-// every release; the GitHub repo is private so its release assets 404 for guests).
-const APK_URL =
-  "https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/jupeb-master.apk";
+// The public download page always points at the successor release channel.
+// Native builds receive the same values through Vite env at build time.
+const DOWNLOAD_RELEASE_BASE_URL = (
+  import.meta.env.VITE_ANDROID_RELEASE_BASE_URL ||
+  "https://gzyczowqqywesqhqqpdi.supabase.co/storage/v1/object/public/app-releases/rutex-master-next"
+).replace(/\/+$/, "");
+const DOWNLOAD_APK_FILE_NAME =
+  import.meta.env.VITE_ANDROID_RELEASE_APK_NAME || "rutex-master-next.apk";
+const APP_URL = (
+  import.meta.env.VITE_APP_URL || `https://${GROUP_INVITE_PUBLIC_HOST}`
+).replace(/\/+$/, "");
 const APK_INFO = "Latest build • ~10 MB • Android 8.0+";
-const APP_URL = "https://rutexjupebmaster.vercel.app";
 
 function getPlatform(): "android" | "ios" | "desktop" {
   const ua = navigator.userAgent;
@@ -18,136 +49,300 @@ function getPlatform(): "android" | "ios" | "desktop" {
   return "desktop";
 }
 
+function SafetyReassurance({ cardRef }: { cardRef: RefObject<HTMLDivElement> }) {
+  return (
+    <div
+      ref={cardRef}
+      tabIndex={-1}
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.07] p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    >
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <ShieldCheck className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 space-y-2">
+          <p className="text-sm font-semibold text-foreground">
+            Seeing an “unsafe app” warning? That’s expected — and you’re in the right place.
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Android shows this warning when an app is installed directly instead of from Google
+            Play. Rutex Master is not on Play Store yet, so Play Protect cannot recognise it
+            automatically. It is not a virus report.
+          </p>
+          <ul className="space-y-1 text-xs text-muted-foreground">
+            <li className="flex items-start gap-1.5">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              This is the official Rutex Master build from our own download page.
+            </li>
+            <li className="flex items-start gap-1.5">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              Every release is signed and its SHA-256 checksum is verified before publishing.
+            </li>
+            <li className="flex items-start gap-1.5">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              The warning does not mean the app contains harmful software.
+            </li>
+          </ul>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            To continue, tap <span className="font-semibold text-foreground">More details</span>{" "}
+            then <span className="font-semibold text-foreground">Install anyway</span>, or allow
+            your browser to install apps when Android asks. If anything ever looks different from
+            this page, stop and contact support before installing.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function DownloadApp() {
+  const [searchParams] = useSearchParams();
   const [platform, setPlatform] = useState<"android" | "ios" | "desktop">("desktop");
+  const [latestRelease, setLatestRelease] = useState<ReleaseInfo | null>(null);
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
-  const [releaseAvailable, setReleaseAvailable] = useState(false);
   const [requiresReinstall, setRequiresReinstall] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [showSafetyNote, setShowSafetyNote] = useState(false);
+  const safetyRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = Boolean(useReducedMotion());
+
+  const inviteToken = normalizeGroupInviteToken(searchParams.get("invite"));
+  const program = normalizeGroupInviteProgram(searchParams.get("program"));
+  const invitePath = inviteToken ? buildGroupInvitePath(inviteToken, program) : "";
+  const inviteAppUrl = inviteToken ? buildGroupInviteAppUrl(inviteToken, program) : "";
+  const webJoinPath = invitePath ? `${invitePath}&web=1` : "";
+  const downloadPath = inviteToken
+    ? buildGroupInviteDownloadPath(inviteToken, program)
+    : "/download";
+  const downloadPageUrl = `${APP_URL}${downloadPath}`;
 
   useEffect(() => {
     setPlatform(getPlatform());
     // The mirror workflow publishes version.json next to the APK, so the
     // page can show the real version instead of a static label.
-    void Promise.all([fetchLatestRelease(), getInstalledVersion()]).then(([release, installed]) => {
+    void Promise.all([
+      fetchLatestRelease({
+        baseUrl: DOWNLOAD_RELEASE_BASE_URL,
+        apkFileName: DOWNLOAD_APK_FILE_NAME,
+      }),
+      getInstalledVersion(),
+    ]).then(([release, installed]) => {
       if (release) {
-        const migrationRequiresReinstall = release.requiresReinstall === true &&
+        const migrationRequiresReinstall =
+          release.requiresReinstall === true &&
           (!installed || isNewer(installed.versionCode, release.versionCode));
         setRequiresReinstall(migrationRequiresReinstall);
         // The download page is the explicit clean-install path. The native
         // updater still blocks this release from being installed over the old
         // package; the page explains the data-loss consequence before download.
-        setReleaseAvailable(true);
+        setLatestRelease(release);
         const date = release.builtAt ? new Date(release.builtAt) : null;
         setLatestVersion(
           `v${release.versionName}` +
             (date && !Number.isNaN(date.getTime())
-              ? ` · ${date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}`
+              ? ` · ${date.toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}`
               : ""),
         );
       } else {
         // Never offer an APK when its release metadata is missing, malformed,
-        // unsigned by a known key, or lacks the checksum required by the updater.
-        setReleaseAvailable(false);
+        // or lacks the checksum required by the updater.
+        setLatestRelease(null);
         setLatestVersion("Temporarily unavailable");
         setRequiresReinstall(false);
       }
     });
   }, []);
 
+  useEffect(() => {
+    if (!showSafetyNote) return;
+    safetyRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "center",
+    });
+    safetyRef.current?.focus({ preventScroll: true });
+  }, [showSafetyNote, reduceMotion]);
+
   const downloadAPK = () => {
-    if (!releaseAvailable) return;
+    if (!latestRelease || downloading) return;
+
+    setShowSafetyNote(true);
     setDownloading(true);
-    window.open(APK_URL, "_blank");
-    setTimeout(() => setDownloading(false), 3000);
+
+    // Use a real link click instead of window.open(): browsers return null
+    // from noopener popups even when they succeed, and navigating the page
+    // away would hide the Play Protect reassurance below.
+    const link = document.createElement("a");
+    link.href = latestRelease.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => setDownloading(false), 3000);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 flex flex-col items-center justify-center p-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-md w-full space-y-6"
-      >
-        <div className="text-center space-y-2">
-          <Smartphone className="h-12 w-12 mx-auto text-primary" />
-          <h1 className="text-2xl font-bold">Rutex Master(Jupeb) App</h1>
-          <p className="text-sm text-muted-foreground">
-            Get the best experience with the native Android app or PWA
-          </p>
-        </div>
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 px-4 py-8 sm:p-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6">
+        <motion.header
+          initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-3 text-center"
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Official app download
+          </span>
+          <div className="space-y-2">
+            <Smartphone className="mx-auto h-12 w-12 text-primary" />
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Rutex Master for JUPEB &amp; JAMB
+            </h1>
+            <p className="mx-auto max-w-2xl text-pretty text-sm text-muted-foreground sm:text-base">
+              Install the Android app for a faster, offline-friendly study experience.
+            </p>
+          </div>
+        </motion.header>
 
-        <div className="bg-card rounded-2xl border shadow-xl p-6 space-y-4">
+        {inviteToken && (
+          <motion.section
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            aria-labelledby="invite-download-heading"
+            className="rounded-3xl border border-primary/25 bg-primary/[0.06] p-4 shadow-sm sm:p-5"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+                <Users className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="invite-download-heading" className="text-base font-bold">
+                  You’re invited to a study group
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  Install Rutex Master to join the group. This page keeps your invite safe — after
+                  installing, open the invite once more and it will take you straight into the app.
+                </p>
+              </div>
+            </div>
+            {platform === "android" && (
+              <a
+                href={inviteAppUrl}
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/35 bg-background/70 px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5 sm:w-auto"
+              >
+                Already installed? Open my invite
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            )}
+          </motion.section>
+        )}
+
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-3xl border bg-card p-5 shadow-xl sm:p-6"
+        >
           {platform === "android" ? (
             <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-green-500/10 border border-green-500/20">
-                <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0" />
+              <div className="flex items-center gap-3 rounded-xl border border-green-500/20 bg-green-500/10 p-3">
+                <CheckCircle className="h-5 w-5 flex-shrink-0 text-green-500" />
                 <p className="text-sm text-green-700 dark:text-green-300">
                   Your device is ready for the native app
                 </p>
               </div>
 
               {requiresReinstall && (
-                <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                  <p className="font-semibold text-amber-800 dark:text-amber-200">Fresh installation required</p>
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+                >
+                  <p className="font-semibold text-amber-800 dark:text-amber-200">
+                    Fresh installation required
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    This release is signed with the new permanent key. Android will not install it over the older app.
-                    Download this APK first, then uninstall the old JUPEB Master app before installing the new one.
-                    Uninstalling permanently deletes any study progress, syllabus sessions, streaks or bookmarks saved only
-                    on that phone. Supabase account records remain online, but they are not a complete copy of phone-only data.
-                    Continue only if you accept that loss.
+                    This release is signed with the new permanent key. Android will not install it
+                    over the older app. Download this APK first, then uninstall the old JUPEB Master
+                    app before installing the new one. Uninstalling permanently deletes any study
+                    progress, syllabus sessions, streaks or bookmarks saved only on that phone.
+                    Supabase account records remain online, but they are not a complete copy of
+                    phone-only data. Continue only if you accept that loss.
                   </p>
                 </div>
               )}
-              {releaseAvailable ? (
+
+              {latestRelease ? (
                 <button
                   onClick={downloadAPK}
                   disabled={downloading}
-                  className="w-full flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-all active:scale-[0.97] shadow-lg"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 active:scale-[0.97] disabled:opacity-50"
                 >
                   {downloading ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
                     <Download className="h-5 w-5" />
                   )}
-                  {downloading ? "Opening..." : requiresReinstall ? "Download Fresh APK" : "Download APK"}
+                  {downloading
+                    ? "Opening..."
+                    : requiresReinstall
+                      ? "Download Fresh APK"
+                      : "Download APK"}
                 </button>
               ) : (
-                <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+                <div
+                  role="status"
+                  className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-muted-foreground"
+                >
                   {requiresReinstall
                     ? "The APK download is intentionally disabled until device-only learning data can be transferred safely. Keep your current app installed and use the web app below when needed."
                     : "The Android installer is temporarily unavailable while its signing and integrity details are verified. Your existing app and account data are unaffected. Use the web app below for now."}
                 </div>
               )}
 
-              <div className="text-xs text-muted-foreground text-center space-y-1">
+              {showSafetyNote && <SafetyReassurance cardRef={safetyRef} />}
+
+              <div className="space-y-1 text-center text-xs text-muted-foreground">
                 <p>Latest version: {latestVersion ?? "Checking…"}</p>
-                {releaseAvailable && <p>{APK_INFO}</p>}
+                {latestRelease && <p>{APK_INFO}</p>}
               </div>
 
               {requiresReinstall ? (
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground">
-                  <p className="font-medium flex items-center gap-1.5 text-foreground">
+                  <p className="flex items-center gap-1.5 font-medium text-foreground">
                     <Shield className="h-3 w-3" /> Fresh-install steps
                   </p>
-                  <ol className="mt-1 list-decimal list-inside space-y-0.5">
+                  <ol className="mt-1 list-inside list-decimal space-y-0.5">
                     <li>Download the new APK above.</li>
                     <li>Only when ready, uninstall the older JUPEB Master app.</li>
                     <li>Open the downloaded APK and install it.</li>
                     <li>Sign in with the same account to restore cloud-backed records.</li>
                   </ol>
-                  <p className="mt-2">Do not uninstall until the APK has fully downloaded. Phone-only records that never synced will be lost.</p>
+                  <p className="mt-2">
+                    Do not uninstall until the APK has fully downloaded. Phone-only records that
+                    never synced will be lost.
+                  </p>
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-muted/50 border text-xs space-y-1.5">
-                  <p className="font-medium flex items-center gap-1.5">
+                <div className="space-y-1.5 rounded-xl border bg-muted/50 p-3 text-xs">
+                  <p className="flex items-center gap-1.5 font-medium">
                     <Shield className="h-3 w-3" /> Installation steps:
                   </p>
-                  <ol className="list-decimal list-inside text-muted-foreground space-y-0.5">
-                    <li>Tap "Download APK" above</li>
-                    <li>Open the downloaded file when ready</li>
-                    <li>Tap "Install anyway" if prompted by Play Protect</li>
-                    <li>Open JUPEB Master and sign in again</li>
+                  <ol className="list-inside list-decimal space-y-0.5 text-muted-foreground">
+                    <li>Tap “Download APK” above.</li>
+                    <li>Open the downloaded file when ready.</li>
+                    <li>
+                      If Play Protect warns you, choose “More details” → “Install anyway”.
+                    </li>
+                    <li>Open Rutex Master and sign in again.</li>
+                    {inviteToken && (
+                      <li>Tap “Open my invite” above to join your group.</li>
+                    )}
                   </ol>
                 </div>
               )}
@@ -163,64 +358,81 @@ export default function DownloadApp() {
 
               <Link
                 to="/"
-                className="w-full flex items-center justify-center gap-2 px-6 py-3 text-sm font-medium rounded-xl border border-border hover:bg-muted/50 transition-all"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-border px-6 py-3 text-sm font-medium transition-all hover:bg-muted/50"
               >
                 <Zap className="h-4 w-4 text-primary" />
                 Open Web App (Add to Home Screen)
               </Link>
             </div>
           ) : platform === "ios" ? (
-            <div className="text-center space-y-3 py-4">
-              <Monitor className="h-10 w-10 mx-auto text-muted-foreground" />
+            <div className="space-y-3 py-4 text-center">
+              <Monitor className="mx-auto h-10 w-10 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                iOS app coming soon. For now, use the PWA:
+                The iOS app is coming soon. For now, use the web app:
               </p>
-              <ol className="text-xs text-left text-muted-foreground list-decimal list-inside space-y-1">
-                <li>Tap Share <span className="font-medium">(square with arrow)</span></li>
-                <li>Scroll down and tap <span className="font-medium">Add to Home Screen</span></li>
-                <li>Tap <span className="font-medium">Add</span> (top right)</li>
+              <ol className="list-inside list-decimal space-y-1 text-left text-xs text-muted-foreground">
+                <li>
+                  Tap Share <span className="font-medium">(square with arrow)</span>
+                </li>
+                <li>
+                  Scroll down and tap <span className="font-medium">Add to Home Screen</span>
+                </li>
+                <li>
+                  Tap <span className="font-medium">Add</span> (top right)
+                </li>
               </ol>
-              <a
-                href="/"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+              {inviteToken && (
+                <Link
+                  to={webJoinPath}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  Open my group invite
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted/50"
               >
                 Continue to Web App
-              </a>
+              </Link>
             </div>
           ) : (
-            <div className="text-center space-y-3 py-4">
-              <Monitor className="h-10 w-10 mx-auto text-muted-foreground" />
+            <div className="space-y-3 py-4 text-center">
+              <Monitor className="mx-auto h-10 w-10 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
-                You're on a desktop. Open this page on your Android phone, or scan:
+                You’re on a desktop. Open this page on your Android phone, or scan:
               </p>
               <div className="flex justify-center">
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(APP_URL + "/download")}`}
-                  alt="QR Code to download page"
-                  className="w-40 h-40 rounded-xl"
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(downloadPageUrl)}`}
+                  alt="QR code for the Android download page"
+                  className="h-40 w-40 rounded-xl"
                   loading="lazy"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = "none";
+                  onError={(event) => {
+                    (event.target as HTMLImageElement).style.display = "none";
                   }}
                 />
               </div>
               {requiresReinstall && (
-                <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-left text-xs text-muted-foreground">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-left text-xs text-muted-foreground"
+                >
                   This is a fresh-install APK signed with the new permanent key. Download it first.
-                  Installing requires removing the older app, which permanently erases any progress stored only on that phone.
-                  Cloud account records remain available but may not include every local-only item.
+                  Installing requires removing the older app, which permanently erases any progress
+                  stored only on that phone. Cloud account records remain available but may not
+                  include every local-only item.
                 </div>
               )}
-              {releaseAvailable ? (
-                <a
-                  href={APK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+              {latestRelease ? (
+                <button
+                  onClick={downloadAPK}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   <Download className="h-4 w-4" />
                   {requiresReinstall ? "Download Fresh APK" : "Download APK for Android"}
-                </a>
+                </button>
               ) : (
                 <p role="status" className="text-xs text-muted-foreground">
                   {requiresReinstall
@@ -228,23 +440,68 @@ export default function DownloadApp() {
                     : "The Android installer is temporarily unavailable while its signing and integrity details are verified."}
                 </p>
               )}
-              <a
-                href="/"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium rounded-xl border border-border hover:bg-muted/50 transition-colors"
+              {showSafetyNote && <SafetyReassurance cardRef={safetyRef} />}
+              {inviteToken && (
+                <Link
+                  to={webJoinPath}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted/50"
+                >
+                  Open my group invite in the browser
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted/50"
               >
                 <Zap className="h-4 w-4" />
                 Open Web App
-              </a>
+              </Link>
             </div>
           )}
-        </div>
+        </motion.div>
 
-        <div className="text-center">
-          <a href="/" className="text-xs text-muted-foreground hover:text-primary underline underline-offset-4">
+        {inviteToken && platform === "android" && (
+          <p className="text-center text-xs text-muted-foreground">
+            Prefer not to install?{" "}
+            <Link to={webJoinPath} className="font-semibold text-primary underline underline-offset-4">
+              Join this group in your browser instead
+            </Link>
+            .
+          </p>
+        )}
+
+        <section aria-labelledby="download-plans-heading" className="space-y-3 pt-2">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+              Subscription plans
+            </span>
+            <h2
+              id="download-plans-heading"
+              className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              Choose how long you want to study
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              Your {program === "jamb" ? "JAMB / UTME" : "JUPEB"} plan unlocks the AI tutor, past
+              questions, syllabus tools and every study feature in the app.
+            </p>
+          </div>
+          <SubscriptionPlans programId={program} compact />
+        </section>
+
+        <div className="space-y-2 pb-4 text-center">
+          <p className="text-xs text-muted-foreground">
+            Official Rutex Master download • Android 8.0+ • Signed and checksum-verified releases
+          </p>
+          <Link
+            to="/"
+            className="text-xs text-muted-foreground underline underline-offset-4 hover:text-primary"
+          >
             Back to web app
-          </a>
+          </Link>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

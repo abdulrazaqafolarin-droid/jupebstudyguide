@@ -3,7 +3,7 @@ import type {
   WebSocketLikeConstructor,
 } from "@supabase/supabase-js";
 
-const DISABLED_SOCKET_URL = "ws://realtime-disabled.invalid";
+const DISABLED_SOCKET_URL = "https://realtime-disabled.invalid";
 
 let warnedAboutUnavailableSocket = false;
 

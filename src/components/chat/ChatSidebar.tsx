@@ -370,6 +370,7 @@ export function ChatSidebar({
                             : conv.last_message.message_type === 'video' ? '🎥 Video'
                             : conv.last_message.message_type === 'audio' ? '🎵 Audio'
                             : conv.last_message.message_type === 'file' ? '📎 ' + (conv.last_message.file_name || 'File')
+                            : conv.last_message.message_type === 'shared_activity' ? '📚 ' + (conv.last_message.content || 'Shared year activity')
                             : conv.last_message.content || ''
                         ) : 'No messages yet'}
                       </p>

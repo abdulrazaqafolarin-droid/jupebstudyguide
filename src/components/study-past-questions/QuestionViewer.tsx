@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import { AITutor } from "@/components/AITutor";
+import { AITutor, type AITutorMessage } from "@/components/AITutor";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, Bookmark, BookmarkCheck, RotateCcw, Check, Bot, Sparkles,
@@ -34,6 +34,8 @@ interface QuestionViewerProps {
   onBack?: () => void;
   isBookmarked?: (id: string) => boolean;
   onToggleBookmark?: (id: string) => void;
+  aiConversations?: Record<string, AITutorMessage[]>;
+  onAIConversationChange?: (questionId: string, messages: AITutorMessage[]) => void;
 }
 
 const SLIDE_VARIANTS = {
@@ -51,6 +53,8 @@ export function QuestionViewer({
   onBack,
   isBookmarked,
   onToggleBookmark,
+  aiConversations,
+  onAIConversationChange,
 }: QuestionViewerProps) {
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -508,6 +512,8 @@ export function QuestionViewer({
         question={question as unknown as Question}
         isOpen={showAITutor}
         onClose={() => setShowAITutor(false)}
+        initialMessages={aiConversations?.[question.id] ?? []}
+        onMessagesChange={(messages) => onAIConversationChange?.(question.id, messages)}
       />
     </>
   );

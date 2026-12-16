@@ -10,6 +10,7 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { isPdfFile, normalizedMimeType } from '@/lib/ai-attachments';
 import { UserAvatar } from '@/components/UserAvatar';
+import { SharedActivityBubble } from '@/components/share/SharedActivityBubble';
 import { MessageReactions } from './MessageReactions';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 import { VoiceRecorder } from './VoiceRecorder';
@@ -1461,6 +1462,8 @@ export function ChatArea({
                     const isDeleted = msg.is_deleted;
                     const docIcon = msg.file_type ? getDocTypeIcon(msg.file_type) : null;
                     const isSearchMatch = searchMatchIdsSet.has(msg.id);
+                    const isSharedActivityBubble =
+                      msg.message_type === 'shared_activity' && Boolean(msg.shared_activity_id);
 
                     return (
                       <AnimatePresence mode="popLayout">
@@ -1502,7 +1505,10 @@ export function ChatArea({
                           )}
 
                           <motion.div
-                            className={cn('max-w-[75%]', isOwn ? 'items-end' : 'items-start')}
+                            className={cn(
+                              isSharedActivityBubble ? 'max-w-[94%] sm:max-w-[420px]' : 'max-w-[75%]',
+                              isOwn ? 'items-end' : 'items-start'
+                            )}
                             drag={onSend ? 'x' : false}
                             dragDirectionLock
                             dragConstraints={{ left: 0, right: SWIPE_THRESHOLD }}
@@ -1551,19 +1557,21 @@ export function ChatArea({
                             ) : (
                               <div
                                 className={cn(
-                                  'px-3.5 py-2.5 text-sm leading-relaxed shadow-sm',
-                                  isOwn
+                                  isSharedActivityBubble
+                                    ? 'p-0 text-sm leading-relaxed'
+                                    : 'px-3.5 py-2.5 text-sm leading-relaxed shadow-sm',
+                                  !isSharedActivityBubble && (isOwn
                                     ? 'bg-primary text-primary-foreground'
-                                    : 'bg-secondary/80 text-foreground',
-                                  'rounded-[18px]',
-                                  isContinuous && isOwn ? 'rounded-br-[4px]' : '',
-                                  isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
-                                  !isContinuous && isOwn ? 'rounded-br-[4px]' : '',
-                                  !isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
+                                    : 'bg-secondary/80 text-foreground'),
+                                  !isSharedActivityBubble && 'rounded-[18px]',
+                                  !isSharedActivityBubble && isContinuous && isOwn ? 'rounded-br-[4px]' : '',
+                                  !isSharedActivityBubble && isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
+                                  !isSharedActivityBubble && !isContinuous && isOwn ? 'rounded-br-[4px]' : '',
+                                  !isSharedActivityBubble && !isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
                                   isHighlighted && 'ring-2 ring-primary/40',
                                 )}
                                 style={{
-                                  ...(!isContinuous ? (isOwn ? {
+                                  ...(!isSharedActivityBubble && !isContinuous ? (isOwn ? {
                                     clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%)',
                                   } : {
                                     clipPath: 'polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px))',
@@ -1578,6 +1586,26 @@ export function ChatArea({
                                   </p>
                                 )}
 
+                                {isSharedActivityBubble && msg.shared_activity_id ? (
+                                  <div
+                                    onClick={(event) => {
+                                      // Let bubble controls work without toggling
+                                      // mobile message actions; tapping the card
+                                      // itself still reveals reply/forward/delete.
+                                      const target = event.target as HTMLElement | null;
+                                      if (target?.closest('button, a, input, textarea, select, [role="button"]')) {
+                                        event.stopPropagation();
+                                      }
+                                    }}
+                                    className="mb-0.5"
+                                  >
+                                    <SharedActivityBubble
+                                      activityId={msg.shared_activity_id}
+                                      conversationId={msg.conversation_id}
+                                    />
+                                  </div>
+                                ) : (
+                                  <>
                                 {/* Image */}
                                 {msg.message_type === 'image' && safeMediaUrl(msg.image_url) && (
                                   <img
@@ -1664,12 +1692,16 @@ export function ChatArea({
                                 {uploadProgress !== null && isOwn && messages[messages.length - 1]?.id === msg.id && (
                                   <UploadProgressBar progress={uploadProgress} />
                                 )}
+                                  </>
+                                )}
 
                                 {/* Timestamp + status */}
                                 {showTime && (
                                   <p className={cn(
                                     'text-[10px] mt-1 flex items-center gap-1',
-                                    isOwn ? 'text-primary-foreground/60' : 'text-muted-foreground'
+                                    isSharedActivityBubble
+                                      ? 'px-1 text-muted-foreground'
+                                      : isOwn ? 'text-primary-foreground/60' : 'text-muted-foreground'
                                   )}>
                                     {format(new Date(msg.created_at), 'h:mm a')}
                                     {msg.is_edited && <span className="text-[9px]">(edited)</span>}

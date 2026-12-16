@@ -15,6 +15,7 @@ import { PushNotificationsProvider } from "@/contexts/PushNotificationsContext";
 import { NativeNotificationBridge } from "@/components/NativeNotificationBridge";
 import { NativeAuthDeepLinkBridge } from "@/components/NativeAuthDeepLinkBridge";
 import { NativeInviteDeepLinkBridge } from "@/components/NativeInviteDeepLinkBridge";
+import { NativeSharedActivityDeepLinkBridge } from "@/components/NativeSharedActivityDeepLinkBridge";
 import { TelemetryMonitor } from "@/components/TelemetryMonitor";
 import { AutoCloudBackup } from "@/components/AutoCloudBackup";
 import { CaptureProtectionController } from "@/components/CaptureProtectionController";
@@ -38,6 +39,7 @@ const WindowAppearance = registerPlugin<WindowAppearancePlugin>("WindowAppearanc
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
 const GroupInvitePage = lazy(() => import("./pages/GroupInvitePage"));
+const SharedActivityPage = lazy(() => import("./pages/SharedActivityPage"));
 const Chat = lazy(() => import("./pages/Chat"));
 const Profile = lazy(() => import("./pages/Profile"));
 const SettingsProfile = lazy(() => import("./pages/SettingsProfile"));
@@ -148,6 +150,7 @@ function AnimatedRoutes() {
         <Routes location={location} key={location.pathname}>
         <Route path="/auth" element={<ErrorBoundary><Auth /></ErrorBoundary>} />
         <Route path="/group-invite/:token" element={<ErrorBoundary><GroupInvitePage /></ErrorBoundary>} />
+        <Route path="/shared-activity/:token" element={<ErrorBoundary><SharedActivityPage /></ErrorBoundary>} />
         <Route path="/onboarding/program" element={<ErrorBoundary><ExamProgramSelectionPage /></ErrorBoundary>} />
         <Route path="/download" element={<ErrorBoundary><DownloadApp /></ErrorBoundary>} />
         <Route path="/install" element={<ErrorBoundary><InstallPWA /></ErrorBoundary>} />
@@ -504,6 +507,7 @@ const App = () => {
                   <NativeNotificationBridge />
                   <NativeAuthDeepLinkBridge />
                   <NativeInviteDeepLinkBridge />
+                  <NativeSharedActivityDeepLinkBridge />
                   <ExamProgramProvider>
                     <AnimatedRoutes />
                     <ProgramAwareFloatingTutor />

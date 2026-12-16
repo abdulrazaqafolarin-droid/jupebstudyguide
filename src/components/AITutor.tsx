@@ -19,13 +19,14 @@ import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
 import { JAMB_TUTOR_PROMPT } from '@/lib/jamb-prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
 import { searchRelevantChunks } from '@/lib/rag';
+import type { SharedChatMessage } from '@/lib/shared-activity';
 
-interface Message {
-  role: 'user' | 'assistant';
-  content: string;
+export type AITutorMessage = SharedChatMessage & {
   attachment?: { base64: string; mimeType: string; name: string };
   questionRefs?: QuestionRef[];
-}
+};
+
+type Message = AITutorMessage;
 
 export interface AITutorQuestion {
   id: string;
@@ -46,6 +47,10 @@ interface AITutorProps {
   onClose: () => void;
   /** Uses the same JUPEB tutor interface with programme-isolated JAMB context. */
   examProgramId?: ExamProgramId;
+  /** Restores a question's previous thread when the learner navigates back. */
+  initialMessages?: AITutorMessage[];
+  /** Lets the parent snapshot the conversation when the learner shares a year. */
+  onMessagesChange?: (messages: AITutorMessage[]) => void;
 }
 
 const QUICK_PROMPTS = [
@@ -72,9 +77,20 @@ const messageVariants = {
 
 const springMessage = { type: "spring" as const, stiffness: 400, damping: 28, mass: 0.5 };
 
-export const AITutor = ({ question, isOpen, onClose, examProgramId = "jupeb" }: AITutorProps) => {
+export const AITutor = ({
+  question,
+  isOpen,
+  onClose,
+  examProgramId = "jupeb",
+  initialMessages,
+  onMessagesChange,
+}: AITutorProps) => {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => initialMessages ?? []);
+  const initialMessagesRef = useRef<Message[]>(initialMessages ?? []);
+  initialMessagesRef.current = initialMessages ?? [];
+  const onMessagesChangeRef = useRef(onMessagesChange);
+  onMessagesChangeRef.current = onMessagesChange;
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -115,12 +131,16 @@ export const AITutor = ({ question, isOpen, onClose, examProgramId = "jupeb" }: 
       abortRef.current?.abort();
       abortRef.current = null;
       setIsLoading(false);
-      setMessages([]);
+      setMessages(initialMessagesRef.current);
       setInput('');
       setEditingIndex(null);
       prevQuestionKey.current = questionKey;
     }
   }, [question.id, examProgramId]);
+
+  useEffect(() => {
+    onMessagesChangeRef.current?.(messages);
+  }, [messages]);
 
   useEffect(() => {
     if (!isOpen) {

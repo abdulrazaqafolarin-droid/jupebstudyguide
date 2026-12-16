@@ -66,6 +66,25 @@
                 <data android:scheme="${appAuthScheme}" android:host="group-invite" />
             </intent-filter>
 
+            <!-- Shared past-question activities open directly in the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="rutexjupebmaster.vercel.app"
+                    android:pathPrefix="/shared-activity/" />
+            </intent-filter>
+
+            <!-- Custom-scheme fallback for shared year activities. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${appAuthScheme}" android:host="shared-activity" />
+            </intent-filter>
+
         </activity>
 
         <!-- Replace Capacitor's default FCM handler with the data-only receiver for Android notification actions. -->

@@ -1318,6 +1318,7 @@ export type Database = {
           reply_to_id: string | null
           screenshot_attempts: number
           sender_id: string
+          shared_activity_id: string | null
           upload_progress: number | null
           view_once: boolean
         }
@@ -1345,6 +1346,7 @@ export type Database = {
           reply_to_id?: string | null
           screenshot_attempts?: number
           sender_id: string
+          shared_activity_id?: string | null
           upload_progress?: number | null
           view_once?: boolean
         }
@@ -1372,6 +1374,7 @@ export type Database = {
           reply_to_id?: string | null
           screenshot_attempts?: number
           sender_id?: string
+          shared_activity_id?: string | null
           upload_progress?: number | null
           view_once?: boolean
         }

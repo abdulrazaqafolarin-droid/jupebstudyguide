@@ -15,6 +15,7 @@ import {
   Shield,
   ShieldCheck,
   Loader2,
+  Share2,
 } from "lucide-react";
 import type { Subject } from "@/types/question";
 import type { StudyCategory, StudyQuestion } from "@/types/study-questions";
@@ -35,6 +36,14 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { gradeAnswer, gradeObjectiveAnswer } from "@/lib/answer-scoring";
 import { processPendingQuestionEmbeddings } from "@/lib/question-rag-indexer";
+import { useAuth } from "@/contexts/AuthContext";
+import type { AITutorMessage } from "@/components/AITutor";
+import { ShareActivityDialog } from "@/components/share/ShareActivityDialog";
+import {
+  buildJupebActivitySnapshot,
+  ownerFromUser,
+  type SharedActivitySnapshot,
+} from "@/lib/shared-activity";
 
 type View = "subjects" | "years" | "questions" | "bookmarks";
 
@@ -75,6 +84,7 @@ export default function StudyPastQuestions() {
   }, []);
 
   const navigate = useNavigate();
+  const { user } = useAuth();
   const {
     selectedSubject,
     selectedYear,
@@ -102,6 +112,8 @@ export default function StudyPastQuestions() {
   const [quizComplete, setQuizComplete] = useState(false);
   const [quizResults, setQuizResults] = useState<AnswerEntry[]>([]);
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
+  const [aiConversations, setAiConversations] = useState<Record<string, AITutorMessage[]>>({});
+  const [shareSnapshot, setShareSnapshot] = useState<SharedActivitySnapshot | null>(null);
   const [selectedBookmarkId, setSelectedBookmarkId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<StudyQuestion[]>([]);
@@ -294,7 +306,11 @@ export default function StudyPastQuestions() {
 
   const handleYearSelect = (year: number | null) => {
     selectYear(year);
-    if (year !== null) setView("questions");
+    if (year !== null) {
+      setAiConversations({});
+      setShareSnapshot(null);
+      setView("questions");
+    }
   };
 
   const handleBack = () => {
@@ -307,6 +323,8 @@ export default function StudyPastQuestions() {
       setQuizComplete(false);
       setQuizResults([]);
       setUserAnswers({});
+      setAiConversations({});
+      setShareSnapshot(null);
       awardedRef.current = false;
     } else if (view === "bookmarks") {
       setSelectedBookmarkId(null);
@@ -317,6 +335,88 @@ export default function StudyPastQuestions() {
   const handleAnswer = (questionId: string, answer: string) => {
     setUserAnswers((prev) => ({ ...prev, [questionId]: answer }));
   };
+
+  const handleAIConversationChange = useCallback(
+    (questionId: string, messages: AITutorMessage[]) => {
+      const snapshotMessages = messages
+        .filter((message) => message.content.trim().length > 0)
+        .map((message) => ({ role: message.role, content: message.content }));
+      setAiConversations((previous) => {
+        const existing = previous[questionId];
+        if (
+          snapshotMessages.length === 0 &&
+          (!existing || existing.length === 0)
+        ) {
+          return previous;
+        }
+        if (
+          existing &&
+          existing.length === snapshotMessages.length &&
+          existing.every(
+            (message, index) =>
+              message.role === snapshotMessages[index]?.role &&
+              message.content === snapshotMessages[index]?.content,
+          )
+        ) {
+          return previous;
+        }
+        const next = { ...previous };
+        if (snapshotMessages.length === 0) delete next[questionId];
+        else next[questionId] = snapshotMessages;
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleOpenShare = useCallback(() => {
+    if (!selectedSubject || selectedYear === null || effectiveQuestions.length === 0) {
+      return;
+    }
+    const results = quizComplete
+      ? quizResults
+      : effectiveQuestions.map((question) => {
+          const answer = userAnswers[question.id] ?? "";
+          const graded = question.category === "objective"
+            ? gradeObjectiveAnswer(answer, question.correctAnswer, question.options)
+            : gradeAnswer(answer, question.correctAnswer);
+          return {
+            questionId: question.id,
+            answer,
+            isCorrect: graded.isCorrect,
+            isGradable: graded.isGradable,
+          };
+        });
+    const subjectLabel =
+      STUDY_SUBJECT_INFO[selectedSubject].subject.charAt(0).toUpperCase() +
+      STUDY_SUBJECT_INFO[selectedSubject].subject.slice(1);
+    const categoryLabel =
+      selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1);
+    setShareSnapshot(
+      buildJupebActivitySnapshot({
+        questions: effectiveQuestions,
+        subject: selectedSubject,
+        subjectLabel,
+        year: selectedYear,
+        category: selectedCategory,
+        answers: userAnswers,
+        results,
+        aiChats: aiConversations,
+        owner: ownerFromUser(user),
+        title: `${subjectLabel} ${selectedYear} · ${categoryLabel}`,
+      }),
+    );
+  }, [
+    selectedSubject,
+    selectedYear,
+    selectedCategory,
+    effectiveQuestions,
+    quizComplete,
+    quizResults,
+    userAnswers,
+    aiConversations,
+    user,
+  ]);
 
   const awardForResults = (results: AnswerEntry[]) => {
     if (awardedRef.current) return;
@@ -397,6 +497,8 @@ export default function StudyPastQuestions() {
     setQuizComplete(false);
     setQuizResults([]);
     setUserAnswers({});
+    setAiConversations({});
+    setShareSnapshot(null);
     awardedRef.current = false;
     setView("years");
   };
@@ -719,6 +821,17 @@ export default function StudyPastQuestions() {
                 {subjectLabel} &mdash; {selectedYear}
               </h1>
               <div className="flex-shrink-0 flex items-center gap-2">
+                {effectiveQuestions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleOpenShare}
+                    className="flex-shrink-0 p-2 rounded-lg transition-all active:scale-95 hover:bg-accent text-muted-foreground hover:text-foreground"
+                    title="Share year activity"
+                    aria-label="Share year activity"
+                  >
+                    <Share2 className="h-[18px] w-[18px]" />
+                  </button>
+                )}
                 {isAdmin && (
                   <button
                     onClick={() => openAdminPanel()}
@@ -791,6 +904,8 @@ export default function StudyPastQuestions() {
                         onComplete={handleComplete}
                         isBookmarked={(id) => isBookmarked(id)}
                         onToggleBookmark={(id) => toggle(id)}
+                        aiConversations={aiConversations}
+                        onAIConversationChange={handleAIConversationChange}
                       />
 
                       {/* Progress bar */}
@@ -1140,6 +1255,14 @@ export default function StudyPastQuestions() {
             </AnimatePresence>
           </main>
         </>
+      )}
+      {shareSnapshot && (
+        <ShareActivityDialog
+          open
+          snapshot={shareSnapshot}
+          onClose={() => setShareSnapshot(null)}
+          programPath="/past-questions"
+        />
       )}
       {isAdmin && (
         <AdminQuestionPanel

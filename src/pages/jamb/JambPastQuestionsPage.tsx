@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Bot, Sparkles,
-  CalendarDays, FileCheck2, Loader2, Search, Shield, ShieldAlert, X,
+  CalendarDays, FileCheck2, Loader2, Search, Share2, Shield, ShieldAlert, X,
 } from "lucide-react";
 import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
 import { useJambBookmarks } from "@/hooks/useJambBookmarks";
@@ -27,13 +27,21 @@ import { QuestionMath } from "@/components/QuestionMath";
 import { ExplanationImages } from "@/components/ExplanationImages";
 import { QuestionPrompt } from "@/components/QuestionPrompt";
 import { Button } from "@/components/ui/button";
-import { AITutor, type AITutorQuestion } from "@/components/AITutor";
+import { AITutor, type AITutorMessage, type AITutorQuestion } from "@/components/AITutor";
+import { useAuth } from "@/contexts/AuthContext";
+import { ShareActivityDialog } from "@/components/share/ShareActivityDialog";
+import {
+  buildJambActivitySnapshot,
+  ownerFromUser,
+  type SharedActivitySnapshot,
+} from "@/lib/shared-activity";
 import { Input } from "@/components/ui/input";
 import { JambAdminQuestionPanel } from "@/components/study-past-questions/JambAdminQuestionPanel";
 import { getStreamQuestionCounts, getVisibleJambSubjects } from "@/lib/subject-streams";
 import { SubjectStreamFilter } from "@/components/subjects/SubjectStreamFilter";
 import { useSubjectStream } from "@/hooks/useSubjectStream";
 import { friendlyErrorMessage } from "@/lib/user-facing-error";
+import { toast } from "sonner";
 
 type JambSubject = (typeof JAMB_QUESTION_BANK_SUBJECTS)[number];
 type View = "subjects" | "years" | "questions" | "bookmarks";
@@ -58,6 +66,7 @@ function isJambSubject(value: string | null | undefined): value is JambSubject {
 }
 
 export default function JambPastQuestionsPage() {
+  const { user } = useAuth();
   const { stream, setStream } = useSubjectStream();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeParams = useParams();
@@ -100,6 +109,9 @@ export default function JambPastQuestionsPage() {
   const [checking, setChecking] = useState<Record<string, boolean>>({});
   const [tutorQuestion, setTutorQuestion] = useState<AITutorQuestion | null>(null);
   const [showTutor, setShowTutor] = useState(false);
+  const [aiConversations, setAiConversations] = useState<Record<string, AITutorMessage[]>>({});
+  const [shareSnapshot, setShareSnapshot] = useState<SharedActivitySnapshot | null>(null);
+  const [sharingActivity, setSharingActivity] = useState(false);
   const { bookmarks, toggle: toggleJambBookmark, isReady: bookmarksReady } = useJambBookmarks();
   const { savedAnswers, saveAnswer: savePracticeAnswer } = useJambPracticeProgress();
   const { status: activationStatus } = useActivation();
@@ -383,6 +395,8 @@ export default function JambPastQuestionsPage() {
     setActiveQuestionIndex(0);
     pendingQuestionIndexRef.current = 0;
     setSelected({});
+    setAiConversations({});
+    setShareSnapshot(null);
     setView("years");
   };
 
@@ -393,6 +407,8 @@ export default function JambPastQuestionsPage() {
     setActiveQuestionIndex(0);
     pendingQuestionIndexRef.current = 0;
     setSelected({});
+    setAiConversations({});
+    setShareSnapshot(null);
     setShowQuestionGrid(false);
     setView("questions");
   };
@@ -499,6 +515,91 @@ export default function JambPastQuestionsPage() {
       setOffset((value) => Math.max(0, value - JAMB_INITIAL_QUESTION_PAGE_SIZE));
     }
   }, [activeQuestionIndex, offset]);
+
+  const handleAIConversationChange = useCallback(
+    (questionId: string, messages: AITutorMessage[]) => {
+      const snapshotMessages = messages
+        .filter((message) => message.content.trim().length > 0)
+        .map((message) => ({ role: message.role, content: message.content }));
+      setAiConversations((previous) => {
+        const existing = previous[questionId];
+        if (
+          snapshotMessages.length === 0 &&
+          (!existing || existing.length === 0)
+        ) {
+          return previous;
+        }
+        if (
+          existing &&
+          existing.length === snapshotMessages.length &&
+          existing.every(
+            (message, index) =>
+              message.role === snapshotMessages[index]?.role &&
+              message.content === snapshotMessages[index]?.content,
+          )
+        ) {
+          return previous;
+        }
+        const next = { ...previous };
+        if (snapshotMessages.length === 0) delete next[questionId];
+        else next[questionId] = snapshotMessages;
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleOpenShare = useCallback(async () => {
+    if (questions.length === 0 || sharingActivity) return;
+    setSharingActivity(true);
+    try {
+      // The page shows one 20-question page at a time, but a year share must
+      // contain every question in that year (with unattempted ones included).
+      const PAGE_SIZE = 500;
+      const byId = new Map<string, JambQuestion>();
+      let expected = Infinity;
+      let nextOffset = 0;
+      while (byId.size < expected) {
+        const page = await searchJambQuestions({
+          subject,
+          year,
+          offset: nextOffset,
+          limit: PAGE_SIZE,
+        });
+        expected = page.count;
+        for (const question of page.questions) byId.set(question.id, question);
+        if (page.questions.length === 0) break;
+        nextOffset += page.questions.length;
+        if (nextOffset >= expected) break;
+      }
+      const allQuestions = [...byId.values()];
+      if (allQuestions.length === 0) {
+        toast.error("No questions were found to share for this year.");
+        return;
+      }
+      const answers: Record<string, string> = {};
+      for (const question of allQuestions) {
+        answers[question.id] = selected[question.id] ?? savedAnswers[question.id]?.selected ?? "";
+      }
+      setShareSnapshot(
+        buildJambActivitySnapshot({
+          questions: allQuestions,
+          subject,
+          subjectLabel: JAMB_SUBJECT_INFO[subject].label,
+          year,
+          answers,
+          feedbacks,
+          aiChats: aiConversations,
+          owner: ownerFromUser(user),
+          title: `${JAMB_SUBJECT_INFO[subject].label} ${year ?? "All Years"}`,
+        }),
+      );
+    } catch (error) {
+      toast.error(friendlyErrorMessage(error, "Could not prepare this year for sharing. Please try again."));
+    } finally {
+      setSharingActivity(false);
+    }
+  }, [questions, sharingActivity, subject, year, selected, savedAnswers, feedbacks, aiConversations, user]);
 
   // Match JUPEB's arrow-key navigation without hijacking arrow keys while a
   // learner is typing in search or any editable control.
@@ -732,27 +833,41 @@ export default function JambPastQuestionsPage() {
                 <span className="text-sm font-medium">Back</span>
               </button>
               <h1 className="flex-1 text-center text-sm font-bold truncate">{subjectInfo.label} · {year ?? "All Years"}</h1>
-              {isAdmin ? (
-                <button
-                  type="button"
-                  onClick={openAdminPanel}
-                  className={`flex-shrink-0 rounded-lg p-2 transition-all hover:bg-accent active:scale-95 ${adminPanelOpen ? "bg-primary/10 text-primary" : ""}`}
-                  aria-label="Admin: Manage questions"
-                  title="Admin: Manage questions"
-                >
-                  <Shield className="h-[18px] w-[18px] text-muted-foreground" />
-                </button>
-              ) : <div className="flex-shrink-0 w-9" />}
-              {isAdmin && (
-                <Link
-                  to="/admin/jamb-questions"
-                  className="flex-shrink-0 rounded-lg p-2 transition-colors hover:bg-accent active:scale-95"
-                  aria-label="Admin: Source import and review"
-                  title="Admin: Source import and review"
-                >
-                  <FileCheck2 className="h-[18px] w-[18px] text-muted-foreground" />
-                </Link>
-              )}
+              <div className="flex flex-shrink-0 items-center gap-1">
+                {questions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenShare()}
+                    disabled={sharingActivity}
+                    className="flex-shrink-0 rounded-lg p-2 transition-all hover:bg-accent active:scale-95 text-muted-foreground hover:text-foreground disabled:opacity-60"
+                    aria-label="Share year activity"
+                    title={sharingActivity ? "Preparing year activity..." : "Share year activity"}
+                  >
+                    {sharingActivity ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Share2 className="h-[18px] w-[18px]" />}
+                  </button>
+                )}
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={openAdminPanel}
+                      className={`flex-shrink-0 rounded-lg p-2 transition-all hover:bg-accent active:scale-95 ${adminPanelOpen ? "bg-primary/10 text-primary" : ""}`}
+                      aria-label="Admin: Manage questions"
+                      title="Admin: Manage questions"
+                    >
+                      <Shield className="h-[18px] w-[18px] text-muted-foreground" />
+                    </button>
+                    <Link
+                      to="/admin/jamb-questions"
+                      className="flex-shrink-0 rounded-lg p-2 transition-colors hover:bg-accent active:scale-95"
+                      aria-label="Admin: Source import and review"
+                      title="Admin: Source import and review"
+                    >
+                      <FileCheck2 className="h-[18px] w-[18px] text-muted-foreground" />
+                    </Link>
+                  </>
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -792,7 +907,8 @@ export default function JambPastQuestionsPage() {
                     const inYear = globalSearchResults.filter((item) => item.subject === question.subject && item.year === question.year);
                     pendingQuestionIndexRef.current = Math.max(0, inYear.findIndex((item) => item.id === question.id));
                     setSubject(question.subject); setYear(question.year); setExpandedYear(question.year);
-                    setSearch(globalSearchTerm.trim()); setOffset(0); setSelected({}); setView("questions"); setShowGlobalSearch(false);
+                    setSearch(globalSearchTerm.trim()); setOffset(0); setSelected({}); setAiConversations({}); setShareSnapshot(null);
+                    setView("questions"); setShowGlobalSearch(false);
                   }} className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-accent/50">
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-primary">{JAMB_SUBJECT_INFO[question.subject].icon} {JAMB_SUBJECT_INFO[question.subject].label}</span>
@@ -1115,6 +1231,18 @@ export default function JambPastQuestionsPage() {
           isOpen={showTutor}
           onClose={() => setShowTutor(false)}
           examProgramId="jamb"
+          initialMessages={aiConversations[tutorQuestion.id] ?? []}
+          onMessagesChange={(messages) =>
+            handleAIConversationChange(tutorQuestion.id, messages)
+          }
+        />
+      )}
+      {shareSnapshot && (
+        <ShareActivityDialog
+          open
+          snapshot={shareSnapshot}
+          onClose={() => setShareSnapshot(null)}
+          programPath="/jamb/past-questions"
         />
       )}
     </div>

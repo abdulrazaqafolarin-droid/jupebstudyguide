@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { createAuthAwareFetch } from '@/lib/auth-aware-fetch';
+import { createSafeRealtimeTransport } from '@/lib/realtime-transport';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -19,4 +20,7 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
     autoRefreshToken: true,
   },
   global: { fetch: authAwareFetch },
+  // iOS Safari can throw from `new WebSocket()` when CSP or an in-app browser
+  // blocks the connection. Degrade to REST instead of crashing the page.
+  realtime: { transport: createSafeRealtimeTransport() },
 });

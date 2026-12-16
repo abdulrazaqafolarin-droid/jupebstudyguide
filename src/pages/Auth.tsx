@@ -187,13 +187,13 @@ const Auth = () => {
         } else if (needsEmailConfirmation) {
           toast({
             title: "Confirm your email",
-            description: `We sent a confirmation link to ${email}. Confirm your email, then choose JUPEB or JAMB/UTME. Your one-day trial starts in the programme you select.`,
+            description: `We sent a confirmation link to ${email}. Confirm your email, then choose JUPEB or JAMB/UTME. Each programme starts its own one-day trial the first time you enter it.`,
           });
           setMode('login');
         } else {
           toast({
             title: "Account created!",
-            description: "Your account is ready. Choose JUPEB or JAMB/UTME next; your one-day trial starts in that programme.",
+            description: "Your account is ready. Choose JUPEB or JAMB/UTME next; each programme starts its own one-day trial when you first enter it.",
           });
           navigate(returnTo, { replace: true });
         }

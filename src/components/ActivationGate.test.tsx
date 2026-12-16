@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   useActivation: vi.fn(),
+  invalidateActivationCache: vi.fn(),
   useAuth: vi.fn(),
   validateCode: vi.fn(),
   refreshStatus: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useActivation", () => ({
   useActivation: mocks.useActivation,
+  invalidateActivationCache: mocks.invalidateActivationCache,
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -232,6 +234,7 @@ describe("ActivationGate active-trial banner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Switch to JAMB / UTME" }));
     await waitFor(() => {
       expect(mocks.supabaseRpc).toHaveBeenCalledWith("select_exam_program", { p_exam_program_id: "jamb" });
+      expect(mocks.invalidateActivationCache).toHaveBeenCalledWith("trial-user", "jamb");
       expect(mocks.navigate).toHaveBeenCalledWith("/jamb", { replace: true });
     });
   });

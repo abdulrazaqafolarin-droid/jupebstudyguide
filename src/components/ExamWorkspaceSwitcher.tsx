@@ -3,9 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, BookOpen, GraduationCap, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { invalidateActivationCache } from '@/hooks/useActivation';
 import { EXAM_PROGRAMS, type ExamProgramId } from '@/lib/exam-program';
 
 export function ExamWorkspaceSwitcher() {
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const isJamb = location.pathname === '/jamb' || location.pathname.startsWith('/jamb/');
@@ -23,6 +26,7 @@ export function ExamWorkspaceSwitcher() {
       setSwitching(false);
       return;
     }
+    if (user?.id) invalidateActivationCache(user.id, programId);
     navigate(target.route);
     setSwitching(false);
   };

@@ -12,7 +12,16 @@ const REQUEST_TIMEOUT_MS = 15_000;
 type CacheEntry = { status: ActivationStatus; fetchedAt: number };
 const cache = new Map<string, CacheEntry>();
 const inFlight = new Map<string, Promise<ActivationStatus>>();
+const versions = new Map<string, number>();
 const keyFor = (userId: string, programId: ExamProgramId) => `${userId}:${programId}`;
+
+/** Make the next programme check read fresh entitlements after a workspace switch. */
+export function invalidateActivationCache(userId: string, programId: ExamProgramId): void {
+  const key = keyFor(userId, programId);
+  versions.set(key, (versions.get(key) ?? 0) + 1);
+  cache.delete(key);
+  inFlight.delete(key);
+}
 
 async function withTimeout<T>(request: (signal: AbortSignal) => PromiseLike<T>, label: string): Promise<T> {
   const controller = new AbortController();
@@ -55,10 +64,15 @@ function ensureActivationLoaded(user: { id: string; email?: string }, programId:
   const key = keyFor(user.id, programId);
   let pending = inFlight.get(key);
   if (!pending) {
+    const version = versions.get(key) ?? 0;
     pending = loadActivation(user, programId).then((status) => {
-      if (!status.check_error) cache.set(key, { status, fetchedAt: Date.now() });
+      if (!status.check_error && (versions.get(key) ?? 0) === version) {
+        cache.set(key, { status, fetchedAt: Date.now() });
+      }
       return status;
-    }).finally(() => inFlight.delete(key));
+    }).finally(() => {
+      if (inFlight.get(key) === pending) inFlight.delete(key);
+    });
     inFlight.set(key, pending);
   }
   return pending;

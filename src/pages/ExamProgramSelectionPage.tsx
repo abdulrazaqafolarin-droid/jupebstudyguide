@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, GraduationCap, Loader2, ArrowRight, Sparkles, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { invalidateActivationCache } from '@/hooks/useActivation';
 import { EXAM_PROGRAMS, getExamProgramRoute, type ExamProgramId } from '@/lib/exam-program';
 import { toast } from 'sonner';
 import { friendlyErrorMessage } from '@/lib/user-facing-error';
@@ -28,6 +29,7 @@ export default function ExamProgramSelectionPage() {
       setSaving(null);
       return;
     }
+    invalidateActivationCache(user.id, programId);
     navigate(getExamProgramRoute(programId), { replace: true });
   };
 
@@ -142,7 +144,7 @@ export default function ExamProgramSelectionPage() {
           <div className="space-y-1">
             <p className="text-xs font-semibold">Your programmes stay separate</p>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Your study progress, onboarding and activation are saved independently. Your one-day trial begins in the programme you choose, and you can switch workspaces later from the menu.
+              Each programme has its own one-day free trial that starts the first time you enter it. Your study progress, onboarding and activation are saved independently, and you can switch workspaces later from the menu.
             </p>
           </div>
         </motion.div>

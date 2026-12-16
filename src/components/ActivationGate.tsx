@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { useActivation } from "@/hooks/useActivation";
+import { useActivation, invalidateActivationCache } from "@/hooks/useActivation";
 import { canAccessStudyContent } from "@/lib/activation-status";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -219,6 +219,7 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
   const [showSuccess, setShowSuccess] = useState(false);
   const [planType, setPlanType] = useState("");
   const { validateCode, validating, error } = useActivation(programId);
+  const { user } = useAuth();
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,8 +248,9 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
       setSwitching(false);
       return;
     }
+    if (user?.id) invalidateActivationCache(user.id, otherProgramId);
     navigate(getExamProgramRoute(otherProgramId), { replace: true });
-  }, [switching, otherProgramId, navigate]);
+  }, [switching, otherProgramId, navigate, user?.id]);
 
   const handlePaste = useCallback(async () => {
     try {
@@ -421,6 +423,9 @@ const ActivationScreen = ({ email, onSignOut, programId }: { email: string; onSi
               {switching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Switch to {otherProgramLabel}
             </Button>
+            <p className="text-center text-[11px] text-muted-foreground">
+              Each programme gets its own one-day free trial the first time you enter it.
+            </p>
             <Button
               variant="ghost"
               size="sm"

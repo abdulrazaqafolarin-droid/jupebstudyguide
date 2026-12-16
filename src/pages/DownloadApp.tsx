@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { SubscriptionPlans } from "@/components/subscription/SubscriptionPlans";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import {
   fetchLatestRelease,
   getInstalledVersion,
@@ -28,6 +29,7 @@ import {
   normalizeGroupInviteProgram,
   normalizeGroupInviteToken,
 } from "@/lib/group-invite";
+import { detectWebPlatform, isInAppBrowser, type WebPlatform } from "@/lib/browser-environment";
 
 // The public download page always points at the successor release channel.
 // Native builds receive the same values through Vite env at build time.
@@ -42,13 +44,6 @@ const APP_URL = (
 ).replace(/\/+$/, "");
 const APK_INFO = "Latest build • ~10 MB • Android 8.0+";
 const RELEASE_REFRESH_MS = 5 * 60 * 1000;
-
-function getPlatform(): "android" | "ios" | "desktop" {
-  const ua = navigator.userAgent;
-  if (/android/i.test(ua)) return "android";
-  if (/iPad|iPhone|iPod/i.test(ua)) return "ios";
-  return "desktop";
-}
 
 function SafetyReassurance({ cardRef }: { cardRef: RefObject<HTMLDivElement> }) {
   return (
@@ -100,7 +95,8 @@ function SafetyReassurance({ cardRef }: { cardRef: RefObject<HTMLDivElement> }) 
 
 export default function DownloadApp() {
   const [searchParams] = useSearchParams();
-  const [platform, setPlatform] = useState<"android" | "ios" | "desktop">("desktop");
+  const [platform, setPlatform] = useState<WebPlatform>(() => detectWebPlatform());
+  const [inAppBrowser, setInAppBrowser] = useState(() => isInAppBrowser());
   const [latestRelease, setLatestRelease] = useState<ReleaseInfo | null>(null);
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
   const [releaseCheckFailed, setReleaseCheckFailed] = useState(false);
@@ -167,7 +163,8 @@ export default function DownloadApp() {
   }, []);
 
   useEffect(() => {
-    setPlatform(getPlatform());
+    setPlatform(detectWebPlatform());
+    setInAppBrowser(isInAppBrowser());
     void refreshRelease();
 
     const refreshWhenActive = () => {
@@ -242,7 +239,7 @@ export default function DownloadApp() {
         >
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Official app download
+            {platform === "ios" ? "iPhone & iPad web app" : "Official app download"}
           </span>
           <div className="space-y-2">
             <Smartphone className="mx-auto h-12 w-12 text-primary" />
@@ -250,7 +247,9 @@ export default function DownloadApp() {
               Rutex Master for JUPEB &amp; JAMB
             </h1>
             <p className="mx-auto max-w-2xl text-pretty text-sm text-muted-foreground sm:text-base">
-              Install the Android app for a faster, offline-friendly study experience.
+              {platform === "ios"
+                ? "Use the full Rutex Master web app on iPhone and iPad. Add it to your Home Screen for an app-like experience — no download needed."
+                : "Install the Android app for a faster, offline-friendly study experience."}
             </p>
           </div>
         </motion.header>
@@ -271,11 +270,29 @@ export default function DownloadApp() {
                   You’re invited to a study group
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  Install Rutex Master to join the group. This page keeps your invite safe — after
-                  installing, open the invite once more and it will take you straight into the app.
+                  {platform === "ios"
+                    ? "You can join right here in your browser. Add Rutex Master to your Home Screen afterwards for an app-like experience."
+                    : platform === "android"
+                      ? "Install Rutex Master to join the group, or join in your browser if you prefer not to install. This page keeps your invite safe."
+                      : "Open this invite on your phone to join the group. On a computer, you can still join in the browser."}
                 </p>
               </div>
             </div>
+            {platform === "ios" && inviteToken && (
+              <Link
+                to={webJoinPath}
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Join group in browser
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+            {platform === "ios" && inAppBrowser && (
+              <InAppBrowserNotice
+                className="mt-3"
+                link={inviteToken ? `${APP_URL}${webJoinPath}` : undefined}
+              />
+            )}
             {platform === "android" && (
               <a
                 href={inviteAppUrl}
@@ -284,6 +301,15 @@ export default function DownloadApp() {
                 Already installed? Open my invite
                 <ArrowRight className="h-4 w-4" />
               </a>
+            )}
+            {platform === "desktop" && inviteToken && (
+              <Link
+                to={webJoinPath}
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:w-auto"
+              >
+                Join group in browser
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             )}
           </motion.section>
         )}
@@ -426,7 +452,10 @@ export default function DownloadApp() {
             </div>
           ) : platform === "ios" ? (
             <div className="space-y-3 py-4 text-center">
-              <Monitor className="mx-auto h-10 w-10 text-muted-foreground" />
+              <Smartphone className="mx-auto h-10 w-10 text-muted-foreground" />
+              {inAppBrowser && !inviteToken && (
+                <InAppBrowserNotice className="text-left" />
+              )}
               <p className="text-sm text-muted-foreground">
                 The iOS app is coming soon. For now, use the web app:
               </p>
@@ -578,9 +607,11 @@ export default function DownloadApp() {
           <SubscriptionPlans programId={program} compact />
         </section>
 
-        <div className="space-y-2 pb-4 text-center">
+        <div className="space-y-2 pb-[max(1rem,env(safe-area-inset-bottom,0px))] text-center">
           <p className="text-xs text-muted-foreground">
-            Official Rutex Master download • Android 8.0+ • Signed and checksum-verified releases
+            {platform === "ios"
+              ? "Official Rutex Master web app • iPhone & iPad • Add to Home Screen for the app experience"
+              : "Official Rutex Master download • Android 8.0+ • Signed and checksum-verified releases"}
           </p>
           <Link
             to="/"

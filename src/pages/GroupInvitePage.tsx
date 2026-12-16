@@ -11,6 +11,8 @@ import {
   normalizeGroupInviteProgram,
   normalizeGroupInviteToken,
 } from '@/lib/group-invite';
+import { isInAppBrowser } from '@/lib/browser-environment';
+import { InAppBrowserNotice } from '@/components/InAppBrowserNotice';
 import { toast } from 'sonner';
 
 const CONVERSATION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,6 +32,7 @@ export default function GroupInvitePage() {
   );
   const browserJoinRequested =
     new URLSearchParams(location.search).get('web') === '1';
+  const openedInAppBrowser = isInAppBrowser();
 
   // Android App Links deliver this URL inside the app. A browser landing here
   // means the app is not installed (or verification has not completed yet),
@@ -109,6 +112,7 @@ export default function GroupInvitePage() {
                   You’ll join only after signing in and choosing to join. Opening this link does not add you automatically.
                 </p>
               </div>
+              {openedInAppBrowser && <InAppBrowserNotice />}
               {errorMessage && (
                 <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-center text-sm text-destructive">
                   {errorMessage}

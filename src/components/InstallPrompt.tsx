@@ -4,6 +4,7 @@ import { Download, X, Smartphone, Share } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Capacitor } from '@capacitor/core';
 import { useLocation } from 'react-router-dom';
+import { isIOSDevice, isInAppBrowser } from '@/lib/browser-environment';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -14,6 +15,11 @@ const InstallPrompt: React.FC = () => {
   const isNativeApp = Capacitor.isNativePlatform();
   const { pathname } = useLocation();
   const isInstallPage = pathname === '/install';
+  // These pages already explain installation themselves, and the fixed
+  // bottom sheet would otherwise sit on top of the invite join button.
+  const isJoinFlowPage =
+    pathname === '/download' || pathname.startsWith('/group-invite/');
+  const inAppBrowser = isInAppBrowser();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -22,38 +28,39 @@ const InstallPrompt: React.FC = () => {
   useEffect(() => {
     // Native iOS/Android apps are already installed; the PWA install guide is
     // only relevant in a browser tab.
-    if (isNativeApp || isInstallPage) return;
+    if (isNativeApp || isInstallPage || isJoinFlowPage || inAppBrowser) return;
 
-    // Check if iOS
-    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    // Check if iOS (including iPadOS, which reports as MacIntel).
+    const iOS = isIOSDevice();
     setIsIOS(iOS);
+
+    let showTimer: number | undefined;
+    const schedulePrompt = () => {
+      const dismissed = localStorage.getItem('pwa-install-dismissed');
+      if (!dismissed) {
+        showTimer = window.setTimeout(() => setShowPrompt(true), 5000);
+      }
+    };
 
     // Listen for install prompt
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      
-      // Show prompt after a delay (not immediately on load)
-      const dismissed = localStorage.getItem('pwa-install-dismissed');
-      if (!dismissed) {
-        setTimeout(() => setShowPrompt(true), 5000);
-      }
+      schedulePrompt();
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
     // For iOS, show prompt after delay if not installed
     if (iOS && !isStandalone) {
-      const dismissed = localStorage.getItem('pwa-install-dismissed');
-      if (!dismissed) {
-        setTimeout(() => setShowPrompt(true), 5000);
-      }
+      schedulePrompt();
     }
 
     return () => {
+      if (showTimer !== undefined) window.clearTimeout(showTimer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     };
-  }, [isNativeApp, isInstallPage]);
+  }, [isNativeApp, isInstallPage, isJoinFlowPage, inAppBrowser, isStandalone]);
 
   const handleInstall = async () => {
     if (!deferredPrompt) return;
@@ -72,8 +79,8 @@ const InstallPrompt: React.FC = () => {
     localStorage.setItem('pwa-install-dismissed', 'true');
   };
 
-  // Don't show if already installed
-  if (isNativeApp || isStandalone || isInstallPage) return null;
+  // Don't show if already installed or on pages that own the install/join flow
+  if (isNativeApp || isStandalone || isInstallPage || isJoinFlowPage || inAppBrowser) return null;
 
   return (
     <AnimatePresence>

@@ -42,6 +42,20 @@ describe("InstallPrompt platform behavior", () => {
     expect(screen.queryByText("Install App")).not.toBeInTheDocument();
   });
 
+  it.each(["/download", "/group-invite/" + "a".repeat(64)])(
+    "stays out of the way on the join flow route %s",
+    async (route) => {
+      vi.useFakeTimers();
+      vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);
+
+      renderInstallPrompt(route);
+      fireEvent(window, new Event("beforeinstallprompt", { cancelable: true }));
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(screen.queryByText("Install App")).not.toBeInTheDocument();
+    },
+  );
+
   it("keeps the browser install prompt available to web/PWA users", async () => {
     vi.useFakeTimers();
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(false);

@@ -67,6 +67,10 @@ describe("content security policy", () => {
     expect(directive(headerCsp, "font-src")).toContain(
       "https://fonts.gstatic.com",
     );
+    // KaTeX fonts are inlined by Vite as data: URLs; blocking them makes
+    // equations fall back to missing glyphs on iOS Safari.
+    expect(directive(headerCsp, "font-src")).toContain("data:");
+    expect(directive(findMetaCsp(), "font-src")).toContain("data:");
     expect(directive(headerCsp, "worker-src")).toContain("blob:");
   });
 });

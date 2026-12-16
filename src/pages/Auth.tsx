@@ -9,6 +9,8 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { GraduationCap, Mail, Lock, Eye, EyeOff, Loader2, ArrowLeft, CheckCircle, ShieldAlert, Smartphone } from 'lucide-react';
 import rutexLogo from '@/assets/rutex-logo.jpg';
 import { useToast } from '@/hooks/use-toast';
+import { InAppBrowserNotice } from '@/components/InAppBrowserNotice';
+import { isInAppBrowser } from '@/lib/browser-environment';
 import * as z from 'zod';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -39,6 +41,11 @@ const Auth = () => {
   const returnTo = requestedLocation?.pathname?.startsWith('/') && !requestedLocation.pathname.startsWith('//')
     ? `${requestedLocation.pathname}${requestedLocation.search ?? ''}${requestedLocation.hash ?? ''}`
     : '/';
+  // When this sign-in page was reached from an invite, copy the invite (not
+  // /auth) so it can be reopened in a real browser.
+  const returnLink = requestedLocation?.pathname
+    ? `${window.location.origin}${returnTo}`
+    : undefined;
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get('flow') === 'recovery') {
@@ -274,6 +281,7 @@ const Auth = () => {
         </CardHeader>
 
         <CardContent>
+          {isInAppBrowser() && <InAppBrowserNotice className="mb-4" link={returnLink} />}
           <AnimatePresence mode="wait">
             {isForgotSent ? (
               <motion.div

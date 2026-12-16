@@ -2147,7 +2147,7 @@ export function ChatArea({
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
         >
-        <div className="px-3 py-2.5">
+        <div className="px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]">
           {!canSend && (
             <div className="text-[11px] text-muted-foreground text-center pb-2">
               Only admins can send messages in this group

@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock3, Flag, Loader2, Send } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock3, Flag, Loader2, Send, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { ownerFromUser } from "@/lib/shared-activity";
+import { ShareQuizDialog } from "@/components/share/ShareQuizDialog";
+import { buildJambQuizSnapshot, type SharedQuizSnapshot } from "@/lib/shared-quiz";
 import { QuestionMath } from "@/components/QuestionMath";
 import { QuestionOptionButton } from "@/components/QuestionOptionButton";
 import { QuestionImage } from "@/components/QuestionImage";
@@ -24,7 +28,15 @@ interface AttemptQuestion {
   };
 }
 interface AttemptPayload {
-  attempt: { id: string; status: string; expires_at: string; started_at: string; exam_year: number };
+  attempt: {
+    id: string;
+    status: string;
+    expires_at: string;
+    started_at: string;
+    exam_year: number;
+    subject_code?: string;
+    duration_minutes?: number | null;
+  };
   questions: AttemptQuestion[];
   answers: Array<{ question_sequence: number; selected_option: string | null; marked_for_review: boolean }>;
   result?: { score: number | null; correct: number; wrong: number; ungraded: number; total: number; gradable: number };
@@ -45,6 +57,8 @@ interface ReviewQuestion {
 export default function JambCbtPage() {
   const { attemptId } = useParams();
   const shouldReduceMotion = useReducedMotion();
+  const { user } = useAuth();
+  const [shareOpen, setShareOpen] = useState(false);
   const [payload, setPayload] = useState<AttemptPayload | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [marked, setMarked] = useState<Record<number, boolean>>({});
@@ -106,6 +120,19 @@ export default function JambCbtPage() {
       setReviewLoading(false);
     }
   }, [attemptId]);
+
+  const shareSnapshot = useMemo<SharedQuizSnapshot | null>(() => {
+    if (!user || !payload || review.length === 0) return null;
+    const subject = payload.attempt.subject_code
+      ?? payload.questions[0]?.subject
+      ?? "mathematics";
+    return buildJambQuizSnapshot({
+      questions: review,
+      subject,
+      durationMinutes: payload.attempt.duration_minutes ?? null,
+      owner: ownerFromUser(user),
+    });
+  }, [user, payload, review]);
 
   useEffect(() => {
     let active = true;
@@ -281,6 +308,18 @@ export default function JambCbtPage() {
             <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
               Questions without independently reviewed answer keys are excluded from the score. Your ungraded answers are still available in the review below.
             </p>
+            {shareSnapshot && shareSnapshot.questions.length > 0 && (
+              <Button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                size="lg"
+                className="mt-4 w-full"
+                variant="outline"
+              >
+                <Share2 className="mr-2 h-4 w-4 text-primary" />
+                Share this CBT practice
+              </Button>
+            )}
             <Button asChild size="lg" className="mt-6 w-full bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90">
               <Link to="/jamb">Return to JAMB home</Link>
             </Button>
@@ -363,6 +402,13 @@ export default function JambCbtPage() {
             </motion.article>
           ))}
         </section>
+
+        <ShareQuizDialog
+          open={shareOpen}
+          snapshot={shareSnapshot}
+          onClose={() => setShareOpen(false)}
+          programPath="/jamb"
+        />
       </div>
     </main>
   );

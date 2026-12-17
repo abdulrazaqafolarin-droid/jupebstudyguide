@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { isPdfFile, normalizedMimeType } from '@/lib/ai-attachments';
 import { UserAvatar } from '@/components/UserAvatar';
 import { SharedActivityBubble } from '@/components/share/SharedActivityBubble';
+import { SharedQuizBubble } from '@/components/share/SharedQuizBubble';
 import { MessageReactions } from './MessageReactions';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
 import { VoiceRecorder } from './VoiceRecorder';
@@ -1464,6 +1465,10 @@ export function ChatArea({
                     const isSearchMatch = searchMatchIdsSet.has(msg.id);
                     const isSharedActivityBubble =
                       msg.message_type === 'shared_activity' && Boolean(msg.shared_activity_id);
+                    const isSharedQuizBubble =
+                      msg.message_type === 'shared_quiz' && Boolean(msg.shared_quiz_id);
+                    const isSharedCardBubble =
+                      isSharedActivityBubble || isSharedQuizBubble;
 
                     return (
                       <AnimatePresence mode="popLayout">
@@ -1506,7 +1511,7 @@ export function ChatArea({
 
                           <motion.div
                             className={cn(
-                              isSharedActivityBubble ? 'max-w-[94%] sm:max-w-[420px]' : 'max-w-[75%]',
+                              isSharedCardBubble ? 'max-w-[94%] sm:max-w-[420px]' : 'max-w-[75%]',
                               isOwn ? 'items-end' : 'items-start'
                             )}
                             drag={onSend ? 'x' : false}
@@ -1557,21 +1562,21 @@ export function ChatArea({
                             ) : (
                               <div
                                 className={cn(
-                                  isSharedActivityBubble
+                                  isSharedCardBubble
                                     ? 'p-0 text-sm leading-relaxed'
                                     : 'px-3.5 py-2.5 text-sm leading-relaxed shadow-sm',
-                                  !isSharedActivityBubble && (isOwn
+                                  !isSharedCardBubble && (isOwn
                                     ? 'bg-primary text-primary-foreground'
                                     : 'bg-secondary/80 text-foreground'),
-                                  !isSharedActivityBubble && 'rounded-[18px]',
-                                  !isSharedActivityBubble && isContinuous && isOwn ? 'rounded-br-[4px]' : '',
-                                  !isSharedActivityBubble && isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
-                                  !isSharedActivityBubble && !isContinuous && isOwn ? 'rounded-br-[4px]' : '',
-                                  !isSharedActivityBubble && !isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
+                                  !isSharedCardBubble && 'rounded-[18px]',
+                                  !isSharedCardBubble && isContinuous && isOwn ? 'rounded-br-[4px]' : '',
+                                  !isSharedCardBubble && isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
+                                  !isSharedCardBubble && !isContinuous && isOwn ? 'rounded-br-[4px]' : '',
+                                  !isSharedCardBubble && !isContinuous && !isOwn ? 'rounded-bl-[4px]' : '',
                                   isHighlighted && 'ring-2 ring-primary/40',
                                 )}
                                 style={{
-                                  ...(!isSharedActivityBubble && !isContinuous ? (isOwn ? {
+                                  ...(!isSharedCardBubble && !isContinuous ? (isOwn ? {
                                     clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%)',
                                   } : {
                                     clipPath: 'polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px))',
@@ -1601,6 +1606,25 @@ export function ChatArea({
                                   >
                                     <SharedActivityBubble
                                       activityId={msg.shared_activity_id}
+                                      conversationId={msg.conversation_id}
+                                    />
+                                  </div>
+                                ) : isSharedQuizBubble && msg.shared_quiz_id ? (
+                                  <div
+                                    onClick={(event) => {
+                                      // Same interaction rule as the shared
+                                      // year-activity card: controls stay
+                                      // clickable, tapping the card reveals
+                                      // message actions.
+                                      const target = event.target as HTMLElement | null;
+                                      if (target?.closest('button, a, input, textarea, select, [role="button"]')) {
+                                        event.stopPropagation();
+                                      }
+                                    }}
+                                    className="mb-0.5"
+                                  >
+                                    <SharedQuizBubble
+                                      quizId={msg.shared_quiz_id}
                                       conversationId={msg.conversation_id}
                                     />
                                   </div>
@@ -1699,7 +1723,7 @@ export function ChatArea({
                                 {showTime && (
                                   <p className={cn(
                                     'text-[10px] mt-1 flex items-center gap-1',
-                                    isSharedActivityBubble
+                                    isSharedCardBubble
                                       ? 'px-1 text-muted-foreground'
                                       : isOwn ? 'text-primary-foreground/60' : 'text-muted-foreground'
                                   )}>

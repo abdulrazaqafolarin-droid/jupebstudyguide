@@ -68,7 +68,7 @@ export interface Message {
   is_read: boolean;
   delivered_at?: string | null;
   read_at?: string | null;
-  message_type?: 'text' | 'image' | 'file' | 'video' | 'audio' | 'shared_activity';
+  message_type?: 'text' | 'image' | 'file' | 'video' | 'audio' | 'shared_activity' | 'shared_quiz';
   status?: 'sending' | 'sent' | 'delivered' | 'read';
   reply_to_id?: string | null;
   is_edited?: boolean;
@@ -81,6 +81,7 @@ export interface Message {
   file_type?: string | null;
   group_name?: string;
   shared_activity_id?: string | null;
+  shared_quiz_id?: string | null;
   forwarded_from?: {
     message_id: string;
     sender_id: string;
@@ -132,13 +133,14 @@ export function useChat() {
     | {
         kind: 'forward';
         content: string;
-        messageType: 'text' | 'image' | 'file' | 'video' | 'audio' | 'shared_activity';
+        messageType: 'text' | 'image' | 'file' | 'video' | 'audio' | 'shared_activity' | 'shared_quiz';
         imageUrl?: string | null;
         fileUrl?: string | null;
         fileName?: string | null;
         fileSize?: number | null;
         fileType?: string | null;
         sharedActivityId?: string | null;
+        sharedQuizId?: string | null;
         forwardedFrom: NonNullable<Message['forwarded_from']>;
       }
   );
@@ -415,7 +417,7 @@ export function useChat() {
       // Single bounded query instead of one round-trip per conversation.
       const { data: recentMsgs } = await supabase
         .from('messages')
-        .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id')
+        .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id, shared_quiz_id')
         .in('conversation_id', convIds)
         .order('created_at', { ascending: false })
         .limit(500);
@@ -541,7 +543,7 @@ export function useChat() {
 
     let query = supabase
       .from('messages')
-      .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id')
+      .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id, shared_quiz_id')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
@@ -1049,6 +1051,7 @@ void (async () => {
         file_size: item.fileSize ?? null,
         file_type: item.fileType ?? null,
         shared_activity_id: item.sharedActivityId ?? null,
+        shared_quiz_id: item.sharedQuizId ?? null,
         forwarded_from: item.forwardedFrom,
         client_msg_id: item.clientMessageId,
       }).select();
@@ -1218,7 +1221,7 @@ void (async () => {
       if ((error as { code?: string }).code === '23505') {
         const { data: existing } = await supabase
           .from('messages')
-          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id')
+          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id, shared_quiz_id')
           .eq('client_msg_id', clientId)
           .maybeSingle();
         if (existing) {
@@ -1323,7 +1326,7 @@ void (async () => {
       if ((error as { code?: string }).code === '23505') {
         const { data: existing } = await supabase
           .from('messages')
-          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id')
+          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id, shared_quiz_id')
           .eq('client_msg_id', clientId)
           .maybeSingle();
         if (existing) {
@@ -1393,7 +1396,7 @@ void (async () => {
       if ((error as { code?: string }).code === '23505') {
         const { data: existing } = await supabase
           .from('messages')
-          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id')
+          .select('id, conversation_id, content, created_at, sender_id, message_type, is_deleted, is_read, delivered_at, read_at, image_url, file_url, file_name, file_size, file_type, reply_to_id, is_edited, reactions, forwarded_from, shared_activity_id, shared_quiz_id')
           .eq('client_msg_id', clientId)
           .maybeSingle();
         if (existing) {
@@ -1488,9 +1491,13 @@ void (async () => {
 
     const clientId = crypto.randomUUID();
     const sharedActivityId = msg.message_type === 'shared_activity' ? msg.shared_activity_id ?? null : null;
-    const forwardedType: NonNullable<Message['message_type']> = sharedActivityId
-      ? 'shared_activity'
-      : msg.message_type === 'image' ? 'image' : msg.message_type === 'video' ? 'video' : msg.message_type === 'audio' ? 'audio' : 'text';
+    const sharedQuizId = msg.message_type === 'shared_quiz' ? msg.shared_quiz_id ?? null : null;
+    const isSharedCardAttachment = Boolean(sharedActivityId || sharedQuizId);
+    const forwardedType: NonNullable<Message['message_type']> = sharedQuizId
+      ? 'shared_quiz'
+      : sharedActivityId
+        ? 'shared_activity'
+        : msg.message_type === 'image' ? 'image' : msg.message_type === 'video' ? 'video' : msg.message_type === 'audio' ? 'audio' : 'text';
     const optimisticMsg: Message = {
       id: clientId,
       conversation_id: targetConversationId,
@@ -1499,12 +1506,13 @@ void (async () => {
       created_at: new Date().toISOString(),
       is_read: false,
       message_type: forwardedType,
-      image_url: sharedActivityId ? null : msg.image_url,
-      file_url: sharedActivityId ? null : msg.file_url,
-      file_name: sharedActivityId ? null : msg.file_name,
-      file_size: sharedActivityId ? null : msg.file_size,
-      file_type: sharedActivityId ? null : msg.file_type,
+      image_url: isSharedCardAttachment ? null : msg.image_url,
+      file_url: isSharedCardAttachment ? null : msg.file_url,
+      file_name: isSharedCardAttachment ? null : msg.file_name,
+      file_size: isSharedCardAttachment ? null : msg.file_size,
+      file_type: isSharedCardAttachment ? null : msg.file_type,
       shared_activity_id: sharedActivityId,
+      shared_quiz_id: sharedQuizId,
       forwarded_from: forwardedFrom,
     };
 
@@ -1517,12 +1525,13 @@ void (async () => {
       sender_id: user.id,
       content: msg.content || '',
       message_type: forwardedType,
-      image_url: sharedActivityId ? null : msg.image_url,
-      file_url: sharedActivityId ? null : msg.file_url,
-      file_name: sharedActivityId ? null : msg.file_name,
-      file_size: sharedActivityId ? null : msg.file_size,
-      file_type: sharedActivityId ? null : msg.file_type,
+      image_url: isSharedCardAttachment ? null : msg.image_url,
+      file_url: isSharedCardAttachment ? null : msg.file_url,
+      file_name: isSharedCardAttachment ? null : msg.file_name,
+      file_size: isSharedCardAttachment ? null : msg.file_size,
+      file_type: isSharedCardAttachment ? null : msg.file_type,
       shared_activity_id: sharedActivityId,
+      shared_quiz_id: sharedQuizId,
       forwarded_from: forwardedFrom,
       client_msg_id: clientId,
     }).select();
@@ -1537,12 +1546,13 @@ void (async () => {
         clientMessageId: clientId,
         content: msg.content || '',
         messageType: forwardedType,
-        imageUrl: sharedActivityId ? null : msg.image_url,
-        fileUrl: sharedActivityId ? null : msg.file_url,
-        fileName: sharedActivityId ? null : msg.file_name,
-        fileSize: sharedActivityId ? null : msg.file_size,
-        fileType: sharedActivityId ? null : msg.file_type,
+        imageUrl: isSharedCardAttachment ? null : msg.image_url,
+        fileUrl: isSharedCardAttachment ? null : msg.file_url,
+        fileName: isSharedCardAttachment ? null : msg.file_name,
+        fileSize: isSharedCardAttachment ? null : msg.file_size,
+        fileType: isSharedCardAttachment ? null : msg.file_type,
         sharedActivityId,
+        sharedQuizId,
         forwardedFrom,
       });
       setPendingCount(offlineQueueRef.current.length);

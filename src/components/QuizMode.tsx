@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Question, Subject, SUBJECT_INFO } from '@/types/question';
 import { QuestionOptionButton } from '@/components/QuestionOptionButton';
 import { ProgressRing } from './ProgressRing';
-import { Check, X, Clock, RotateCcw, ArrowRight, Timer, AlertTriangle, BookOpen } from 'lucide-react';
+import { Check, X, Clock, RotateCcw, ArrowRight, Timer, AlertTriangle, BookOpen, Share2 } from 'lucide-react';
 import { Button } from './ui/button';
 import { useQuizTimer } from '@/hooks/useQuizTimer';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,6 +12,10 @@ import { QuestionImage } from '@/components/QuestionImage';
 import { gradeAnswer, hasGradableAnswer } from '@/lib/answer-scoring';
 import { filterObjectiveQuizQuestions } from '@/lib/quiz-question-filter';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { ownerFromUser } from '@/lib/shared-activity';
+import { ShareQuizDialog } from '@/components/share/ShareQuizDialog';
+import { buildJupebQuizSnapshot, type SharedQuizSnapshot } from '@/lib/shared-quiz';
 
 interface QuizModeProps {
   questions: Question[];
@@ -55,6 +59,9 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
   const [showResult, setShowResult] = useState(false);
   const [quizComplete, setQuizComplete] = useState(false);
   const [showTimerSelect, setShowTimerSelect] = useState(true);
+  const [timerMinutes, setTimerMinutes] = useState<number | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const { user } = useAuth();
   const cardRef = useRef<HTMLDivElement>(null);
 
   const timer = useQuizTimer();
@@ -97,6 +104,7 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
 
   const handleTimerSelect = (minutes: number) => {
     timer.start(minutes, () => forceComplete());
+    setTimerMinutes(minutes);
     setShowTimerSelect(false);
   };
 
@@ -151,6 +159,16 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
       </div>
     );
   }
+
+  const shareSnapshot = useMemo<SharedQuizSnapshot | null>(() => {
+    if (!quizComplete || !user) return null;
+    return buildJupebQuizSnapshot({
+      questions,
+      subject: subject ?? null,
+      durationMinutes: timerMinutes,
+      owner: ownerFromUser(user),
+    });
+  }, [quizComplete, user, questions, subject, timerMinutes]);
 
   if (quizComplete) {
     const correctCount = answers.filter(a => a.isGradable && a.isCorrect).length;
@@ -233,6 +251,16 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
             </p>
 
             {/* Actions */}
+            {shareSnapshot && shareSnapshot.questions.length > 0 && (
+              <Button
+                onClick={() => setShareOpen(true)}
+                variant="outline"
+                className="w-full mb-3 group"
+              >
+                <Share2 className="w-4 h-4 mr-2 text-primary" />
+                Share this quiz as a CBT
+              </Button>
+            )}
             <div className="flex gap-3">
               <Button onClick={onExit} variant="outline" className="flex-1 group">
                 Back to Home
@@ -246,6 +274,7 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
                 setStartTime(Date.now());
                 setShowResult(false);
                 setQuizComplete(false);
+                setTimerMinutes(null);
                 setShowTimerSelect(true);
               }} className="flex-1 bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 transition-opacity">
                 <RotateCcw className="w-4 h-4 mr-2" />
@@ -255,7 +284,15 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
           </div>
         </div>
       </div>
-    );
+
+      <ShareQuizDialog
+        open={shareOpen}
+        snapshot={shareSnapshot}
+        onClose={() => setShareOpen(false)}
+        programPath="/"
+      />
+    </div>
+  );
   }
 
   if (showTimerSelect) {

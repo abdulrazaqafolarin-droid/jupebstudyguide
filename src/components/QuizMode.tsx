@@ -283,7 +283,6 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
             </div>
           </div>
         </div>
-      </div>
 
       <ShareQuizDialog
         open={shareOpen}

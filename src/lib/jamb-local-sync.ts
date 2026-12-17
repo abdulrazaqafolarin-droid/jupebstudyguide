@@ -1,6 +1,14 @@
 export interface JambSavedAnswerSync {
   selected: string;
   savedAt: number;
+  feedback?: {
+    gradable: boolean;
+    isCorrect?: boolean;
+    correctOption?: string;
+    explanation?: string;
+    explanationImages?: string[];
+    message?: string;
+  };
 }
 
 export interface RemoteJambProgressSync {

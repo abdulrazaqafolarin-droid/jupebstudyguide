@@ -1,4 +1,6 @@
+import { Capacitor } from "@capacitor/core";
 import type { ExamProgramId } from "@/lib/exam-program";
+import { GROUP_INVITE_PUBLIC_HOST } from "@/lib/group-invite";
 import type { MCQOption, Subject } from "@/types/question";
 import type { StudyCategory, StudyQuestion } from "@/types/study-questions";
 import type { JambQuestion } from "@/lib/jamb-question-service";
@@ -359,12 +361,22 @@ export function buildSharedActivityPath(token: string): string {
   return safeToken ? `${SHARED_ACTIVITY_PUBLIC_PATH}/${safeToken}` : SHARED_ACTIVITY_PUBLIC_PATH;
 }
 
+export function resolveSharedActivityOrigin(explicitOrigin?: string): string {
+  const configured =
+    (typeof explicitOrigin === "string" && explicitOrigin.trim()) ||
+    import.meta.env.VITE_APP_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  if (typeof window === "undefined" || Capacitor.isNativePlatform()) {
+    return `https://${GROUP_INVITE_PUBLIC_HOST}`;
+  }
+  return window.location.origin.replace(/\/+$/, "");
+}
+
 export function buildSharedActivityUrl(
   token: string,
   options: { origin?: string; conversationId?: string; groupInviteToken?: string } = {},
 ): string {
-  const origin = (options.origin ?? (typeof window !== "undefined" ? window.location.origin : "https://rutexjupebmaster.vercel.app"))
-    .replace(/\/+$/, "");
+  const origin = resolveSharedActivityOrigin(options.origin);
   const path = buildSharedActivityPath(token);
   const params = new URLSearchParams();
   if (options.conversationId) params.set("conversation", options.conversationId);

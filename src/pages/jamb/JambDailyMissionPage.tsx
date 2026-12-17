@@ -61,7 +61,7 @@ export default function JambDailyMissionPage() {
   const { missionId } = useParams<{ missionId?: string }>();
   const { history, ready, remoteSupported, createMission, updateMission } = useJambDailyMissions();
   const { bookmarks, toggle: toggleBookmark, isReady: bookmarksReady } = useJambBookmarks();
-  const { saveAnswer: savePracticeAnswer } = useJambPracticeProgress();
+  const { saveAnswer: savePracticeAnswer, recordAnswerFeedback } = useJambPracticeProgress();
   const { preferences: studyPreferences, isReady: studyPreferencesReady } = useJambStudyPreferences();
   const { stream, setStream } = useSubjectStream();
   const focusSubjects = useMemo(() => getJambFocusSubjects(studyPreferences), [studyPreferences]);
@@ -193,7 +193,7 @@ export default function JambDailyMissionPage() {
       });
       if (error) throw error;
       if (requestSequence.current[requestKey] !== sequence) return;
-      updateMission(mission.id, (current) => applyJambMissionAnswerCheck(current, questionId, {
+      const checkedFeedback = {
         gradable: data?.gradable === true,
         isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
         correctOption: typeof data?.correct_option === "string" ? data.correct_option : undefined,
@@ -201,7 +201,9 @@ export default function JambDailyMissionPage() {
         explanationImages: Array.isArray(data?.explanation_images)
           ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
           : undefined,
-      }));
+      };
+      updateMission(mission.id, (current) => applyJambMissionAnswerCheck(current, questionId, checkedFeedback));
+      recordAnswerFeedback(questionId, option, checkedFeedback);
       if (data?.gradable !== true && data?.message) {
         setAnswerErrors((previous) => ({ ...previous, [questionId]: String(data.message) }));
       }

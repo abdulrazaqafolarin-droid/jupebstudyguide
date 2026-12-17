@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Capacitor } from "@capacitor/core";
 import type { StudyQuestion } from "@/types/study-questions";
 import type { JambQuestion } from "@/lib/jamb-question-service";
 import {
@@ -9,6 +10,7 @@ import {
   buildSharedActivityUrl,
   normalizeSharedActivityToken,
   ownerFromUser,
+  resolveSharedActivityOrigin,
 } from "./shared-activity";
 
 const TOKEN = "ab".repeat(32);
@@ -242,5 +244,17 @@ describe("shared activity owner and links", () => {
     expect(url).toBe(
       `https://rutex.example/shared-activity/${TOKEN}?conversation=conv-1&group_invite=invite-1`,
     );
+  });
+
+  it("uses the public production host for external links on native apps", () => {
+    const nativeSpy = vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+    try {
+      expect(resolveSharedActivityOrigin()).toBe("https://rutexjupebmaster.vercel.app");
+      expect(buildSharedActivityUrl(TOKEN)).toBe(
+        `https://rutexjupebmaster.vercel.app/shared-activity/${TOKEN}`,
+      );
+    } finally {
+      nativeSpy.mockRestore();
+    }
   });
 });

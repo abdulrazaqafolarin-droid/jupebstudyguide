@@ -86,7 +86,7 @@ export default function JambStudyPage() {
   const initialLoadStarted = useRef(false);
 
   const { bookmarks, toggle: toggleBookmark, isReady: bookmarksReady } = useJambBookmarks();
-  const { savedAnswers, saveAnswer } = useJambPracticeProgress();
+  const { savedAnswers, saveAnswer, recordAnswerFeedback } = useJambPracticeProgress();
   const {
     rateQuestion, dueQuestionIds, getStats, isReady: reviewReady,
   } = useJambReviewProgress();
@@ -258,7 +258,7 @@ export default function JambStudyPage() {
       });
       if (error) throw error;
       if (answerCheckSequence.current !== sequence) return;
-      setFeedback({
+      const checkedFeedback: AnswerFeedback = {
         gradable: data?.gradable === true,
         isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
         correctOption: typeof data?.correct_option === "string" ? data.correct_option : undefined,
@@ -267,7 +267,9 @@ export default function JambStudyPage() {
           ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
           : undefined,
         message: typeof data?.message === "string" ? data.message : undefined,
-      });
+      };
+      setFeedback(checkedFeedback);
+      recordAnswerFeedback(questionId, option, checkedFeedback);
     } catch (reason) {
       if (answerCheckSequence.current === sequence) {
         setPageError(reason instanceof Error

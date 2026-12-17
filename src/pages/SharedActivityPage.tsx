@@ -25,10 +25,8 @@ import {
   normalizeSharedActivityToken,
   type SharedActivityRecord,
 } from "@/lib/shared-activity";
-import {
-  GROUP_INVITE_APP_SCHEME,
-  normalizeGroupInviteToken,
-} from "@/lib/group-invite";
+import { normalizeGroupInviteToken } from "@/lib/group-invite";
+import { NATIVE_APP_SCHEME } from "@/lib/native-app-config";
 import { friendlyErrorMessage } from "@/lib/user-facing-error";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -283,7 +281,7 @@ export default function SharedActivityPage() {
     user && conversationId && (membership === null || membership === "loading"),
   );
   const appDeepLink = token
-    ? buildSharedActivityAppUrl(token, GROUP_INVITE_APP_SCHEME, {
+    ? buildSharedActivityAppUrl(token, NATIVE_APP_SCHEME, {
         conversationId: conversationId ?? undefined,
         groupInviteToken: groupInviteToken ?? undefined,
       })
@@ -335,6 +333,32 @@ export default function SharedActivityPage() {
               className="border-border/60"
             />
 
+            {/* App fallback is available for every shared link, not only links
+                that carry a conversation or group invite context. */}
+            {!Capacitor.isNativePlatform() && appDeepLink && (
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                    <ExternalLink className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Have the Rutex app?</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {conversationId
+                        ? "Open this shared activity in the app and continue in the conversation."
+                        : "Open this shared activity in the app to continue exploring it there."}
+                    </p>
+                  </div>
+                </div>
+                <Button asChild variant="outline" className="rounded-xl">
+                  <a href={appDeepLink}>
+                    <ExternalLink className="mr-2 h-4 w-4" />
+                    Open in Rutex app
+                  </a>
+                </Button>
+              </section>
+            )}
+
             {/* Conversation context: direct link to the DM or group where this was shared. */}
             {conversationId && (
               <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/8 via-card to-accent/5 p-4">
@@ -375,14 +399,6 @@ export default function SharedActivityPage() {
                         <Users className="mr-2 h-4 w-4" />
                       )}
                       {user ? "Join group" : "Sign in to join group"}
-                    </Button>
-                  )}
-                  {!Capacitor.isNativePlatform() && appDeepLink && (
-                    <Button asChild variant="outline" className="rounded-xl">
-                      <a href={appDeepLink}>
-                        <ExternalLink className="mr-2 h-4 w-4" />
-                        Open in Rutex app
-                      </a>
                     </Button>
                   )}
                   {membershipPending && (

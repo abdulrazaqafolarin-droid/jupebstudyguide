@@ -50,6 +50,16 @@ describe("reconcileJambProgress", () => {
     expect(result.merged.q1).toEqual({ selected: "D", savedAt: 1000 });
     expect(result.pendingUpserts).toHaveLength(1);
   });
+
+  it("keeps locally recorded answer feedback when cloud progress matches", () => {
+    const feedback = { gradable: true, isCorrect: true, correctOption: "D", explanation: "Because." };
+    const result = reconcileJambProgress(
+      { q1: { selected: "D", savedAt: 1000, feedback } },
+      [{ questionId: "q1", selected: "D", savedAt: 1000 }],
+    );
+
+    expect(result.merged.q1).toEqual({ selected: "D", savedAt: 1000, feedback });
+  });
 });
 
 describe("reconcileJambBookmarks", () => {

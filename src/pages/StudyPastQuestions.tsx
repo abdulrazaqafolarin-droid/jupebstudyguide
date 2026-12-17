@@ -492,7 +492,7 @@ export default function StudyPastQuestions() {
     };
   }, [quizComplete, score]);
 
-  const handleRestartQuiz = () => {
+  const resetQuizState = useCallback(() => {
     timer.stop();
     setQuizComplete(false);
     setQuizResults([]);
@@ -500,6 +500,10 @@ export default function StudyPastQuestions() {
     setAiConversations({});
     setShareSnapshot(null);
     awardedRef.current = false;
+  }, [timer]);
+
+  const handleRestartQuiz = () => {
+    resetQuizState();
     setView("years");
   };
 
@@ -902,6 +906,7 @@ export default function StudyPastQuestions() {
                         }}
                         onAnswer={handleAnswer}
                         onComplete={handleComplete}
+                        onRestart={resetQuizState}
                         isBookmarked={(id) => isBookmarked(id)}
                         onToggleBookmark={(id) => toggle(id)}
                         aiConversations={aiConversations}

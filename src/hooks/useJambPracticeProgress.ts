@@ -4,9 +4,19 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { reconcileJambProgress } from "@/lib/jamb-local-sync";
 
+export interface JambAnswerFeedback {
+  gradable: boolean;
+  isCorrect?: boolean;
+  correctOption?: string;
+  explanation?: string;
+  explanationImages?: string[];
+  message?: string;
+}
+
 export interface JambSavedAnswer {
   selected: string;
   savedAt: number;
+  feedback?: JambAnswerFeedback;
 }
 type SavedAnswers = Record<string, JambSavedAnswer>;
 
@@ -150,5 +160,33 @@ export function useJambPracticeProgress() {
     answerWriteQueuesRef.current.set(writeKey, nextWrite);
   }, [isReady, setSavedAnswers, user?.id]);
 
-  return { savedAnswers, saveAnswer, isReady };
+  /**
+   * Attach reviewed answer feedback to the saved answer it belongs to. This
+   * keeps correctness and explanations available after a reload (and therefore
+   * in an exported year-activity snapshot) without changing the saved time.
+   */
+  const recordAnswerFeedback = useCallback((
+    questionId: string,
+    selected: string,
+    feedback: JambAnswerFeedback,
+  ) => {
+    if (!isReady || !questionId || !/^[A-E]$/.test(selected)) return;
+    const existing = savedAnswersRef.current[questionId];
+    if (existing?.selected === selected) {
+      savedAnswersRef.current = {
+        ...savedAnswersRef.current,
+        [questionId]: { ...existing, feedback },
+      };
+    }
+    setSavedAnswers((previous) => {
+      const current = previous[questionId];
+      if (!current || current.selected !== selected) return previous;
+      return {
+        ...previous,
+        [questionId]: { ...current, feedback },
+      };
+    });
+  }, [isReady, setSavedAnswers]);
+
+  return { savedAnswers, saveAnswer, recordAnswerFeedback, isReady };
 }

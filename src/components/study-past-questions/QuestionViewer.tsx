@@ -32,6 +32,7 @@ interface QuestionViewerProps {
   onAnswer?: (questionId: string, answer: string) => void;
   onComplete?: (answers: AnswerEntry[]) => void;
   onBack?: () => void;
+  onRestart?: () => void;
   isBookmarked?: (id: string) => boolean;
   onToggleBookmark?: (id: string) => void;
   aiConversations?: Record<string, AITutorMessage[]>;
@@ -51,6 +52,7 @@ export function QuestionViewer({
   onAnswer,
   onComplete,
   onBack,
+  onRestart,
   isBookmarked,
   onToggleBookmark,
   aiConversations,
@@ -156,7 +158,8 @@ export function QuestionViewer({
     setResults([]);
     setCurrent(0);
     setDirection(0);
-  }, []);
+    onRestart?.();
+  }, [onRestart]);
 
   const allSubmittedSubQuestions = useMemo(() => {
     const ids = new Set<string>();
@@ -513,7 +516,7 @@ export function QuestionViewer({
         isOpen={showAITutor}
         onClose={() => setShowAITutor(false)}
         initialMessages={aiConversations?.[question.id] ?? []}
-        onMessagesChange={(messages) => onAIConversationChange?.(question.id, messages)}
+        onMessagesChange={(messages, questionId) => onAIConversationChange?.(questionId, messages)}
       />
     </>
   );

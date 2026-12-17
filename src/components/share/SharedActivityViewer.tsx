@@ -43,6 +43,33 @@ interface SharedActivityViewerProps {
   revision?: number;
 }
 
+interface ActiveSharedStream {
+  controller: AbortController;
+  activityId: string;
+  viewerId: string;
+  questionId: string;
+  assistantText: string;
+}
+
+function persistSharedReply(
+  stream: Pick<ActiveSharedStream, "activityId" | "viewerId" | "questionId">,
+  text: string,
+  notify: boolean,
+): void {
+  const finalText = text.trim();
+  if (!finalText) return;
+  void saveSharedActivityChatMessage({
+    activityId: stream.activityId,
+    viewerId: stream.viewerId,
+    questionId: stream.questionId,
+    role: "assistant",
+    content: finalText,
+  }).catch((error) => {
+    console.warn("[SharedActivityViewer] Could not save private reply:", error);
+    if (notify) toast.error("The AI reply could not be saved to your private thread.");
+  });
+}
+
 function buildQuestionSystemPrompt(
   snapshot: SharedActivitySnapshot,
   question: SharedActivityQuestion,
@@ -146,6 +173,7 @@ export function SharedActivityViewer({
   const [input, setInput] = useState("");
   const [chatError, setChatError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const activeStreamRef = useRef<ActiveSharedStream | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const total = snapshot.questions.length;
@@ -190,9 +218,16 @@ export function SharedActivityViewer({
       });
     return () => {
       cancelled = true;
-      const controller = abortRef.current;
+      // Closing the sheet, expanding/collapsing or switching questions must
+      // not discard an in-flight reply. Save the partial answer for its own
+      // thread before aborting the request.
+      const active = activeStreamRef.current;
+      activeStreamRef.current = null;
       abortRef.current = null;
-      controller?.abort();
+      if (active) {
+        active.controller.abort();
+        persistSharedReply(active, active.assistantText, false);
+      }
     };
   }, [activityId, questionId, revision, viewerId]);
 
@@ -256,8 +291,15 @@ export function SharedActivityViewer({
     });
 
     const controller = new AbortController();
+    const stream: ActiveSharedStream = {
+      controller,
+      activityId,
+      viewerId,
+      questionId,
+      assistantText: "",
+    };
     abortRef.current = controller;
-    let assistantText = "";
+    activeStreamRef.current = stream;
     const systemPrompt = buildQuestionSystemPrompt(snapshot, question);
     const retrievalQuery = [
       question.subject,
@@ -277,23 +319,24 @@ export function SharedActivityViewer({
         {
           onDelta: (delta) => {
             // Ignore chunks from an aborted stream after switching question/view.
-            if (abortRef.current !== controller) return;
-            assistantText += delta;
+            if (activeStreamRef.current !== stream) return;
+            stream.assistantText += delta;
             setContinuation((previous) => {
               const next = [...previous];
               if (next.length > 0 && next[next.length - 1]?.role === "assistant") {
-                next[next.length - 1] = { role: "assistant", content: assistantText };
+                next[next.length - 1] = { role: "assistant", content: stream.assistantText };
               } else {
-                next.push({ role: "assistant", content: assistantText });
+                next.push({ role: "assistant", content: stream.assistantText });
               }
               return next;
             });
           },
           onDone: () => {
-            if (abortRef.current !== controller) return;
+            if (activeStreamRef.current !== stream || abortRef.current !== controller) return;
             abortRef.current = null;
+            activeStreamRef.current = null;
             setSending(false);
-            const finalText = assistantText.trim();
+            const finalText = stream.assistantText.trim();
             if (!finalText) {
               setContinuation((previous) => {
                 const next = [...previous];
@@ -312,20 +355,12 @@ export function SharedActivityViewer({
               next[next.length - 1] = { role: "assistant", content: finalText };
               return next;
             });
-            void saveSharedActivityChatMessage({
-              activityId,
-              viewerId,
-              questionId,
-              role: "assistant",
-              content: finalText,
-            }).catch((error) => {
-              console.warn("[SharedActivityViewer] Could not save private reply:", error);
-              toast.error("The AI reply could not be saved to your private thread.");
-            });
+            persistSharedReply(stream, finalText, true);
           },
           onError: (message) => {
-            if (abortRef.current !== controller) return;
+            if (activeStreamRef.current !== stream || abortRef.current !== controller) return;
             abortRef.current = null;
+            activeStreamRef.current = null;
             setSending(false);
             setChatError(message);
             toast.error(message);
@@ -345,8 +380,9 @@ export function SharedActivityViewer({
         snapshot.examProgramId,
       );
     } catch (error) {
-      if (abortRef.current !== controller) return;
+      if (activeStreamRef.current !== stream || abortRef.current !== controller) return;
       abortRef.current = null;
+      activeStreamRef.current = null;
       setSending(false);
       const message = error instanceof Error
         ? error.message

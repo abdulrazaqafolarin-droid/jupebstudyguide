@@ -5,7 +5,11 @@ import {
   ArrowLeft, Bookmark, BookmarkCheck, BookOpen, Bot, Sparkles,
   CalendarDays, FileCheck2, Loader2, Search, Share2, Shield, ShieldAlert, X,
 } from "lucide-react";
-import { useJambPracticeProgress } from "@/hooks/useJambPracticeProgress";
+import {
+  useJambPracticeProgress,
+  type JambAnswerFeedback,
+  type JambSavedAnswer,
+} from "@/hooks/useJambPracticeProgress";
 import { useJambBookmarks } from "@/hooks/useJambBookmarks";
 import { useActivation } from "@/hooks/useActivation";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,6 +69,64 @@ function isJambSubject(value: string | null | undefined): value is JambSubject {
   return Boolean(value && JAMB_QUESTION_BANK_SUBJECTS.includes(value as JambSubject));
 }
 
+function parseJambAnswerFeedback(data: unknown): JambAnswerFeedback {
+  const payload = (data ?? {}) as Record<string, unknown>;
+  return {
+    gradable: payload.gradable === true,
+    isCorrect: payload.gradable === true ? payload.is_correct === true : undefined,
+    correctOption: typeof payload.correct_option === "string" ? payload.correct_option : undefined,
+    explanation: typeof payload.explanation === "string" ? payload.explanation : undefined,
+    explanationImages: Array.isArray(payload.explanation_images)
+      ? payload.explanation_images.filter((url: unknown): url is string => typeof url === "string")
+      : undefined,
+    message: typeof payload.message === "string" ? payload.message : undefined,
+  };
+}
+
+async function requestJambAnswerFeedback(
+  questionId: string,
+  selectedOption: string,
+): Promise<JambAnswerFeedback> {
+  const { data, error } = await supabase.functions.invoke("exam-practice", {
+    body: {
+      action: "check-answer",
+      exam_program_id: "jamb",
+      question_id: questionId,
+      selected_option: selectedOption,
+    },
+  });
+  if (error) throw error;
+  return parseJambAnswerFeedback(data);
+}
+
+function feedbackForSavedAnswer(
+  questionId: string,
+  answer: string,
+  liveFeedbacks: Record<string, JambAnswerFeedback>,
+  savedAnswers: Record<string, JambSavedAnswer>,
+): JambAnswerFeedback | undefined {
+  if (!answer) return undefined;
+  if (liveFeedbacks[questionId]) return liveFeedbacks[questionId];
+  const saved = savedAnswers[questionId];
+  return saved?.selected === answer ? saved.feedback : undefined;
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const item = items[cursor];
+      cursor += 1;
+      await worker(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
 export default function JambPastQuestionsPage() {
   const { user } = useAuth();
   const { stream, setStream } = useSubjectStream();
@@ -102,10 +164,7 @@ export default function JambPastQuestionsPage() {
   const [schemaUnavailable, setSchemaUnavailable] = useState(false);
   const [authRevision, setAuthRevision] = useState(0);
   const authUserIdRef = useRef<string | null | undefined>(undefined);
-  const [feedbacks, setFeedbacks] = useState<Record<string, {
-    gradable: boolean; isCorrect?: boolean; correctOption?: string; explanation?: string;
-    explanationImages?: string[]; message?: string;
-  }>>({});
+  const [feedbacks, setFeedbacks] = useState<Record<string, JambAnswerFeedback>>({});
   const [checking, setChecking] = useState<Record<string, boolean>>({});
   const [tutorQuestion, setTutorQuestion] = useState<AITutorQuestion | null>(null);
   const [showTutor, setShowTutor] = useState(false);
@@ -113,7 +172,7 @@ export default function JambPastQuestionsPage() {
   const [shareSnapshot, setShareSnapshot] = useState<SharedActivitySnapshot | null>(null);
   const [sharingActivity, setSharingActivity] = useState(false);
   const { bookmarks, toggle: toggleJambBookmark, isReady: bookmarksReady } = useJambBookmarks();
-  const { savedAnswers, saveAnswer: savePracticeAnswer } = useJambPracticeProgress();
+  const { savedAnswers, saveAnswer: savePracticeAnswer, recordAnswerFeedback, isReady: practiceProgressReady } = useJambPracticeProgress();
   const { status: activationStatus } = useActivation();
   const isAdmin = activationStatus.is_admin;
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
@@ -194,6 +253,10 @@ export default function JambPastQuestionsPage() {
       setSelected({});
       setFeedbacks({});
       setChecking({});
+      setAiConversations({});
+      setShowTutor(false);
+      setTutorQuestion(null);
+      setShareSnapshot(null);
       setGlobalSearchResults([]);
       setError(null);
       setSchemaUnavailable(false);
@@ -396,6 +459,8 @@ export default function JambPastQuestionsPage() {
     pendingQuestionIndexRef.current = 0;
     setSelected({});
     setAiConversations({});
+    setShowTutor(false);
+    setTutorQuestion(null);
     setShareSnapshot(null);
     setView("years");
   };
@@ -408,6 +473,8 @@ export default function JambPastQuestionsPage() {
     pendingQuestionIndexRef.current = 0;
     setSelected({});
     setAiConversations({});
+    setShowTutor(false);
+    setTutorQuestion(null);
     setShareSnapshot(null);
     setShowQuestionGrid(false);
     setView("questions");
@@ -449,29 +516,13 @@ export default function JambPastQuestionsPage() {
     savePracticeAnswer(questionId, answer);
     setChecking((previous) => ({ ...previous, [questionId]: true }));
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("exam-practice", {
-        body: {
-          action: "check-answer",
-          exam_program_id: "jamb",
-          question_id: questionId,
-          selected_option: answer,
-        },
-      });
-      if (invokeError) throw invokeError;
+      const checkedFeedback = await requestJambAnswerFeedback(questionId, answer);
       if (answerCheckSequenceRef.current[questionId] !== requestSequence) return;
       setFeedbacks((previous) => ({
         ...previous,
-        [questionId]: {
-          gradable: data?.gradable === true,
-          isCorrect: data?.gradable === true ? data.is_correct === true : undefined,
-          correctOption: data?.gradable === true ? data.correct_option : undefined,
-          explanation: data?.gradable === true ? data.explanation : undefined,
-          explanationImages: data?.gradable === true && Array.isArray(data.explanation_images)
-            ? data.explanation_images.filter((url: unknown): url is string => typeof url === "string")
-            : undefined,
-          message: data?.message,
-        },
+        [questionId]: checkedFeedback,
       }));
+      recordAnswerFeedback(questionId, answer, checkedFeedback);
     } catch (reason) {
       if (answerCheckSequenceRef.current[questionId] !== requestSequence) return;
       setFeedbacks((previous) => ({
@@ -551,6 +602,10 @@ export default function JambPastQuestionsPage() {
 
   const handleOpenShare = useCallback(async () => {
     if (questions.length === 0 || sharingActivity) return;
+    if (!practiceProgressReady) {
+      toast.error("Your saved JAMB progress is still loading. Please try again in a moment.");
+      return;
+    }
     setSharingActivity(true);
     try {
       // The page shows one 20-question page at a time, but a year share must
@@ -578,8 +633,37 @@ export default function JambPastQuestionsPage() {
         return;
       }
       const answers: Record<string, string> = {};
+      const shareFeedbacks: Record<string, JambAnswerFeedback> = {};
+      const unansweredFeedback: JambQuestion[] = [];
       for (const question of allQuestions) {
-        answers[question.id] = selected[question.id] ?? savedAnswers[question.id]?.selected ?? "";
+        const answer = selected[question.id] ?? savedAnswers[question.id]?.selected ?? "";
+        answers[question.id] = answer;
+        const known = feedbackForSavedAnswer(question.id, answer, feedbacks, savedAnswers);
+        if (known) shareFeedbacks[question.id] = known;
+        else if (answer) unansweredFeedback.push(question);
+      }
+      // Saved answers restored from old/cloud progress may not carry their
+      // reviewed feedback yet. Resolve those before snapshotting so the shared
+      // year keeps correctness/explanations after reloads and on new devices.
+      let unverifiedCount = 0;
+      if (unansweredFeedback.length > 0) {
+        await runWithConcurrency(unansweredFeedback, 4, async (question) => {
+          try {
+            const checked = await requestJambAnswerFeedback(question.id, answers[question.id]);
+            shareFeedbacks[question.id] = checked;
+            recordAnswerFeedback(question.id, answers[question.id], checked);
+            setFeedbacks((previous) => ({ ...previous, [question.id]: checked }));
+          } catch (reason) {
+            unverifiedCount += 1;
+            console.warn("[JAMB share] Could not verify a saved answer:", question.id, reason);
+          }
+        });
+      }
+      if (unverifiedCount > 0) {
+        toast.error(
+          `${unverifiedCount} saved answer${unverifiedCount === 1 ? "" : "s"} could not be checked. ` +
+          "Sharing the year with the available results.",
+        );
       }
       setShareSnapshot(
         buildJambActivitySnapshot({
@@ -588,7 +672,7 @@ export default function JambPastQuestionsPage() {
           subjectLabel: JAMB_SUBJECT_INFO[subject].label,
           year,
           answers,
-          feedbacks,
+          feedbacks: shareFeedbacks,
           aiChats: aiConversations,
           owner: ownerFromUser(user),
           title: `${JAMB_SUBJECT_INFO[subject].label} ${year ?? "All Years"}`,
@@ -599,7 +683,19 @@ export default function JambPastQuestionsPage() {
     } finally {
       setSharingActivity(false);
     }
-  }, [questions, sharingActivity, subject, year, selected, savedAnswers, feedbacks, aiConversations, user]);
+  }, [
+    questions,
+    sharingActivity,
+    subject,
+    year,
+    selected,
+    savedAnswers,
+    feedbacks,
+    aiConversations,
+    user,
+    recordAnswerFeedback,
+    practiceProgressReady,
+  ]);
 
   // Match JUPEB's arrow-key navigation without hijacking arrow keys while a
   // learner is typing in search or any editable control.
@@ -627,7 +723,7 @@ export default function JambPastQuestionsPage() {
   const renderQuestionCard = (question: JambQuestion) => {
     const bookmarked = bookmarksReady && bookmarks.includes(question.id);
     const current = selected[question.id] ?? savedAnswers[question.id]?.selected ?? "";
-    const feedback = feedbacks[question.id];
+    const feedback = feedbackForSavedAnswer(question.id, current, feedbacks, savedAnswers);
     return (
       <article key={question.id} className="rounded-2xl border border-border bg-card p-4 chalk-texture sm:p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -907,7 +1003,7 @@ export default function JambPastQuestionsPage() {
                     const inYear = globalSearchResults.filter((item) => item.subject === question.subject && item.year === question.year);
                     pendingQuestionIndexRef.current = Math.max(0, inYear.findIndex((item) => item.id === question.id));
                     setSubject(question.subject); setYear(question.year); setExpandedYear(question.year);
-                    setSearch(globalSearchTerm.trim()); setOffset(0); setSelected({}); setAiConversations({}); setShareSnapshot(null);
+                    setSearch(globalSearchTerm.trim()); setOffset(0); setSelected({}); setAiConversations({}); setShowTutor(false); setTutorQuestion(null); setShareSnapshot(null);
                     setView("questions"); setShowGlobalSearch(false);
                   }} className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-accent/50">
                     <div className="mb-1 flex items-center justify-between gap-2">
@@ -1232,8 +1328,8 @@ export default function JambPastQuestionsPage() {
           onClose={() => setShowTutor(false)}
           examProgramId="jamb"
           initialMessages={aiConversations[tutorQuestion.id] ?? []}
-          onMessagesChange={(messages) =>
-            handleAIConversationChange(tutorQuestion.id, messages)
+          onMessagesChange={(messages, questionId) =>
+            handleAIConversationChange(questionId, messages)
           }
         />
       )}

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { MCQOption } from '@/types/question';
 import type { ExamProgramId } from '@/lib/exam-program';
 import { Textarea } from './ui/textarea';
@@ -50,7 +50,7 @@ interface AITutorProps {
   /** Restores a question's previous thread when the learner navigates back. */
   initialMessages?: AITutorMessage[];
   /** Lets the parent snapshot the conversation when the learner shares a year. */
-  onMessagesChange?: (messages: AITutorMessage[]) => void;
+  onMessagesChange?: (messages: AITutorMessage[], questionId: string) => void;
 }
 
 const QUICK_PROMPTS = [
@@ -100,6 +100,12 @@ export const AITutor = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const assistantContentRef = useRef('');
   const prevQuestionKey = useRef(`${examProgramId}:${question.id}`);
+  const messagesQuestionIdRef = useRef(question.id);
+  const latestMessagesRef = useRef<Message[]>(messages);
+  latestMessagesRef.current = messages;
+  const lastEmittedRef = useRef<Message[] | null>(null);
+  const lastEmittedQuestionIdRef = useRef<string | null>(null);
+  const emitTimerRef = useRef<number | null>(null);
   /** Controller for the in-flight AI response — aborted by the stop button. */
   const abortRef = useRef<AbortController | null>(null);
   
@@ -125,22 +131,56 @@ export const AITutor = ({
     }
   }, [isOpen]);
 
-  useEffect(() => {
+  const emitMessages = useCallback((next: Message[], questionId: string) => {
+    if (lastEmittedRef.current === next && lastEmittedQuestionIdRef.current === questionId) return;
+    lastEmittedRef.current = next;
+    lastEmittedQuestionIdRef.current = questionId;
+    onMessagesChangeRef.current?.(next, questionId);
+  }, []);
+
+  const flushMessages = useCallback((questionId: string) => {
+    if (emitTimerRef.current !== null) {
+      window.clearTimeout(emitTimerRef.current);
+      emitTimerRef.current = null;
+    }
+    emitMessages(latestMessagesRef.current, questionId);
+  }, [emitMessages]);
+
+  useLayoutEffect(() => {
     const questionKey = `${examProgramId}:${question.id}`;
     if (prevQuestionKey.current !== questionKey) {
+      // Flush the previous thread before the new question resets state so a
+      // pending throttled emit can never be attributed to the new question.
+      flushMessages(messagesQuestionIdRef.current);
       abortRef.current?.abort();
       abortRef.current = null;
       setIsLoading(false);
+      messagesQuestionIdRef.current = question.id;
       setMessages(initialMessagesRef.current);
       setInput('');
       setEditingIndex(null);
       prevQuestionKey.current = questionKey;
     }
-  }, [question.id, examProgramId]);
+  }, [question.id, examProgramId, flushMessages]);
 
+  // Parents snapshot these messages for sharing. Emitting on every streamed
+  // token re-renders the whole quiz page, so throttle streaming updates while
+  // still flushing immediately when a response settles, stops or closes.
   useEffect(() => {
-    onMessagesChangeRef.current?.(messages);
-  }, [messages]);
+    if (!isLoading) {
+      flushMessages(messagesQuestionIdRef.current);
+      return;
+    }
+    if (emitTimerRef.current !== null) return;
+    emitTimerRef.current = window.setTimeout(() => {
+      emitTimerRef.current = null;
+      emitMessages(latestMessagesRef.current, messagesQuestionIdRef.current);
+    }, 250);
+  }, [messages, isLoading, emitMessages, flushMessages]);
+
+  useEffect(() => () => {
+    flushMessages(messagesQuestionIdRef.current);
+  }, [flushMessages]);
 
   useEffect(() => {
     if (!isOpen) {

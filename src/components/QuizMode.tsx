@@ -150,16 +150,6 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
     }
   };
 
-  if (!questions.length) {
-    return (
-      <div className="max-w-2xl mx-auto text-center py-20">
-        <BookOpen className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
-        <p className="text-muted-foreground font-medium">No questions available</p>
-        <p className="text-sm text-muted-foreground/60 mt-1">Check back later or try a different subject.</p>
-      </div>
-    );
-  }
-
   const shareSnapshot = useMemo<SharedQuizSnapshot | null>(() => {
     if (!quizComplete || !user) return null;
     return buildJupebQuizSnapshot({
@@ -169,6 +159,16 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
       owner: ownerFromUser(user),
     });
   }, [quizComplete, user, questions, subject, timerMinutes]);
+
+  if (!questions.length) {
+    return (
+      <div className="max-w-2xl mx-auto text-center py-20">
+        <BookOpen className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
+        <p className="text-muted-foreground font-medium">No questions available</p>
+        <p className="text-sm text-muted-foreground/60 mt-1">Check back later or try a different subject.</p>
+      </div>
+    );
+  }
 
   if (quizComplete) {
     const correctCount = answers.filter(a => a.isGradable && a.isCorrect).length;

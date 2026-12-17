@@ -36,14 +36,18 @@ function OnboardingGuard({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     setStatus(null);
     setLoadError(false);
+    const timer = window.setTimeout(() => {
+      if (!cancelled) setLoadError(true);
+    }, 15_000);
     fetchOnboardingStatus(user.id, programId)
-      .then((next) => { if (!cancelled) setStatus(next); })
+      .then((next) => { if (!cancelled) { window.clearTimeout(timer); setStatus(next); } })
       .catch((error) => {
         if (cancelled) return;
+        window.clearTimeout(timer);
         console.error('[onboarding] status load failed:', error);
         setLoadError(true);
       });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [user?.id, programId, retry]);
 
   useEffect(() => {
@@ -88,13 +92,20 @@ function RequireProgrammeSelection({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
+    let timedOut = false;
     setSelected(undefined);
     setLoadError(false);
+    const timer = window.setTimeout(() => {
+      if (!cancelled) {
+        timedOut = true;
+        setLoadError(true);
+      }
+    }, 15_000);
     void (async () => {
       try {
         const { data, error } = await supabase.from('profiles')
           .select('selected_exam_program').eq('user_id', user.id).maybeSingle();
-        if (cancelled) return;
+        if (cancelled || timedOut) return;
         if (error) { setLoadError(true); return; }
 
         let value = data?.selected_exam_program;
@@ -113,7 +124,7 @@ function RequireProgrammeSelection({ children }: { children: React.ReactNode }) 
           const { data: selectionData, error: selectionError } = await supabase.rpc(
             'should_offer_multi_programme_oauth_selection'
           );
-          if (cancelled) return;
+          if (cancelled || timedOut) return;
           if (selectionError) { setLoadError(true); return; }
           const result = selectionData as { selection_required?: boolean } | null;
           if (result?.selection_required === true) value = null;
@@ -127,10 +138,12 @@ function RequireProgrammeSelection({ children }: { children: React.ReactNode }) 
 
         setSelected(value === 'jamb' || value === 'jupeb' ? value : null);
       } catch {
-        if (!cancelled) setLoadError(true);
+        if (!cancelled && !timedOut) setLoadError(true);
+      } finally {
+        window.clearTimeout(timer);
       }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [user?.id, retry]);
 
   if (loadError) {

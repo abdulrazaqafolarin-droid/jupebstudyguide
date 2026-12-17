@@ -1,5 +1,10 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react';
-import { AlertTriangle, RefreshCw, Copy } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Wrench } from 'lucide-react';
+import {
+  isChunkLoadError,
+  navigateToCacheReset,
+  recoverFromChunkLoadError,
+} from '@/lib/chunk-load-recovery';
 
 interface Props {
   children: ReactNode;
@@ -25,26 +30,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught:', error, errorInfo);
-    // Auto-reload on stale chunk load failures (PWA redeploy) — capped at
-    // 2 reloads per 10 minutes via sessionStorage so a permanently broken
-    // chunk or an offline reload can't loop forever.
-    if (
-      !reloading &&
-      error.message?.includes('dynamically imported')
-    ) {
-      try {
-        const raw = sessionStorage.getItem('eb-auto-reload');
-        const state = raw ? (JSON.parse(raw) as { t: number; n: number }) : { t: 0, n: 0 };
-        const now = Date.now();
-        const n = now - state.t < 600_000 ? state.n + 1 : 1;
-        sessionStorage.setItem('eb-auto-reload', JSON.stringify({ t: now, n }));
-        if (n <= 2) {
-          reloading = true;
-          setTimeout(() => window.location.reload(), 100);
-        }
-      } catch {
-        // Storage blocked — skip auto-reload rather than risk a loop.
-      }
+    // Auto-recover from stale chunk load failures after a deployment. Chrome,
+    // Safari and Firefox use different messages, so use the shared detector.
+    // The helper caps reloads and performs one service-worker/cache reset
+    // before giving up, preventing an offline/broken loop.
+    if (!reloading && isChunkLoadError(error)) {
+      const outcome = recoverFromChunkLoadError();
+      if (outcome !== 'none') reloading = true;
     }
   }
 
@@ -75,12 +67,22 @@ export class ErrorBoundary extends Component<Props, State> {
                 </pre>
               )}
             </div>
-            <button
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" /> Reload page
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+              >
+                <RefreshCw className="w-4 h-4" /> Reload page
+              </button>
+              {isChunkLoadError(err) && (
+                <button
+                  onClick={() => navigateToCacheReset()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-colors"
+                >
+                  <Wrench className="w-4 h-4" /> Repair &amp; reload
+                </button>
+              )}
+            </div>
           </div>
         </div>
       );

@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 import { clientsClaim } from 'workbox-core';
+import { ExpirationPlugin } from 'workbox-expiration';
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { registerRoute } from 'workbox-routing';
+import { NetworkFirst } from 'workbox-strategies';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -14,12 +17,49 @@ interface ActionNotificationOptions extends NotificationOptions {
 // publishable key is not a service-role credential.
 const SUPABASE_URL = "https://gzyczowqqywesqhqqpdi.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GVQs-O9yijr0XIbB6cVvEw_pvQyFXbX";
+const PAGE_CACHE = 'rutex-pages-v1';
 
+// Hashed assets and the web manifest are precached. index.html is deliberately
+// not precached: navigations are handled network-first below so a new deploy
+// is visible on the next load instead of being trapped behind an old shell.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// The page keeps the old bundle until the student confirms an update.
-// After SKIP_WAITING, claim existing tabs so the page can detect controlchange.
+registerRoute(
+  ({ request, url }) => request.mode === 'navigate' && url.origin === self.location.origin,
+  new NetworkFirst({
+    cacheName: PAGE_CACHE,
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 12, maxAgeSeconds: 7 * 24 * 60 * 60 }),
+      {
+        async handlerDidError({ request }) {
+          const cache = await self.caches.open(PAGE_CACHE);
+          const direct = await cache.match(request);
+          if (direct) return direct;
+          const keys = await cache.keys();
+          const shellKey =
+            keys.find((key) => new URL(key.url).pathname === '/') ??
+            keys.find((key) => new URL(key.url).pathname === '/index.html');
+          if (shellKey) {
+            const shell = await cache.match(shellKey);
+            if (shell) return shell;
+          }
+          return Response.error();
+        },
+      },
+    ],
+  }),
+);
+
+// A fully precached worker activates immediately instead of waiting for the
+// student to tap the update banner. Open tabs still running the old bundle
+// receive controllerchange and surface the reload prompt; online navigations
+// always pick up the latest HTML shell.
+self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+// Kept for compatibility with older pages that explicitly request activation.
 clientsClaim();
 
 self.addEventListener('message', (event) => {

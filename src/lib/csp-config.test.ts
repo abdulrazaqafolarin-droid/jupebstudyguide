@@ -22,6 +22,11 @@ function findHeaderCsp(): string {
   );
 }
 
+function findHeader(source: string, key: string): string {
+  const entry = vercelConfig.headers.find((header) => header.source === source);
+  return entry?.headers.find((header) => header.key === key)?.value ?? "";
+}
+
 function findMetaCsp(): string {
   return (
     indexHtml.match(
@@ -72,5 +77,21 @@ describe("content security policy", () => {
     expect(directive(headerCsp, "font-src")).toContain("data:");
     expect(directive(findMetaCsp(), "font-src")).toContain("data:");
     expect(directive(headerCsp, "worker-src")).toContain("blob:");
+  });
+
+  it("allows the PDF/OCR worker CDN and in-app camera needed for web parity", () => {
+    for (const csp of [findHeaderCsp(), findMetaCsp()]) {
+      expect(directive(csp, "script-src")).toContain("https://cdn.jsdelivr.net");
+      expect(directive(csp, "connect-src")).toContain("https://cdn.jsdelivr.net");
+      expect(directive(csp, "worker-src")).toContain("https://cdn.jsdelivr.net");
+    }
+    expect(findHeader("/(.*)", "Permissions-Policy")).toContain("camera=(self)");
+  });
+
+  it("keeps HTML fresh while hashing assets for long-term caching", () => {
+    expect(findHeader("/assets/(.*)", "Cache-Control")).toContain("immutable");
+    expect(findHeader("/", "Cache-Control")).toContain("must-revalidate");
+    expect(findHeader("/index.html", "Cache-Control")).toContain("must-revalidate");
+    expect(findHeader("/sw.js", "Cache-Control")).toContain("no-store");
   });
 });

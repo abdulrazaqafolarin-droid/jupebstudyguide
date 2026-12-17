@@ -44,13 +44,14 @@ export default defineConfig(({ mode }) => ({
           { src: "/pwa-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: {
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        runtimeCaching: [
-          { urlPattern: /^https?:\/\/.*\.supabase\.co\/.*/i, handler: "NetworkOnly" },
-          { urlPattern: /^https?:\/\/.*\.googleapis\.com\/.*/i, handler: "NetworkOnly" },
-          { urlPattern: /^https?:\/\/.*\.groq\.com\/.*/i, handler: "NetworkOnly" },
-        ],
+      injectManifest: {
+        // index.html is intentionally excluded from the precache. The service
+        // worker serves navigations network-first so a fresh deployment is
+        // picked up on the next load instead of being trapped behind an old
+        // cached shell. Hashed JS/CSS chunks stay precached for offline use.
+        globPatterns: ["**/*.{js,css,ico,png,svg,woff2,webmanifest}"],
+        globIgnores: ["**/index.html", "**/sw.js"],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
   ],

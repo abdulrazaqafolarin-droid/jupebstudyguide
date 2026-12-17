@@ -26,6 +26,26 @@ const EMPTY: OnboardingStatus = {
 const cache = new Map<string, OnboardingStatus>();
 const inFlight = new Map<string, Promise<OnboardingStatus>>();
 const keyFor = (userId: string, programId: ExamProgramId) => `${userId}:${programId}`;
+const QUERY_TIMEOUT_MS = 12_000;
+
+function withQueryTimeout<T>(request: PromiseLike<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(
+      () => reject(new Error(`${label} timed out`)),
+      QUERY_TIMEOUT_MS,
+    );
+    Promise.resolve(request).then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 export function getCachedOnboardingStatus(userId: string, programId: ExamProgramId): OnboardingStatus | null {
   return cache.get(keyFor(userId, programId)) ?? null;
@@ -48,12 +68,21 @@ export function fetchOnboardingStatus(userId: string, programId: ExamProgramId):
   const request = (async () => {
     try {
       const [profileRes, sessionsRes, onboardingRes] = await Promise.all([
-        supabase.from('profiles')
-          .select('is_admin, display_name, theme_preference, school_name, exam_seat_number, selected_exam_program, onboarding_completed_at, onboarding_data')
-          .eq('user_id', userId).maybeSingle(),
-        supabase.from('study_sessions').select('sessions').eq('user_id', userId).maybeSingle(),
-        supabase.from('exam_program_onboarding').select('completed_at, data')
-          .eq('user_id', userId).eq('exam_program_id', programId).maybeSingle(),
+        withQueryTimeout(
+          supabase.from('profiles')
+            .select('is_admin, display_name, theme_preference, school_name, exam_seat_number, selected_exam_program, onboarding_completed_at, onboarding_data')
+            .eq('user_id', userId).maybeSingle(),
+          'profile',
+        ),
+        withQueryTimeout(
+          supabase.from('study_sessions').select('sessions').eq('user_id', userId).maybeSingle(),
+          'study sessions',
+        ),
+        withQueryTimeout(
+          supabase.from('exam_program_onboarding').select('completed_at, data')
+            .eq('user_id', userId).eq('exam_program_id', programId).maybeSingle(),
+          'onboarding',
+        ),
       ]);
       if (profileRes.error) throw profileRes.error;
       if (sessionsRes.error) throw sessionsRes.error;

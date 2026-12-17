@@ -4,9 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Capacitor } from "@capacitor/core";
 
 /**
- * Prompt-driven PWA updater for the hand-written injectManifest worker.
- * New workers wait until the student chooses Update; that action explicitly
- * messages SKIP_WAITING and reloads only after the new worker claims this tab.
+ * Reload prompt for the hand-written injectManifest worker.
+ * A fully precached worker activates immediately; open tabs still running the
+ * previous bundle are prompted to reload so they never mix old and new chunks.
  */
 export function SWUpdatePrompt() {
   const isNativeApp = Capacitor.isNativePlatform();
@@ -28,7 +28,19 @@ export function SWUpdatePrompt() {
     let hasControlledOnce = Boolean(navigator.serviceWorker.controller);
 
     const revealWaitingWorker = (registration: ServiceWorkerRegistration) => {
-      if (!disposed && hasControlledOnce && registration.waiting) setUpdateReady(true);
+      if (!disposed && registration.waiting) setUpdateReady(true);
+    };
+
+    const watchInstalling = (registration: ServiceWorkerRegistration) => {
+      const installing = registration.installing;
+      if (!installing) return;
+      if (installing.state === "installed") {
+        revealWaitingWorker(registration);
+        return;
+      }
+      installing.addEventListener("statechange", () => {
+        if (installing.state === "installed") revealWaitingWorker(registration);
+      });
     };
 
     const onControllerChange = () => {
@@ -66,11 +78,7 @@ export function SWUpdatePrompt() {
 
     const onUpdateFound = () => {
       const registration = registrationRef.current;
-      const installing = registration?.installing;
-      if (!registration || !installing) return;
-      installing.addEventListener("statechange", () => {
-        if (installing.state === "installed") revealWaitingWorker(registration);
-      });
+      if (registration) watchInstalling(registration);
     };
 
     const onResume = () => {
@@ -80,15 +88,18 @@ export function SWUpdatePrompt() {
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     window.addEventListener("online", onResume);
     window.addEventListener("focus", onResume);
+    window.addEventListener("pageshow", onResume);
     document.addEventListener("visibilitychange", onResume);
 
     void navigator.serviceWorker.ready.then((registration) => {
       if (disposed) return;
       registrationRef.current = registration;
       registration.addEventListener("updatefound", onUpdateFound);
+      // An install may already be in flight (or waiting) before ready resolves.
+      watchInstalling(registration);
       revealWaitingWorker(registration);
       void checkForUpdates();
-      interval = window.setInterval(() => void checkForUpdates(), 6 * 60 * 60 * 1000);
+      interval = window.setInterval(() => void checkForUpdates(), 30 * 60 * 1000);
     }).catch(() => {
       /* service worker unavailable; the app still works online */
     });
@@ -98,6 +109,7 @@ export function SWUpdatePrompt() {
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       window.removeEventListener("online", onResume);
       window.removeEventListener("focus", onResume);
+      window.removeEventListener("pageshow", onResume);
       document.removeEventListener("visibilitychange", onResume);
       if (interval) window.clearInterval(interval);
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);

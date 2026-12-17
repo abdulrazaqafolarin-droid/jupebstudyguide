@@ -3,7 +3,7 @@ import { clientsClaim } from 'workbox-core';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
-import { NetworkFirst } from 'workbox-strategies';
+import { CacheFirst, NetworkFirst } from 'workbox-strategies';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -39,7 +39,8 @@ registerRoute(
           const keys = await cache.keys();
           const shellKey =
             keys.find((key) => new URL(key.url).pathname === '/') ??
-            keys.find((key) => new URL(key.url).pathname === '/index.html');
+            keys.find((key) => new URL(key.url).pathname === '/index.html') ??
+            keys[keys.length - 1];
           if (shellKey) {
             const shell = await cache.match(shellKey);
             if (shell) return shell;
@@ -48,6 +49,20 @@ registerRoute(
         },
       },
     ],
+  }),
+);
+
+// Hashed lazy route chunks and assets are immutable. Cache them the first time
+// they are requested so visited routes keep working offline without making
+// every install/download wait for the whole app bundle.
+registerRoute(
+  ({ url, request }) =>
+    request.method === 'GET' &&
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/assets/'),
+  new CacheFirst({
+    cacheName: 'rutex-assets-v1',
+    plugins: [new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 60 })],
   }),
 );
 

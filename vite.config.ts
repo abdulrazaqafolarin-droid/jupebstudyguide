@@ -48,8 +48,17 @@ export default defineConfig(({ mode }) => ({
         // index.html is intentionally excluded from the precache. The service
         // worker serves navigations network-first so a fresh deployment is
         // picked up on the next load instead of being trapped behind an old
-        // cached shell. Hashed JS/CSS chunks stay precached for offline use.
-        globPatterns: ["**/*.{js,css,ico,png,svg,woff2,webmanifest}"],
+        // cached shell. Precache only the boot shell (entry/vendor bundles and
+        // icons) so a first install or update activates quickly even on slow
+        // mobile data; other lazy route chunks are cached on demand.
+        globPatterns: [
+          "**/*.{ico,png,svg,webmanifest}",
+          "assets/index-*.js",
+          "assets/index-*.css",
+          "assets/vendor-react-*.js",
+          "assets/vendor-supabase-*.js",
+          "assets/vendor-framer-*.js",
+        ],
         globIgnores: ["**/index.html", "**/sw.js"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },

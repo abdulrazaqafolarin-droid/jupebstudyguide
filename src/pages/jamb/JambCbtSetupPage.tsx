@@ -227,6 +227,12 @@ export default function JambCbtSetupPage() {
                 <><ShieldCheck className="mr-2 h-4 w-4" />Start timed practice</>
               )}
             </Button>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Want to challenge friends?{" "}
+              <Link to="/jamb/shared-cbts/create" className="font-semibold text-primary hover:underline">
+                Set up a CBT to share without sitting it first
+              </Link>
+            </p>
           </div>
         </div>
       </div>

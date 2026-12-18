@@ -34,7 +34,10 @@ import {
 
 interface ShareQuizDialogProps {
   open: boolean;
-  snapshot: SharedQuizSnapshot | null;
+  /** Snapshot to create and share. Optional when `existingQuiz` is supplied. */
+  snapshot?: SharedQuizSnapshot | null;
+  /** A quiz already created on the server (custom CBT setup): share without re-creating it. */
+  existingQuiz?: SharedQuizMeta | null;
   onClose: () => void;
   programPath: string;
 }
@@ -92,7 +95,8 @@ function targetsFromGroups(groups: GroupTarget[]): Target[] {
 
 export function ShareQuizDialog({
   open,
-  snapshot,
+  snapshot = null,
+  existingQuiz = null,
   onClose,
   programPath,
 }: ShareQuizDialogProps) {
@@ -115,19 +119,17 @@ export function ShareQuizDialog({
   const createdRef = useRef<{ key: string; quiz: SharedQuizMeta } | null>(null);
   const creatingRef = useRef<{ key: string; promise: Promise<SharedQuizMeta> } | null>(null);
 
-  const snapshotKey = useMemo(
-    () =>
-      snapshot
-        ? [
-            snapshot.title,
-            snapshot.durationMinutes ?? "",
-            snapshot.owner.id,
-            snapshot.subject,
-            ...snapshot.questions.map((q) => `${q.sequence}:${q.id}`),
-          ].join("|")
-        : "",
-    [snapshot],
-  );
+  const snapshotKey = useMemo(() => {
+    if (existingQuiz) return `existing:${existingQuiz.id}`;
+    if (!snapshot) return "";
+    return [
+      snapshot.title,
+      snapshot.durationMinutes ?? "",
+      snapshot.owner.id,
+      snapshot.subject,
+      ...snapshot.questions.map((q) => `${q.sequence}:${q.id}`),
+    ].join("|");
+  }, [existingQuiz, snapshot]);
 
   const parsedDuration = useMemo(() => {
     const raw = durationDraft.trim();
@@ -181,7 +183,7 @@ export function ShareQuizDialog({
     if (!open) {
       setStage("choose");
       setSelectedKeys([]);
-      setQuiz(null);
+      setQuiz(existingQuiz ?? null);
       setCreatedLink(null);
       setError(null);
       setBusyAction(null);
@@ -191,8 +193,8 @@ export function ShareQuizDialog({
     setSelectedKeys([]);
     setError(null);
     setCreatedLink(null);
-    setQuiz(createdRef.current?.key === configKeyRef.current ? createdRef.current.quiz : null);
-  }, [open]);
+    setQuiz(existingQuiz ?? (createdRef.current?.key === configKeyRef.current ? createdRef.current.quiz : null));
+  }, [existingQuiz, open]);
 
   useEffect(() => {
     if (!open || stage !== "forward" || !user) return;
@@ -267,6 +269,7 @@ export function ShareQuizDialog({
   const selectedSet = useMemo(() => new Set(selectedKeys), [selectedKeys]);
 
   const ensureQuiz = useCallback(async (): Promise<SharedQuizMeta> => {
+    if (existingQuiz) return existingQuiz;
     if (quiz) return quiz;
     if (createdRef.current?.key === configKey) {
       setQuiz(createdRef.current.quiz);
@@ -297,6 +300,7 @@ export function ShareQuizDialog({
   }, [
     configKey,
     configuredSnapshot,
+    existingQuiz,
     parsedDuration.error,
     quiz,
     selectionError,
@@ -306,22 +310,39 @@ export function ShareQuizDialog({
     user,
   ]);
 
+  const externalShareContext = useMemo(() => {
+    if (existingQuiz) {
+      return {
+        ownerName: existingQuiz.owner.displayName?.trim() || "A Rutex learner",
+        title: existingQuiz.title,
+        questionCount: existingQuiz.question_count,
+        durationMinutes: existingQuiz.duration_minutes,
+      };
+    }
+    if (!configuredSnapshot) return null;
+    return {
+      ownerName: configuredSnapshot.owner.displayName?.trim() || "A Rutex learner",
+      title: configuredSnapshot.title,
+      questionCount: configuredSnapshot.questions.length,
+      durationMinutes: configuredSnapshot.durationMinutes,
+    };
+  }, [configuredSnapshot, existingQuiz]);
+
   const handleExternalShare = useCallback(async () => {
-    if (!snapshot || !configuredSnapshot || !settingsValid) return;
+    if (!externalShareContext || !settingsValid) return;
     setError(null);
     setBusyAction("external");
     try {
       const record = await ensureQuiz();
       const url = buildSharedQuizUrl(record.share_token);
       setCreatedLink(url);
-      const ownerName = configuredSnapshot.owner.displayName || "A Rutex learner";
-      const timerText = configuredSnapshot.durationMinutes
-        ? `${configuredSnapshot.durationMinutes} minute timer`
+      const timerText = externalShareContext.durationMinutes
+        ? `${externalShareContext.durationMinutes} minute timer`
         : "no time limit";
-      const text = `${ownerName} challenged you to "${configuredSnapshot.title}" on Rutex — ${configuredSnapshot.questions.length} questions, ${timerText}. Take the CBT and see your score:`;
+      const text = `${externalShareContext.ownerName} challenged you to "${externalShareContext.title}" on Rutex — ${externalShareContext.questionCount} questions, ${timerText}. Take the CBT and see your score:`;
       if (typeof navigator.share === "function") {
         try {
-          await navigator.share({ title: configuredSnapshot.title, text, url });
+          await navigator.share({ title: externalShareContext.title, text, url });
           toast.success("CBT practice ready to share");
         } catch (shareError) {
           if (!(shareError instanceof DOMException && shareError.name === "AbortError")) {
@@ -340,7 +361,7 @@ export function ShareQuizDialog({
     } finally {
       setBusyAction(null);
     }
-  }, [configuredSnapshot, ensureQuiz, settingsValid, snapshot]);
+  }, [ensureQuiz, externalShareContext, settingsValid]);
 
   const toggleTarget = useCallback((key: string) => {
     setSelectedKeys((previous) => {
@@ -354,7 +375,7 @@ export function ShareQuizDialog({
   }, []);
 
   const handleForward = useCallback(async () => {
-    if (!snapshot || !configuredSnapshot || !settingsValid || !user || selectedKeys.length === 0) return;
+    if ((!existingQuiz && (!snapshot || !configuredSnapshot)) || !settingsValid || !user || selectedKeys.length === 0) return;
     setError(null);
     setBusyAction("forward");
     try {
@@ -414,15 +435,29 @@ export function ShareQuizDialog({
     } finally {
       setBusyAction(null);
     }
-  }, [allTargets, configuredSnapshot, ensureQuiz, onClose, selectedKeys, selectedSet, settingsValid, snapshot, user]);
+  }, [allTargets, configuredSnapshot, ensureQuiz, existingQuiz, onClose, selectedKeys, selectedSet, settingsValid, snapshot, user]);
 
-  if (!snapshot) return null;
+  if (!snapshot && !existingQuiz) return null;
 
-  const effectiveSnapshot = configuredSnapshot ?? snapshot;
-  const previewTitle = titleValue || snapshot.title;
-  const previewDurationLabel = parsedDuration.error
-    ? "Check time limit"
-    : formatSharedQuizTimeLimit(parsedDuration.value);
+  const editableSnapshot = existingQuiz ? null : snapshot;
+
+  const preview = existingQuiz
+    ? {
+        title: existingQuiz.title,
+        ownerName: existingQuiz.owner.displayName?.trim() || "Rutex learner",
+        subjectLabel: existingQuiz.subject_label,
+        questionCount: existingQuiz.question_count,
+        durationLabel: formatSharedQuizTimeLimit(existingQuiz.duration_minutes),
+      }
+    : {
+        title: titleValue || snapshot!.title,
+        ownerName: configuredSnapshot?.owner.displayName?.trim() || "Rutex learner",
+        subjectLabel: configuredSnapshot?.subjectLabel ?? snapshot!.subjectLabel,
+        questionCount: selectedCount,
+        durationLabel: parsedDuration.error
+          ? "Check time limit"
+          : formatSharedQuizTimeLimit(parsedDuration.value),
+      };
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
@@ -448,9 +483,9 @@ export function ShareQuizDialog({
                 <FileQuestion className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{previewTitle}</p>
+                <p className="truncate text-sm font-semibold">{preview.title}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {effectiveSnapshot.owner.displayName || "Rutex learner"} · {effectiveSnapshot.subjectLabel}
+                  {preview.ownerName} · {preview.subjectLabel}
                 </p>
               </div>
             </div>
@@ -458,14 +493,14 @@ export function ShareQuizDialog({
               <div className="rounded-xl bg-background/70 px-2 py-2">
                 <p className="flex items-center justify-center gap-1 text-base font-bold tabular-nums">
                   <FileQuestion className="h-3.5 w-3.5 text-primary" />
-                  {selectedCount}
+                  {preview.questionCount}
                 </p>
                 <p className="text-[10px] text-muted-foreground">Questions</p>
               </div>
               <div className="rounded-xl bg-background/70 px-2 py-2">
                 <p className="flex items-center justify-center gap-1 text-sm font-bold tabular-nums">
                   <Clock3 className="h-3.5 w-3.5 text-primary" />
-                  {previewDurationLabel}
+                  {preview.durationLabel}
                 </p>
                 <p className="text-[10px] text-muted-foreground">Timer</p>
               </div>
@@ -479,7 +514,15 @@ export function ShareQuizDialog({
             </div>
           </div>
 
-          {stage === "choose" && (
+          {stage === "choose" && existingQuiz && (
+            <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              This CBT was set up before sharing, so its title, timer and questions are locked. Close,
+              reopen or archive it any time from My Shared CBTs.
+            </div>
+          )}
+
+          {stage === "choose" && editableSnapshot && (
             <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-3.5" aria-label="Exam setup">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold">Exam setup</h3>
@@ -593,7 +636,7 @@ export function ShareQuizDialog({
                     aria-expanded={questionsExpanded}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary disabled:opacity-50"
                   >
-                    {selectedCount}/{snapshot.questions.length} included
+                    {selectedCount}/{editableSnapshot.questions.length} included
                     {questionsExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                   </button>
                 </div>
@@ -606,8 +649,8 @@ export function ShareQuizDialog({
                       <div className="flex shrink-0 gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedSequences(snapshot.questions.map((q) => q.sequence))}
-                          disabled={fieldsDisabled || selectedCount === snapshot.questions.length}
+                          onClick={() => setSelectedSequences(editableSnapshot.questions.map((q) => q.sequence))}
+                          disabled={fieldsDisabled || selectedCount === editableSnapshot.questions.length}
                           className="text-[10px] font-semibold text-primary disabled:opacity-40"
                         >
                           Select all
@@ -623,7 +666,7 @@ export function ShareQuizDialog({
                       </div>
                     </div>
                     <div className="max-h-48 space-y-0.5 overflow-y-auto p-1.5">
-                      {snapshot.questions.map((question) => {
+                      {editableSnapshot.questions.map((question) => {
                         const checked = includedSet.has(question.sequence);
                         return (
                           <label

@@ -138,4 +138,46 @@ describe("ShareQuizDialog", () => {
     expect(screen.getByRole("button", { name: /share outside rutex/i })).toBeDisabled();
     expect(screen.getByText("Keep at least one question.")).toBeInTheDocument();
   });
+
+  it("shares a pre-built CBT without creating it again or unlocking the setup", async () => {
+    const existingQuiz = {
+      id: "quiz-custom-1",
+      share_token: "b".repeat(64),
+      owner_id: owner.id,
+      exam_program_id: "jupeb" as const,
+      subject: "physics",
+      subject_label: "Physics",
+      title: "Physics · 2023 CBT Practice",
+      duration_minutes: 45,
+      question_count: 20,
+      created_at: "2026-12-18T10:00:00.000Z",
+      is_closed: false,
+      closed_at: null,
+      archived_at: null,
+      owner,
+    };
+
+    render(
+      <ShareQuizDialog open existingQuiz={existingQuiz} onClose={vi.fn()} programPath="/" />,
+    );
+
+    expect(await screen.findByText("Physics · 2023 CBT Practice")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Exam title")).not.toBeInTheDocument();
+    expect(screen.getByText(/title, timer and questions are locked/i)).toBeInTheDocument();
+    expect(screen.getByText("20")).toBeInTheDocument();
+    expect(screen.getByText("45 min")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /share outside rutex/i }));
+
+    await waitFor(() => {
+      expect(shareMock).toHaveBeenCalledTimes(1);
+    });
+    expect(createMock).not.toHaveBeenCalled();
+    const shared = shareMock.mock.calls[0][0] as { title: string; text: string; url: string };
+    expect(shared.title).toBe("Physics · 2023 CBT Practice");
+    expect(shared.text).toContain("20 questions");
+    expect(shared.text).toContain("45 minute timer");
+    expect(shared.url).toContain("/shared-quiz/token");
+    expect(await screen.findByText(/https:\/\/example\.com\/shared-quiz\/token/)).toBeInTheDocument();
+  });
 });

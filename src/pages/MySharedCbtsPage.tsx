@@ -10,6 +10,7 @@ import {
   Loader2,
   Lock,
   LockOpen,
+  Plus,
   RefreshCw,
   Search,
   Users,
@@ -78,6 +79,7 @@ export default function MySharedCbtsPage() {
   const { user } = useAuth();
   const { isJambWorkspace } = useExamProgram();
   const homePath = isJambWorkspace ? "/jamb" : "/";
+  const createCbtPath = isJambWorkspace ? "/jamb/shared-cbts/create" : "/shared-cbts/create";
   const [quizzes, setQuizzes] = useState<SharedQuizListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -207,11 +209,20 @@ export default function MySharedCbtsPage() {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
-        <div className="px-1">
-          <p className="text-xs leading-relaxed text-muted-foreground">
+        <div className="flex items-start gap-3 px-1">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
             Every CBT practice you shared, with its current status and attendee scores. Open a practice to
             close, reopen, rotate its link, archive it, or reset an attempt.
           </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => navigate(createCbtPath)}
+            className="shrink-0 rounded-xl"
+          >
+            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            New CBT
+          </Button>
         </div>
 
         {error && (
@@ -282,12 +293,18 @@ export default function MySharedCbtsPage() {
             </div>
             <p className="mt-3 text-sm font-semibold">No shared CBTs yet</p>
             <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Finish a Quick Quiz or JAMB CBT practice, then tap Share as CBT to send a timed challenge to
-              friends or groups.
+              Set up a CBT right here without sitting it first, or finish a Quick Quiz and tap Share as CBT to
+              send a timed challenge to friends or groups.
             </p>
-            <Button type="button" onClick={() => navigate(homePath)} className="mt-4 rounded-xl">
-              Go to {isJambWorkspace ? "JAMB home" : "Home"}
-            </Button>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button type="button" onClick={() => navigate(createCbtPath)} className="rounded-xl">
+                <Plus className="mr-1.5 h-4 w-4" />
+                Set up a CBT
+              </Button>
+              <Button type="button" variant="outline" onClick={() => navigate(homePath)} className="rounded-xl">
+                Go to {isJambWorkspace ? "JAMB home" : "Home"}
+              </Button>
+            </div>
           </div>
         ) : visibleQuizzes.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/50 px-5 py-8 text-center">

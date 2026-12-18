@@ -424,6 +424,36 @@ export async function createSharedQuiz(
   return result.quiz;
 }
 
+export interface CreateCustomSharedQuizInput {
+  examProgramId: ExamProgramId;
+  /** Empty means every subject for the programme (a mixed paper). */
+  subjects: string[];
+  /** Empty means every past-question year. */
+  years: number[];
+  questionCount: number;
+  durationMinutes: number | null;
+  title?: string;
+}
+
+/**
+ * Ask the server to build and store a shared CBT straight from the reviewed
+ * question bank, so a sharer never has to sit the CBT before sending it.
+ */
+export async function createCustomSharedQuiz(
+  input: CreateCustomSharedQuizInput,
+): Promise<SharedQuizMeta> {
+  const result = await callSharedQuiz<{ quiz: SharedQuizMeta }>({
+    action: "create-custom",
+    exam_program_id: input.examProgramId,
+    subjects: input.subjects,
+    years: input.years,
+    question_count: input.questionCount,
+    duration_minutes: input.durationMinutes,
+    ...(input.title?.trim() ? { title: input.title.trim() } : {}),
+  });
+  return result.quiz;
+}
+
 export async function loadSharedQuiz(input: {
   token?: string;
   quizId?: string;

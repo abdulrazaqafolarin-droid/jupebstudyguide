@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS } from "../_shared/jamb-http.ts";
+import { isJambSubject } from "../_shared/jamb-subjects.ts";
 import {
   answerOptionsForQuestion,
   buildCanonicalSharedQuiz,
@@ -8,6 +9,7 @@ import {
   gradeSharedQuiz,
   sanitizeAnswerMap,
   sanitizePublicQuestions,
+  type SharedQuizOption,
   type SharedQuizOwner,
   type SharedQuizResult,
   type SharedQuizSnapshot,
@@ -272,6 +274,321 @@ function randomShareToken(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+const JUPEB_SUBJECT_CODES = ["physics", "chemistry", "biology", "math"] as const;
+const SUBJECT_LABELS: Record<string, string> = {
+  physics: "Physics",
+  chemistry: "Chemistry",
+  biology: "Biology",
+  math: "Mathematics",
+  use_of_english: "Use of English",
+  mathematics: "Mathematics",
+  agricultural_science: "Agricultural Science",
+  geography: "Geography",
+  economics: "Economics",
+  commerce: "Commerce",
+  accounts: "Accounts",
+  government: "Government",
+  literature_in_english: "Literature in English",
+  history: "History",
+  crk: "CRK",
+  irk: "IRK",
+  fine_arts: "Fine Arts",
+  music: "Music",
+  french: "French",
+  yoruba: "Yoruba",
+  igbo: "Igbo",
+  hausa: "Hausa",
+  arabic: "Arabic",
+  home_economics: "Home Economics",
+  computer_studies: "Computer Studies",
+  physical_education: "Physical Education",
+};
+
+function subjectLabelFor(subject: string): string {
+  return SUBJECT_LABELS[subject] ?? subject
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function customQuizOptions(raw: unknown): SharedQuizOption[] | null {
+  let value = raw;
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { return null; }
+  }
+  if (!Array.isArray(value)) return null;
+  const options: SharedQuizOption[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object") return null;
+    const item = entry as Record<string, unknown>;
+    const label = String(item.label ?? "").trim().toUpperCase();
+    const text = String(item.text ?? "").trim();
+    if (!/^[A-E]$/.test(label) || !text) return null;
+    options.push({ label, text });
+  }
+  return options;
+}
+
+function hasGradableOptionSet(options: readonly SharedQuizOption[]): boolean {
+  if (options.length !== 4 && options.length !== 5) return false;
+  const labels = options.map((option) => option.label);
+  if (new Set(labels).size !== labels.length) return false;
+  const expected = options.length === 4 ? ["A", "B", "C", "D"] : ["A", "B", "C", "D", "E"];
+  return expected.every((label) => labels.includes(label));
+}
+
+function parseImageList(raw: unknown): string[] {
+  let value = raw;
+  if (typeof value === "string") {
+    try { value = JSON.parse(value); } catch { value = null; }
+  }
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((url): url is string => typeof url === "string" && url.trim().length > 0)
+    .map((url) => url.trim());
+}
+
+function rowImageUrls(row: Record<string, unknown>): string[] {
+  const urls = parseImageList(row.image_urls);
+  if (urls.length === 0 && typeof row.image_url === "string" && row.image_url.trim()) {
+    urls.push(row.image_url.trim());
+  }
+  return urls;
+}
+
+function customImageUrl(row: Record<string, unknown>, urls: string[]): string | null {
+  return typeof row.image_url === "string" && row.image_url.trim()
+    ? row.image_url.trim()
+    : urls[0] ?? null;
+}
+
+function shuffleRows<T>(values: readonly T[]): T[] {
+  const output = [...values];
+  const random = new Uint32Array(1);
+  for (let index = output.length - 1; index > 0; index -= 1) {
+    crypto.getRandomValues(random);
+    const swapIndex = random[0] % (index + 1);
+    [output[index], output[swapIndex]] = [output[swapIndex], output[index]];
+  }
+  return output;
+}
+
+interface CustomQuestionCandidate {
+  id: string;
+  subject: string;
+  year: number | null;
+  prompt: string;
+  options: SharedQuizOption[];
+  correctAnswer: string;
+  explanation: string | null;
+  explanationImages: string[];
+  imageUrl: string | null;
+  imageUrls: string[];
+  imagePosition: string | null;
+  topic: string | null;
+  sourceReference: string | null;
+}
+
+async function loadJupebCustomCandidates(
+  supabase: SupabaseClient,
+  subjects: string[],
+  years: number[],
+): Promise<CustomQuestionCandidate[]> {
+  const rows: Record<string, unknown>[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    let query = supabase
+      .from("study_questions")
+      .select("id,subject,year,question,options,correct_answer,explanation,course,image_url,image_urls,image_position")
+      .eq("exam_program_id", "jupeb")
+      .eq("hidden", false)
+      .eq("category", "objective")
+      .order("id", { ascending: true });
+    if (subjects.length > 0) query = query.in("subject", subjects);
+    if (years.length > 0) query = query.in("year", years);
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as Record<string, unknown>[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+
+  const candidates: CustomQuestionCandidate[] = [];
+  for (const row of rows) {
+    const prompt = String(row.question ?? "").trim();
+    const options = customQuizOptions(row.options);
+    if (!prompt || !options || !hasGradableOptionSet(options)) continue;
+    const correctAnswer = String(row.correct_answer ?? "").trim().toUpperCase();
+    if (!/^[A-E]$/.test(correctAnswer) || !options.some((option) => option.label === correctAnswer)) continue;
+    const imageUrls = rowImageUrls(row);
+    const yearValue = Number(row.year);
+    candidates.push({
+      id: String(row.id ?? ""),
+      subject: String(row.subject ?? ""),
+      year: Number.isInteger(yearValue) && yearValue > 0 ? yearValue : null,
+      prompt,
+      options,
+      correctAnswer,
+      explanation: typeof row.explanation === "string" && row.explanation.trim() ? row.explanation.trim() : null,
+      explanationImages: [],
+      imageUrl: customImageUrl(row, imageUrls),
+      imageUrls,
+      imagePosition: typeof row.image_position === "string" && row.image_position.trim()
+        ? row.image_position.trim()
+        : null,
+      topic: typeof row.course === "string" && row.course.trim() ? row.course.trim() : null,
+      sourceReference: null,
+    });
+  }
+  return candidates;
+}
+
+async function loadJambCustomCandidates(
+  supabase: SupabaseClient,
+  subjects: string[],
+  years: number[],
+): Promise<CustomQuestionCandidate[]> {
+  const rows: Record<string, unknown>[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    let query = supabase
+      .from("study_questions")
+      .select("id,subject,year,question,options,course,image_url,image_urls,explanation_image_urls")
+      .eq("exam_program_id", "jamb")
+      .eq("review_status", "published")
+      .eq("hidden", false)
+      .eq("category", "objective")
+      .order("id", { ascending: true });
+    if (subjects.length > 0) query = query.in("subject", subjects);
+    if (years.length > 0) query = query.in("year", years);
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as Record<string, unknown>[];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  if (rows.length === 0) return [];
+
+  const keyByQuestion = new Map<string, { correctAnswer: string; explanation: string | null }>();
+  const ids = rows.map((row) => String(row.id ?? "")).filter(Boolean);
+  for (let index = 0; index < ids.length; index += 200) {
+    const chunk = ids.slice(index, index + 200);
+    const { data, error } = await supabase
+      .from("study_question_answer_keys")
+      .select("question_id,correct_answer,explanation")
+      .in("question_id", chunk)
+      .eq("review_status", "approved");
+    if (error) throw new Error(error.message);
+    for (const key of (data ?? []) as Array<Record<string, unknown>>) {
+      const questionId = String(key.question_id ?? "").trim();
+      const correctAnswer = String(key.correct_answer ?? "").trim().toUpperCase();
+      if (!questionId || !/^[A-E]$/.test(correctAnswer)) continue;
+      keyByQuestion.set(questionId, {
+        correctAnswer,
+        explanation: typeof key.explanation === "string" && key.explanation.trim()
+          ? key.explanation.trim()
+          : null,
+      });
+    }
+  }
+
+  const candidates: CustomQuestionCandidate[] = [];
+  for (const row of rows) {
+    const id = String(row.id ?? "").trim();
+    const key = keyByQuestion.get(id);
+    if (!key) continue;
+    const prompt = String(row.question ?? "").trim();
+    const options = customQuizOptions(row.options);
+    if (!prompt || !options || !hasGradableOptionSet(options)) continue;
+    if (!options.some((option) => option.label === key.correctAnswer)) continue;
+    const imageUrls = rowImageUrls(row);
+    const yearValue = Number(row.year);
+    candidates.push({
+      id,
+      subject: String(row.subject ?? ""),
+      year: Number.isInteger(yearValue) && yearValue > 0 ? yearValue : null,
+      prompt,
+      options,
+      correctAnswer: key.correctAnswer,
+      explanation: key.explanation,
+      explanationImages: parseImageList(row.explanation_image_urls),
+      imageUrl: customImageUrl(row, imageUrls),
+      imageUrls,
+      imagePosition: null,
+      topic: typeof row.course === "string" && row.course.trim() ? row.course.trim() : null,
+      sourceReference: null,
+    });
+  }
+  return candidates;
+}
+
+async function buildCustomSharedSnapshot(
+  supabase: SupabaseClient,
+  owner: SharedQuizOwner,
+  input: {
+    examProgramId: "jupeb" | "jamb";
+    subjects: string[];
+    years: number[];
+    questionCount: number;
+    durationMinutes: number | null;
+    title: string;
+  },
+): Promise<
+  | { ok: true; snapshot: SharedQuizSnapshot }
+  | { ok: false; status: number; error: string }
+> {
+  const candidates = input.examProgramId === "jamb"
+    ? await loadJambCustomCandidates(supabase, input.subjects, input.years)
+    : await loadJupebCustomCandidates(supabase, input.subjects, input.years);
+  if (candidates.length < input.questionCount) {
+    const source = input.examProgramId === "jamb" ? "reviewed JAMB" : "gradable JUPEB";
+    return {
+      ok: false,
+      status: 409,
+      error: `Only ${candidates.length} ${source} question${candidates.length === 1 ? "" : "s"} match this setup. Lower the question count or widen the subject/year filters.`,
+    };
+  }
+  const selected = shuffleRows(candidates).slice(0, input.questionCount);
+  const singleSubject = input.subjects.length === 1 ? input.subjects[0] : null;
+  const label = singleSubject ? subjectLabelFor(singleSubject) : "Mixed subjects";
+  const rawSnapshot = {
+    version: 1,
+    examProgramId: input.examProgramId,
+    subject: singleSubject ?? "mixed",
+    subjectLabel: label,
+    title: input.title || `${label} CBT Practice`,
+    durationMinutes: input.durationMinutes,
+    createdAt: new Date().toISOString(),
+    owner,
+    questions: selected.map((question) => ({
+      id: question.id,
+      prompt: question.prompt,
+      options: question.options,
+      correctAnswer: question.correctAnswer,
+      explanation: question.explanation,
+      explanationImages: question.explanationImages,
+      imageUrl: question.imageUrl,
+      imageUrls: question.imageUrls,
+      imagePosition: question.imagePosition,
+      topic: question.topic,
+      year: question.year,
+      sourceReference: question.sourceReference,
+    })),
+  };
+  try {
+    return { ok: true, snapshot: buildCanonicalSharedQuiz(rawSnapshot, owner) };
+  } catch (validationError) {
+    return {
+      ok: false,
+      status: 400,
+      error: validationError instanceof Error
+        ? validationError.message
+        : "This CBT setup could not be validated.",
+    };
+  }
+}
+
 async function expireAttemptsBatch(
   supabase: SupabaseClient,
   quiz: QuizRow,
@@ -400,6 +717,81 @@ Deno.serve(async (request: Request) => {
       }
       const quiz = data as QuizRow;
       return reply({ quiz: publicQuizMeta(quiz) });
+    }
+
+    if (action === "create-custom") {
+      if (!caller) return reply({ error: "Sign in to set up a shared CBT." }, 401);
+      const examProgramId = String(body.exam_program_id ?? "");
+      if (examProgramId !== "jupeb" && examProgramId !== "jamb") {
+        return reply({ error: "Choose JUPEB or JAMB for this shared CBT." }, 400);
+      }
+
+      const rawSubjects = Array.isArray(body.subjects) ? body.subjects : [];
+      const subjects = [...new Set(
+        rawSubjects
+          .filter((value): value is string => typeof value === "string")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      )];
+      const validSubject = examProgramId === "jamb"
+        ? (value: string) => isJambSubject(value)
+        : (value: string) => (JUPEB_SUBJECT_CODES as readonly string[]).includes(value);
+      if (subjects.some((subject) => !validSubject(subject))) {
+        return reply({ error: "One of the selected subjects is not available for this programme." }, 400);
+      }
+
+      const rawYears = Array.isArray(body.years) ? body.years : [];
+      const years = [...new Set(rawYears.map((value) => Number(value)))];
+      if (years.some((year) => !Number.isInteger(year) || year < 2000 || year > 2100)) {
+        return reply({ error: "Choose valid past-question years." }, 400);
+      }
+
+      const questionCount = Number(body.question_count);
+      if (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > 200) {
+        return reply({ error: "Choose between 1 and 200 questions for this CBT." }, 400);
+      }
+
+      let durationMinutes: number | null = null;
+      if (body.duration_minutes !== null && body.duration_minutes !== undefined && body.duration_minutes !== "") {
+        const parsedDuration = Number(body.duration_minutes);
+        if (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 240) {
+          return reply({ error: "The quiz timer must be between 1 and 240 minutes." }, 400);
+        }
+        durationMinutes = parsedDuration;
+      }
+
+      const title = typeof body.title === "string" ? body.title.trim().slice(0, 160) : "";
+      const owner = await resolveOwner(supabase, caller);
+      const built = await buildCustomSharedSnapshot(supabase, owner, {
+        examProgramId,
+        subjects,
+        years,
+        questionCount,
+        durationMinutes,
+        title,
+      });
+      if (!built.ok) return reply({ error: built.error }, built.status);
+
+      const snapshot = built.snapshot;
+      const { data, error } = await supabase
+        .from("shared_quizzes")
+        .insert({
+          owner_id: caller.id,
+          exam_program_id: snapshot.examProgramId,
+          subject: snapshot.subject,
+          subject_label: snapshot.subjectLabel,
+          title: snapshot.title,
+          duration_minutes: snapshot.durationMinutes,
+          question_count: snapshot.questions.length,
+          snapshot,
+        })
+        .select("*")
+        .single();
+      if (error || !data) {
+        console.error("[shared-quizzes] create-custom failed:", error?.message);
+        return reply({ error: "Could not create this shared CBT practice. Please try again." }, 500);
+      }
+      return reply({ quiz: publicQuizMeta(data as QuizRow) });
     }
 
     if (action === "list-mine") {

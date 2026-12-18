@@ -219,3 +219,28 @@ async function geminiEmbed(
     return null;
   }
 }
+
+/**
+ * Embed a retrieval query with a hard wall-clock budget. Retrieval must never
+ * take down the chat turn, so the embedding call is allowed at most
+ * `budgetMs` before resolving to null (the caller then falls back to lexical
+ * matching / no vector leg).
+ */
+export async function embedQueryWithBudget(
+  query: string,
+  apiKey: string | string[] | undefined,
+  budgetMs = 6_500,
+): Promise<number[] | null> {
+  const embeddingPromise = generateEmbedding(query, apiKey, "RETRIEVAL_QUERY")
+    .catch((err) => {
+      console.warn("[Embed] query embedding unavailable:", String(err).slice(0, 160));
+      return null;
+    });
+  return await new Promise<number[] | null>((resolve) => {
+    const timer = setTimeout(() => resolve(null), budgetMs);
+    void embeddingPromise.then((embedding) => {
+      clearTimeout(timer);
+      resolve(embedding);
+    });
+  });
+}

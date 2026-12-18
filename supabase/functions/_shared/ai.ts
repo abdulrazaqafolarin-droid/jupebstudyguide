@@ -62,7 +62,17 @@ export async function guardAiAccess(
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: "Bearer " + accessToken } },
   });
-  const { data: sessionActive, error: sessionError } = await userScoped.rpc("current_auth_session_is_active");
+  // Session check and the profile/entitlement lookup are independent — run
+  // them concurrently so the entitlement gate costs one round trip, not two.
+  const [sessionRes, [profileResult, entitlementResult]] = await Promise.all([
+    userScoped.rpc("current_auth_session_is_active"),
+    Promise.all([
+      supabase.from("profiles").select("is_admin").eq("user_id", user.id).maybeSingle(),
+      supabase.from("exam_program_entitlements").select("trial_expires_at,subscription_expires_at")
+        .eq("user_id", user.id).eq("exam_program_id", examProgramId).maybeSingle(),
+    ]),
+  ]);
+  const { data: sessionActive, error: sessionError } = sessionRes;
   if (sessionError || sessionActive !== true) {
     return new Response(
       JSON.stringify({ error: sessionActive === false
@@ -71,11 +81,6 @@ export async function guardAiAccess(
       { status: sessionActive === false ? 401 : 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
     );
   }
-  const [profileResult, entitlementResult] = await Promise.all([
-    supabase.from("profiles").select("is_admin").eq("user_id", user.id).maybeSingle(),
-    supabase.from("exam_program_entitlements").select("trial_expires_at,subscription_expires_at")
-      .eq("user_id", user.id).eq("exam_program_id", examProgramId).maybeSingle(),
-  ]);
   if (profileResult.error || entitlementResult.error || !profileResult.data) {
     return new Response(
       JSON.stringify({ error: "Your programme access could not be verified. Please retry." }),
@@ -116,3 +121,11 @@ export async function guardAiAccess(
 }
 
 export { CORS_HEADERS };
+
+/** SSE responses must not be buffered by any proxy hop. */
+export const SSE_HEADERS = {
+  ...CORS_HEADERS,
+  "Content-Type": "text/event-stream",
+  "Cache-Control": "no-cache, no-transform",
+  "X-Accel-Buffering": "no",
+};

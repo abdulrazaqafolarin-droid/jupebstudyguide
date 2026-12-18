@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { runInBackground } from "./background.ts";
 
 const PBKDF2_SALT = "ai-key-vault-salt-v1";
 
@@ -131,16 +132,27 @@ function toVaultKey(row: VaultRow, apiKey: string): VaultKey {
   };
 }
 
+/** Keys last used within this window are effectively interchangeable. */
+const LRU_JITTER_WINDOW_MS = 5_000;
+
 /**
  * OpenRouter-style load balancing: prefer the least-recently-used usable key
  * so every key in the pool shares the quota instead of the first key
  * absorbing every request until it fails. Admin priority is the tie-break
  * (and controls first-use order for keys that have never run).
+ *
+ * Keys used within LRU_JITTER_WINDOW_MS of the stalest key are shuffled
+ * randomly before sorting continues. Without the jitter, every isolate that
+ * reads the pool in the same instant picks the identical "oldest" key
+ * (read-your-writes is not guaranteed across isolates), so a burst of
+ * concurrent requests piles onto one key instead of spreading across the
+ * pool.
  */
 export function sortVaultKeys(keys: VaultKey[]): VaultKey[] {
-  return [...keys].sort((left, right) => {
-    const leftUsed = left.lastUsedAt ? Date.parse(left.lastUsedAt) : 0;
-    const rightUsed = right.lastUsedAt ? Date.parse(right.lastUsedAt) : 0;
+  const lastUsed = (key: VaultKey) => (key.lastUsedAt ? Date.parse(key.lastUsedAt) : 0) || 0;
+  const sorted = [...keys].sort((left, right) => {
+    const leftUsed = lastUsed(left);
+    const rightUsed = lastUsed(right);
     if (leftUsed !== rightUsed) return leftUsed - rightUsed;
     if (left.consecutiveFailures !== right.consecutiveFailures) {
       return left.consecutiveFailures - right.consecutiveFailures;
@@ -148,6 +160,19 @@ export function sortVaultKeys(keys: VaultKey[]): VaultKey[] {
     if (left.priority !== right.priority) return left.priority - right.priority;
     return left.label.localeCompare(right.label);
   });
+  if (sorted.length < 2) return sorted;
+  const floor = lastUsed(sorted[0]);
+  let split = 0;
+  while (split < sorted.length && lastUsed(sorted[split]) <= floor + LRU_JITTER_WINDOW_MS) {
+    split += 1;
+  }
+  if (split <= 1) return sorted;
+  const head = sorted.slice(0, split);
+  for (let index = head.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(Math.random() * (index + 1));
+    [head[index], head[target]] = [head[target], head[index]];
+  }
+  return [...head, ...sorted.slice(split)];
 }
 
 /**
@@ -253,14 +278,14 @@ export async function getVaultKeys(
  * `last_used_at`. Fire-and-forget: the answer must not wait on bookkeeping.
  */
 export function markKeyUsed(supabaseUrl: string, supabaseKey: string, keyId: string): void {
-  void (async () => {
+  runInBackground(async () => {
     const supabase = createClient(supabaseUrl, supabaseKey);
     const { error } = await supabase
       .from("ai_api_keys")
       .update({ last_used_at: new Date().toISOString() })
       .eq("id", keyId);
     if (error) console.warn("[KeyVault] Could not stamp last_used_at:", error.message);
-  })();
+  });
 }
 
 async function touchKey(

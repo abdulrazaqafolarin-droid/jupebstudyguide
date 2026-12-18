@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { CORS_HEADERS, aiChatStream, guardAiAccess } from "../_shared/ai.ts";
+import { CORS_HEADERS, SSE_HEADERS, aiChatStream, guardAiAccess } from "../_shared/ai.ts";
 import { retrieveRelevantChunks, buildRAGContext, serializeReferencesEvent } from "../_shared/textbook-retrieve.ts";
 import {
   retrieveRelevantQuestions,
@@ -8,7 +8,7 @@ import {
   buildQuestionRetrievalQuery,
   getRequestedQuestionCount,
 } from "../_shared/question-retrieve.ts";
-import { resolveEmbedKeys } from "../_shared/textbook-embed.ts";
+import { embedQueryWithBudget, resolveEmbedKeys } from "../_shared/textbook-embed.ts";
 
 interface InboundMessage {
   role: string;
@@ -160,11 +160,15 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
         const syllabusSubject = programme === "jamb"
           ? (rawSubject ? (rawSubject.startsWith("jamb:") ? rawSubject : "jamb:" + rawSubject) : undefined)
           : rawSubject || undefined;
+        // One embedding serves both retrieval legs (saves a duplicate Gemini call).
+        const queryEmbedding = embedKeys.length > 0
+          ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
+          : null;
         const chunkPromise = retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: syllabusSubject,
           subjectPrefix: programme === "jamb" ? "jamb:" : undefined,
           maxChunks: programme === "jamb" ? 4 : 3,
-          embedKeys,
+          embedding: queryEmbedding,
         });
         return await Promise.all([
           chunkPromise,
@@ -172,7 +176,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
             subject: rawSubject || undefined,
             examProgramId: programme,
             maxQuestions: getRequestedQuestionCount(questionSearchQuery),
-            embedKey: embedKeys,
+            embedding: queryEmbedding,
           }),
         ]);
       })().catch((ragError) => {
@@ -240,7 +244,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
     });
 
     return new Response(combinedStream, {
-      headers: { ...CORS_HEADERS, "Content-Type": "text/event-stream" },
+      headers: { ...SSE_HEADERS },
     });
   } catch (error) {
     console.error("AI tutor error:", error);

@@ -1,4 +1,6 @@
 import { recordSuccess, recordError, shouldTryProvider } from "./provider-health.ts";
+import { runInBackground } from "./background.ts";
+import { TtlCache, hashCacheKey } from "./ttl-cache.ts";
 import {
   getVaultKeysForProviders,
   markKeyUsed,
@@ -15,20 +17,40 @@ import {
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
 const GROQ_BASE = "https://api.groq.com/openai/v1";
-/** Max wait for stream response headers before trying the next key/provider.
- *  Free-tier Gemini regularly needs >12s to first byte under load; a 12s
- *  window aborted every stream attempt before Google could answer. */
-const STREAM_HEADERS_TIMEOUT_MS = 22_000;
+
+/** Clamp a millisecond env override into a sane range; falls back to `fallback`. */
+function readTimeoutEnv(name: string, fallback: number, min = 1_000, max = 180_000): number {
+  try {
+    const raw = Deno.env.get(name);
+    if (!raw) return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < min || parsed > max) return fallback;
+    return parsed;
+  } catch {
+    // Permissions may not include env access (e.g. bare `deno test`).
+    return fallback;
+  }
+}
+
+/** Max wait for stream response headers before trying the next key/provider. */
+const STREAM_HEADERS_TIMEOUT_MS = readTimeoutEnv("AI_STREAM_HEADERS_TIMEOUT_MS", 12_000);
 /** Max silence between stream chunks before the SSE pipe gives up. */
-const STREAM_IDLE_TIMEOUT_MS = 45_000;
+const STREAM_IDLE_TIMEOUT_MS = readTimeoutEnv("AI_STREAM_IDLE_TIMEOUT_MS", 45_000);
 /**
  * Hard cap on total provider+key election time. Once the deadline passes no
  * further keys or providers are attempted, so worst-case latency stays
  * bounded (~deadline + one in-flight attempt) no matter how many keys are
- * in the vault. Without this, N keys each eating the header window stack up
- * (8 keys x 12s+ ≈ 100s+ of spinner before a structured error).
+ * in the vault. Trimmed from 45s → 30s: with hedged lanes, a provider that
+ * has not produced headers within 30s is not going to help a waiting student.
  */
-const ELECTION_DEADLINE_MS = 45_000;
+const ELECTION_DEADLINE_MS = readTimeoutEnv("AI_ELECTION_DEADLINE_MS", 30_000);
+/**
+ * In-isolate cache for identical non-streaming requests (same system prompt,
+ * messages, sampling params). Classrooms ask the same questions; a cache hit
+ * skips the provider entirely — zero tokens spent, instant answer. Set
+ * AI_RESPONSE_CACHE_TTL_MS=0 to disable.
+ */
+const RESPONSE_CACHE_TTL_MS = readTimeoutEnv("AI_RESPONSE_CACHE_TTL_MS", 10 * 60_000, 0, 24 * 3600_000);
 
 export interface RouterAttachment {
   base64: string;
@@ -66,6 +88,11 @@ export interface RouterOpts {
    * deadline like every other attempt.
    */
   bypassBackoff?: boolean;
+  /**
+   * Set to false to bypass the short in-isolate response cache (used by
+   * callers that must always see fresh provider output). Defaults to true.
+   */
+  cache?: boolean;
 }
 
 export interface RouterContext {
@@ -244,7 +271,13 @@ export async function resolveKeysForProviders(
   return { keysByProvider, vaultConfigured };
 }
 
-async function recordAttempt(
+/**
+ * Bookkeeping must not sit on the critical path. The isolate stays alive
+ * via waitUntil, so the write still lands, but the student gets the answer
+ * the moment the provider responds instead of after two extra PostgREST
+ * round trips.
+ */
+function recordAttempt(
   ctx: RouterContext,
   providerName: string,
   key: ResolvedKey,
@@ -253,37 +286,42 @@ async function recordAttempt(
   feature: string,
   model: string,
   usageMeta?: GeminiUsageMeta
-): Promise<void> {
+): void {
   if (!key.keyId) {
     // Env fallback key — no DB row to update; track in memory only.
     if (kind === "success") recordSuccess(providerName, 0);
     else recordError(providerName, detail, 0);
     return;
   }
+  const keyId = key.keyId;
   if (kind === "success") {
     recordSuccess(providerName, 0);
-    await recordKeySuccess(ctx.supabaseUrl as string, ctx.supabaseKey as string, key.keyId);
-    await logKeyUsage(ctx.supabaseUrl as string, ctx.supabaseKey as string, {
-      keyId: key.keyId, feature, usageMeta, model, status: "success",
-    }).catch((e) => console.error("[Router] Failed to log usage:", e));
+    runInBackground(async () => {
+      await recordKeySuccess(ctx.supabaseUrl as string, ctx.supabaseKey as string, keyId);
+      await logKeyUsage(ctx.supabaseUrl as string, ctx.supabaseKey as string, {
+        keyId, feature, usageMeta, model, status: "success",
+      });
+    });
     return;
   }
   recordError(providerName, detail, 0);
   const url = ctx.supabaseUrl as string;
   const sk = ctx.supabaseKey as string;
-  if (kind === "quota") {
-    await recordKeyQuotaFailure(url, sk, key.keyId, detail);
-    await logKeyUsage(url, sk, {
-      keyId: key.keyId, feature, model, status: "quota_error", errorMessage: detail,
-    }).catch((e) => console.error("[Router] Failed to log quota error:", e));
-  } else if (kind === "fatal") {
-    await recordKeyFatalFailure(url, sk, key.keyId, detail);
-    await logKeyUsage(url, sk, {
-      keyId: key.keyId, feature, model, status: "error", errorMessage: detail,
-    }).catch((e) => console.error("[Router] Failed to log error:", e));
-  } else {
-    await recordKeyTransientFailure(url, sk, key.keyId, detail);
-  }
+  runInBackground(async () => {
+    if (kind === "quota") {
+      await recordKeyQuotaFailure(url, sk, keyId, detail);
+      await logKeyUsage(url, sk, {
+        keyId, feature, model, status: "quota_error", errorMessage: detail,
+      });
+    } else if (kind === "fatal") {
+      await recordKeyFatalFailure(url, sk, keyId, detail);
+      await logKeyUsage(url, sk, {
+        keyId, feature, model, status: "error", errorMessage: detail,
+      });
+    } else {
+      await recordKeyTransientFailure(url, sk, keyId, detail);
+    }
+  });
 }
 
 // ============================================================
@@ -677,11 +715,11 @@ async function runProviderText(
     if (attempt.ok) {
       const ms = Math.round(performance.now() - t0);
       recordSuccess(label, ms);
-      await recordAttempt(ctx, label, key, "success", "", feature, model, attempt.usageMeta);
+      recordAttempt(ctx, label, key, "success", "", feature, model, attempt.usageMeta);
       return { text: attempt.text, provider: label, keyLabel: key.label, latency: ms };
     }
     keyFailures.push(attempt.failure);
-    await recordAttempt(ctx, label, key, attempt.failure.kind, attempt.failure.detail, feature, model);
+    recordAttempt(ctx, label, key, attempt.failure.kind, attempt.failure.detail, feature, model);
   }
   const ms = Math.round(performance.now() - t0);
   recordError(label, keyFailures.map((k) => k.detail).join("; ").slice(0, 200), ms);
@@ -699,7 +737,58 @@ export interface StreamSuccess {
 // Public non-streaming API — race providers, first text wins.
 // ============================================================
 
+const responseCache = new TtlCache<ProviderSuccess>({
+  ttlMs: Math.max(1, RESPONSE_CACHE_TTL_MS),
+  maxEntries: 150,
+});
+
+async function responseCacheKey(
+  systemPrompt: string,
+  messages: RouterMessage[],
+  opts: RouterOpts,
+): Promise<string> {
+  return hashCacheKey({
+    v: 1,
+    model: opts.model ?? null,
+    temperature: opts.temperature ?? 0.7,
+    maxTokens: opts.maxTokens ?? 2048,
+    json: Boolean(opts.json),
+    systemPrompt,
+    messages: messages.map((m) => ({
+      role: m.role,
+      content: m.content ?? "",
+      attachments: messageAttachments(m).map((a) => ({ mimeType: a.mimeType, name: a.name })),
+    })),
+  });
+}
+
 export async function routerText(
+  systemPrompt: string,
+  messages: RouterMessage[],
+  opts: RouterOpts = {},
+  ctx: RouterContext = loadRouterContext()
+): Promise<ProviderSuccess> {
+  // Identical text prompts within the TTL skip the provider entirely — this is
+  // the single biggest quota saver for classroom-style repeated questions.
+  const cacheable =
+    RESPONSE_CACHE_TTL_MS > 0 &&
+    opts.cache !== false &&
+    !hasAttachment(messages) &&
+    !hasImageAttachment(messages);
+  const cacheKey = cacheable ? await responseCacheKey(systemPrompt, messages, opts) : null;
+  if (cacheKey) {
+    const hit = responseCache.get(cacheKey);
+    if (hit) {
+      console.log(`[Router] cache hit for ${hit.provider} (${hit.keyLabel})`);
+      return { ...hit, latency: 0 };
+    }
+  }
+  const result = await routerTextUncached(systemPrompt, messages, opts, ctx);
+  if (cacheKey) responseCache.set(cacheKey, result);
+  return result;
+}
+
+async function routerTextUncached(
   systemPrompt: string,
   messages: RouterMessage[],
   opts: RouterOpts = {},
@@ -883,7 +972,7 @@ async function pipeProviderStream(
 
 const encoder = new TextEncoder();
 /** Delay before adding another in-flight lane while the current one is slow. */
-const STREAM_HEDGE_STAGGER_MS = 700;
+const STREAM_HEDGE_STAGGER_MS = 500;
 /** Cap concurrent provider calls so a large pool cannot fan out unbounded. */
 const MAX_CONCURRENT_STREAM_ATTEMPTS = 3;
 
@@ -1019,8 +1108,10 @@ async function hedgeStream(
               cleanup();
               for (const other of controllers) other.abort();
               controllers.clear();
-              recordSuccess(lane.providerLabel, Math.round(performance.now() - startedAt));
-              void recordAttempt(
+              const laneMs = Math.round(performance.now() - startedAt);
+              console.log(`[Router] stream lane ${lane.providerLabel} responded in ${laneMs}ms (${lane.key.label})`);
+              recordSuccess(lane.providerLabel, laneMs);
+              recordAttempt(
                 ctx,
                 lane.providerLabel,
                 lane.key,
@@ -1041,7 +1132,7 @@ async function hedgeStream(
             // A lane aborted because another lane won is not a key failure.
             if (!ac.signal.aborted) {
               keyFailures.push(attempt.failure);
-              void recordAttempt(
+              recordAttempt(
                 ctx,
                 lane.providerLabel,
                 lane.key,

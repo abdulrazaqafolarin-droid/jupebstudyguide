@@ -1,4 +1,4 @@
-import { generateEmbedding } from "./textbook-embed.ts";
+import { embedQueryWithBudget } from "./textbook-embed.ts";
 
 export interface RetrievedQuestion {
   question_id: string;
@@ -33,6 +33,12 @@ export interface RetrieveQuestionsOptions {
   similarityThreshold?: number;
   /** Resolved Gemini key(s) — vault first. Falls back to env when omitted. */
   embedKey?: string | string[];
+  /**
+   * Precomputed query embedding. Pass it (possibly null) to skip the internal
+   * embedding call — callers embedding the query themselves should do this so
+   * the same vector serves both retrieval legs in one round trip.
+   */
+  embedding?: number[] | null;
 }
 
 export interface QuestionChatMessage {
@@ -213,25 +219,7 @@ async function callQuestionRpc(
   }
 }
 
-async function embeddingWithinBudget(
-  query: string,
-  apiKey: string | string[] | undefined,
-  budgetMs = 6_500,
-): Promise<number[] | null> {
-  const embeddingPromise = generateEmbedding(query, apiKey, "RETRIEVAL_QUERY")
-    .catch((err) => {
-      console.warn("[QRetrieve] query embedding unavailable:", String(err).slice(0, 160));
-      return null;
-    });
 
-  return await new Promise<number[] | null>((resolve) => {
-    const timer = setTimeout(() => resolve(null), budgetMs);
-    void embeddingPromise.then((embedding) => {
-      clearTimeout(timer);
-      resolve(embedding);
-    });
-  });
-}
 
 /**
  * Hybrid RAG: vector similarity finds semantic matches while Postgres full-text
@@ -261,7 +249,9 @@ export async function retrieveRelevantQuestions(
     filter_category: filters.category || null,
   });
 
-  const embedding = await embeddingWithinBudget(cleanQuery, options.embedKey);
+  const embedding = options.embedding !== undefined
+    ? options.embedding
+    : await embedQueryWithBudget(cleanQuery, options.embedKey);
   const vectorPromise = embedding
     ? callQuestionRpc(supabaseUrl, supabaseKey, "match_study_questions", {
         query_embedding: `[${embedding.join(",")}]`,

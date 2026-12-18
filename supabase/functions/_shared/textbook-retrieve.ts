@@ -30,6 +30,12 @@ export interface RetrieveOptions {
   similarityThreshold?: number;
   /** Resolved Gemini key(s) — vault first. Falls back to env when omitted. */
   embedKeys?: string | string[];
+  /**
+   * Precomputed query embedding. Pass it (possibly null) to skip the internal
+   * embedding call — callers embedding the query themselves should do this so
+   * one vector serves both retrieval legs in a single round trip.
+   */
+  embedding?: number[] | null;
 }
 
 export async function retrieveRelevantChunks(
@@ -41,26 +47,31 @@ export async function retrieveRelevantChunks(
   const maxChunks = options.maxChunks ?? 5;
   const threshold = options.similarityThreshold ?? 0.5;
 
-  // Do not spend a Gemini embedding call on an empty textbook index. The
-  // question-bank RAG is independent and continues even when no PDFs are
-  // stored in the shared textbook table.
-  try {
-    const availability = await fetch(
-      `${supabaseUrl}/rest/v1/textbook_chunks?select=id&limit=1`,
-      {
-        headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
-        signal: AbortSignal.timeout(2_000),
-      },
-    );
-    if (availability.ok) {
-      const rows = await availability.json();
-      if (!Array.isArray(rows) || rows.length === 0) return [];
+  let embedding: number[] | null;
+  if (options.embedding !== undefined) {
+    // Caller embedded the query already (shared with the question retriever).
+    embedding = options.embedding;
+  } else {
+    // Do not spend a Gemini embedding call on an empty textbook index. The
+    // question-bank RAG is independent and continues even when no PDFs are
+    // stored in the shared textbook table.
+    try {
+      const availability = await fetch(
+        `${supabaseUrl}/rest/v1/textbook_chunks?select=id&limit=1`,
+        {
+          headers: { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` },
+          signal: AbortSignal.timeout(2_000),
+        },
+      );
+      if (availability.ok) {
+        const rows = await availability.json();
+        if (!Array.isArray(rows) || rows.length === 0) return [];
+      }
+    } catch {
+      // A transient availability check failure must not disable textbook RAG.
     }
-  } catch {
-    // A transient availability check failure must not disable textbook RAG.
+    embedding = await generateEmbedding(query, options.embedKeys, "RETRIEVAL_QUERY");
   }
-
-  const embedding = await generateEmbedding(query, options.embedKeys, "RETRIEVAL_QUERY");
   if (!embedding) return [];
 
   const vectorStr = `[${embedding.join(",")}]`;

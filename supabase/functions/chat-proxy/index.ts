@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { CORS_HEADERS, aiChatStream, aiChatText, guardAiAccess } from "../_shared/ai.ts";
+import { CORS_HEADERS, SSE_HEADERS, aiChatStream, aiChatText, guardAiAccess } from "../_shared/ai.ts";
 import { retrieveRelevantChunks, buildRAGContext, serializeReferencesEvent, type RetrievedChunk } from "../_shared/textbook-retrieve.ts";
 import {
   retrieveRelevantQuestions,
@@ -9,7 +9,7 @@ import {
   getRequestedQuestionCount,
   type RetrievedQuestion,
 } from "../_shared/question-retrieve.ts";
-import { generateEmbedding, generateEmbeddings, resolveEmbedKeys, lastEmbedError } from "../_shared/textbook-embed.ts";
+import { embedQueryWithBudget, generateEmbedding, generateEmbeddings, resolveEmbedKeys, lastEmbedError } from "../_shared/textbook-embed.ts";
 
 interface InboundAttachment {
   base64?: string;
@@ -138,8 +138,11 @@ Deno.serve(async (req) => {
     );
     if (questionSearchQuery) {
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
-      // Hard deadline: retrieval must never stall the chat. If embedding or
-      // vector search misbehaves we drop RAG and still stream an answer.
+      // One embedding serves both retrieval legs (saves a duplicate Gemini
+      // call per message) with a hard 6.5s budget inside a hard 12s RAG deadline.
+      const queryEmbedding = embedKeys.length > 0
+        ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
+        : null;
       const ragPromise: Promise<RagOutcome> = Promise.all([
         retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: programme === "jamb"
@@ -147,13 +150,13 @@ Deno.serve(async (req) => {
             : subject || undefined,
           subjectPrefix: programme === "jamb" ? "jamb:" : undefined,
           maxChunks: programme === "jamb" ? 4 : 3,
-          embedKeys,
+          embedding: queryEmbedding,
         }),
         retrieveRelevantQuestions(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: subject || undefined,
           examProgramId: programme,
           maxQuestions: getRequestedQuestionCount(questionSearchQuery),
-          embedKey: embedKeys,
+          embedding: queryEmbedding,
         }),
       ])
         .then(([chunks, questions]) => ({ chunks, questions }))
@@ -255,7 +258,7 @@ Deno.serve(async (req) => {
           },
         });
         return new Response(withReferenceEvents(errStream), {
-          headers: { ...CORS_HEADERS, "Content-Type": "text/event-stream" },
+          headers: { ...SSE_HEADERS },
         });
       }
     }
@@ -269,7 +272,7 @@ Deno.serve(async (req) => {
     });
 
     return new Response(withReferenceEvents(base), {
-      headers: { ...CORS_HEADERS, "Content-Type": "text/event-stream" },
+      headers: { ...SSE_HEADERS },
     });
   } catch (error) {
     console.error("chat-proxy error:", error);

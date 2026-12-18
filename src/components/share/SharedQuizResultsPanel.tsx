@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Clock3,
   Copy,
+  Eye,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
+import { SharedQuizAttemptDialog } from "@/components/share/SharedQuizAttemptDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { writeClipboardText } from "@/lib/clipboard";
@@ -124,11 +126,13 @@ function sortQuestionStats(stats: SharedQuizQuestionStat[]): SharedQuizQuestionS
 
 function AttendeeRow({
   attempt,
+  onOpen,
   onReset,
   resetting,
   resetBusy,
 }: {
   attempt: SharedQuizAttendeeResult;
+  onOpen?: (attempt: SharedQuizAttendeeResult) => void;
   onReset?: (attempt: SharedQuizAttendeeResult) => void;
   resetting?: boolean;
   resetBusy?: boolean;
@@ -136,74 +140,90 @@ function AttendeeRow({
   const completed = attempt.status !== "in_progress";
   const score = attempt.result?.score ?? attempt.score;
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
-      <UserAvatar
-        url={attempt.avatar_url}
-        name={attempt.display_name}
-        className="h-9 w-9 shrink-0"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{attempt.display_name}</p>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+    <div className="overflow-hidden rounded-xl border border-border/60 bg-background/70 transition-colors hover:border-primary/30">
+      <button
+        type="button"
+        onClick={() => onOpen?.(attempt)}
+        disabled={!onOpen}
+        aria-label={onOpen ? `View ${attempt.display_name}'s answers` : undefined}
+        className="flex w-full items-start gap-3 p-2.5 text-left transition-colors enabled:hover:bg-accent/30 disabled:cursor-default"
+      >
+        <UserAvatar
+          url={attempt.avatar_url}
+          name={attempt.display_name}
+          className="h-9 w-9 shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{attempt.display_name}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
+            {completed ? (
+              <>
+                <span>{attempt.result?.correct ?? 0}/{attempt.result?.gradable ?? attempt.total_questions} correct</span>
+                {attempt.result ? (
+                  <>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 className="h-3 w-3" />
+                      {formatSharedQuizDuration(attempt.result.time_spent_seconds)}
+                    </span>
+                  </>
+                ) : null}
+                <span>·</span>
+                <span>{formatSubmittedAt(attempt.submitted_at)}</span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  In progress
+                </span>
+                <span>·</span>
+                <span>{attempt.answered_count}/{attempt.total_questions} answered</span>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
           {completed ? (
             <>
-              <span>{attempt.result?.correct ?? 0}/{attempt.result?.gradable ?? attempt.total_questions} correct</span>
-              {attempt.result ? (
-                <>
-                  <span>·</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock3 className="h-3 w-3" />
-                    {formatSharedQuizDuration(attempt.result.time_spent_seconds)}
-                  </span>
-                </>
-              ) : null}
-              <span>·</span>
-              <span>{formatSubmittedAt(attempt.submitted_at)}</span>
+              <span className={cn(
+                "inline-flex min-w-[54px] items-center justify-center rounded-lg border px-2 py-1 text-sm font-bold tabular-nums",
+                scoreTone(score),
+              )}>
+                {score !== null ? `${score}%` : "—"}
+              </span>
+              {attempt.status === "expired" && (
+                <p className="mt-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">Time up</p>
+              )}
             </>
           ) : (
-            <>
-              <span className="inline-flex items-center gap-1">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                In progress
-              </span>
-              <span>·</span>
-              <span>{attempt.answered_count}/{attempt.total_questions} answered</span>
-            </>
-          )}
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end">
-        {completed ? (
-          <>
-            <span className={cn(
-              "inline-flex min-w-[54px] items-center justify-center rounded-lg border px-2 py-1 text-sm font-bold tabular-nums",
-              scoreTone(score),
-            )}>
-              {score !== null ? `${score}%` : "—"}
+            <span className="inline-flex rounded-lg border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
+              Writing
             </span>
-            {attempt.status === "expired" && (
-              <p className="mt-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">Time up</p>
-            )}
-          </>
-        ) : (
-          <span className="inline-flex rounded-lg border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
-            Writing
+          )}
+        </div>
+      </button>
+      {(onOpen || onReset) && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/40 px-2.5 py-1">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary">
+            <Eye className="h-3 w-3" aria-hidden="true" />
+            {completed ? "See their answers" : "See their progress"}
           </span>
-        )}
-        {onReset && (
-          <button
-            type="button"
-            onClick={() => onReset(attempt)}
-            disabled={Boolean(resetBusy)}
-            aria-label={`Reset ${attempt.display_name}'s attempt`}
-            title="Remove this attempt so they can take the CBT again"
-            className="mt-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {resetting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
-            {resetting ? "Resetting…" : "Reset"}
-          </button>
-        )}
-      </div>
+          {onReset && (
+            <button
+              type="button"
+              onClick={() => onReset(attempt)}
+              disabled={Boolean(resetBusy)}
+              aria-label={`Reset ${attempt.display_name}'s attempt`}
+              title="Remove this attempt so they can take the CBT again"
+              className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {resetting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
+              {resetting ? "Resetting…" : "Reset"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -225,6 +245,7 @@ export function SharedQuizResultsPanel({
   const [sort, setSort] = useState<AttemptSort>("recent");
   const [showInsights, setShowInsights] = useState(false);
   const [resettingId, setResettingId] = useState<string | null>(null);
+  const [openAttempt, setOpenAttempt] = useState<SharedQuizAttendeeResult | null>(null);
 
   const load = useCallback(async (manual = false) => {
     if (!quizId && !token) {
@@ -509,6 +530,7 @@ export function SharedQuizResultsPanel({
               <AttendeeRow
                 key={attempt.id}
                 attempt={attempt}
+                onOpen={setOpenAttempt}
                 onReset={compact ? undefined : (row) => void handleResetAttempt(row)}
                 resetting={resettingId === attempt.id}
                 resetBusy={resettingId !== null}
@@ -581,6 +603,16 @@ export function SharedQuizResultsPanel({
       {error && (
         <p className="text-[11px] text-destructive">{error}</p>
       )}
+
+      <SharedQuizAttemptDialog
+        open={openAttempt !== null}
+        onOpenChange={(open) => {
+          if (!open) setOpenAttempt(null);
+        }}
+        attempt={openAttempt}
+        quizId={quizId}
+        token={token}
+      />
     </div>
   );
 }

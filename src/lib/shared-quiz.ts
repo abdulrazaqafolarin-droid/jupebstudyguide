@@ -199,6 +199,12 @@ export interface SharedQuizResultsPayload {
   server_now: string;
 }
 
+export interface SharedQuizAttemptReviewPayload {
+  attempt: SharedQuizAttendeeResult;
+  review: SharedQuizReviewQuestion[];
+  server_now: string;
+}
+
 export interface SharedQuizListItem {
   quiz: SharedQuizMeta;
   summary: SharedQuizResultsSummary;
@@ -622,6 +628,21 @@ export async function getSharedQuizResults(input: {
   if (input.token && !safeToken) throw new Error("This shared quiz link is invalid.");
   return callSharedQuiz<SharedQuizResultsPayload>({
     action: "results",
+    ...(input.quizId ? { quiz_id: input.quizId } : {}),
+    ...(safeToken ? { token: safeToken } : {}),
+  });
+}
+
+export async function getSharedQuizAttemptReview(input: {
+  quizId?: string;
+  token?: string;
+  attemptId: string;
+}): Promise<SharedQuizAttemptReviewPayload> {
+  const safeToken = input.token ? normalizeSharedQuizToken(input.token) : null;
+  if (input.token && !safeToken) throw new Error("This shared quiz link is invalid.");
+  return callSharedQuiz<SharedQuizAttemptReviewPayload>({
+    action: "attempt-review",
+    attempt_id: input.attemptId,
     ...(input.quizId ? { quiz_id: input.quizId } : {}),
     ...(safeToken ? { token: safeToken } : {}),
   });

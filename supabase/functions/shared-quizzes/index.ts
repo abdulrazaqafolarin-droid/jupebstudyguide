@@ -1230,6 +1230,56 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    if (action === "attempt-review") {
+      if (!caller) return reply({ error: "Sign in to view this attempt." }, 401);
+      const quiz = await findQuiz(supabase, body);
+      if (!quiz) return reply({ error: "This shared CBT practice was not found or is no longer available." }, 404);
+      if (quiz.owner_id !== caller.id) {
+        return reply({ error: "Only the person who shared this CBT practice can see attempt answers." }, 403);
+      }
+      const attemptId = typeof body.attempt_id === "string" ? body.attempt_id.trim() : "";
+      if (!UUID_PATTERN.test(attemptId)) return reply({ error: "A valid attempt is required." }, 400);
+      const { data: attemptData, error: attemptError } = await supabase
+        .from("shared_quiz_attempts")
+        .select("*")
+        .eq("id", attemptId)
+        .eq("quiz_id", quiz.id)
+        .maybeSingle();
+      if (attemptError) throw new Error(attemptError.message);
+      if (!attemptData) return reply({ error: "That attempt was not found." }, 404);
+
+      // An attempt whose timer ran out while the owner was away still needs
+      // grading before its answers can be read back.
+      const effective = await expireIfNeeded(supabase, quiz, attemptData as AttemptRow);
+      const attempt = effective.attempt;
+      const profile = (await resolveProfileNames(supabase, [attempt.attendee_id])).get(attempt.attendee_id);
+      const result = effective.result ?? attempt.result ?? null;
+      const review = effective.review ?? gradeSharedQuiz(
+        quiz.snapshot,
+        attempt.answers ?? {},
+        result?.time_spent_seconds ?? 0,
+      ).review;
+
+      return reply({
+        attempt: {
+          id: attempt.id,
+          attendee_id: attempt.attendee_id,
+          display_name: profile?.display_name?.trim() || "Rutex learner",
+          avatar_url: profile?.avatar_url ?? null,
+          status: attempt.status,
+          started_at: attempt.started_at,
+          expires_at: attempt.expires_at,
+          submitted_at: attempt.submitted_at,
+          answered_count: Object.keys(attempt.answers ?? {}).length,
+          total_questions: quiz.question_count,
+          result,
+          score: result && typeof result.score === "number" ? result.score : null,
+        },
+        review,
+        server_now: new Date().toISOString(),
+      });
+    }
+
     if (action === "results") {
       if (!caller) return reply({ error: "Sign in to view this quiz's scores." }, 401);
       const quiz = await findQuiz(supabase, body);

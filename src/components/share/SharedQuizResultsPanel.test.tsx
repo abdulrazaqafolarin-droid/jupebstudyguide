@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SharedQuizResultsPanel } from "./SharedQuizResultsPanel";
 import {
+  getSharedQuizAttemptReview,
   getSharedQuizResults,
   resetSharedQuizAttempt,
+  type SharedQuizAttemptReviewPayload,
   type SharedQuizResultsPayload,
 } from "@/lib/shared-quiz";
 
@@ -31,11 +33,63 @@ vi.mock("@/lib/shared-quiz", async () => {
     ...actual,
     getSharedQuizResults: vi.fn(),
     resetSharedQuizAttempt: vi.fn(),
+    getSharedQuizAttemptReview: vi.fn(),
   };
 });
 
 const mockedGet = vi.mocked(getSharedQuizResults);
 const mockedReset = vi.mocked(resetSharedQuizAttempt);
+const mockedAttemptReview = vi.mocked(getSharedQuizAttemptReview);
+
+function attemptReview(): SharedQuizAttemptReviewPayload {
+  return {
+    attempt: payload().attempts[0],
+    review: [
+      {
+        sequence: 1,
+        id: "q1",
+        prompt: "Which force is stronger?",
+        options: [
+          { label: "A", text: "Gravity" },
+          { label: "B", text: "Friction" },
+          { label: "C", text: "Tension" },
+        ],
+        imageUrl: null,
+        imageUrls: [],
+        imagePosition: null,
+        topic: "Mechanics",
+        year: 2024,
+        sourceReference: null,
+        selected_option: "A",
+        correct_answer: "B",
+        is_correct: false,
+        explanation: "Friction is the stronger of the pair here.",
+        explanation_images: [],
+      },
+      {
+        sequence: 2,
+        id: "q2",
+        prompt: "Unit of force?",
+        options: [
+          { label: "A", text: "Newton" },
+          { label: "B", text: "Joule" },
+        ],
+        imageUrl: null,
+        imageUrls: [],
+        imagePosition: null,
+        topic: "Mechanics",
+        year: 2024,
+        sourceReference: null,
+        selected_option: "A",
+        correct_answer: "A",
+        is_correct: true,
+        explanation: null,
+        explanation_images: [],
+      },
+    ],
+    server_now: "2026-12-18T12:02:00.000Z",
+  };
+}
 
 const quizId = "9d2a3b56-1234-4c5d-8e9f-000000000001";
 
@@ -135,6 +189,7 @@ describe("SharedQuizResultsPanel", () => {
       quiz: payload().quiz,
       server_now: "2026-12-18T12:01:00.000Z",
     });
+    mockedAttemptReview.mockResolvedValue(attemptReview());
   });
 
   it("renders summary, attendees and question insights", async () => {
@@ -159,6 +214,26 @@ describe("SharedQuizResultsPanel", () => {
         .map((button) => button.getAttribute("aria-label"));
       expect(resetButtons).toEqual(["Reset Mosa's attempt", "Reset Ada's attempt"]);
     });
+  });
+
+  it("opens an attendee answer sheet with what they chose per question", async () => {
+    render(<SharedQuizResultsPanel quizId={quizId} />);
+    await screen.findAllByText("Ada");
+
+    fireEvent.click(screen.getByRole("button", { name: /view ada's answers/i }));
+
+    expect(await screen.findByText("Which force is stronger?")).toBeInTheDocument();
+    expect(screen.getByText("Friction is the stronger of the pair here.")).toBeInTheDocument();
+    expect(screen.getAllByText("Their answer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Correct").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Wrong").length).toBeGreaterThan(0);
+    expect(mockedAttemptReview).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptId: "att-1", quizId }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /missed 1/i }));
+    expect(screen.queryByText("Unit of force?")).not.toBeInTheDocument();
+    expect(screen.getByText("Which force is stronger?")).toBeInTheDocument();
   });
 
   it("copies a CSV and resets an attempt after confirmation", async () => {

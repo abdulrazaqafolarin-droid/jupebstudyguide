@@ -60,6 +60,12 @@ function formatSubmittedAt(value: string | null): string {
   }).format(date);
 }
 
+const MEDAL_CLASSES = [
+  "bg-amber-400 text-amber-950",
+  "bg-slate-300 text-slate-700 dark:bg-slate-400 dark:text-slate-900",
+  "bg-amber-700/80 text-amber-50",
+] as const;
+
 function scoreTone(score: number | null): string {
   if (score === null) return "border-border bg-secondary/50 text-muted-foreground";
   if (score >= 70) return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
@@ -282,6 +288,20 @@ export function SharedQuizResultsPanel({
     () => (data ? data.attempts.filter((attempt) => attempt.status !== "in_progress").length : 0),
     [data],
   );
+  const podium = useMemo(
+    () =>
+      data
+        ? data.attempts
+            .filter((attempt) => attempt.status !== "in_progress" && (attempt.result?.score ?? attempt.score) !== null)
+            .map((attempt) => ({
+              attempt,
+              score: (attempt.result?.score ?? attempt.score) as number,
+            }))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+        : [],
+    [data],
+  );
 
   const handleCopyCsv = useCallback(async () => {
     if (!data) return;
@@ -404,6 +424,39 @@ export function SharedQuizResultsPanel({
               {summary.highest_score !== null ? `${summary.highest_score}%` : "—"}
             </p>
           </div>
+        </div>
+      )}
+
+      {!compact && podium.length >= 2 && (
+        <div className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-card to-transparent p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">
+              <Trophy className="h-3.5 w-3.5" /> Top performers
+            </p>
+            <span className="text-[9px] text-muted-foreground">{gradedAttemptCount} graded</span>
+          </div>
+          <ol className="mt-2 grid grid-cols-3 gap-2">
+            {podium.map(({ attempt, score }, index) => (
+              <li
+                key={attempt.id}
+                className="flex flex-col items-center rounded-xl border border-border/60 bg-background/70 px-2 py-2 text-center"
+              >
+                <span className={cn(
+                  "flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold",
+                  MEDAL_CLASSES[index] ?? MEDAL_CLASSES[2],
+                )}>
+                  {index + 1}
+                </span>
+                <UserAvatar
+                  url={attempt.avatar_url}
+                  name={attempt.display_name}
+                  className="mt-1.5 h-9 w-9"
+                />
+                <span className="mt-1 line-clamp-1 w-full text-[10px] font-semibold">{attempt.display_name}</span>
+                <span className="text-xs font-extrabold tabular-nums text-primary">{score}%</span>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 

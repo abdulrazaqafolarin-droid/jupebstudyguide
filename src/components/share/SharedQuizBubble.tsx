@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { resetGlassTilt, updateGlassTilt } from "@/lib/glassTilt";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SharedQuizResultsPanel } from "@/components/share/SharedQuizResultsPanel";
@@ -217,7 +218,11 @@ export function SharedQuizBubble({
 
   return (
     <>
-      <div className="w-[min(78vw,360px)] max-w-full overflow-hidden rounded-2xl bg-card shadow-sm">
+      <div
+        className="glass-tilt w-[min(78vw,360px)] max-w-full overflow-hidden rounded-2xl border border-white/50 bg-card/80 shadow-[0_18px_44px_-22px_rgba(0,0,0,0.35)] dark:border-white/10"
+        onPointerMove={updateGlassTilt}
+        onPointerLeave={resetGlassTilt}
+      >
         {isOwner ? (
           <div className="max-h-[430px] overflow-y-auto overscroll-contain p-3">
             <div className="flex items-start gap-3">

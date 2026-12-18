@@ -14,10 +14,13 @@ import {
   Lock,
   LockOpen,
   MessageCircle,
+  MousePointerClick,
   Play,
   RefreshCw,
   Share2,
   ShieldCheck,
+  Timer,
+  Trophy,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -427,7 +430,7 @@ export default function SharedQuizPage() {
   const actionDisabled = Boolean(user && !viewerAttempt && isClosed);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="cbt-page min-h-screen">
       <header className="sticky top-0 z-20 border-b border-border/60 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2">
@@ -444,12 +447,12 @@ export default function SharedQuizPage() {
 
       <main className="mx-auto max-w-2xl px-4 py-5">
         {loading && !result ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/60 bg-card px-6 py-16 text-sm text-muted-foreground">
+          <div className="cbt-glass flex flex-col items-center justify-center gap-3 rounded-3xl px-6 py-16 text-sm text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
             Opening shared CBT practice…
           </div>
         ) : loadError || !result || !quiz ? (
-          <div className="rounded-2xl border border-border/60 bg-card p-6 text-center">
+          <div className="cbt-glass rounded-3xl p-6 text-center">
             <p className="text-base font-semibold">CBT practice unavailable</p>
             <p className="mt-1 text-sm text-muted-foreground">
               {loadError || "This link is invalid or the shared quiz was removed."}
@@ -469,7 +472,7 @@ export default function SharedQuizPage() {
         ) : (
           <div className="space-y-4">
             {isOwner ? (
-              <section className="rounded-2xl border border-border/70 bg-card p-4 chalk-texture sm:p-5">
+              <section className="cbt-glass animate-in-up rounded-3xl p-4 sm:p-6">
                 <div className="flex flex-wrap items-start gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                     <CheckCircle2 className="h-5 w-5" />
@@ -595,51 +598,63 @@ export default function SharedQuizPage() {
                 </div>
               </section>
             ) : (
-              <section className="overflow-hidden rounded-2xl border border-border/70 bg-card chalk-texture">
-                <div className="relative p-5 sm:p-6">
-                  <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+              <section className="cbt-glass animate-in-up overflow-hidden rounded-3xl">
+                <div className="relative p-5 sm:p-7">
+                  <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-primary/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-accent/15 blur-3xl" />
                   <div className="relative">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3.5">
                       <UserAvatar
                         url={quiz.owner.avatarUrl}
                         name={quiz.owner.displayName}
-                        className="h-11 w-11 shrink-0"
+                        className="h-14 w-14 shrink-0 ring-2 ring-primary/40 ring-offset-2 ring-offset-background"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
-                          CBT practice challenge
+                        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">
+                          Challenge received
                         </p>
-                        <p className="truncate text-sm font-semibold">
-                          {quiz.owner.displayName || "Rutex learner"}
+                        <p className="mt-0.5 truncate text-base font-bold">
+                          {quiz.owner.displayName || "A Rutex learner"}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          Shared a {programme === "jamb" ? "JAMB" : "JUPEB"} CBT practice
+                        <p className="text-[11px] text-muted-foreground">
+                          sent you a {programme === "jamb" ? "JAMB" : "JUPEB"} CBT practice
                         </p>
                       </div>
+                      <span className="hidden shrink-0 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:inline-flex">
+                        {programme === "jamb" ? "JAMB" : "JUPEB"}
+                      </span>
                     </div>
 
-                    <h1 className="mt-4 text-xl font-bold leading-snug sm:text-2xl">{quiz.title}</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {quiz.subject_label} · take this exact quiz as a timed CBT and get an instant score.
+                    <h1 className="mt-5 text-balance text-2xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl">{quiz.title}</h1>
+                    <p className="mt-1.5 text-xs text-muted-foreground sm:text-sm">
+                      {quiz.subject_label} · take this exact paper under timed, server-graded conditions.
                     </p>
 
-                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl border border-border/60 bg-background/70 p-3">
-                        <FileQuestion className="mx-auto h-4 w-4 text-primary" />
-                        <p className="mt-1 text-lg font-bold tabular-nums">{quiz.question_count}</p>
-                        <p className="text-[10px] text-muted-foreground">Questions</p>
+                    <div className="mt-5 grid grid-cols-3 gap-2 text-center sm:gap-3">
+                      <div className="rounded-2xl border border-white/50 bg-background/60 p-3 shadow-sm dark:border-white/10">
+                        <div className="cbt-icon-tile mx-auto h-9 w-9 rounded-xl">
+                          <FileQuestion className="h-4 w-4" />
+                        </div>
+                        <p className="mt-2 text-xl font-extrabold leading-none tabular-nums">{quiz.question_count}</p>
+                        <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Questions</p>
                       </div>
-                      <div className="rounded-xl border border-border/60 bg-background/70 p-3">
-                        <Clock3 className="mx-auto h-4 w-4 text-primary" />
-                        <p className="mt-1 text-sm font-bold">
-                          {quiz.duration_minutes ? `${quiz.duration_minutes} min` : "No limit"}
+                      <div className="rounded-2xl border border-white/50 bg-background/60 p-3 shadow-sm dark:border-white/10">
+                        <div className="cbt-icon-tile mx-auto h-9 w-9 rounded-xl">
+                          <Clock3 className="h-4 w-4" />
+                        </div>
+                        <p className="mt-2 text-xl font-extrabold leading-none">
+                          {quiz.duration_minutes ? `${quiz.duration_minutes}` : "∞"}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">Timer</p>
+                        <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          {quiz.duration_minutes ? "Minutes" : "No limit"}
+                        </p>
                       </div>
-                      <div className="rounded-xl border border-border/60 bg-background/70 p-3">
-                        <ShieldCheck className="mx-auto h-4 w-4 text-primary" />
-                        <p className="mt-1 text-sm font-bold">Server</p>
-                        <p className="text-[10px] text-muted-foreground">Graded</p>
+                      <div className="rounded-2xl border border-white/50 bg-background/60 p-3 shadow-sm dark:border-white/10">
+                        <div className="cbt-icon-tile mx-auto h-9 w-9 rounded-xl">
+                          <ShieldCheck className="h-4 w-4" />
+                        </div>
+                        <p className="mt-2 text-base font-extrabold leading-none sm:text-xl">100%</p>
+                        <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Server graded</p>
                       </div>
                     </div>
 
@@ -671,23 +686,37 @@ export default function SharedQuizPage() {
                       </div>
                     )}
 
-                    <Button
+                    <button
                       type="button"
-                      size="lg"
                       onClick={handleStart}
                       disabled={actionDisabled}
-                      className="mt-5 w-full rounded-xl bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="cbt-cta btn-shine mt-5 h-14 w-full text-base sm:text-lg"
                     >
-                      {actionDisabled ? <Lock className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
+                      {actionDisabled ? <Lock className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
                       {actionLabel}
-                      {!user && <ArrowRight className="ml-2 h-4 w-4" />}
-                    </Button>
+                      {!user && <ArrowRight className="h-5 w-5" />}
+                    </button>
                     <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
                       <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                       {user
                         ? `When you submit, your name, score and time will be visible to ${ownerName}. Your answers stay private except in your own review.`
                         : `Sign in to take this CBT. Your score will be visible to ${ownerName}.`}
                     </p>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/50 pt-4">
+                      {[
+                        { icon: MousePointerClick, label: "Open the challenge" },
+                        { icon: Timer, label: "Beat the clock" },
+                        { icon: Trophy, label: "Score sent instantly" },
+                      ].map(({ icon: Icon, label }) => (
+                        <div key={label} className="flex flex-col items-center gap-1.5 text-center">
+                          <span className="glass-chip flex h-9 w-9 items-center justify-center rounded-xl text-primary">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="text-[10px] font-medium leading-tight text-muted-foreground">{label}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -745,7 +774,7 @@ export default function SharedQuizPage() {
             )}
 
             {!isOwner && (
-              <section className="rounded-2xl border border-border/60 bg-card p-4">
+              <section className="glass-card rounded-2xl p-4">
                 <div className="flex items-center gap-3">
                   <UserAvatar
                     url={quiz.owner.avatarUrl}
@@ -825,7 +854,7 @@ export default function SharedQuizPage() {
             )}
 
             {!Capacitor.isNativePlatform() && appDeepLink && (
-              <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card p-4">
+              <section className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                     <ExternalLink className="h-5 w-5" />

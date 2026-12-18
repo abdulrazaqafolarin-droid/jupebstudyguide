@@ -10,6 +10,7 @@ import {
   FileQuestion,
   Layers,
   Loader2,
+  Play,
   Plus,
   RefreshCw,
   Share2,
@@ -191,14 +192,7 @@ export default function CreateSharedCbtPage() {
               ? `${year} past questions`
               : `${count} question${count === 1 ? "" : "s"} match`
         }
-        className={cn(
-          "inline-flex h-8 items-center justify-center rounded-lg border px-2 text-[11px] font-semibold tabular-nums transition-colors",
-          active
-            ? "border-primary bg-primary/10 text-primary"
-            : empty
-              ? "cursor-not-allowed border-border/60 bg-background text-muted-foreground/35"
-              : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
-        )}
+        className="cbt-tile h-8 px-2 text-[11px] font-semibold tabular-nums"
       >
         {year}
         {count !== null && <span className="ml-1 text-[9px] font-medium opacity-70">{count}</span>}
@@ -243,6 +237,34 @@ export default function CreateSharedCbtPage() {
   }, [isJambWorkspace, subjects, years]);
 
   const effectiveTitle = (titleTouched ? titleDraft : defaultTitle).trim() || defaultTitle;
+
+  const displayName = useMemo(() => {
+    const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+    const fromMeta = typeof meta.full_name === "string" ? meta.full_name.trim() : "";
+    return fromMeta || user?.email?.split("@")[0] || "You";
+  }, [user]);
+  const initials = useMemo(
+    () =>
+      displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? "")
+        .join("") || "YO",
+    [displayName],
+  );
+  const subjectPreviewLabel = useMemo(() => {
+    if (subjects.length === 0) return "Mixed subjects";
+    if (subjects.length === 1) return subjectName(subjects[0], isJambWorkspace);
+    return `${subjects.length} subjects mixed`;
+  }, [subjects, isJambWorkspace]);
+  const yearPreviewLabel = useMemo(() => {
+    if (years.length === 0) return "All years";
+    const sorted = [...years].sort((a, b) => b - a);
+    if (sorted.length === 1) return String(sorted[0]);
+    if (sorted.length <= 3) return sorted.join(" · ");
+    return `${sorted.length} years`;
+  }, [years]);
 
   const toggleSubject = (id: string) => {
     setFormError(null);
@@ -328,7 +350,7 @@ export default function CreateSharedCbtPage() {
   const filteredEmpty = !isJambWorkspace && availableCount === 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20">
+    <div className="cbt-page min-h-screen">
       <header className="sticky top-0 z-10 border-b border-border/50 bg-gradient-to-b from-background/95 to-background/80 backdrop-blur-xl">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-3">
@@ -350,11 +372,11 @@ export default function CreateSharedCbtPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-5">
+      <main className="mx-auto w-full max-w-6xl px-4 py-5">
         {createdQuiz && !shareOpen ? (
           <section
             aria-label="CBT created"
-            className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-card p-5 chalk-texture"
+            className="glass-card relative overflow-hidden rounded-3xl p-5 sm:p-6"
           >
             <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl" />
             <div className="relative">
@@ -401,10 +423,11 @@ export default function CreateSharedCbtPage() {
             </div>
           </section>
         ) : (
-          <>
-            <div className="rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/5 p-4">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="min-w-0 space-y-4">
+            <div className="cbt-glass animate-in-up rounded-3xl p-4 sm:p-5">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <div className="cbt-icon-tile h-11 w-11 shrink-0">
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -434,7 +457,7 @@ export default function CreateSharedCbtPage() {
               </div>
             )}
 
-            <section className="rounded-2xl border border-border/70 bg-card p-4" aria-label="Subject and year filters">
+            <section className="glass-card rounded-2xl p-4 sm:p-5" aria-label="Subject and year filters">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold">Subjects</h2>
@@ -464,12 +487,7 @@ export default function CreateSharedCbtPage() {
                       onClick={() => toggleSubject(choice.id)}
                       disabled={creating}
                       aria-pressed={active}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60",
-                        active
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
-                      )}
+                      className="cbt-tile h-9 gap-1.5 px-3 text-xs font-semibold"
                     >
                       <span aria-hidden="true">{choice.icon}</span>
                       {choice.label}
@@ -536,7 +554,7 @@ export default function CreateSharedCbtPage() {
               </p>
             </section>
 
-            <section className="space-y-4 rounded-2xl border border-border/70 bg-card p-4" aria-label="Exam setup">
+            <section className="glass-card space-y-4 rounded-2xl p-4 sm:p-5" aria-label="Exam setup">
               <div>
                 <label htmlFor="create-cbt-title" className="text-[11px] font-medium text-muted-foreground">
                   Exam title
@@ -600,12 +618,7 @@ export default function CreateSharedCbtPage() {
                           onClick={() => setDurationDraft(String(preset))}
                           disabled={creating}
                           aria-pressed={active}
-                          className={cn(
-                            "h-9 rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-60",
-                            active
-                              ? "border-primary bg-primary/10 text-primary"
-                              : "border-border bg-background text-muted-foreground hover:bg-accent",
-                          )}
+                          className="cbt-tile h-9 px-2.5 text-xs font-semibold"
                         >
                           {preset}m
                         </button>
@@ -676,12 +689,7 @@ export default function CreateSharedCbtPage() {
                       onClick={() => setQuestionCount(availableCount)}
                       disabled={creating}
                       aria-pressed={questionCount === availableCount}
-                      className={cn(
-                        "h-9 rounded-xl border px-3 text-xs font-semibold transition-colors disabled:opacity-60",
-                        questionCount === availableCount
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border bg-background text-muted-foreground hover:bg-accent",
-                      )}
+                      className="cbt-tile h-9 px-3 text-xs font-semibold"
                     >
                       All ({availableCount})
                     </button>
@@ -726,7 +734,71 @@ export default function CreateSharedCbtPage() {
               </div>
             )}
 
-            <div className="rounded-2xl border border-border/70 bg-card p-4">
+            <div className="flex items-center justify-center gap-2 pb-1 text-[11px] text-muted-foreground">
+              <BookOpen className="h-3.5 w-3.5" />
+              <button
+                type="button"
+                onClick={() => navigate(homePath)}
+                className="font-medium hover:text-foreground"
+              >
+                Back to {isJambWorkspace ? "JAMB" : "JUPEB"} home
+              </button>
+            </div>
+            </div>
+
+            <aside className="animate-in-up space-y-4 self-start lg:sticky lg:top-4" style={{ animationDelay: "90ms" }}>
+              <section aria-label="Live challenge preview" className="cbt-glass rounded-3xl p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Live preview</p>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+                    Updates as you edit
+                  </span>
+                </div>
+                <div className="mt-3 rounded-2xl border border-white/50 bg-background/60 p-4 shadow-sm dark:border-white/10">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent text-xs font-bold text-primary-foreground"
+                    >
+                      {initials}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">CBT challenge</p>
+                      <p className="truncate text-xs font-semibold">{displayName} challenged them to…</p>
+                    </div>
+                  </div>
+                  <p className="mt-3 break-words text-base font-bold leading-snug">{effectiveTitle}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {subjectPreviewLabel} · {yearPreviewLabel}
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                    <div className="rounded-xl border border-border/60 bg-background/70 px-1.5 py-2">
+                      <p className="text-base font-extrabold leading-none tabular-nums">{questionCount}</p>
+                      <p className="mt-1 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Questions</p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-background/70 px-1.5 py-2">
+                      <p className="text-base font-extrabold leading-none tabular-nums">
+                        {parsedDuration.error ? "—" : formatSharedQuizTimeLimit(parsedDuration.value)}
+                      </p>
+                      <p className="mt-1 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Timer</p>
+                    </div>
+                    <div className="rounded-xl border border-border/60 bg-background/70 px-1.5 py-2">
+                      <p className="text-base font-extrabold leading-none text-accent">100%</p>
+                      <p className="mt-1 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">Server graded</p>
+                    </div>
+                  </div>
+                  <div aria-hidden="true" className="cbt-cta mt-3 h-9 w-full text-xs opacity-90">
+                    <Play className="h-4 w-4" />
+                    Accept the challenge
+                  </div>
+                </div>
+                <p className="mt-3 text-center text-[10px] leading-relaxed text-muted-foreground">
+                  Anyone with the link sees exactly this card, then the timer starts on their first tap.
+                </p>
+              </section>
+
+              <div className="glass-card rounded-2xl p-4">
               <div className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <span>
@@ -736,12 +808,11 @@ export default function CreateSharedCbtPage() {
                     : formatSharedQuizTimeLimit(parsedDuration.value)} · answer keys stay on the server.
                 </span>
               </div>
-              <Button
+              <button
                 type="button"
-                size="lg"
                 onClick={() => void handleCreate()}
                 disabled={!canCreate || !hasEnoughJupebQuestions}
-                className="mt-3 w-full rounded-xl bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-lg shadow-primary/15 hover:opacity-90"
+                className="cbt-cta btn-shine mt-3 h-12 w-full text-[15px]"
               >
                 {creating ? (
                   <>
@@ -754,23 +825,13 @@ export default function CreateSharedCbtPage() {
                     Create CBT &amp; share
                   </>
                 )}
-              </Button>
+              </button>
               <p className="mt-2 text-center text-[10px] text-muted-foreground">
                 Nothing is created until you tap the button. You will choose how to share it next.
               </p>
             </div>
-
-            <div className="flex items-center justify-center gap-2 pb-2 text-[11px] text-muted-foreground">
-              <BookOpen className="h-3.5 w-3.5" />
-              <button
-                type="button"
-                onClick={() => navigate(homePath)}
-                className="font-medium hover:text-foreground"
-              >
-                Back to {isJambWorkspace ? "JAMB" : "JUPEB"} home
-              </button>
-            </div>
-          </>
+            </aside>
+          </div>
         )}
       </main>
 

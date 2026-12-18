@@ -2196,6 +2196,78 @@
     animation: shimmerSweep 1.2s ease-out 1 both;
   }
 
+  /* CTA shine sweep: a diagonal light band crosses the button on hover. */
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    left: -80%;
+    width: 45%;
+    background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+    transform: skewX(-18deg);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .btn-shine:hover::after,
+  .btn-shine:focus-visible::after {
+    opacity: 1;
+    left: 140%;
+    transition: left 0.9s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* Question card enters with a soft rise; options pop on selection. */
+  @keyframes questionIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .animate-question-in {
+    animation: questionIn 0.32s var(--ease-out) both;
+  }
+
+  @keyframes optionPop {
+    0% { transform: scale(0.97); }
+    55% { transform: scale(1.025); }
+    100% { transform: scale(1); }
+  }
+  .animate-option-pop {
+    animation: optionPop 0.28s var(--ease-out) both;
+  }
+
+  /* Score count-up ring reveal for the result screen. */
+  @keyframes scoreRingIn {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .animate-score-ring-in {
+    animation: scoreRingIn 0.6s var(--ease-out) both;
+  }
+
+  /* Live "writing now" beacon for in-progress attempts. */
+  @keyframes livePing {
+    0% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.45); }
+    80%, 100% { box-shadow: 0 0 0 9px hsl(var(--primary) / 0); }
+  }
+  .animate-live-ping {
+    animation: livePing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-question-in,
+    .animate-option-pop,
+    .animate-score-ring-in,
+    .animate-live-ping,
+    .btn-shine::after {
+      animation: none;
+      transition: none;
+    }
+  }
+
   @keyframes shimmerSweep {
     from { background-position: 120% 0; }
     to { background-position: -20% 0; }
@@ -2974,3 +3046,166 @@ html.native-android #root .min-h-screen {
 }
 
 
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * Quiz & CBT sharing — the liquid-glass "launcher" treatment, built from the
+ * same tokens as the syllabus/whiteboard/ subscription glass systems.
+ * ───────────────────────────────────────────────────────────────────── */
+@layer components {
+  /* Ambient page backdrop: layered glows over the base background. */
+  .cbt-page {
+    isolation: isolate;
+    position: relative;
+  }
+  .cbt-page::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(85% 55% at 15% 0%, hsl(var(--primary) / 0.14), transparent 55%),
+      radial-gradient(80% 60% at 95% 8%, hsl(var(--accent) / 0.12), transparent 55%),
+      radial-gradient(90% 65% at 50% 115%, hsl(var(--primary) / 0.09), transparent 60%);
+  }
+
+  /* The hero glass pane: gradient border + soft inner sheen. */
+  .cbt-glass {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(120% 100% at 12% 0%, hsl(var(--primary) / 0.14), transparent 46%),
+      radial-gradient(110% 110% at 100% 100%, hsl(var(--accent) / 0.13), transparent 50%),
+      linear-gradient(150deg, hsl(var(--card) / 0.88), hsl(var(--card) / 0.6) 55%, hsl(var(--card) / 0.82));
+    border: 1px solid hsl(0 0% 100% / 0.5);
+    box-shadow:
+      0 24px 60px -30px hsl(var(--foreground) / 0.45),
+      inset 0 1px 0 hsl(0 0% 100% / 0.65);
+  }
+  .dark .cbt-glass {
+    background:
+      radial-gradient(120% 100% at 12% 0%, hsl(var(--primary) / 0.12), transparent 46%),
+      radial-gradient(110% 110% at 100% 100%, hsl(var(--accent) / 0.12), transparent 50%),
+      linear-gradient(150deg, hsl(0 0% 100% / 0.08), hsl(0 0% 100% / 0.03) 55%, hsl(0 0% 100% / 0.06));
+    border-color: hsl(0 0% 100% / 0.12);
+    box-shadow:
+      0 26px 60px -32px hsl(0 0% 0% / 0.85),
+      inset 0 1px 0 hsl(0 0% 100% / 0.14);
+  }
+
+  /* Gold launcher CTA pill. */
+  .cbt-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0 1.4rem;
+    border-radius: 9999px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: hsl(28 60% 12%);
+    background: linear-gradient(135deg, hsl(45 95% 64%), hsl(38 92% 52%) 55%, hsl(32 90% 46%));
+    box-shadow:
+      0 14px 30px -14px hsl(38 92% 50% / 0.85),
+      inset 0 1px 0 hsl(0 0% 100% / 0.6),
+      inset 0 -2px 0 hsl(28 70% 34% / 0.45);
+    transition: transform 160ms var(--ease-out), filter 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  }
+  .cbt-cta:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .cbt-cta:active { transform: scale(0.97); }
+  .cbt-cta:disabled { opacity: 0.55; filter: saturate(0.6); transform: none; cursor: not-allowed; }
+
+  /* Selectable launcher tile (subjects, years, counts, timer presets). */
+  .cbt-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    border-radius: 1.1rem;
+    border: 1px solid hsl(0 0% 100% / 0.55);
+    background: linear-gradient(150deg, hsl(var(--card) / 0.85), hsl(var(--card) / 0.55));
+    box-shadow:
+      0 12px 24px -18px hsl(var(--foreground) / 0.5),
+      inset 0 1px 0 hsl(0 0% 100% / 0.65);
+    color: hsl(var(--foreground) / 0.85);
+    transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out),
+      border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+  }
+  .dark .cbt-tile {
+    border-color: hsl(0 0% 100% / 0.12);
+    background: linear-gradient(150deg, hsl(0 0% 100% / 0.09), hsl(0 0% 100% / 0.04));
+    box-shadow: 0 14px 26px -20px hsl(0 0% 0% / 0.9), inset 0 1px 0 hsl(0 0% 100% / 0.12);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cbt-tile:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 34px -18px hsl(var(--primary) / 0.45), inset 0 1px 0 hsl(0 0% 100% / 0.7);
+    }
+  }
+  .cbt-tile:active:not(:disabled) { transform: scale(0.95); }
+  .cbt-tile[aria-pressed="true"],
+  .cbt-tile--on {
+    border-color: hsl(var(--primary) / 0.55);
+    background: linear-gradient(150deg, hsl(var(--primary) / 0.28), hsl(var(--primary) / 0.12));
+    color: hsl(var(--primary));
+    box-shadow: 0 12px 30px -14px hsl(var(--primary) / 0.55), inset 0 1px 0 hsl(0 0% 100% / 0.5);
+  }
+  .cbt-tile:disabled { opacity: 0.35; }
+
+  /* Segmented glass progress for the live runner. */
+  .cbt-seg-track { display: flex; gap: 3px; }
+  .cbt-seg {
+    height: 4px;
+    flex: 1 1 0%;
+    border-radius: 9999px;
+    background: hsl(var(--foreground) / 0.12);
+    box-shadow: inset 0 1px 1px hsl(0 0% 0% / 0.08);
+    transition: background-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+  }
+  .cbt-seg--done { background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent))); box-shadow: 0 0 8px hsl(var(--primary) / 0.45); }
+  .cbt-seg--current { background: hsl(var(--primary) / 0.45); animation: cbtSegPulse 1.6s ease-in-out infinite; }
+
+  /* Glossy icon pod for launch-style tiles (subject icons, stat icons). */
+  .cbt-icon-tile {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 1.1rem;
+    background: linear-gradient(155deg, hsl(var(--primary) / 0.24), hsl(var(--primary) / 0.1) 55%, hsl(var(--accent) / 0.14));
+    border: 1px solid hsl(0 0% 100% / 0.55);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.6), 0 8px 18px -12px hsl(var(--primary) / 0.6);
+    color: hsl(var(--primary));
+  }
+  .dark .cbt-icon-tile {
+    border-color: hsl(0 0% 100% / 0.12);
+    background: linear-gradient(155deg, hsl(var(--primary) / 0.32), hsl(var(--primary) / 0.12) 55%, hsl(var(--accent) / 0.18));
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18), 0 10px 22px -12px hsl(0 0% 0% / 0.8);
+  }
+}
+
+@keyframes cbtSegPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cbt-cta { transition: none; }
+  .cbt-seg--current { animation: none; }
+}
+
+/* Pointer-driven 3D tilt target (pairs with src/lib/glassTilt.ts). */
+.glass-tilt {
+  --glass-tilt-x: 0deg;
+  --glass-tilt-y: 0deg;
+  --glass-shine-x: 50%;
+  --glass-shine-y: 50%;
+  transform: perspective(1100px) rotateY(var(--glass-tilt-x)) rotateX(var(--glass-tilt-y));
+  transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-tilt {
+    transform: none;
+    transition: none;
+  }
+}

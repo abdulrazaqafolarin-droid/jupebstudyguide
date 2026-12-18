@@ -139,7 +139,7 @@ describe("SharedQuizResultsPanel", () => {
 
   it("renders summary, attendees and question insights", async () => {
     render(<SharedQuizResultsPanel quizId={quizId} />);
-    expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect((await screen.findAllByText("Ada")).length).toBeGreaterThan(0);
     expect(screen.getByText("2", { selector: ".text-xl" })).toBeInTheDocument();
     expect(screen.getByText("Average")).toBeInTheDocument();
     expect(screen.getAllByText("80%").length).toBeGreaterThan(0);
@@ -151,19 +151,20 @@ describe("SharedQuizResultsPanel", () => {
 
   it("sorts attendees by lowest score", async () => {
     render(<SharedQuizResultsPanel quizId={quizId} />);
-    await screen.findByText("Ada");
+    await screen.findAllByText("Ada");
     fireEvent.change(screen.getByLabelText("Sort attendees"), { target: { value: "lowest" } });
     await waitFor(() => {
-      const ada = screen.getByText("Ada");
-      const mosa = screen.getByText("Mosa");
-      expect(mosa.compareDocumentPosition(ada) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+      const resetButtons = screen
+        .getAllByRole("button", { name: /reset .* attempt/i })
+        .map((button) => button.getAttribute("aria-label"));
+      expect(resetButtons).toEqual(["Reset Mosa's attempt", "Reset Ada's attempt"]);
     });
   });
 
   it("copies a CSV and resets an attempt after confirmation", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<SharedQuizResultsPanel quizId={quizId} />);
-    await screen.findByText("Ada");
+    await screen.findAllByText("Ada");
 
     fireEvent.click(screen.getByRole("button", { name: /copy csv/i }));
     expect(await waitFor(() => expect(writeClipboardText).toHaveBeenCalledTimes(1))).toBeTruthy();

@@ -22,6 +22,7 @@ import { useFriends } from "@/hooks/useFriends";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ShareTargetsRow } from "@/components/share/ShareTargetsRow";
 import { cn } from "@/lib/utils";
 import {
   buildSharedQuizUrl,
@@ -328,6 +329,15 @@ export function ShareQuizDialog({
     };
   }, [configuredSnapshot, existingQuiz]);
 
+  const shareTargetsUrl = createdLink ?? (existingQuiz ? buildSharedQuizUrl(existingQuiz.share_token) : null);
+  const shareTargetsText = externalShareContext
+    ? `${externalShareContext.ownerName} challenged you to "${externalShareContext.title}" on Rutex — ${externalShareContext.questionCount} questions, ${
+        externalShareContext.durationMinutes
+          ? `${externalShareContext.durationMinutes} minute timer`
+          : "no time limit"
+      }.`
+    : null;
+
   const handleExternalShare = useCallback(async () => {
     if (!externalShareContext || !settingsValid) return;
     setError(null);
@@ -477,9 +487,9 @@ export function ShareQuizDialog({
         </div>
 
         <div className="space-y-4 px-5 py-4">
-          <div className="rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/5 p-4">
+          <div className="cbt-glass rounded-2xl p-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+              <div className="cbt-icon-tile h-11 w-11 shrink-0">
                 <FileQuestion className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -725,9 +735,9 @@ export function ShareQuizDialog({
                 type="button"
                 onClick={handleExternalShare}
                 disabled={busyAction !== null || !settingsValid}
-                className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition-all hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99] disabled:opacity-60"
+                className="glass-card group flex w-full items-center gap-3 rounded-2xl p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-105">
+                <span className="cbt-icon-tile h-11 w-11 transition-transform group-hover:scale-105">
                   {busyAction === "external" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Share2 className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -742,9 +752,9 @@ export function ShareQuizDialog({
                 type="button"
                 onClick={() => { setError(null); setStage("forward"); }}
                 disabled={busyAction !== null || !settingsValid}
-                className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition-all hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99] disabled:opacity-60"
+                className="glass-card group flex w-full items-center gap-3 rounded-2xl p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg active:scale-[0.99] disabled:opacity-60"
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-foreground transition-transform group-hover:scale-105">
+                <span className="cbt-icon-tile h-11 w-11 transition-transform group-hover:scale-105">
                   <Send className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -754,6 +764,12 @@ export function ShareQuizDialog({
                   </span>
                 </span>
               </button>
+
+              {shareTargetsUrl && shareTargetsText && (
+                <div className="rounded-xl border border-border/60 bg-background/40 p-2.5">
+                  <ShareTargetsRow url={shareTargetsUrl} text={shareTargetsText} title={externalShareContext?.title ?? "Rutex CBT practice"} />
+                </div>
+              )}
 
               {createdLink && (
                 <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-secondary/40 p-2 pl-3">

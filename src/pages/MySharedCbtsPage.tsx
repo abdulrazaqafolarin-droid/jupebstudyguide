@@ -218,7 +218,7 @@ export default function MySharedCbtsPage() {
             type="button"
             size="sm"
             onClick={() => navigate(createCbtPath)}
-            className="shrink-0 rounded-xl"
+            className="btn-shine shrink-0 rounded-xl"
           >
             <Plus className="mr-1.5 h-3.5 w-3.5" />
             New CBT

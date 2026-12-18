@@ -12,6 +12,8 @@ interface QuestionOptionButtonProps {
   disabled?: boolean;
   onClick?: () => void;
   contentClassName?: string;
+  /** Pop the tile with a soft pulse when a selection lands (freshly clicked option). */
+  pulse?: boolean;
 }
 
 /** Shared answer option tile used by JUPEB quiz and JAMB practice screens. */
@@ -23,6 +25,7 @@ export function QuestionOptionButton({
   disabled = false,
   onClick,
   contentClassName,
+  pulse = false,
 }: QuestionOptionButtonProps) {
   const stateStyles: Record<QuestionOptionState, { button: string; label: string }> = {
     default: {
@@ -56,6 +59,7 @@ export function QuestionOptionButton({
       aria-pressed={selected ?? state === "selected"}
       className={cn(
         "flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left text-sm transition-all duration-300",
+        pulse && state === "selected" && "animate-option-pop",
         styles.button,
         disabled && "disabled:cursor-not-allowed",
       )}

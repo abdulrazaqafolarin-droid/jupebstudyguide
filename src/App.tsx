@@ -42,6 +42,7 @@ const Auth = lazy(() => import("./pages/Auth"));
 const GroupInvitePage = lazy(() => import("./pages/GroupInvitePage"));
 const SharedActivityPage = lazy(() => import("./pages/SharedActivityPage"));
 const SharedQuizPage = lazy(() => import("./pages/SharedQuizPage"));
+const MySharedCbtsPage = lazy(() => import("./pages/MySharedCbtsPage"));
 const Chat = lazy(() => import("./pages/Chat"));
 const Profile = lazy(() => import("./pages/Profile"));
 const SettingsProfile = lazy(() => import("./pages/SettingsProfile"));
@@ -239,8 +240,8 @@ function AnimatedRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route 
-          path="/friends" 
+        <Route
+          path="/friends"
           element={
             <ProtectedRoute>
               <ErrorBoundary>
@@ -249,7 +250,19 @@ function AnimatedRoutes() {
                 </ProtectedLayout>
               </ErrorBoundary>
             </ProtectedRoute>
-          } 
+          }
+        />
+        <Route
+          path="/shared-cbts"
+          element={
+            <ProtectedRoute>
+              <ErrorBoundary>
+                <ProtectedLayout>
+                  <MySharedCbtsPage />
+                </ProtectedLayout>
+              </ErrorBoundary>
+            </ProtectedRoute>
+          }
         />
         <Route 
           path="/past-questions" 
@@ -281,6 +294,8 @@ function AnimatedRoutes() {
             <Route path="/jamb/settings/profile" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><SettingsProfile /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/settings/security" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><SecuritySettings /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/onboarding" element={<ProtectedRoute><ErrorBoundary><Onboarding /></ErrorBoundary></ProtectedRoute>} />
+            <Route path="/shared-cbts" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><MySharedCbtsPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
+            <Route path="/jamb/shared-cbts" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><MySharedCbtsPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/friends" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><FriendsPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/chat/:conversationId?" element={<ProtectedRoute><ErrorBoundary><ProtectedChatLayout><Chat /></ProtectedChatLayout></ErrorBoundary></ProtectedRoute>} />
             <Route path="/jamb/daily-mission" element={<ProtectedRoute><ErrorBoundary><ProtectedLayout><JambDailyMissionPage /></ProtectedLayout></ErrorBoundary></ProtectedRoute>} />

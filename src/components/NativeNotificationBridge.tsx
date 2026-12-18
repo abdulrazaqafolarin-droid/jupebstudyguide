@@ -12,6 +12,7 @@ import {
   isNativeNotificationsEnabled,
   onNativeNotificationTap,
 } from '@/lib/native-notifications';
+import { buildSharedQuizPath, normalizeSharedQuizToken } from '@/lib/shared-quiz';
 
 interface IncomingMessage {
   id: string;
@@ -58,6 +59,13 @@ export function NativeNotificationBridge() {
 
     let removeTapListener: (() => void) | undefined;
     void onNativeNotificationTap((data) => {
+      if (data.type === 'shared_quiz_submission') {
+        const token = normalizeSharedQuizToken(data.quiz_token);
+        if (token) {
+          navigate(buildSharedQuizPath(token));
+          return;
+        }
+      }
       if (data.type === 'chat') {
         navigate(
           data.conversationId
@@ -132,6 +140,15 @@ export function NativeNotificationBridge() {
           await PushNotifications.addListener('pushNotificationActionPerformed', (notification) => {
             if (disposed) return;
             const data = (notification.notification?.data ?? {}) as Record<string, unknown>;
+            if (data.type === 'shared_quiz_submission') {
+              const token = normalizeSharedQuizToken(
+                typeof data.quiz_token === 'string' ? data.quiz_token : null,
+              );
+              if (token) {
+                navigate(buildSharedQuizPath(token));
+                return;
+              }
+            }
             const conversationId =
               typeof data.conversation_id === 'string' ? data.conversation_id : '';
             if (data.type === 'chat' || conversationId) {

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowRight,
   CheckCircle2,
   Clock3,
@@ -10,6 +12,7 @@ import {
   FileQuestion,
   Loader2,
   Lock,
+  LockOpen,
   MessageCircle,
   Play,
   RefreshCw,
@@ -30,11 +33,13 @@ import {
   buildSharedQuizUrl,
   loadSharedQuiz,
   normalizeSharedQuizToken,
+  updateSharedQuiz,
   type SharedQuizLoadResult,
 } from "@/lib/shared-quiz";
 import { normalizeGroupInviteToken } from "@/lib/group-invite";
 import { NATIVE_APP_SCHEME } from "@/lib/native-app-config";
 import { friendlyErrorMessage } from "@/lib/user-facing-error";
+import { cn } from "@/lib/utils";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,6 +93,7 @@ export default function SharedQuizPage() {
   const [membership, setMembership] = useState<MembershipState | null>(null);
   const [relationship, setRelationship] = useState<OwnerRelationship>("loading");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [manageBusy, setManageBusy] = useState<"close" | "reopen" | "rotate" | "archive" | "restore" | null>(null);
   const [showRunner, setShowRunner] = useState(false);
   // Once the learner explicitly goes back from the runner we must not reopen
   // it from a refetched viewer_attempt, or "Back to quiz page" loops forever.
@@ -236,7 +242,7 @@ export default function SharedQuizPage() {
   }, [location, navigate]);
 
   const handleCopyLink = useCallback(async () => {
-    if (!quiz) return;
+    if (!quiz || quiz.archived_at) return;
     const url = buildSharedQuizUrl(quiz.share_token, {
       conversationId: conversationId ?? undefined,
       groupInviteToken: groupInviteToken ?? undefined,
@@ -249,13 +255,54 @@ export default function SharedQuizPage() {
     }
   }, [conversationId, groupInviteToken, quiz]);
 
+  const handleManageUpdate = useCallback(async (
+    action: "close" | "reopen" | "rotate" | "archive" | "restore",
+  ) => {
+    if (!quiz) return;
+    if (action === "rotate" && !window.confirm(
+      "Rotate the share link?\n\nThe current link and any links already forwarded will stop working. Learners who already started can still finish.",
+    )) return;
+    if (action === "archive" && !window.confirm(
+      "Archive this CBT practice?\n\nNew learners will no longer be able to open it. All scores are kept and you can restore it anytime.",
+    )) return;
+    setManageBusy(action);
+    try {
+      const response = action === "rotate"
+        ? await updateSharedQuiz({ quizId: quiz.id, rotateToken: true })
+        : await updateSharedQuiz({
+            quizId: quiz.id,
+            closed: action === "close" ? true : action === "reopen" ? false : undefined,
+            archived: action === "archive" ? true : action === "restore" ? false : undefined,
+          });
+      setResult((previous) => previous ? { ...previous, quiz: response.quiz } : previous);
+      toast.success(
+        action === "close"
+          ? "Submissions closed for new learners"
+          : action === "reopen"
+            ? "Submissions reopened"
+            : action === "rotate"
+              ? "New share link ready — copy it below"
+              : action === "archive"
+                ? "CBT practice archived"
+                : "CBT practice restored",
+      );
+    } catch (error) {
+      toast.error(friendlyErrorMessage(error, "Could not update this CBT practice. Please try again."));
+    } finally {
+      setManageBusy(null);
+    }
+  }, [quiz]);
+
   const handleStart = useCallback(() => {
     if (!user) {
       requireSignIn();
       return;
     }
+    const closedForNew = Boolean(quiz?.is_closed);
+    const existingAttempt = result?.viewer_attempt ?? null;
+    if (closedForNew && !existingAttempt) return;
     setShowRunner(true);
-  }, [requireSignIn, user]);
+  }, [quiz?.is_closed, requireSignIn, result?.viewer_attempt, user]);
 
   const handleBackFromRunner = useCallback(() => {
     dismissedAttemptRef.current = result?.viewer_attempt?.id ?? null;
@@ -363,13 +410,21 @@ export default function SharedQuizPage() {
     : "No time limit";
   const viewerAttempt = result?.viewer_attempt ?? null;
   const ownerName = quiz?.owner.displayName || "the sharer";
+  const isClosed = Boolean(quiz?.is_closed);
+  const isArchived = Boolean(quiz?.archived_at);
+  const sharedCbtsPath = programme === "jamb" ? "/jamb/shared-cbts" : "/shared-cbts";
   const actionLabel = !user
-    ? "Sign in to take this CBT"
+    ? isClosed
+      ? "Sign in to continue"
+      : "Sign in to take this CBT"
     : viewerAttempt?.status === "in_progress"
       ? "Resume CBT"
       : viewerAttempt
         ? "View result"
-        : "Start CBT";
+        : isClosed
+          ? "Submissions closed"
+          : "Start CBT";
+  const actionDisabled = Boolean(user && !viewerAttempt && isClosed);
 
   return (
     <div className="min-h-screen bg-background">
@@ -420,9 +475,22 @@ export default function SharedQuizPage() {
                     <CheckCircle2 className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                      Shared by you
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                        Shared by you
+                      </span>
+                      <span className={cn(
+                        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide",
+                        isArchived
+                          ? "bg-secondary text-muted-foreground"
+                          : isClosed
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                      )}>
+                        {isArchived ? <Archive className="h-3 w-3" /> : isClosed ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
+                        {isArchived ? "Archived" : isClosed ? "Closed" : "Open"}
+                      </span>
+                    </div>
                     <h1 className="mt-2 text-xl font-bold leading-snug">{quiz.title}</h1>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {quiz.subject_label} · {quiz.question_count} questions · {durationLabel}
@@ -430,16 +498,97 @@ export default function SharedQuizPage() {
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => void handleCopyLink()} className="rounded-xl">
-                    <Copy className="mr-2 h-4 w-4" />
-                    Copy share link
+                  {isArchived ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void handleManageUpdate("restore")}
+                      disabled={manageBusy !== null}
+                      className="rounded-xl"
+                    >
+                      {manageBusy === "restore" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArchiveRestore className="mr-2 h-4 w-4" />}
+                      Restore CBT
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void handleCopyLink()}
+                        disabled={manageBusy !== null}
+                        className="rounded-xl"
+                      >
+                        <Copy className="mr-2 h-4 w-4" />
+                        Copy share link
+                      </Button>
+                      {isClosed ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleManageUpdate("reopen")}
+                          disabled={manageBusy !== null}
+                          className="rounded-xl"
+                        >
+                          {manageBusy === "reopen" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LockOpen className="mr-2 h-4 w-4" />}
+                          Reopen submissions
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void handleManageUpdate("close")}
+                          disabled={manageBusy !== null}
+                          className="rounded-xl"
+                        >
+                          {manageBusy === "close" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Lock className="mr-2 h-4 w-4" />}
+                          Close submissions
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void handleManageUpdate("rotate")}
+                        disabled={manageBusy !== null}
+                        className="rounded-xl"
+                        title="Replace the share link so old links stop working"
+                      >
+                        {manageBusy === "rotate" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                        New link
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => void handleManageUpdate("archive")}
+                        disabled={manageBusy !== null}
+                        className="rounded-xl text-muted-foreground hover:text-destructive"
+                      >
+                        {manageBusy === "archive" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Archive className="mr-2 h-4 w-4" />}
+                        Archive
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  <Button asChild variant="ghost" size="sm" className="rounded-xl text-muted-foreground">
+                    <Link to={sharedCbtsPath}>My shared CBTs</Link>
                   </Button>
-                  <Button asChild variant="ghost" className="rounded-xl">
+                  <Button asChild variant="ghost" size="sm" className="rounded-xl text-muted-foreground">
                     <Link to={programmeHome}>Back to Rutex</Link>
                   </Button>
                 </div>
-                <p className="mt-3 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                  Anyone with this link can take this exact quiz as a CBT. Only you can see the attendee scores below; they update when learners start, submit, or run out of time.
+                <p className={cn(
+                  "mt-3 rounded-xl border px-3 py-2 text-xs leading-relaxed",
+                  isArchived
+                    ? "border-border bg-secondary/40 text-muted-foreground"
+                    : isClosed
+                      ? "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                      : "border-primary/15 bg-primary/5 text-muted-foreground",
+                )}>
+                  {isArchived
+                    ? "Archived — attendees can no longer open this CBT practice. Your scores are preserved and you can restore it anytime."
+                    : isClosed
+                      ? "Submissions are closed for new learners. Anyone who already started can still finish; reopen submissions whenever you're ready."
+                      : "Anyone with this link can take this exact quiz as a CBT. Only you can see the attendee scores below; they update when learners start, submit, or run out of time."}
                 </p>
                 <div className="mt-4 border-t border-border/60 pt-4">
                   <SharedQuizResultsPanel quizId={quiz.id} />
@@ -494,13 +643,30 @@ export default function SharedQuizPage() {
                       </div>
                     </div>
 
+                    {isClosed && (
+                      <div role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {viewerAttempt
+                            ? viewerAttempt.status === "in_progress"
+                              ? "Submissions are closed to new learners, but you can finish your attempt."
+                              : isArchived
+                                ? "This CBT practice is archived, so it can no longer be opened."
+                                : "Submissions are closed. You can still view your result below."
+                            : "Submissions are closed — this CBT is no longer accepting new attempts."}
+                        </span>
+                      </div>
+                    )}
+
                     {viewerAttempt && viewerAttempt.status !== "in_progress" && (
                       <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm">
-                        <span className="font-medium text-emerald-700 dark:text-emerald-300">Your completed score</span>
+                        <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                          {viewerAttempt.status === "expired" ? "Time up — result saved" : "Your completed score"}
+                        </span>
                         <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
                           {viewerAttempt.result?.score !== null && viewerAttempt.result?.score !== undefined
                             ? `${viewerAttempt.result.score}%`
-                            : "Submitted"}
+                            : viewerAttempt.status === "expired" ? "Time up" : "Submitted"}
                         </span>
                       </div>
                     )}
@@ -509,9 +675,10 @@ export default function SharedQuizPage() {
                       type="button"
                       size="lg"
                       onClick={handleStart}
-                      className="mt-5 w-full rounded-xl bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90"
+                      disabled={actionDisabled}
+                      className="mt-5 w-full rounded-xl bg-gradient-to-r from-primary to-accent text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <Play className="mr-2 h-4 w-4" />
+                      {actionDisabled ? <Lock className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}
                       {actionLabel}
                       {!user && <ArrowRight className="ml-2 h-4 w-4" />}
                     </Button>
@@ -683,7 +850,7 @@ export default function SharedQuizPage() {
 
             <p className="flex items-start justify-center gap-1.5 px-3 pb-6 text-center text-[11px] leading-relaxed text-muted-foreground">
               <Lock className="mt-0.5 h-3 w-3 shrink-0" />
-              Answers are graded on the server. Only the sharer sees attendee scores; each attendee has one attempt and can review corrections after submitting.
+              Answers are graded on the server. Only the sharer sees attendee scores; each attendee has one attempt (the sharer can reset it) and can review corrections after submitting.
             </p>
           </div>
         )}

@@ -332,3 +332,83 @@ export function gradeSharedQuiz(
 
   return { result, review };
 }
+
+export interface SharedQuizExpiredGrade {
+  result: SharedQuizResult;
+  submittedAt: string;
+}
+
+/**
+ * Determine the final result and timestamp for an in-progress attempt whose
+ * timer has run out. Time never counts past the expiry (or before start).
+ */
+export function gradeExpiredSharedQuiz(
+  snapshot: SharedQuizSnapshot,
+  answers: Record<string, string> | null | undefined,
+  startedAtMs: number,
+  expiresAtMs: number,
+  nowMs: number,
+): SharedQuizExpiredGrade {
+  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const startedMs = Number.isFinite(startedAtMs) ? startedAtMs : safeNow;
+  const expiresMs = Number.isFinite(expiresAtMs) ? expiresAtMs : safeNow;
+  const endMs = Math.min(safeNow, Math.max(startedMs, expiresMs));
+  const elapsedSeconds = Math.max(0, (endMs - startedMs) / 1000);
+  const { result } = gradeSharedQuiz(snapshot, answers ?? {}, elapsedSeconds);
+  return { result, submittedAt: new Date(endMs).toISOString() };
+}
+
+export interface SharedQuizQuestionStat {
+  sequence: number;
+  id: string;
+  prompt: string;
+  topic: string | null;
+  year: number | null;
+  correct_answer: string;
+  answered: number;
+  correct: number;
+  wrong: number;
+  accuracy: number | null;
+}
+
+export interface SharedQuizAttemptForStats {
+  status: string;
+  answers: Record<string, string> | null | undefined;
+}
+
+/**
+ * Per-question accuracy across completed (submitted or expired) attempts.
+ * In-progress attempts are excluded so the owner never sees partial scores.
+ */
+export function buildQuestionStats(
+  snapshot: SharedQuizSnapshot,
+  attempts: SharedQuizAttemptForStats[],
+): SharedQuizQuestionStat[] {
+  const finalizedAnswers = attempts
+    .filter((attempt) => attempt.status !== "in_progress")
+    .map((attempt) => sanitizeAnswerMap(snapshot, attempt.answers));
+
+  return snapshot.questions.map((question) => {
+    let answered = 0;
+    let correct = 0;
+    const key = String(question.sequence);
+    for (const answers of finalizedAnswers) {
+      const selected = answers[key];
+      if (!selected) continue;
+      answered += 1;
+      if (selected === question.correctAnswer) correct += 1;
+    }
+    return {
+      sequence: question.sequence,
+      id: question.id,
+      prompt: question.prompt,
+      topic: question.topic,
+      year: question.year,
+      correct_answer: question.correctAnswer,
+      answered,
+      correct,
+      wrong: answered - correct,
+      accuracy: answered > 0 ? Math.round((correct / answered) * 100) : null,
+    };
+  });
+}

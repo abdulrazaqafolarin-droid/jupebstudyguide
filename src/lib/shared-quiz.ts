@@ -108,6 +108,9 @@ export interface SharedQuizMeta {
   duration_minutes: number | null;
   question_count: number;
   created_at: string;
+  is_closed: boolean;
+  closed_at: string | null;
+  archived_at: string | null;
   owner: SharedQuizOwner;
 }
 
@@ -167,16 +170,49 @@ export interface SharedQuizAttendeeResult {
   score: number | null;
 }
 
+export interface SharedQuizQuestionStat {
+  sequence: number;
+  id: string;
+  prompt: string;
+  topic: string | null;
+  year: number | null;
+  correct_answer: string;
+  answered: number;
+  correct: number;
+  wrong: number;
+  accuracy: number | null;
+}
+
+export interface SharedQuizResultsSummary {
+  total_attempts: number;
+  submitted: number;
+  in_progress: number;
+  average_score: number | null;
+  highest_score: number | null;
+}
+
 export interface SharedQuizResultsPayload {
   quiz: SharedQuizMeta;
-  summary: {
-    total_attempts: number;
-    submitted: number;
-    in_progress: number;
-    average_score: number | null;
-    highest_score: number | null;
-  };
+  summary: SharedQuizResultsSummary;
   attempts: SharedQuizAttendeeResult[];
+  question_stats: SharedQuizQuestionStat[];
+  server_now: string;
+}
+
+export interface SharedQuizListItem {
+  quiz: SharedQuizMeta;
+  summary: SharedQuizResultsSummary;
+  last_activity_at: string;
+}
+
+export interface SharedQuizListPayload {
+  quizzes: SharedQuizListItem[];
+  server_now: string;
+}
+
+export interface SharedQuizUpdateResult {
+  quiz: SharedQuizMeta;
+  rotated_token: boolean;
   server_now: string;
 }
 
@@ -435,6 +471,116 @@ export async function submitSharedQuiz(input: {
     action: "submit",
     attempt_id: input.attemptId,
     ...(input.answers ? { answers: input.answers } : {}),
+  });
+}
+
+export function configureSharedQuizSnapshot(
+  snapshot: SharedQuizSnapshot,
+  options: {
+    title?: string;
+    durationMinutes?: number | null;
+    selectedSequences?: number[] | null;
+  },
+): SharedQuizSnapshot {
+  const title = (options.title?.trim() || snapshot.title).slice(0, 160);
+  const hasDuration = options.durationMinutes !== undefined && options.durationMinutes !== null;
+  const rawDuration = Number(options.durationMinutes);
+  const durationMinutes = hasDuration && Number.isInteger(rawDuration) && rawDuration >= 1 && rawDuration <= 240
+    ? rawDuration
+    : null;
+  const selected = options.selectedSequences
+    ? new Set(options.selectedSequences)
+    : null;
+  const questions = snapshot.questions
+    .filter((question) => !selected || selected.has(question.sequence))
+    .map((question, index) => ({ ...question, sequence: index + 1 }));
+  return {
+    ...snapshot,
+    title,
+    durationMinutes,
+    questions,
+  };
+}
+
+export function buildSharedQuizResultsCsv(input: {
+  attempts: SharedQuizAttendeeResult[];
+  totalQuestions?: number;
+}): string {
+  const header = [
+    "Learner",
+    "Status",
+    "Score (%)",
+    "Correct",
+    "Wrong",
+    "Ungraded",
+    "Answered",
+    "Time spent (seconds)",
+    "Started at",
+    "Submitted at",
+  ];
+  const escapeCell = (value: string | number | null | undefined): string => {
+    const text = value === null || value === undefined ? "" : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = input.attempts.map((attempt) => {
+    const status = attempt.status === "in_progress"
+      ? "In progress"
+      : attempt.status === "expired"
+        ? "Time up"
+        : "Submitted";
+    return [
+      attempt.display_name,
+      status,
+      attempt.score ?? "",
+      attempt.result?.correct ?? "",
+      attempt.result?.wrong ?? "",
+      attempt.result?.ungraded ?? "",
+      attempt.result?.answered ?? attempt.answered_count,
+      attempt.result?.time_spent_seconds ?? "",
+      attempt.started_at,
+      attempt.submitted_at ?? "",
+    ].map(escapeCell).join(",");
+  });
+  return [header.join(","), ...rows].join("\n");
+}
+
+export function formatSharedQuizTimeLimit(durationMinutes: number | null | undefined): string {
+  if (!durationMinutes || durationMinutes < 1) return "No time limit";
+  if (durationMinutes >= 60) {
+    const hours = Math.floor(durationMinutes / 60);
+    const minutes = durationMinutes % 60;
+    return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  }
+  return `${durationMinutes} min`;
+}
+
+export async function listMySharedQuizzes(): Promise<SharedQuizListItem[]> {
+  const result = await callSharedQuiz<SharedQuizListPayload>({ action: "list-mine" });
+  return Array.isArray(result.quizzes) ? result.quizzes : [];
+}
+
+export async function updateSharedQuiz(input: {
+  quizId: string;
+  closed?: boolean;
+  archived?: boolean;
+  rotateToken?: boolean;
+}): Promise<SharedQuizUpdateResult> {
+  const body: Record<string, unknown> = {
+    action: "update",
+    quiz_id: input.quizId,
+  };
+  if (typeof input.closed === "boolean") body.closed = input.closed;
+  if (typeof input.archived === "boolean") body.archived = input.archived;
+  if (input.rotateToken === true) body.rotate_token = true;
+  return callSharedQuiz<SharedQuizUpdateResult>(body);
+}
+
+export async function resetSharedQuizAttempt(input: {
+  attemptId: string;
+}): Promise<{ reset: boolean; attempt_id: string; quiz: SharedQuizMeta; server_now: string }> {
+  return callSharedQuiz({
+    action: "reset-attempt",
+    attempt_id: input.attemptId,
   });
 }
 

@@ -3,6 +3,8 @@ import { CORS_HEADERS } from "../_shared/jamb-http.ts";
 import {
   answerOptionsForQuestion,
   buildCanonicalSharedQuiz,
+  buildQuestionStats,
+  gradeExpiredSharedQuiz,
   gradeSharedQuiz,
   sanitizeAnswerMap,
   sanitizePublicQuestions,
@@ -25,6 +27,9 @@ interface QuizRow {
   snapshot: SharedQuizSnapshot;
   share_token: string;
   created_at: string;
+  updated_at?: string | null;
+  closed_at?: string | null;
+  archived_at?: string | null;
 }
 
 interface AttemptRow {
@@ -121,6 +126,9 @@ function publicQuizMeta(quiz: QuizRow) {
     duration_minutes: quiz.duration_minutes,
     question_count: quiz.question_count,
     created_at: quiz.created_at,
+    is_closed: Boolean(quiz.closed_at),
+    closed_at: quiz.closed_at ?? null,
+    archived_at: quiz.archived_at ?? null,
     owner: snapshotOwner && typeof snapshotOwner === "object"
       ? {
           id: quiz.owner_id,
@@ -259,6 +267,71 @@ async function expireIfNeeded(
   return { attempt, result: attempt.result ?? null };
 }
 
+function randomShareToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function expireAttemptsBatch(
+  supabase: SupabaseClient,
+  quiz: QuizRow,
+  attempts: AttemptRow[],
+  nowMs = Date.now(),
+): Promise<AttemptRow[]> {
+  const due = attempts.filter((attempt) => {
+    if (attempt.status !== "in_progress" || !attempt.expires_at) return false;
+    const expiresMs = new Date(attempt.expires_at).getTime();
+    return Number.isFinite(expiresMs) && expiresMs <= nowMs;
+  });
+  if (due.length === 0) return attempts;
+
+  const nowIso = new Date(nowMs).toISOString();
+  const byId = new Map<string, AttemptRow>();
+  const unresolvedIds: string[] = [];
+  await Promise.all(
+    due.map(async (attempt) => {
+      const startsMs = new Date(attempt.started_at).getTime();
+      const expiresMs = new Date(attempt.expires_at as string).getTime();
+      const { result, submittedAt } = gradeExpiredSharedQuiz(
+        quiz.snapshot,
+        attempt.answers ?? {},
+        startsMs,
+        expiresMs,
+        nowMs,
+      );
+      const { data, error } = await supabase
+        .from("shared_quiz_attempts")
+        .update({ status: "expired", submitted_at: submittedAt, result, updated_at: nowIso })
+        .eq("id", attempt.id)
+        .eq("status", "in_progress")
+        .select("*")
+        .maybeSingle();
+      if (error) {
+        console.warn("[shared-quizzes] Could not expire attempt:", error.message);
+        unresolvedIds.push(attempt.id);
+      } else if (data) {
+        byId.set(attempt.id, data as AttemptRow);
+      } else {
+        unresolvedIds.push(attempt.id);
+      }
+    }),
+  );
+
+  if (unresolvedIds.length > 0) {
+    const { data: latest, error } = await supabase
+      .from("shared_quiz_attempts")
+      .select("*")
+      .in("id", unresolvedIds);
+    if (error) {
+      console.warn("[shared-quizzes] Could not re-read expired attempts:", error.message);
+    } else {
+      for (const row of (latest ?? []) as AttemptRow[]) byId.set(row.id, row);
+    }
+  }
+
+  return attempts.map((attempt) => byId.get(attempt.id) ?? attempt);
+}
+
 async function resolveProfileNames(
   supabase: SupabaseClient,
   userIds: string[],
@@ -323,15 +396,176 @@ Deno.serve(async (request: Request) => {
         .single();
       if (error || !data) {
         console.error("[shared-quizzes] create failed:", error?.message);
-        return reply({ error: error?.message ?? "Could not create this shared quiz." }, 500);
+        return reply({ error: "Could not create this shared CBT practice. Please try again." }, 500);
       }
       const quiz = data as QuizRow;
       return reply({ quiz: publicQuizMeta(quiz) });
     }
 
+    if (action === "list-mine") {
+      if (!caller) return reply({ error: "Sign in to see the CBT practices you shared." }, 401);
+      const { data: quizData, error: quizError } = await supabase
+        .from("shared_quizzes")
+        .select("*")
+        .eq("owner_id", caller.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (quizError) {
+        console.error("[shared-quizzes] list-mine quizzes failed:", quizError.message);
+        return reply({ error: "Could not load your shared CBTs. Please try again." }, 500);
+      }
+      const quizzes = (quizData ?? []) as QuizRow[];
+      const quizMap = new Map(quizzes.map((quiz) => [quiz.id, quiz]));
+      const groupedAttempts = new Map<string, AttemptRow[]>();
+      if (quizzes.length > 0) {
+        const { data: attemptData, error: attemptError } = await supabase
+          .from("shared_quiz_attempts")
+          .select("*")
+          .in("quiz_id", quizzes.map((quiz) => quiz.id))
+          .limit(5000);
+        if (attemptError) {
+          console.error("[shared-quizzes] list-mine attempts failed:", attemptError.message);
+          return reply({ error: "Could not load your shared CBTs. Please try again." }, 500);
+        }
+        for (const row of (attemptData ?? []) as AttemptRow[]) {
+          if (!quizMap.has(row.quiz_id)) continue;
+          const list = groupedAttempts.get(row.quiz_id) ?? [];
+          list.push(row);
+          groupedAttempts.set(row.quiz_id, list);
+        }
+      }
+
+      const effectiveByQuiz = new Map<string, AttemptRow[]>();
+      await Promise.all(
+        quizzes.map(async (quiz) => {
+          const rows = groupedAttempts.get(quiz.id) ?? [];
+          effectiveByQuiz.set(quiz.id, await expireAttemptsBatch(supabase, quiz, rows));
+        }),
+      );
+
+      const items = quizzes.map((quiz) => {
+        const attempts = effectiveByQuiz.get(quiz.id) ?? [];
+        const submitted = attempts.filter((attempt) => attempt.status !== "in_progress");
+        const inProgress = attempts.filter((attempt) => attempt.status === "in_progress");
+        const scores = submitted
+          .map((attempt) => attempt.result?.score)
+          .filter((score): score is number => typeof score === "number");
+        const activityCandidates = [
+          quiz.created_at,
+          quiz.updated_at ?? null,
+          ...attempts.flatMap((attempt) => [attempt.submitted_at, attempt.updated_at, attempt.started_at]),
+        ]
+          .filter((value): value is string => typeof value === "string" && value.length > 0)
+          .map((value) => Date.parse(value))
+          .filter((value) => Number.isFinite(value));
+        const lastActivityMs = activityCandidates.length ? Math.max(...activityCandidates) : Date.now();
+        return {
+          quiz: publicQuizMeta(quiz),
+          summary: {
+            total_attempts: attempts.length,
+            submitted: submitted.length,
+            in_progress: inProgress.length,
+            average_score: scores.length
+              ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length)
+              : null,
+            highest_score: scores.length ? Math.max(...scores) : null,
+          },
+          last_activity_at: new Date(lastActivityMs).toISOString(),
+        };
+      });
+      items.sort((a, b) => Date.parse(b.last_activity_at) - Date.parse(a.last_activity_at));
+      return reply({ quizzes: items, server_now: new Date().toISOString() });
+    }
+
+    if (action === "update") {
+      if (!caller) return reply({ error: "Sign in to manage this shared CBT practice." }, 401);
+      const quizId = typeof body.quiz_id === "string" ? body.quiz_id.trim() : "";
+      if (!UUID_PATTERN.test(quizId)) return reply({ error: "A valid shared CBT practice is required." }, 400);
+      const quiz = await findQuiz(supabase, { quiz_id: quizId });
+      if (!quiz) return reply({ error: "This shared CBT practice was not found." }, 404);
+      if (quiz.owner_id !== caller.id) {
+        return reply({ error: "Only the person who shared this CBT practice can manage it." }, 403);
+      }
+      for (const field of ["closed", "archived", "rotate_token"] as const) {
+        if (body[field] !== undefined && typeof body[field] !== "boolean") {
+          return reply({ error: "Invalid shared CBT setting." }, 400);
+        }
+      }
+      const nowIso = new Date().toISOString();
+      const patch: Record<string, unknown> = {};
+      if (body.closed === true) patch.closed_at = quiz.closed_at ?? nowIso;
+      if (body.closed === false) patch.closed_at = null;
+      if (body.archived === true) patch.archived_at = quiz.archived_at ?? nowIso;
+      if (body.archived === false) patch.archived_at = null;
+      const rotated = body.rotate_token === true;
+      if (rotated) patch.share_token = randomShareToken();
+      if (Object.keys(patch).length === 0) {
+        return reply({ error: "No shared CBT changes were provided." }, 400);
+      }
+      patch.updated_at = nowIso;
+      const { data: updated, error: updateError } = await supabase
+        .from("shared_quizzes")
+        .update(patch)
+        .eq("id", quiz.id)
+        .eq("owner_id", caller.id)
+        .select("*")
+        .single();
+      if (updateError || !updated) {
+        console.error("[shared-quizzes] update failed:", updateError?.message);
+        return reply({ error: "Could not update this shared CBT practice. Please try again." }, 500);
+      }
+      return reply({
+        quiz: publicQuizMeta(updated as QuizRow),
+        rotated_token: rotated,
+        server_now: nowIso,
+      });
+    }
+
+    if (action === "reset-attempt") {
+      if (!caller) return reply({ error: "Sign in to manage this shared CBT practice." }, 401);
+      const attemptId = typeof body.attempt_id === "string" ? body.attempt_id.trim() : "";
+      if (!UUID_PATTERN.test(attemptId)) return reply({ error: "A valid attempt is required." }, 400);
+      const { data: attemptData, error: attemptError } = await supabase
+        .from("shared_quiz_attempts")
+        .select("id, quiz_id")
+        .eq("id", attemptId)
+        .maybeSingle();
+      if (attemptError) {
+        console.error("[shared-quizzes] reset-attempt lookup failed:", attemptError.message);
+        return reply({ error: "Could not reset that attempt. Please try again." }, 500);
+      }
+      if (!attemptData) {
+        return reply({ error: "That attempt no longer exists. Refresh the scores." }, 404);
+      }
+      const quiz = await findQuiz(supabase, { quiz_id: String(attemptData.quiz_id) });
+      if (!quiz) return reply({ error: "This shared CBT practice was not found." }, 404);
+      if (quiz.owner_id !== caller.id) {
+        return reply({ error: "Only the person who shared this CBT practice can reset attempts." }, 403);
+      }
+      const { error: deleteError } = await supabase
+        .from("shared_quiz_attempts")
+        .delete()
+        .eq("id", attemptId)
+        .eq("quiz_id", quiz.id);
+      if (deleteError) {
+        console.error("[shared-quizzes] reset-attempt delete failed:", deleteError.message);
+        return reply({ error: "Could not reset that attempt. Please try again." }, 500);
+      }
+      return reply({
+        reset: true,
+        attempt_id: attemptId,
+        quiz: publicQuizMeta(quiz),
+        server_now: new Date().toISOString(),
+      });
+    }
+
     if (action === "load") {
       const quiz = await findQuiz(supabase, body);
       if (!quiz) return reply({ error: "This shared CBT practice was not found or is no longer available." }, 404);
+      const isOwner = Boolean(caller && caller.id === quiz.owner_id);
+      if (quiz.archived_at && !isOwner) {
+        return reply({ error: "This shared CBT practice was not found or is no longer available." }, 404);
+      }
       let viewerAttempt: ReturnType<typeof attemptSummary> = null;
       if (caller && caller.id !== quiz.owner_id) {
         const existing = await readAttemptForAttendee(supabase, quiz.id, caller.id);
@@ -351,12 +585,18 @@ Deno.serve(async (request: Request) => {
       if (!caller) return reply({ error: "Sign in to start this CBT practice." }, 401);
       const quiz = await findQuiz(supabase, body);
       if (!quiz) return reply({ error: "This shared CBT practice was not found or is no longer available." }, 404);
+      if (quiz.archived_at) {
+        return reply({ error: "This shared CBT practice was not found or is no longer available." }, 404);
+      }
       if (caller.id === quiz.owner_id) {
         return reply({ error: "This is your shared CBT practice. View the scores instead of attempting it." }, 409);
       }
 
       let attempt = await readAttemptForAttendee(supabase, quiz.id, caller.id);
       if (!attempt) {
+        if (quiz.closed_at) {
+          return reply({ error: "Submissions for this CBT practice are closed." }, 409);
+        }
         const now = new Date();
         const expiresAt = quiz.duration_minutes
           ? new Date(now.getTime() + quiz.duration_minutes * 60_000).toISOString()
@@ -377,12 +617,12 @@ Deno.serve(async (request: Request) => {
           attempt = await readAttemptForAttendee(supabase, quiz.id, caller.id);
         } else if (error || !data) {
           console.error("[shared-quizzes] start insert failed:", error?.message);
-          return reply({ error: error?.message ?? "Could not start this CBT practice." }, 500);
+          return reply({ error: "Could not start this CBT practice. Please try again." }, 500);
         } else {
           attempt = data as AttemptRow;
         }
       }
-      if (!attempt) return reply({ error: "Could not start this CBT practice." }, 500);
+      if (!attempt) return reply({ error: "Could not start this CBT practice. Please try again." }, 500);
 
       const effective = await expireIfNeeded(supabase, quiz, attempt);
       return reply({
@@ -426,8 +666,11 @@ Deno.serve(async (request: Request) => {
         .select("*")
         .eq("id", attempt.quiz_id)
         .single();
-      if (quizError || !quizData) return reply({ error: "This shared quiz is no longer available." }, 404);
+      if (quizError || !quizData) return reply({ error: "This shared CBT practice is no longer available." }, 404);
       const quiz = quizData as QuizRow;
+      if (quiz.archived_at) {
+        return reply({ error: "This shared CBT practice is no longer available." }, 404);
+      }
 
       const effective = await expireIfNeeded(supabase, quiz, attempt);
       attempt = effective.attempt;
@@ -478,7 +721,10 @@ Deno.serve(async (request: Request) => {
         .eq("status", "in_progress")
         .select("*")
         .maybeSingle();
-      if (saveError) return reply({ error: saveError.message }, 500);
+      if (saveError) {
+        console.error("[shared-quizzes] save-answer failed:", saveError.message);
+        return reply({ error: "Could not save your answer. Please try again." }, 500);
+      }
       if (!updated) {
         const latest = await readAttemptForAttendee(supabase, quiz.id, caller.id);
         if (latest) {
@@ -521,8 +767,11 @@ Deno.serve(async (request: Request) => {
         .select("*")
         .eq("id", attempt.quiz_id)
         .single();
-      if (quizError || !quizData) return reply({ error: "This shared quiz is no longer available." }, 404);
+      if (quizError || !quizData) return reply({ error: "This shared CBT practice is no longer available." }, 404);
       const quiz = quizData as QuizRow;
+      if (quiz.archived_at) {
+        return reply({ error: "This shared CBT practice is no longer available." }, 404);
+      }
 
       const expiredAlready = Boolean(
         attempt.expires_at && new Date(attempt.expires_at).getTime() <= Date.now(),
@@ -603,11 +852,11 @@ Deno.serve(async (request: Request) => {
         .order("created_at", { ascending: false });
       if (attemptsError) throw new Error(attemptsError.message);
 
-      const effectiveAttempts: AttemptRow[] = [];
-      for (const row of (attemptRows ?? []) as AttemptRow[]) {
-        const effective = await expireIfNeeded(supabase, quiz, row);
-        effectiveAttempts.push(effective.attempt);
-      }
+      const effectiveAttempts = await expireAttemptsBatch(
+        supabase,
+        quiz,
+        (attemptRows ?? []) as AttemptRow[],
+      );
 
       const profileMap = await resolveProfileNames(
         supabase,
@@ -656,13 +905,20 @@ Deno.serve(async (request: Request) => {
           highest_score: scores.length ? Math.max(...scores) : null,
         },
         attempts: ranked,
+        question_stats: buildQuestionStats(
+          quiz.snapshot,
+          effectiveAttempts.map((attempt) => ({
+            status: attempt.status,
+            answers: attempt.answers,
+          })),
+        ),
         server_now: new Date().toISOString(),
       });
     }
 
     return reply({ error: "Unsupported shared-quiz action." }, 400);
   } catch (error) {
-    console.error("[shared-quizzes]", String(error).slice(0, 500));
-    return reply({ error: error instanceof Error ? error.message : "Unexpected shared quiz error." }, 500);
+    console.error("[shared-quizzes]", error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500));
+    return reply({ error: "Something went wrong with this shared CBT practice. Please try again." }, 500);
   }
 });

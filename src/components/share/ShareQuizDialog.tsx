@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   Copy,
   FileQuestion,
   Loader2,
+  Lock,
   MessageCircle,
   Send,
   Share2,
@@ -22,7 +25,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
   buildSharedQuizUrl,
+  configureSharedQuizSnapshot,
   createSharedQuiz,
+  formatSharedQuizTimeLimit,
   type SharedQuizMeta,
   type SharedQuizSnapshot,
 } from "@/lib/shared-quiz";
@@ -101,18 +106,76 @@ export function ShareQuizDialog({
   const [busyAction, setBusyAction] = useState<"external" | "forward" | null>(null);
   const [createdLink, setCreatedLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [durationDraft, setDurationDraft] = useState("");
+  const [selectedSequences, setSelectedSequences] = useState<number[]>([]);
+  const [questionsExpanded, setQuestionsExpanded] = useState(false);
   // Reopening the dialog must reuse the snapshot's created quiz instead of
   // minting a second one — otherwise scores split across two dashboards.
   const createdRef = useRef<{ key: string; quiz: SharedQuizMeta } | null>(null);
-  const creatingRef = useRef<Promise<SharedQuizMeta> | null>(null);
+  const creatingRef = useRef<{ key: string; promise: Promise<SharedQuizMeta> } | null>(null);
 
   const snapshotKey = useMemo(
     () =>
       snapshot
-        ? `${snapshot.title}|${snapshot.questions.map((q) => q.id).join(",")}`
+        ? [
+            snapshot.title,
+            snapshot.durationMinutes ?? "",
+            snapshot.owner.id,
+            snapshot.subject,
+            ...snapshot.questions.map((q) => `${q.sequence}:${q.id}`),
+          ].join("|")
         : "",
     [snapshot],
   );
+
+  const parsedDuration = useMemo(() => {
+    const raw = durationDraft.trim();
+    if (!raw) return { value: null as number | null, error: null as string | null };
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1 || value > 240) {
+      return { value: null as number | null, error: "Use 1–240 minutes, or leave empty for no time limit." };
+    }
+    return { value, error: null as string | null };
+  }, [durationDraft]);
+  const titleValue = titleDraft.trim();
+  const titleError = snapshot && !titleValue ? "Add an exam title." : null;
+  const includedSet = useMemo(() => new Set(selectedSequences), [selectedSequences]);
+  const selectedCount = useMemo(
+    () => (snapshot ? snapshot.questions.filter((q) => includedSet.has(q.sequence)).length : 0),
+    [includedSet, snapshot],
+  );
+  const selectionError = snapshot && selectedCount === 0 ? "Keep at least one question." : null;
+  const settingsValid = !titleError && !parsedDuration.error && !selectionError;
+
+  const configuredSnapshot = useMemo<SharedQuizSnapshot | null>(() => {
+    if (!snapshot) return null;
+    return configureSharedQuizSnapshot(snapshot, {
+      title: titleValue || snapshot.title,
+      durationMinutes: parsedDuration.value,
+      selectedSequences: selectedSequences.length ? selectedSequences : [],
+    });
+  }, [parsedDuration.value, selectedSequences, snapshot, titleValue]);
+
+  const configKey = `${snapshotKey}|${titleValue}|${durationDraft.trim()}|${[...selectedSequences].sort((a, b) => a - b).join(",")}`;
+  const configKeyRef = useRef(configKey);
+  configKeyRef.current = configKey;
+  const lastSnapshotKeyRef = useRef<string | null>(null);
+
+  const settingsLocked = Boolean(quiz || createdLink);
+  const fieldsDisabled = settingsLocked || busyAction !== null;
+
+  useEffect(() => {
+    if (!snapshot) return;
+    if (lastSnapshotKeyRef.current === snapshotKey) return;
+    lastSnapshotKeyRef.current = snapshotKey;
+    setTitleDraft(snapshot.title);
+    setDurationDraft(snapshot.durationMinutes ? String(snapshot.durationMinutes) : "");
+    setSelectedSequences(snapshot.questions.map((question) => question.sequence));
+    setQuestionsExpanded(false);
+    setQuiz(null);
+    setCreatedLink(null);
+  }, [snapshot, snapshotKey]);
 
   useEffect(() => {
     if (!open) {
@@ -128,8 +191,8 @@ export function ShareQuizDialog({
     setSelectedKeys([]);
     setError(null);
     setCreatedLink(null);
-    setQuiz(createdRef.current?.key === snapshotKey ? createdRef.current.quiz : null);
-  }, [open, snapshotKey]);
+    setQuiz(createdRef.current?.key === configKeyRef.current ? createdRef.current.quiz : null);
+  }, [open]);
 
   useEffect(() => {
     if (!open || stage !== "forward" || !user) return;
@@ -139,17 +202,22 @@ export function ShareQuizDialog({
       try {
         const { data: memberships, error: membershipError } = await supabase
           .from("conversation_participants")
-          .select("conversation_id")
+          .select("conversation_id, is_admin")
           .eq("user_id", user.id);
         if (membershipError) throw membershipError;
         const ids = (memberships ?? []).map((row) => row.conversation_id);
+        const adminConversationIds = new Set(
+          (memberships ?? [])
+            .filter((row) => row.is_admin === true)
+            .map((row) => row.conversation_id),
+        );
         if (ids.length === 0) {
           if (!cancelled) setGroups([]);
           return;
         }
         const { data: conversations, error: conversationError } = await supabase
           .from("conversations")
-          .select("id, group_name, group_avatar, updated_at")
+          .select("id, group_name, group_avatar, updated_at, messages_policy")
           .in("id", ids)
           .not("group_name", "is", null)
           .order("updated_at", { ascending: false });
@@ -158,6 +226,9 @@ export function ShareQuizDialog({
           setGroups(
             (conversations ?? [])
               .filter((row) => Boolean(row.group_name?.trim()))
+              // Admin-only groups reject messages from non-admins; don't offer
+              // them as forward targets only to fail on send.
+              .filter((row) => row.messages_policy !== "admins" || adminConversationIds.has(row.id))
               .map((row) => ({
                 id: row.id,
                 name: row.group_name!.trim(),
@@ -197,47 +268,60 @@ export function ShareQuizDialog({
 
   const ensureQuiz = useCallback(async (): Promise<SharedQuizMeta> => {
     if (quiz) return quiz;
-    if (createdRef.current?.key === snapshotKey) {
+    if (createdRef.current?.key === configKey) {
       setQuiz(createdRef.current.quiz);
       return createdRef.current.quiz;
     }
-    if (!snapshot) throw new Error("Nothing to share yet.");
+    if (!snapshot || !configuredSnapshot) throw new Error("Nothing to share yet.");
     if (!user) throw new Error("Sign in to share this CBT practice.");
-    if (snapshot.questions.length === 0) {
+    if (!settingsValid) {
+      throw new Error(titleError || parsedDuration.error || selectionError || "Check the exam setup before sharing.");
+    }
+    if (configuredSnapshot.questions.length === 0) {
       throw new Error("This quiz has no gradable questions to share.");
     }
-    // One in-flight create at a time: concurrent share taps must not mint
-    // two rows for the same snapshot.
-    if (creatingRef.current) return creatingRef.current;
-    const creating = createSharedQuiz(snapshot)
+    // One in-flight create per configured exam: concurrent share taps must
+    // not mint two rows (and two dashboards) for the same practice.
+    if (creatingRef.current?.key === configKey) return creatingRef.current.promise;
+    const creating = createSharedQuiz(configuredSnapshot)
       .then((created) => {
-        createdRef.current = { key: snapshotKey, quiz: created };
+        createdRef.current = { key: configKey, quiz: created };
         setQuiz(created);
         return created;
       })
       .finally(() => {
-        creatingRef.current = null;
+        if (creatingRef.current?.promise === creating) creatingRef.current = null;
       });
-    creatingRef.current = creating;
+    creatingRef.current = { key: configKey, promise: creating };
     return creating;
-  }, [quiz, snapshot, snapshotKey, user]);
+  }, [
+    configKey,
+    configuredSnapshot,
+    parsedDuration.error,
+    quiz,
+    selectionError,
+    settingsValid,
+    snapshot,
+    titleError,
+    user,
+  ]);
 
   const handleExternalShare = useCallback(async () => {
-    if (!snapshot) return;
+    if (!snapshot || !configuredSnapshot || !settingsValid) return;
     setError(null);
     setBusyAction("external");
     try {
       const record = await ensureQuiz();
       const url = buildSharedQuizUrl(record.share_token);
       setCreatedLink(url);
-      const ownerName = snapshot.owner.displayName || "A Rutex learner";
-      const timerText = snapshot.durationMinutes
-        ? `${snapshot.durationMinutes} minute timer`
+      const ownerName = configuredSnapshot.owner.displayName || "A Rutex learner";
+      const timerText = configuredSnapshot.durationMinutes
+        ? `${configuredSnapshot.durationMinutes} minute timer`
         : "no time limit";
-      const text = `${ownerName} challenged you to "${snapshot.title}" on Rutex — ${snapshot.questions.length} questions, ${timerText}. Take the CBT and see your score:`;
+      const text = `${ownerName} challenged you to "${configuredSnapshot.title}" on Rutex — ${configuredSnapshot.questions.length} questions, ${timerText}. Take the CBT and see your score:`;
       if (typeof navigator.share === "function") {
         try {
-          await navigator.share({ title: snapshot.title, text, url });
+          await navigator.share({ title: configuredSnapshot.title, text, url });
           toast.success("CBT practice ready to share");
         } catch (shareError) {
           if (!(shareError instanceof DOMException && shareError.name === "AbortError")) {
@@ -256,7 +340,7 @@ export function ShareQuizDialog({
     } finally {
       setBusyAction(null);
     }
-  }, [ensureQuiz, snapshot]);
+  }, [configuredSnapshot, ensureQuiz, settingsValid, snapshot]);
 
   const toggleTarget = useCallback((key: string) => {
     setSelectedKeys((previous) => {
@@ -270,7 +354,7 @@ export function ShareQuizDialog({
   }, []);
 
   const handleForward = useCallback(async () => {
-    if (!snapshot || !user || selectedKeys.length === 0) return;
+    if (!snapshot || !configuredSnapshot || !settingsValid || !user || selectedKeys.length === 0) return;
     setError(null);
     setBusyAction("forward");
     try {
@@ -295,7 +379,7 @@ export function ShareQuizDialog({
           const { error: sendError } = await supabase.from("messages").insert({
             conversation_id: conversationId,
             sender_id: user.id,
-            content: snapshot.title,
+            content: record.title,
             message_type: "shared_quiz",
             shared_quiz_id: record.id,
             client_msg_id: makeClientMessageId(),
@@ -330,13 +414,15 @@ export function ShareQuizDialog({
     } finally {
       setBusyAction(null);
     }
-  }, [allTargets, ensureQuiz, onClose, selectedKeys, selectedSet, snapshot, user]);
+  }, [allTargets, configuredSnapshot, ensureQuiz, onClose, selectedKeys, selectedSet, settingsValid, snapshot, user]);
 
   if (!snapshot) return null;
 
-  const durationLabel = snapshot.durationMinutes
-    ? `${snapshot.durationMinutes} min`
-    : "No time limit";
+  const effectiveSnapshot = configuredSnapshot ?? snapshot;
+  const previewTitle = titleValue || snapshot.title;
+  const previewDurationLabel = parsedDuration.error
+    ? "Check time limit"
+    : formatSharedQuizTimeLimit(parsedDuration.value);
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
@@ -362,9 +448,9 @@ export function ShareQuizDialog({
                 <FileQuestion className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{snapshot.title}</p>
+                <p className="truncate text-sm font-semibold">{previewTitle}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {snapshot.owner.displayName || "Rutex learner"} · {snapshot.subjectLabel}
+                  {effectiveSnapshot.owner.displayName || "Rutex learner"} · {effectiveSnapshot.subjectLabel}
                 </p>
               </div>
             </div>
@@ -372,14 +458,14 @@ export function ShareQuizDialog({
               <div className="rounded-xl bg-background/70 px-2 py-2">
                 <p className="flex items-center justify-center gap-1 text-base font-bold tabular-nums">
                   <FileQuestion className="h-3.5 w-3.5 text-primary" />
-                  {snapshot.questions.length}
+                  {selectedCount}
                 </p>
                 <p className="text-[10px] text-muted-foreground">Questions</p>
               </div>
               <div className="rounded-xl bg-background/70 px-2 py-2">
                 <p className="flex items-center justify-center gap-1 text-sm font-bold tabular-nums">
                   <Clock3 className="h-3.5 w-3.5 text-primary" />
-                  {durationLabel}
+                  {previewDurationLabel}
                 </p>
                 <p className="text-[10px] text-muted-foreground">Timer</p>
               </div>
@@ -393,6 +479,197 @@ export function ShareQuizDialog({
             </div>
           </div>
 
+          {stage === "choose" && (
+            <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-3.5" aria-label="Exam setup">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold">Exam setup</h3>
+                {settingsLocked ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                    <Lock className="h-3 w-3" /> Locked after sharing
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-muted-foreground">Set before sharing</span>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="share-quiz-title" className="text-[11px] font-medium text-muted-foreground">
+                  Exam title
+                </label>
+                <input
+                  id="share-quiz-title"
+                  type="text"
+                  value={titleDraft}
+                  maxLength={160}
+                  onChange={(event) => setTitleDraft(event.target.value)}
+                  disabled={fieldsDisabled}
+                  placeholder="e.g. Physics Midterm CBT"
+                  aria-invalid={Boolean(titleError)}
+                  aria-describedby={titleError ? "share-quiz-title-error" : undefined}
+                  className={cn(
+                    "mt-1 h-9 w-full rounded-xl border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-70",
+                    titleError ? "border-destructive/50" : "border-border",
+                  )}
+                />
+                {titleError && (
+                  <p id="share-quiz-title-error" className="mt-1 text-[10px] text-destructive">{titleError}</p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="share-quiz-duration" className="text-[11px] font-medium text-muted-foreground">
+                  Time limit (minutes)
+                </label>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <input
+                    id="share-quiz-duration"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={240}
+                    step={1}
+                    value={durationDraft}
+                    onChange={(event) => setDurationDraft(event.target.value.replace(/[^\d]/g, "").slice(0, 3))}
+                    disabled={fieldsDisabled}
+                    placeholder="No limit"
+                    aria-invalid={Boolean(parsedDuration.error)}
+                    aria-describedby={parsedDuration.error ? "share-quiz-duration-error" : undefined}
+                    className={cn(
+                      "h-9 w-24 rounded-xl border bg-background px-3 text-sm tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-70",
+                      parsedDuration.error ? "border-destructive/50" : "border-border",
+                    )}
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[15, 30, 60].map((preset) => {
+                      const active = !parsedDuration.error && parsedDuration.value === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDurationDraft(String(preset))}
+                          disabled={fieldsDisabled}
+                          aria-pressed={active}
+                          className={cn(
+                            "h-9 rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-60",
+                            active
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-background text-muted-foreground hover:bg-accent",
+                          )}
+                        >
+                          {preset}m
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setDurationDraft("")}
+                      disabled={fieldsDisabled}
+                      aria-pressed={durationDraft.trim() === ""}
+                      className={cn(
+                        "h-9 rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-60",
+                        durationDraft.trim() === ""
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-background text-muted-foreground hover:bg-accent",
+                      )}
+                    >
+                      No limit
+                    </button>
+                  </div>
+                </div>
+                {parsedDuration.error && (
+                  <p id="share-quiz-duration-error" className="mt-1 text-[10px] text-destructive">
+                    {parsedDuration.error}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted-foreground">Questions</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuestionsExpanded((openList) => !openList)}
+                    disabled={fieldsDisabled}
+                    aria-expanded={questionsExpanded}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary disabled:opacity-50"
+                  >
+                    {selectedCount}/{snapshot.questions.length} included
+                    {questionsExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                {questionsExpanded && (
+                  <div className="mt-2 overflow-hidden rounded-xl border border-border/60 bg-background/60">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 px-2.5 py-1.5">
+                      <span className="text-[10px] leading-snug text-muted-foreground">
+                        Uncheck questions to leave them out.
+                      </span>
+                      <div className="flex shrink-0 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSequences(snapshot.questions.map((q) => q.sequence))}
+                          disabled={fieldsDisabled || selectedCount === snapshot.questions.length}
+                          className="text-[10px] font-semibold text-primary disabled:opacity-40"
+                        >
+                          Select all
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSequences([])}
+                          disabled={fieldsDisabled || selectedCount === 0}
+                          className="text-[10px] font-semibold text-primary disabled:opacity-40"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div className="max-h-48 space-y-0.5 overflow-y-auto p-1.5">
+                      {snapshot.questions.map((question) => {
+                        const checked = includedSet.has(question.sequence);
+                        return (
+                          <label
+                            key={question.sequence}
+                            className={cn(
+                              "flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors",
+                              fieldsDisabled ? "cursor-default opacity-80" : "cursor-pointer hover:bg-accent/60",
+                              checked && "bg-primary/5",
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={fieldsDisabled}
+                              onChange={(event) => {
+                                setSelectedSequences((previous) =>
+                                  event.target.checked
+                                    ? [...previous, question.sequence]
+                                    : previous.filter((sequence) => sequence !== question.sequence),
+                                );
+                              }}
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-primary"
+                            />
+                            <span className="min-w-0 flex-1 leading-snug">
+                              <span className="font-semibold text-muted-foreground">Q{question.sequence}.</span>{" "}
+                              <span className="line-clamp-2 break-words">{question.prompt}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {selectionError && (
+                  <p className="mt-1 text-[10px] text-destructive">{selectionError}</p>
+                )}
+              </div>
+
+              {!settingsValid && (
+                <p className="rounded-lg bg-secondary/60 px-2.5 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
+                  Fix the highlighted setup fields before sharing.
+                </p>
+              )}
+            </section>
+          )}
+
           {error && (
             <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
               {error}
@@ -404,7 +681,7 @@ export function ShareQuizDialog({
               <button
                 type="button"
                 onClick={handleExternalShare}
-                disabled={busyAction !== null}
+                disabled={busyAction !== null || !settingsValid}
                 className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition-all hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99] disabled:opacity-60"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:scale-105">
@@ -421,7 +698,7 @@ export function ShareQuizDialog({
               <button
                 type="button"
                 onClick={() => { setError(null); setStage("forward"); }}
-                disabled={busyAction !== null}
+                disabled={busyAction !== null || !settingsValid}
                 className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left transition-all hover:border-primary/40 hover:bg-primary/5 active:scale-[0.99] disabled:opacity-60"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-foreground transition-transform group-hover:scale-105">
@@ -563,7 +840,7 @@ export function ShareQuizDialog({
                 <Button
                   type="button"
                   onClick={() => void handleForward()}
-                  disabled={selectedKeys.length === 0 || busyAction !== null}
+                  disabled={selectedKeys.length === 0 || busyAction !== null || !settingsValid}
                   className="flex-1 rounded-xl"
                 >
                   {busyAction === "forward" ? (

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Home, Trophy, MessageSquare, User, Shield, Download,
   X, LogOut, BookOpen, Library, Award,
-  Users, TrendingUp, Compass, Sparkles, GraduationCap
+  Users, TrendingUp, Compass, Sparkles, GraduationCap, ClipboardList
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotificationsContext } from "@/contexts/NotificationsContext";
@@ -20,6 +20,7 @@ import { ExamWorkspaceSwitcher } from "@/components/ExamWorkspaceSwitcher";
 const navLinks = [
   { path: "/", label: "Home", icon: Home },
   { path: "/past-questions", label: "Past Questions", icon: BookOpen },
+  { path: "/shared-cbts", label: "My Shared CBTs", icon: ClipboardList },
   { path: "/chat", label: "Chat", icon: MessageSquare },
   { path: "/friends", label: "Friends", icon: Users },
   { path: "/leaderboard", label: "Leaderboard", icon: Trophy },
@@ -102,6 +103,7 @@ const HamburgerMenu = forwardRef<HamburgerMenuHandle, HamburgerMenuProps>(({ str
           if (item.path === "/discover") return { ...item, path: "/jamb/discover" };
           if (item.path === "/profile") return { ...item, path: "/jamb/profile" };
           if (item.path === "/friends") return { ...item, path: "/jamb/friends" };
+          if (item.path === "/shared-cbts") return { ...item, path: "/jamb/shared-cbts" };
           if (item.path === "/chat") return { ...item, path: "/jamb/chat" };
           return item;
         })

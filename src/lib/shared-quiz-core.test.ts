@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCanonicalSharedQuiz,
+  buildQuestionStats,
+  gradeExpiredSharedQuiz,
   gradeSharedQuiz,
   sanitizePublicQuestions,
 } from "../../supabase/functions/_shared/shared-quiz-core";
@@ -102,5 +104,45 @@ describe("shared quiz core", () => {
     const { result } = gradeSharedQuiz(snapshot, { 1: "Z", 99: "A" } as Record<string, string>, 10);
     expect(result.score).toBe(0);
     expect(result.answered).toBe(0);
+  });
+});
+
+describe("shared quiz controls core", () => {
+  it("grades an expired attempt at expiry time and caps the clock", () => {
+    const snapshot = buildCanonicalSharedQuiz(rawSnapshot(), owner);
+    const startedAtMs = 1_000_000;
+    const expiresAtMs = 3_000_000;
+    const { result, submittedAt } = gradeExpiredSharedQuiz(
+      snapshot,
+      { 1: "A", 2: "C" },
+      startedAtMs,
+      expiresAtMs,
+      999_000_000,
+    );
+    expect(result.score).toBe(50);
+    expect(result.answered).toBe(2);
+    expect(result.time_spent_seconds).toBe(2000);
+    expect(submittedAt).toBe(new Date(expiresAtMs).toISOString());
+  });
+
+  it("builds per-question accuracy across completed attempts only", () => {
+    const snapshot = buildCanonicalSharedQuiz(rawSnapshot(), owner);
+    const stats = buildQuestionStats(snapshot, [
+      { status: "submitted", answers: { 1: "A", 2: "B" } },
+      { status: "expired", answers: { 1: "B", 2: "C" } },
+      { status: "in_progress", answers: { 1: "A" } },
+    ]);
+    expect(stats[0]).toMatchObject({ sequence: 1, answered: 2, correct: 1, wrong: 1, accuracy: 50 });
+    expect(stats[1]).toMatchObject({ sequence: 2, answered: 2, correct: 1, wrong: 1, accuracy: 50 });
+    expect(stats[0].correct_answer).toBe("A");
+  });
+
+  it("keeps ungraded-question stats null instead of zero", () => {
+    const snapshot = buildCanonicalSharedQuiz(rawSnapshot(), owner);
+    const stats = buildQuestionStats(snapshot, [
+      { status: "submitted", answers: { 1: "A" } },
+    ]);
+    expect(stats[1].accuracy).toBeNull();
+    expect(stats[1].answered).toBe(0);
   });
 });

@@ -137,17 +137,22 @@ export function ShareActivityDialog({
       try {
         const { data: memberships, error: membershipError } = await supabase
           .from("conversation_participants")
-          .select("conversation_id")
+          .select("conversation_id, is_admin")
           .eq("user_id", user.id);
         if (membershipError) throw membershipError;
         const ids = (memberships ?? []).map((row) => row.conversation_id);
+        const adminConversationIds = new Set(
+          (memberships ?? [])
+            .filter((row) => row.is_admin === true)
+            .map((row) => row.conversation_id),
+        );
         if (ids.length === 0) {
           if (!cancelled) setGroups([]);
           return;
         }
         const { data: conversations, error: conversationError } = await supabase
           .from("conversations")
-          .select("id, group_name, group_avatar, updated_at")
+          .select("id, group_name, group_avatar, updated_at, messages_policy")
           .in("id", ids)
           .not("group_name", "is", null)
           .order("updated_at", { ascending: false });
@@ -156,6 +161,9 @@ export function ShareActivityDialog({
           setGroups(
             (conversations ?? [])
               .filter((row) => Boolean(row.group_name?.trim()))
+              // Admin-only groups reject messages from non-admins; don't offer
+              // them as forward targets only to fail on send.
+              .filter((row) => row.messages_policy !== "admins" || adminConversationIds.has(row.id))
               .map((row) => ({
                 id: row.id,
                 name: row.group_name!.trim(),

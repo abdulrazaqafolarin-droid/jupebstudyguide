@@ -8,6 +8,9 @@ verify_jwt = false
 
 [functions.push-fcm]
 verify_jwt = false
+
+[functions.push-shared-quiz]
+verify_jwt = false
 [functions.secure-login]
 verify_jwt = false
 

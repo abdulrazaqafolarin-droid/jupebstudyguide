@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Archive,
   Clock3,
+  ExternalLink,
   FileQuestion,
   Loader2,
+  Lock,
   Maximize2,
   Play,
   RefreshCw,
@@ -62,6 +65,7 @@ export function SharedQuizBubble({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [sharingLink, setSharingLink] = useState(false);
+  const [opening, setOpening] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,6 +96,14 @@ export function SharedQuizBubble({
     if (!data) return;
     setSharingLink(true);
     try {
+      // Re-read the quiz so a rotated link is never re-shared stale and an
+      // archived practice cannot be spread further.
+      const fresh = await loadSharedQuiz({ quizId });
+      setData(fresh);
+      if (fresh.quiz.archived_at) {
+        toast.error("Restore this CBT practice before sharing its link.");
+        return;
+      }
       let groupInviteToken: string | undefined;
       if (conversationId) {
         const cached = inviteCacheRef.current[conversationId];
@@ -107,12 +119,12 @@ export function SharedQuizBubble({
           }
         }
       }
-      const url = buildSharedQuizUrl(data.quiz.share_token, {
+      const url = buildSharedQuizUrl(fresh.quiz.share_token, {
         conversationId: conversationId ?? undefined,
         groupInviteToken,
       });
-      const title = data.quiz.title;
-      const ownerName = data.quiz.owner.displayName || "A Rutex learner";
+      const title = fresh.quiz.title;
+      const ownerName = fresh.quiz.owner.displayName || "A Rutex learner";
       const text = `${ownerName} challenged you to "${title}" on Rutex. Take the CBT and see your score:`;
       if (typeof navigator.share === "function") {
         try {
@@ -126,11 +138,15 @@ export function SharedQuizBubble({
       toast.success("Share link copied to clipboard");
     } catch (shareError) {
       console.warn("[SharedQuizBubble] Share failed:", shareError);
-      toast.error("Could not share this CBT practice. Try again.");
+      toast.error(
+        shareError instanceof Error
+          ? shareError.message
+          : "Could not share this CBT practice. Try again.",
+      );
     } finally {
       setSharingLink(false);
     }
-  }, [conversationId, data]);
+  }, [conversationId, data, quizId]);
 
   if (loading && !data) {
     return (
@@ -159,15 +175,44 @@ export function SharedQuizBubble({
 
   const { quiz, viewer_attempt: viewerAttempt } = data;
   const isOwner = Boolean(user && user.id === quiz.owner_id);
+  const isClosed = Boolean(quiz.is_closed);
+  const isArchived = Boolean(quiz.archived_at);
   const durationLabel = quiz.duration_minutes ? `${quiz.duration_minutes} min` : "No time limit";
-  const quizPath = buildSharedQuizPath(quiz.share_token);
+  const attendeeBlocked = isClosed && !viewerAttempt;
 
-  const openQuiz = () => {
-    // Keep the chat context so the shared page can offer "Open conversation"
-    // after the CBT, matching the deep-link entry path.
-    const params = new URLSearchParams({ start: "1" });
-    if (conversationId) params.set("conversation", conversationId);
-    navigate(`${quizPath}?${params.toString()}`);
+  const openQuiz = async (start = true) => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      // Refresh by id before navigating so the current token is used after a
+      // link rotation, and closed/archived states are accurate.
+      const fresh = await loadSharedQuiz({ quizId });
+      setData(fresh);
+      if (fresh.quiz.archived_at && !isOwner) {
+        toast.error("This shared CBT practice is no longer available.");
+        return;
+      }
+      if (start && !isOwner && fresh.quiz.is_closed && !fresh.viewer_attempt) {
+        toast.info("Submissions for this CBT practice are closed.");
+        return;
+      }
+      // Keep the chat context so the shared page can offer "Open conversation"
+      // after the CBT, matching the deep-link entry path.
+      const params = new URLSearchParams();
+      if (start && !isOwner) params.set("start", "1");
+      if (conversationId) params.set("conversation", conversationId);
+      const query = params.toString();
+      navigate(`${buildSharedQuizPath(fresh.quiz.share_token)}${query ? `?${query}` : ""}`);
+    } catch (openError) {
+      console.warn("[SharedQuizBubble] Could not open quiz:", openError);
+      toast.error(
+        openError instanceof Error
+          ? openError.message
+          : "Could not open this CBT practice. Please try again.",
+      );
+    } finally {
+      setOpening(false);
+    }
   };
 
   return (
@@ -180,10 +225,19 @@ export function SharedQuizBubble({
                 <Trophy className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
                     You shared this CBT
                   </span>
+                  {isArchived ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Archive className="h-2.5 w-2.5" /> Archived
+                    </span>
+                  ) : isClosed ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                      <Lock className="h-2.5 w-2.5" /> Closed
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-1 truncate text-sm font-bold">{quiz.title}</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -205,6 +259,18 @@ export function SharedQuizBubble({
             <div className="mt-3 border-t border-border/60 pt-3">
               <SharedQuizResultsPanel quizId={quiz.id} compact />
             </div>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                void openQuiz(false);
+              }}
+              disabled={opening}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-60"
+            >
+              {opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+              Open dashboard
+            </button>
           </div>
         ) : (
           <div className="p-3">
@@ -248,9 +314,18 @@ export function SharedQuizBubble({
                 </div>
               </div>
 
+              {attendeeBlocked && (
+                <div role="status" className="mt-3 flex items-start gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                  <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>Submissions are closed for new learners.</span>
+                </div>
+              )}
+
               {viewerAttempt && viewerAttempt.status !== "in_progress" && (
                 <div className="mt-3 flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-2 text-[11px]">
-                  <span className="font-medium text-emerald-700 dark:text-emerald-300">Your score</span>
+                  <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                    {viewerAttempt.status === "expired" ? "Time up — saved result" : "Your score"}
+                  </span>
                   <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
                     {viewerAttempt.result?.score !== null && viewerAttempt.result?.score !== undefined
                       ? `${viewerAttempt.result.score}%`
@@ -263,18 +338,27 @@ export function SharedQuizBubble({
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
-                  openQuiz();
+                  void openQuiz(true);
                 }}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.99]"
+                disabled={opening || attendeeBlocked}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
               >
-                <Play className="h-4 w-4" />
+                {opening ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : attendeeBlocked ? (
+                  <Lock className="h-4 w-4" />
+                ) : (
+                  <Play className="h-4 w-4" />
+                )}
                 {!user
-                  ? "Sign in to take CBT"
-                  : viewerAttempt?.status === "in_progress"
-                    ? "Resume CBT"
-                    : viewerAttempt
-                      ? "View result"
-                      : "Start CBT"}
+                  ? attendeeBlocked ? "Submissions closed" : "Sign in to take CBT"
+                  : attendeeBlocked
+                    ? "Submissions closed"
+                    : viewerAttempt?.status === "in_progress"
+                      ? "Resume CBT"
+                      : viewerAttempt
+                        ? "View result"
+                        : "Start CBT"}
               </button>
             </div>
             <p className="mt-2 flex items-start gap-1.5 px-1 text-[10px] leading-relaxed text-muted-foreground">
@@ -293,8 +377,9 @@ export function SharedQuizBubble({
               event.stopPropagation();
               void handleShareLink();
             }}
-            disabled={sharingLink}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+            disabled={sharingLink || isArchived}
+            title={isArchived ? "Restore this CBT practice before sharing it" : undefined}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {sharingLink ? <Loader2 className="h-3 w-3 animate-spin" /> : <Share2 className="h-3 w-3" />}
             Share
@@ -318,38 +403,59 @@ export function SharedQuizBubble({
           </div>
 
           {isOwner ? (
-            <div className="mt-4">
+            <div className="mt-4 space-y-3">
               <SharedQuizResultsPanel quizId={quiz.id} />
+              <button
+                type="button"
+                onClick={() => void openQuiz(false)}
+                disabled={opening}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-60"
+              >
+                {opening ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                Open dashboard &amp; controls
+              </button>
             </div>
           ) : (
             <div className="mt-4 space-y-3">
               <div className="rounded-xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-accent/5 p-4">
-                <p className="text-sm font-semibold">Ready to take this CBT?</p>
+                <p className="text-sm font-semibold">
+                  {attendeeBlocked ? "Submissions are closed" : "Ready to take this CBT?"}
+                </p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Answer {quiz.question_count} questions{quiz.duration_minutes ? ` within ${quiz.duration_minutes} minutes` : " at your own pace"}.
-                  Your score will be shared with {quiz.owner.displayName || "the sharer"} when you submit.
+                  {attendeeBlocked
+                    ? "The sharer closed this CBT practice to new attempts. If you already started, you can still resume it."
+                    : `Answer ${quiz.question_count} questions${quiz.duration_minutes ? ` within ${quiz.duration_minutes} minutes` : " at your own pace"}. Your score will be shared with ${quiz.owner.displayName || "the sharer"} when you submit.`}
                 </p>
                 <button
                   type="button"
-                  onClick={openQuiz}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                  onClick={() => void openQuiz(true)}
+                  disabled={opening || attendeeBlocked}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-accent px-3 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
                 >
-                  <Play className="h-4 w-4" />
-                  {viewerAttempt?.status === "in_progress"
-                    ? "Resume CBT"
-                    : viewerAttempt
-                      ? "View result"
-                      : user
-                        ? "Start CBT"
-                        : "Sign in to take CBT"}
+                  {opening ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : attendeeBlocked ? (
+                    <Lock className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  {attendeeBlocked
+                    ? "Submissions closed"
+                    : viewerAttempt?.status === "in_progress"
+                      ? "Resume CBT"
+                      : viewerAttempt
+                        ? "View result"
+                        : user
+                          ? "Start CBT"
+                          : "Sign in to take CBT"}
                 </button>
               </div>
               <div className="flex justify-center">
                 <button
                   type="button"
                   onClick={() => void handleShareLink()}
-                  disabled={sharingLink}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+                  disabled={sharingLink || isArchived}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {sharingLink ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
                   Share this CBT

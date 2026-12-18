@@ -1,11 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
-import { Clock3, Loader2, RefreshCw, Trophy, UserCheck, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
+  Clock3,
+  Copy,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Trophy,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { toast } from "sonner";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { writeClipboardText } from "@/lib/clipboard";
+import { friendlyErrorMessage } from "@/lib/user-facing-error";
 import {
+  buildSharedQuizResultsCsv,
   getSharedQuizResults,
+  resetSharedQuizAttempt,
   type SharedQuizAttendeeResult,
+  type SharedQuizQuestionStat,
   type SharedQuizResultsPayload,
 } from "@/lib/shared-quiz";
 
@@ -15,6 +33,8 @@ interface SharedQuizResultsPanelProps {
   compact?: boolean;
   className?: string;
 }
+
+type AttemptSort = "recent" | "highest" | "lowest" | "name";
 
 export function formatSharedQuizDuration(totalSeconds: number): string {
   const safe = Math.max(0, Math.round(totalSeconds));
@@ -47,11 +67,70 @@ function scoreTone(score: number | null): string {
   return "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300";
 }
 
-function AttendeeRow({ attempt }: { attempt: SharedQuizAttendeeResult }) {
+function accuracyTone(accuracy: number | null): string {
+  if (accuracy === null) return "border-border bg-secondary/50 text-muted-foreground";
+  if (accuracy >= 70) return "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  if (accuracy >= 40) return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+  return "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+}
+
+function accuracyBar(accuracy: number | null): string {
+  if (accuracy === null) return "bg-muted-foreground/30";
+  if (accuracy >= 70) return "bg-emerald-500";
+  if (accuracy >= 40) return "bg-amber-500";
+  return "bg-rose-500";
+}
+
+function attemptTime(attempt: SharedQuizAttendeeResult): number {
+  const value = Date.parse(attempt.submitted_at ?? attempt.started_at);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function sortAttempts(attempts: SharedQuizAttendeeResult[], sort: AttemptSort): SharedQuizAttendeeResult[] {
+  const rows = [...attempts];
+  switch (sort) {
+    case "highest":
+      return rows.sort((a, b) =>
+        (b.score ?? -1) - (a.score ?? -1) || attemptTime(b) - attemptTime(a),
+      );
+    case "lowest":
+      return rows.sort((a, b) =>
+        (a.score ?? 101) - (b.score ?? 101) || attemptTime(b) - attemptTime(a),
+      );
+    case "name":
+      return rows.sort((a, b) =>
+        a.display_name.localeCompare(b.display_name, undefined, { sensitivity: "base" }) ||
+        attemptTime(b) - attemptTime(a),
+      );
+    case "recent":
+    default:
+      return rows.sort((a, b) => attemptTime(b) - attemptTime(a));
+  }
+}
+
+function sortQuestionStats(stats: SharedQuizQuestionStat[]): SharedQuizQuestionStat[] {
+  return [...stats].sort((a, b) => {
+    const aAccuracy = a.accuracy === null ? 101 : a.accuracy;
+    const bAccuracy = b.accuracy === null ? 101 : b.accuracy;
+    return aAccuracy - bAccuracy || a.sequence - b.sequence;
+  });
+}
+
+function AttendeeRow({
+  attempt,
+  onReset,
+  resetting,
+  resetBusy,
+}: {
+  attempt: SharedQuizAttendeeResult;
+  onReset?: (attempt: SharedQuizAttendeeResult) => void;
+  resetting?: boolean;
+  resetBusy?: boolean;
+}) {
   const completed = attempt.status !== "in_progress";
   const score = attempt.result?.score ?? attempt.score;
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
+    <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-background/70 p-2.5">
       <UserAvatar
         url={attempt.avatar_url}
         name={attempt.display_name}
@@ -87,7 +166,7 @@ function AttendeeRow({ attempt }: { attempt: SharedQuizAttendeeResult }) {
           )}
         </p>
       </div>
-      <div className="shrink-0 text-right">
+      <div className="flex shrink-0 flex-col items-end">
         {completed ? (
           <>
             <span className={cn(
@@ -104,6 +183,19 @@ function AttendeeRow({ attempt }: { attempt: SharedQuizAttendeeResult }) {
           <span className="inline-flex rounded-lg border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
             Writing
           </span>
+        )}
+        {onReset && (
+          <button
+            type="button"
+            onClick={() => onReset(attempt)}
+            disabled={Boolean(resetBusy)}
+            aria-label={`Reset ${attempt.display_name}'s attempt`}
+            title="Remove this attempt so they can take the CBT again"
+            className="mt-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {resetting ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <RotateCcw className="h-2.5 w-2.5" />}
+            {resetting ? "Resetting…" : "Reset"}
+          </button>
         )}
       </div>
     </div>
@@ -124,6 +216,9 @@ export function SharedQuizResultsPanel({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sort, setSort] = useState<AttemptSort>("recent");
+  const [showInsights, setShowInsights] = useState(false);
+  const [resettingId, setResettingId] = useState<string | null>(null);
 
   const load = useCallback(async (manual = false) => {
     if (!quizId && !token) {
@@ -154,8 +249,15 @@ export function SharedQuizResultsPanel({
     const onFocus = () => {
       if (!refreshing) void load(true);
     };
+    const onOnline = () => {
+      if (!refreshing) void load(true);
+    };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
+    };
   }, [load, refreshing]);
 
   // Attendee scores change while the owner is watching; a light poll keeps
@@ -164,9 +266,51 @@ export function SharedQuizResultsPanel({
     if (!quizId && !token) return;
     const interval = window.setInterval(() => {
       if (!document.hidden && !refreshing) void load(true);
-    }, 30_000);
+    }, 15_000);
     return () => window.clearInterval(interval);
   }, [load, quizId, refreshing, token]);
+
+  const sortedAttempts = useMemo(
+    () => (data ? sortAttempts(data.attempts, compact ? "recent" : sort) : []),
+    [compact, data, sort],
+  );
+  const questionStats = useMemo(
+    () => (data ? sortQuestionStats(data.question_stats ?? []) : []),
+    [data],
+  );
+  const gradedAttemptCount = useMemo(
+    () => (data ? data.attempts.filter((attempt) => attempt.status !== "in_progress").length : 0),
+    [data],
+  );
+
+  const handleCopyCsv = useCallback(async () => {
+    if (!data) return;
+    const csv = buildSharedQuizResultsCsv({ attempts: sortedAttempts });
+    const copied = await writeClipboardText(csv);
+    if (copied) {
+      toast.success("Results copied as CSV");
+    } else {
+      toast.error("Could not copy results to the clipboard");
+    }
+  }, [data, sortedAttempts]);
+
+  const handleResetAttempt = useCallback(async (attempt: SharedQuizAttendeeResult) => {
+    if (resettingId) return;
+    const message = attempt.status === "in_progress"
+      ? `Reset ${attempt.display_name}'s in-progress attempt?\n\nTheir current answers will be removed and they can start this CBT again.`
+      : `Reset ${attempt.display_name}'s attempt?\n\nTheir current score and answers will be removed, and they can take this CBT again.`;
+    if (!window.confirm(message)) return;
+    setResettingId(attempt.id);
+    try {
+      await resetSharedQuizAttempt({ attemptId: attempt.id });
+      toast.success(`${attempt.display_name}'s attempt was reset`);
+      await load(true);
+    } catch (resetError) {
+      toast.error(friendlyErrorMessage(resetError, "Could not reset that attempt. Please try again."));
+    } finally {
+      setResettingId(null);
+    }
+  }, [load, resettingId]);
 
   if (loading && !data) {
     return (
@@ -201,8 +345,8 @@ export function SharedQuizResultsPanel({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-sm font-bold tracking-tight">Attendee scores</p>
           <p className="text-[11px] text-muted-foreground">
             {summary.total_attempts === 0
@@ -210,15 +354,27 @@ export function SharedQuizResultsPanel({
               : `${summary.total_attempts} ${summary.total_attempts === 1 ? "learner" : "learners"} attempted · ${summary.submitted} completed`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load(true)}
-          disabled={refreshing}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-        >
-          <RefreshCw className={cn("h-3 w-3", refreshing && "animate-spin")} />
-          Refresh
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {!compact && attempts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleCopyCsv()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-accent"
+            >
+              <Copy className="h-3 w-3" />
+              Copy CSV
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3 w-3", refreshing && "animate-spin")} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {!compact && (
@@ -267,6 +423,25 @@ export function SharedQuizResultsPanel({
         </div>
       )}
 
+      {!compact && attempts.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <select
+            aria-label="Sort attendees"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as AttemptSort)}
+            className="h-8 rounded-lg border border-border bg-background px-2.5 text-[11px] font-semibold text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+          >
+            <option value="recent">Most recent</option>
+            <option value="highest">Highest score</option>
+            <option value="lowest">Lowest score</option>
+            <option value="name">Name A–Z</option>
+          </select>
+          <span className="text-[10px] text-muted-foreground">
+            {sortedAttempts.length} {sortedAttempts.length === 1 ? "learner" : "learners"}
+          </span>
+        </div>
+      )}
+
       {attempts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-5 text-center">
           <p className="text-xs font-medium text-foreground">No attempts yet</p>
@@ -275,10 +450,78 @@ export function SharedQuizResultsPanel({
           </p>
         </div>
       ) : (
-        <div className={cn("space-y-1.5", compact && "max-h-[250px] overflow-y-auto overscroll-contain pr-0.5")}>
-          {attempts.map((attempt) => (
-            <AttendeeRow key={attempt.id} attempt={attempt} />
-          ))}
+        <>
+          <div className={cn("space-y-1.5", compact && "max-h-[250px] overflow-y-auto overscroll-contain pr-0.5")}>
+            {sortedAttempts.map((attempt) => (
+              <AttendeeRow
+                key={attempt.id}
+                attempt={attempt}
+                onReset={compact ? undefined : (row) => void handleResetAttempt(row)}
+                resetting={resettingId === attempt.id}
+                resetBusy={resettingId !== null}
+              />
+            ))}
+          </div>
+          {!compact && (
+            <p className="px-1 text-[10px] leading-relaxed text-muted-foreground">
+              Reset an attempt to let someone take this CBT again; their previous answers and score are removed.
+            </p>
+          )}
+        </>
+      )}
+
+      {!compact && gradedAttemptCount > 0 && questionStats.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-border/60 bg-card">
+          <button
+            type="button"
+            onClick={() => setShowInsights((previous) => !previous)}
+            aria-expanded={showInsights}
+            className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-accent/40"
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold">
+              <BarChart3 className="h-3.5 w-3.5 text-primary" />
+              Question insights
+            </span>
+            <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              Weakest first
+              {showInsights ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </span>
+          </button>
+          {showInsights && (
+            <div className="max-h-80 space-y-1.5 overflow-y-auto border-t border-border/60 p-2.5">
+              {questionStats.map((stat) => (
+                <div key={stat.sequence} className="rounded-lg border border-border/50 bg-background/60 p-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 flex-1 text-[11px] leading-snug">
+                      <span className="font-semibold text-foreground">Q{stat.sequence}.</span>{" "}
+                      <span className="line-clamp-2 break-words text-muted-foreground">{stat.prompt}</span>
+                    </p>
+                    <span className={cn(
+                      "shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                      accuracyTone(stat.accuracy),
+                    )}>
+                      {stat.accuracy === null ? "No answers" : `${stat.accuracy}%`}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                    <span>{stat.correct}/{stat.answered} correct</span>
+                    {stat.wrong > 0 && <span>· {stat.wrong} missed</span>}
+                    {gradedAttemptCount > stat.answered && (
+                      <span>· {gradedAttemptCount - stat.answered} unanswered</span>
+                    )}
+                    <span>· Key: <strong className="text-foreground">{stat.correct_answer}</strong></span>
+                    {stat.topic && <span>· {stat.topic}</span>}
+                  </div>
+                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className={cn("h-full rounded-full", accuracyBar(stat.accuracy))}
+                      style={{ width: `${stat.accuracy ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

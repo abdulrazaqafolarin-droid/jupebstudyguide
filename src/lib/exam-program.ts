@@ -55,6 +55,7 @@ const JAMB_ROUTE_ALIASES: Record<string, string> = {
   "/settings/security": "/jamb/settings/security",
   "/onboarding": "/jamb/onboarding",
   "/friends": "/jamb/friends",
+  "/shared-cbts": "/jamb/shared-cbts",
   "/leaderboard": "/jamb/leaderboard",
   "/achievements": "/jamb/achievements",
   "/stats": "/jamb/stats",

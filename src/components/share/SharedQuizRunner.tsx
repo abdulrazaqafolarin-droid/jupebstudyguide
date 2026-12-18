@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  WifiOff,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,6 +31,16 @@ import {
   type SharedQuizQuestionPublic,
   type SharedQuizReviewQuestion,
 } from "@/lib/shared-quiz";
+import {
+  clearSharedQuizDraft,
+  filterSharedQuizDraft,
+  readSharedQuizDraft,
+  writeSharedQuizDraft,
+} from "@/lib/shared-quiz-draft";
+
+function isBrowserOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine !== false;
+}
 
 interface SharedQuizRunnerProps {
   quiz: SharedQuizMeta;
@@ -130,6 +141,8 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
   const [currentSequence, setCurrentSequence] = useState(1);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [isOffline, setIsOffline] = useState<boolean>(() => !isBrowserOnline());
+  const [pendingCount, setPendingCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [autoSubmitted, setAutoSubmitted] = useState(false);
@@ -140,6 +153,8 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
   const clockOffsetRef = useRef(0);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingSavesRef = useRef(0);
+  const pendingAnswersRef = useRef<Record<string, string>>({});
+  const saveErrorToastRef = useRef(false);
   const autoSubmitRef = useRef(false);
   const autoRetryRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
@@ -160,6 +175,98 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
     attemptIdRef.current = payload?.attempt.id ?? null;
   }, [payload?.attempt.id]);
 
+  const discardDraft = useCallback((attemptId: string) => {
+    pendingAnswersRef.current = {};
+    setPendingCount(0);
+    clearSharedQuizDraft(attemptId);
+  }, []);
+
+  const enqueueSave = useCallback((attemptId: string, sequence: number, label: string) => {
+    setSaveState("saving");
+    pendingSavesRef.current += 1;
+    saveQueueRef.current = saveQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        const key = String(sequence);
+        // A newer selection superseded this task, or the browser is offline:
+        // leave the latest answer in pendingAnswersRef for a later flush.
+        if (pendingAnswersRef.current[key] !== label || !isBrowserOnline()) return;
+        try {
+          const response = await saveSharedQuizAnswer({
+            attemptId,
+            sequence,
+            selectedOption: label,
+          });
+          if (!mountedRef.current) return;
+          if (response.expired && response.attempt) {
+            pendingAnswersRef.current = {};
+            clearSharedQuizDraft(attemptId);
+            setPendingCount(0);
+            setPayload((previous) => previous ? {
+              ...previous,
+              attempt: response.attempt!,
+              result: response.result ?? null,
+              review: response.review,
+              server_now: response.server_now ?? previous.server_now,
+            } : previous);
+            setAutoSubmitted(true);
+            saveErrorToastRef.current = false;
+            setSaveState("saved");
+            toast.info("Time is up — your saved answers were submitted automatically.");
+            return;
+          }
+          if (pendingAnswersRef.current[key] === label) {
+            const nextPending = { ...pendingAnswersRef.current };
+            delete nextPending[key];
+            pendingAnswersRef.current = nextPending;
+            writeSharedQuizDraft(attemptId, nextPending);
+            setPendingCount(Object.keys(nextPending).length);
+          }
+          saveErrorToastRef.current = false;
+          if (Object.keys(pendingAnswersRef.current).length === 0) setSaveState("saved");
+        } catch (error) {
+          console.warn("[SharedQuizRunner] Could not save answer:", error);
+          if (!mountedRef.current) return;
+          setSaveState("error");
+          if (!isBrowserOnline()) {
+            setIsOffline(true);
+            return;
+          }
+          if (!saveErrorToastRef.current) {
+            saveErrorToastRef.current = true;
+            toast.error(friendlyErrorMessage(
+              error,
+              "Could not save that answer. It is kept on this device and will retry when you reconnect.",
+            ));
+          }
+        }
+      })
+      .finally(() => {
+        pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+        if (!mountedRef.current || pendingSavesRef.current > 0) return;
+        if (Object.keys(pendingAnswersRef.current).length === 0) {
+          setSaveState("saved");
+        }
+      });
+  }, []);
+
+  const flushPendingAnswers = useCallback(() => {
+    const attemptId = attemptIdRef.current;
+    if (!attemptId || !isBrowserOnline()) return;
+    const entries = Object.entries(pendingAnswersRef.current)
+      .sort(([a], [b]) => Number(a) - Number(b));
+    if (entries.length === 0) {
+      setSaveState((previous) => previous === "error" ? "idle" : previous);
+      return;
+    }
+    setSaveState("saving");
+    for (const [key, label] of entries) {
+      if (pendingAnswersRef.current[key] === label) {
+        enqueueSave(attemptId, Number(key), label);
+      }
+    }
+  }, [enqueueSave]);
+
   const loadAttempt = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -167,22 +274,51 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
     setAutoSubmitted(false);
     autoSubmitRef.current = false;
     pendingSavesRef.current = 0;
+    pendingAnswersRef.current = {};
+    saveErrorToastRef.current = false;
     saveQueueRef.current = Promise.resolve();
     try {
       const data = await startSharedQuiz({ quizId: quiz.id });
       if (!mountedRef.current) return;
       clockOffsetRef.current = new Date(data.server_now).getTime() - Date.now();
       const initialAnswers = data.answers && typeof data.answers === "object" ? data.answers : {};
-      answersRef.current = initialAnswers;
-      setAnswers(initialAnswers);
+      let nextAnswers: Record<string, string> = { ...initialAnswers };
+      let restoredPending: Record<string, string> = {};
+      if (data.attempt.status === "in_progress") {
+        restoredPending = filterSharedQuizDraft(
+          readSharedQuizDraft(data.attempt.id),
+          data.questions ?? [],
+        );
+        writeSharedQuizDraft(data.attempt.id, restoredPending);
+        pendingAnswersRef.current = restoredPending;
+        nextAnswers = { ...initialAnswers, ...restoredPending };
+        setPendingCount(Object.keys(restoredPending).length);
+      } else {
+        clearSharedQuizDraft(data.attempt.id);
+        setPendingCount(0);
+      }
+      answersRef.current = nextAnswers;
+      setAnswers(nextAnswers);
       setPayload(data);
+      attemptIdRef.current = data.attempt.id;
       setSaveState("idle");
       if (data.attempt.status === "in_progress") {
         const firstSequence = data.questions?.[0]?.sequence ?? 1;
         const firstUnanswered = data.questions?.find(
-          (question) => !initialAnswers[String(question.sequence)],
+          (question) => !nextAnswers[String(question.sequence)],
         )?.sequence;
         setCurrentSequence(firstUnanswered ?? firstSequence);
+        if (Object.keys(restoredPending).length > 0) {
+          if (isBrowserOnline()) {
+            const entries = Object.entries(restoredPending)
+              .sort(([a], [b]) => Number(a) - Number(b));
+            for (const [key, label] of entries) {
+              enqueueSave(data.attempt.id, Number(key), label);
+            }
+          } else {
+            setIsOffline(true);
+          }
+        }
       }
     } catch (error) {
       if (!mountedRef.current) return;
@@ -190,22 +326,21 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
     } finally {
       if (mountedRef.current) setLoading(false);
     }
-  }, [quiz.id]);
+  }, [quiz.id, enqueueSave]);
 
   useEffect(() => {
     void loadAttempt();
   }, [loadAttempt]);
 
-  const submitAttempt = useCallback(async (expired = false): Promise<boolean> => {
+  const submitAttempt = useCallback(async (expired = false, skipConfirm = false): Promise<boolean> => {
     const attemptId = attemptIdRef.current;
     if (!attemptId || submittingRef.current) return false;
-    if (!expired && !window.confirm("Submit this CBT practice? You will not be able to change your answers afterwards.")) {
+    if (!expired && !skipConfirm && !window.confirm("Submit this CBT practice? You will not be able to change your answers afterwards.")) {
       return false;
     }
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    if (expired) setAutoSubmitted(true);
     try {
       // Let autosaves settle before the server locks and grades the attempt.
       await saveQueueRef.current.catch(() => undefined);
@@ -214,6 +349,7 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
         answers: answersRef.current,
       });
       if (!mountedRef.current) return true;
+      discardDraft(attemptId);
       autoRetryRef.current = 0;
       setPayload((previous) => previous ? {
         ...previous,
@@ -240,7 +376,7 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
       submittingRef.current = false;
       if (mountedRef.current) setSubmitting(false);
     }
-  }, []);
+  }, [discardDraft]);
 
   useEffect(() => {
     const attempt = payload?.attempt;
@@ -284,50 +420,55 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
     });
   }, [payload, secondsLeft, submitAttempt, autoRetryTick]);
 
+  useEffect(() => {
+    const handleOffline = () => {
+      setIsOffline(true);
+      if (Object.keys(pendingAnswersRef.current).length > 0) setSaveState("error");
+    };
+    const handleResume = () => {
+      const online = isBrowserOnline();
+      setIsOffline(!online);
+      if (!online) return;
+      flushPendingAnswers();
+      if (autoRetryRef.current > 0 && payload?.attempt.status === "in_progress" && secondsLeft === 0) {
+        autoRetryRef.current = 0;
+        autoSubmitRef.current = false;
+        setAutoRetryTick((tick) => tick + 1);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") handleResume();
+    };
+    window.addEventListener("online", handleResume);
+    window.addEventListener("offline", handleOffline);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("online", handleResume);
+      window.removeEventListener("offline", handleOffline);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [flushPendingAnswers, payload?.attempt.status, secondsLeft]);
+
   const handleSelect = useCallback((sequence: number, label: string) => {
     if (!payload || payload.attempt.status !== "in_progress" || submittingRef.current) return;
+    if (secondsLeft !== null && secondsLeft <= 0) return;
+    const attemptId = attemptIdRef.current;
+    if (!attemptId) return;
     const next = { ...answersRef.current, [String(sequence)]: label };
     answersRef.current = next;
     setAnswers(next);
-    setSaveState("saving");
-    pendingSavesRef.current += 1;
-    const attemptId = attemptIdRef.current;
-    saveQueueRef.current = saveQueueRef.current
-      .catch(() => undefined)
-      .then(async () => {
-        if (!attemptId) return;
-        const response = await saveSharedQuizAnswer({
-          attemptId,
-          sequence,
-          selectedOption: label,
-        });
-        if (response.expired && response.attempt) {
-          if (!mountedRef.current) return;
-          setPayload((previous) => previous ? {
-            ...previous,
-            attempt: response.attempt!,
-            result: response.result ?? null,
-            review: response.review,
-            server_now: response.server_now ?? previous.server_now,
-          } : previous);
-          setAutoSubmitted(true);
-          toast.info("Time is up — your saved answers were submitted automatically.");
-        }
-      })
-      .catch((error) => {
-        console.warn("[SharedQuizRunner] Could not save answer:", error);
-        if (!mountedRef.current) return;
-        setSaveState("error");
-        toast.error(friendlyErrorMessage(error, "Could not save that answer. Check your connection."));
-      })
-      .finally(() => {
-        pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
-        if (!mountedRef.current) return;
-        if (pendingSavesRef.current === 0) {
-          setSaveState((previous) => previous === "error" ? "error" : "saved");
-        }
-      });
-  }, [payload]);
+    const nextPending = { ...pendingAnswersRef.current, [String(sequence)]: label };
+    pendingAnswersRef.current = nextPending;
+    writeSharedQuizDraft(attemptId, nextPending);
+    setPendingCount(Object.keys(nextPending).length);
+    saveErrorToastRef.current = false;
+    if (!isBrowserOnline()) {
+      setIsOffline(true);
+      setSaveState("idle");
+      return;
+    }
+    enqueueSave(attemptId, sequence, label);
+  }, [payload, secondsLeft, enqueueSave]);
 
   if (loading) {
     return (
@@ -464,6 +605,7 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
   const totalQuestions = questions.length || quiz.question_count;
   const selected = currentQuestion ? answers[String(currentQuestion.sequence)] ?? null : null;
   const timerLow = secondsLeft !== null && secondsLeft <= 60;
+  const timeUp = secondsLeft !== null && secondsLeft <= 0;
 
   return (
     <div className="space-y-4">
@@ -501,23 +643,25 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
             <span>
               Question <span className="font-semibold text-foreground">{currentQuestion?.sequence ?? currentIndex + 1}</span> of {totalQuestions}
             </span>
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center justify-end gap-2">
               <span className="tabular-nums font-medium">{answeredCount}/{totalQuestions} answered</span>
-              {saveState === "saving" && (
+              {isOffline ? (
+                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400" role="status">
+                  <WifiOff className="h-3 w-3" /> Offline
+                </span>
+              ) : saveState === "saving" ? (
                 <span className="inline-flex items-center gap-1 text-primary">
                   <Loader2 className="h-3 w-3 animate-spin" /> Saving…
                 </span>
-              )}
-              {saveState === "saved" && (
+              ) : saveState === "saved" && pendingCount === 0 ? (
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="h-3 w-3" /> Saved
                 </span>
-              )}
-              {saveState === "error" && (
+              ) : (saveState === "error" || pendingCount > 0) ? (
                 <span className="inline-flex items-center gap-1 text-destructive">
-                  <AlertTriangle className="h-3 w-3" /> Save failed
+                  <AlertTriangle className="h-3 w-3" /> Save pending
                 </span>
-              )}
+              ) : null}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
@@ -527,6 +671,28 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
             />
           </div>
         </div>
+
+        {isOffline && (
+          <div role="status" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+            <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>You're offline. Answers stay saved on this device and sync automatically when you're back online.</span>
+          </div>
+        )}
+        {!isOffline && saveState === "error" && pendingCount > 0 && (
+          <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              {pendingCount} {pendingCount === 1 ? "answer hasn't" : "answers haven't"} synced yet. They're safe on this device.
+            </span>
+            <button
+              type="button"
+              onClick={flushPendingAnswers}
+              className="rounded-lg border border-destructive/30 bg-background px-2.5 py-1 font-semibold text-destructive transition-colors hover:bg-destructive/10"
+            >
+              Retry sync
+            </button>
+          </div>
+        )}
 
         <div className="mt-4">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -602,7 +768,7 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
                   label={option.label}
                   state={isSelected ? "selected" : "default"}
                   selected={isSelected}
-                  disabled={submitting}
+                  disabled={submitting || timeUp}
                   onClick={() => handleSelect(currentQuestion.sequence, option.label)}
                   contentClassName="break-words text-pretty"
                 >
@@ -613,8 +779,16 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
           </div>
 
           {submitError && (
-            <div role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-              {submitError}
+            <div role="alert" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              <span className="min-w-0 flex-1">{submitError}</span>
+              <button
+                type="button"
+                onClick={() => void submitAttempt(true, true)}
+                disabled={submitting}
+                className="rounded-lg border border-destructive/30 bg-background px-2.5 py-1 font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+              >
+                {submitting ? "Retrying…" : "Retry submission"}
+              </button>
             </div>
           )}
 

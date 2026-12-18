@@ -32,6 +32,28 @@ public class JupebMessagingService extends FirebaseMessagingService {
         PushNotificationsPlugin.sendRemoteMessage(remoteMessage);
 
         Map<String, String> data = remoteMessage.getData();
+        if ("shared_quiz_submission".equals(data.get("type"))) {
+            String quizToken = data.get("quiz_token");
+            if (quizToken == null || !quizToken.matches("(?i)^[a-f0-9]{64}$")) return;
+            String quizId = data.get("quiz_id");
+            String attemptId = data.get("attempt_id");
+            String title = data.get("title");
+            String body = data.get("body");
+            if ((title == null || title.trim().isEmpty()) && remoteMessage.getNotification() != null) {
+                title = remoteMessage.getNotification().getTitle();
+            }
+            if ((body == null || body.trim().isEmpty()) && remoteMessage.getNotification() != null) {
+                body = remoteMessage.getNotification().getBody();
+            }
+            showSharedQuizNotification(
+                quizToken,
+                quizId == null ? "" : quizId,
+                attemptId == null ? "" : attemptId,
+                title == null || title.trim().isEmpty() ? "CBT submitted" : title,
+                body == null || body.trim().isEmpty() ? "Tap to view the scores." : body
+            );
+            return;
+        }
         if (!"chat".equals(data.get("type")) || MainActivity.isAppForeground) {
             return;
         }
@@ -76,6 +98,50 @@ public class JupebMessagingService extends FirebaseMessagingService {
         channel.enableVibration(true);
         channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PRIVATE);
         manager.createNotificationChannel(channel);
+    }
+
+    private void showSharedQuizNotification(
+        String quizToken,
+        String quizId,
+        String attemptId,
+        String title,
+        String body
+    ) {
+        ensureChannel();
+        NotificationManager manager =
+            (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+
+        Intent openIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (openIntent == null) return;
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        openIntent.putExtra("google.message_id", "jupeb-shared-quiz-" + attemptId);
+        openIntent.putExtra("type", "shared_quiz_submission");
+        openIntent.putExtra("quiz_token", quizToken);
+        openIntent.putExtra("quiz_id", quizId);
+        openIntent.putExtra("attempt_id", attemptId);
+        String notificationKey = "shared_quiz_" + quizId + "_" + attemptId;
+        PendingIntent contentIntent = PendingIntent.getActivity(
+            this,
+            safeRequestCode(notificationKey),
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_rutex)
+            .setColor(Color.rgb(225, 146, 9))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(contentIntent)
+            .setGroup("shared_quiz_" + quizId);
+
+        manager.notify(notificationKey, 0, builder.build());
     }
 
     private void showChatNotification(

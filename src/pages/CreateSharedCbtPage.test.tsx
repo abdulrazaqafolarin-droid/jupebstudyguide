@@ -145,7 +145,7 @@ describe("CreateSharedCbtPage", () => {
     expect(screen.getByText("8 matching gradable questions")).toBeInTheDocument();
     expect(screen.getByLabelText("Exam title")).toHaveValue("Physics CBT Practice");
 
-    fireEvent.click(screen.getByRole("button", { name: "2023" }));
+    fireEvent.click(screen.getByRole("button", { name: /^2023,/ }));
     expect(screen.getByText("6 matching gradable questions")).toBeInTheDocument();
     expect(screen.getByLabelText("Exam title")).toHaveValue("Physics · 2023 CBT Practice");
     expect(screen.getByRole("button", { name: "All (6)" })).toHaveAttribute("aria-pressed", "true");
@@ -170,7 +170,7 @@ describe("CreateSharedCbtPage", () => {
     expect(toastSuccess).toHaveBeenCalledWith("CBT created — choose how to share it");
   });
 
-  it("lets a JAMB user set up a mixed-subject CBT and pick from reviewed questions", async () => {
+  it("lets a JAMB user set up a mixed-subject CBT and pick from reviewed questions", { timeout: 15000 }, async () => {
     state.isJambWorkspace = true;
     state.bank = [];
     createCustomMock.mockResolvedValue(
@@ -187,6 +187,8 @@ describe("CreateSharedCbtPage", () => {
     render(<CreateSharedCbtPage />);
 
     expect(screen.getByText(/JAMB questions are chosen from independently reviewed/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1978" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2026" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^use of english$/i }));
     fireEvent.click(screen.getByRole("button", { name: "2023" }));

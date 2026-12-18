@@ -30,7 +30,7 @@ import { toQuestions } from "@/lib/question-adapter";
 import { filterObjectiveQuizQuestions } from "@/lib/quiz-question-filter";
 import { hasGradableObjectiveAnswer } from "@/lib/answer-scoring";
 import { SUBJECT_INFO, type Question, type Subject } from "@/types/question";
-import { STUDY_YEARS } from "@/types/study-questions";
+import { JAMB_PAST_YEARS, STUDY_YEARS } from "@/types/study-questions";
 import {
   JAMB_QUESTION_BANK_SUBJECTS,
   JAMB_SUBJECT_INFO,
@@ -51,7 +51,8 @@ const JUPEB_SUBJECTS: Subject[] = ["physics", "chemistry", "biology", "math"];
 const TIMER_PRESETS = [15, 30, 45, 60];
 const COUNT_PRESETS = [10, 20, 40];
 const MAX_QUESTIONS = 200;
-const YEAR_OPTIONS = [...STUDY_YEARS].sort((a, b) => b - a);
+const JUPEB_YEARS = [...STUDY_YEARS].sort((a, b) => b - a);
+const JAMB_YEARS = [...JAMB_PAST_YEARS].sort((a, b) => b - a);
 
 interface SubjectChoice {
   id: string;
@@ -121,6 +122,10 @@ export default function CreateSharedCbtPage() {
     }));
   }, [isJambWorkspace]);
 
+  const yearOptions = isJambWorkspace ? JAMB_YEARS : JUPEB_YEARS;
+  const firstYear = yearOptions[yearOptions.length - 1];
+  const lastYear = yearOptions[0];
+
   const jupebPool = useMemo<Question[]>(() => {
     if (isJambWorkspace) return [];
     return filterObjectiveQuizQuestions(toQuestions(allStudyQuestions)).filter((question) =>
@@ -128,14 +133,78 @@ export default function CreateSharedCbtPage() {
     );
   }, [allStudyQuestions, isJambWorkspace]);
 
-  const filteredPool = useMemo(() => {
-    if (isJambWorkspace) return [];
-    return jupebPool.filter(
-      (question) =>
-        (subjects.length === 0 || subjects.includes(question.subject)) &&
-        (years.length === 0 || years.includes(question.year)),
+  const subjectScopedPool = useMemo(
+    () => jupebPool.filter((question) => subjects.length === 0 || subjects.includes(question.subject)),
+    [jupebPool, subjects],
+  );
+
+  const yearCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const question of subjectScopedPool) {
+      counts.set(question.year, (counts.get(question.year) ?? 0) + 1);
+    }
+    return counts;
+  }, [subjectScopedPool]);
+
+  const filteredPool = useMemo(
+    () => subjectScopedPool.filter((question) => years.length === 0 || years.includes(question.year)),
+    [subjectScopedPool, years],
+  );
+
+  // A year that has no gradable questions for the current subject mix can never
+  // satisfy the server, so drop it from the selection automatically.
+  useEffect(() => {
+    if (isJambWorkspace) return;
+    if (years.some((year) => !(yearCounts.get(year) ?? 0))) {
+      setYears((previous) => previous.filter((year) => (yearCounts.get(year) ?? 0) > 0));
+    }
+  }, [isJambWorkspace, yearCounts, years]);
+
+  const decadeGroups = useMemo(() => {
+    if (!isJambWorkspace) return null;
+    const groups = new Map<number, number[]>();
+    for (const year of yearOptions) {
+      const decade = Math.floor(year / 10) * 10;
+      const bucket = groups.get(decade) ?? [];
+      bucket.push(year);
+      groups.set(decade, bucket);
+    }
+    return [...groups.entries()].sort((a, b) => b[0] - a[0]);
+  }, [isJambWorkspace, yearOptions]);
+
+  const renderYearChip = (year: number) => {
+    const count = isJambWorkspace ? null : yearCounts.get(year) ?? 0;
+    const empty = count === 0;
+    const active = years.includes(year);
+    return (
+      <button
+        key={year}
+        type="button"
+        onClick={() => toggleYear(year)}
+        disabled={creating || empty}
+        aria-pressed={active}
+        aria-label={count === null ? `${year}` : `${year}, ${count} question${count === 1 ? "" : "s"}`}
+        title={
+          empty
+            ? "No gradable questions for this year with the current subjects"
+            : count === null
+              ? `${year} past questions`
+              : `${count} question${count === 1 ? "" : "s"} match`
+        }
+        className={cn(
+          "inline-flex h-8 items-center justify-center rounded-lg border px-2 text-[11px] font-semibold tabular-nums transition-colors",
+          active
+            ? "border-primary bg-primary/10 text-primary"
+            : empty
+              ? "cursor-not-allowed border-border/60 bg-background text-muted-foreground/35"
+              : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
+        )}
+      >
+        {year}
+        {count !== null && <span className="ml-1 text-[9px] font-medium opacity-70">{count}</span>}
+      </button>
     );
-  }, [isJambWorkspace, jupebPool, subjects, years]);
+  };
 
   const bankReady = isDataReady();
   const bankHasData = allStudyQuestions.length > 0;
@@ -424,8 +493,8 @@ export default function CreateSharedCbtPage() {
                     Past-question years
                   </h2>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                    Choose one exam year for a direct year paper, or several years to combine them.
-                    {years.length === 0 ? " Nothing selected means every year." : ""}
+                    {firstYear}–{lastYear} available. Choose one exam year for a direct paper, or several to
+                    combine them.{years.length === 0 ? " Nothing selected means every year." : ""}
                   </p>
                 </div>
                 {years.length > 0 && (
@@ -438,32 +507,29 @@ export default function CreateSharedCbtPage() {
                   </button>
                 )}
               </div>
-              <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Past-question years">
-                {YEAR_OPTIONS.map((year) => {
-                  const active = years.includes(year);
-                  return (
-                    <button
-                      key={year}
-                      type="button"
-                      onClick={() => toggleYear(year)}
-                      disabled={creating}
-                      aria-pressed={active}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums transition-colors disabled:opacity-60",
-                        active
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
-                      )}
-                    >
-                      {year}
-                      {active && <Check className="h-3 w-3" />}
-                    </button>
-                  );
-                })}
-              </div>
+              {isJambWorkspace && decadeGroups ? (
+                <div className="mt-3 space-y-2" role="group" aria-label="Past-question years">
+                  {decadeGroups.map(([decade, decades]) => (
+                    <div key={decade} className="flex items-start gap-2">
+                      <span className="mt-1.5 w-10 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {decade}s
+                      </span>
+                      <div className="flex flex-1 flex-wrap gap-1">
+                        {decades.map(renderYearChip)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Past-question years">
+                  {yearOptions.map(renderYearChip)}
+                </div>
+              )}
               <p className="mt-2 text-[10px] text-muted-foreground">
                 {years.length === 0
-                  ? "All past-question years"
+                  ? isJambWorkspace
+                    ? `Every past-question year, ${firstYear}–${lastYear}`
+                    : `All past-question years with gradable questions · counts update with the subjects you pick`
                   : years.length === 1
                     ? `Direct ${years[0]} paper`
                     : `${years.length} years combined`}

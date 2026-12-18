@@ -142,3 +142,6 @@ export const STUDY_SUBJECT_INFO: Record<Subject, SubjectMeta> = {
 };
 
 export const STUDY_YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
+
+/** Every JAMB past-question year present in the bank (1978–2026). */
+export const JAMB_PAST_YEARS = Array.from({ length: 2026 - 1978 + 1 }, (_, i) => 1978 + i);

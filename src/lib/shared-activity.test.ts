@@ -8,6 +8,7 @@ import {
   buildSharedActivityAppUrl,
   buildSharedActivityPath,
   buildSharedActivityUrl,
+  normalizeSharedActivitySnapshot,
   normalizeSharedActivityToken,
   ownerFromUser,
   resolveSharedActivityOrigin,
@@ -126,6 +127,11 @@ describe("shared year-activity snapshots", () => {
     expect(snapshot.questions[0].selectedAnswer).toBeNull();
     expect(snapshot.questions[0].isCorrect).toBeNull();
     expect(snapshot.stats).toEqual({ total: 1, answered: 0, gradable: 0, correct: 0 });
+    // The unattempted question must not leak the checked answer key or explanation.
+    expect(snapshot.questions[0].correctAnswer).toBeNull();
+    expect(snapshot.questions[0].explanation).toBeNull();
+    expect(snapshot.questions[0].answerGuide).toBeNull();
+    expect(snapshot.questions[0].isGradable).toBe(false);
   });
 
   it("keeps only verified JAMB answer keys and flags ungraded feedback", () => {
@@ -169,6 +175,74 @@ describe("shared year-activity snapshots", () => {
     });
     expect(snapshot.stats).toEqual({ total: 2, answered: 2, gradable: 1, correct: 0 });
     expect(snapshot.aiChats["jamb-q1"]).toHaveLength(1);
+  });
+
+  it("hides a JAMB key when the question was never attempted", () => {
+    const snapshot = buildJambActivitySnapshot({
+      questions: [jambQuestion],
+      subject: "physics",
+      subjectLabel: "Physics",
+      year: 2025,
+      answers: {},
+      feedbacks: {
+        "jamb-q1": {
+          gradable: true,
+          isCorrect: false,
+          correctOption: "B",
+          explanation: "Red scatters least.",
+        },
+      },
+      owner: { id: "owner-1", displayName: "Tunde", avatarUrl: null },
+      title: "Physics 2025",
+    });
+
+    expect(snapshot.questions[0]).toMatchObject({
+      selectedAnswer: null,
+      correctAnswer: null,
+      isCorrect: null,
+      isGradable: false,
+      explanation: null,
+    });
+    expect(snapshot.stats).toEqual({ total: 1, answered: 0, gradable: 0, correct: 0 });
+  });
+
+  it("normalizes malformed stored snapshots defensively", () => {
+    expect(normalizeSharedActivitySnapshot(null)).toBeNull();
+    expect(normalizeSharedActivitySnapshot("nope")).toBeNull();
+    expect(normalizeSharedActivitySnapshot({ title: "No questions" })).toBeNull();
+
+    const repaired = normalizeSharedActivitySnapshot({
+      title: "  ",
+      examProgramId: "weird",
+      questions: [
+        null,
+        "bad",
+        {},
+        {
+          id: "q1",
+          subject: "chemistry",
+          year: 2023,
+          prompt: "Balance the equation",
+          options: [{ label: "A", text: "One" }],
+        },
+      ],
+      aiChats: { q1: [{ role: "user", content: "  Explain  ", attachment: { base64: "x" } }] },
+    });
+
+    expect(repaired).not.toBeNull();
+    expect(repaired!.examProgramId).toBe("jupeb");
+    expect(repaired!.title).toBe("Shared year activity");
+    expect(repaired!.owner).toEqual({ id: "", displayName: null, avatarUrl: null });
+    expect(repaired!.questions).toHaveLength(1);
+    expect(repaired!.questions[0]).toMatchObject({
+      id: "q1",
+      number: 1,
+      prompt: "Balance the equation",
+      options: [{ label: "A", text: "One" }],
+    });
+    expect(repaired!.stats).toEqual({ total: 1, answered: 0, gradable: 0, correct: 0 });
+    expect(repaired!.aiChats).toEqual({ q1: [{ role: "user", content: "Explain" }] });
+    expect(JSON.stringify(repaired)).not.toContain("base64");
   });
 
   it("keeps every AI message and never copies attachment payloads", () => {

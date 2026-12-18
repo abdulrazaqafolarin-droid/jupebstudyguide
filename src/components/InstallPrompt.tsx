@@ -18,7 +18,12 @@ const InstallPrompt: React.FC = () => {
   // These pages already explain installation themselves, and the fixed
   // bottom sheet would otherwise sit on top of the invite join button.
   const isJoinFlowPage =
-    pathname === '/download' || pathname.startsWith('/group-invite/');
+    pathname === '/download' ||
+    pathname.startsWith('/group-invite/') ||
+    // Shared links are opened from WhatsApp by recipients mid-task; the
+    // install sheet must not cover the shared content.
+    pathname.startsWith('/shared-activity/') ||
+    pathname.startsWith('/shared-quiz/');
   const inAppBrowser = isInAppBrowser();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -99,6 +99,18 @@ export function ShareActivityDialog({
   const [busyAction, setBusyAction] = useState<"external" | "forward" | null>(null);
   const [createdLink, setCreatedLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Reopening the dialog must reuse the snapshot's created activity instead of
+  // minting a second one — otherwise links and chats point at different rows.
+  const createdRef = useRef<{ key: string; activity: SharedActivityRecord } | null>(null);
+  const creatingRef = useRef<Promise<SharedActivityRecord> | null>(null);
+
+  const snapshotKey = useMemo(
+    () =>
+      snapshot
+        ? `${snapshot.title}|${snapshot.questions.map((q) => q.id).join(",")}`
+        : "",
+    [snapshot],
+  );
 
   useEffect(() => {
     if (!open) {
@@ -114,8 +126,8 @@ export function ShareActivityDialog({
     setSelectedKeys([]);
     setError(null);
     setCreatedLink(null);
-    setActivity(null);
-  }, [open, snapshot]);
+    setActivity(createdRef.current?.key === snapshotKey ? createdRef.current.activity : null);
+  }, [open, snapshotKey]);
 
   useEffect(() => {
     if (!open || stage !== "forward" || !user) return;
@@ -183,12 +195,27 @@ export function ShareActivityDialog({
 
   const ensureActivity = useCallback(async (): Promise<SharedActivityRecord> => {
     if (activity) return activity;
+    if (createdRef.current?.key === snapshotKey) {
+      setActivity(createdRef.current.activity);
+      return createdRef.current.activity;
+    }
     if (!snapshot) throw new Error("Nothing to share yet.");
     if (!user) throw new Error("Sign in to share your year activity.");
-    const created = await createSharedActivity(snapshot, user.id);
-    setActivity(created);
-    return created;
-  }, [activity, snapshot, user]);
+    // One in-flight create at a time: concurrent share taps must not mint
+    // two rows for the same snapshot.
+    if (creatingRef.current) return creatingRef.current;
+    const creating = createSharedActivity(snapshot, user.id)
+      .then((created) => {
+        createdRef.current = { key: snapshotKey, activity: created };
+        setActivity(created);
+        return created;
+      })
+      .finally(() => {
+        creatingRef.current = null;
+      });
+    creatingRef.current = creating;
+    return creating;
+  }, [activity, snapshot, snapshotKey, user]);
 
   const handleExternalShare = useCallback(async () => {
     if (!snapshot) return;

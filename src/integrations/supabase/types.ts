@@ -1319,6 +1319,7 @@ export type Database = {
           screenshot_attempts: number
           sender_id: string
           shared_activity_id: string | null
+          shared_quiz_id: string | null
           upload_progress: number | null
           view_once: boolean
         }
@@ -1347,6 +1348,7 @@ export type Database = {
           screenshot_attempts?: number
           sender_id: string
           shared_activity_id?: string | null
+          shared_quiz_id?: string | null
           upload_progress?: number | null
           view_once?: boolean
         }
@@ -1375,6 +1377,7 @@ export type Database = {
           screenshot_attempts?: number
           sender_id?: string
           shared_activity_id?: string | null
+          shared_quiz_id?: string | null
           upload_progress?: number | null
           view_once?: boolean
         }
@@ -1391,6 +1394,20 @@ export type Database = {
             columns: ["reply_to_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_shared_activity_id_fkey"
+            columns: ["shared_activity_id"]
+            isOneToOne: false
+            referencedRelation: "shared_year_activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_shared_quiz_id_fkey"
+            columns: ["shared_quiz_id"]
+            isOneToOne: false
+            referencedRelation: "shared_quizzes"
             referencedColumns: ["id"]
           },
         ]

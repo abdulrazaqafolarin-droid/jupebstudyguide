@@ -63,6 +63,8 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
   const [shareOpen, setShareOpen] = useState(false);
   const { user } = useAuth();
   const cardRef = useRef<HTMLDivElement>(null);
+  const completedRef = useRef(false);
+  const forceCompleteRef = useRef<() => void>(() => {});
 
   const timer = useQuizTimer();
   const isMobile = useIsMobile();
@@ -73,6 +75,8 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
   const timerCrit = timer.state === "running" && timer.progress <= 0.02;
 
   const forceComplete = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
     const totalTime = (Date.now() - startTime) / 1000;
     const finalAnswers = [...answers];
     if (selectedOption && currentIndex < questions.length) {
@@ -102,8 +106,21 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
     setQuestionStartTime(Date.now());
   }, [currentIndex]);
 
+  // Keep the expiry callback pointed at the latest answers instead of the
+  // empty state captured when the timer was started.
+  useEffect(() => {
+    forceCompleteRef.current = forceComplete;
+  }, [forceComplete]);
+
+  // A finished quiz must not keep ticking: an old expiry callback would run
+  // again on the results screen and wipe the score / re-award progress.
+  useEffect(() => {
+    if (quizComplete) timer.stop();
+  }, [quizComplete, timer.stop]);
+
   const handleTimerSelect = (minutes: number) => {
-    timer.start(minutes, () => forceComplete());
+    completedRef.current = false;
+    timer.start(minutes, () => forceCompleteRef.current());
     setTimerMinutes(minutes);
     setShowTimerSelect(false);
   };
@@ -136,6 +153,8 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
       setShowResult(false);
     } else {
       // Quiz complete
+      if (completedRef.current) return;
+      completedRef.current = true;
       const totalTime = (Date.now() - startTime) / 1000;
       const result: QuizResult = {
         totalQuestions: questions.length,
@@ -268,6 +287,7 @@ export const QuizMode = ({ questions: incomingQuestions, onComplete, onExit, sub
               </Button>
               <Button onClick={() => {
                 timer.stop();
+                completedRef.current = false;
                 setCurrentIndex(0);
                 setSelectedOption(null);
                 setAnswers([]);

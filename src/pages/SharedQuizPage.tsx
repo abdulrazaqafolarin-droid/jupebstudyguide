@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -89,6 +89,9 @@ export default function SharedQuizPage() {
   const [relationship, setRelationship] = useState<OwnerRelationship>("loading");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [showRunner, setShowRunner] = useState(false);
+  // Once the learner explicitly goes back from the runner we must not reopen
+  // it from a refetched viewer_attempt, or "Back to quiz page" loops forever.
+  const dismissedAttemptRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -133,7 +136,9 @@ export default function SharedQuizPage() {
       setShowRunner(false);
       return;
     }
-    if (wantsStart || result.viewer_attempt) {
+    const attemptId = result.viewer_attempt?.id ?? null;
+    if (attemptId && dismissedAttemptRef.current === attemptId) return;
+    if (wantsStart || attemptId) {
       setShowRunner(true);
     }
   }, [result, user, isOwner, wantsStart]);
@@ -253,9 +258,18 @@ export default function SharedQuizPage() {
   }, [requireSignIn, user]);
 
   const handleBackFromRunner = useCallback(() => {
+    dismissedAttemptRef.current = result?.viewer_attempt?.id ?? null;
     setShowRunner(false);
+    if (wantsStart) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("start");
+      navigate(
+        { pathname: location.pathname, search: next.toString() },
+        { replace: true },
+      );
+    }
     void load();
-  }, [load]);
+  }, [result?.viewer_attempt?.id, wantsStart, searchParams, navigate, location.pathname, load]);
 
   const handleJoinGroup = useCallback(async () => {
     if (!quiz) return;

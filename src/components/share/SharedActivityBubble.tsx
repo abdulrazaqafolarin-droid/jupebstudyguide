@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,17 +68,25 @@ export function SharedActivityBubble({
     void load();
   }, [load]);
 
+  const inviteCacheRef = useRef<Record<string, string>>({});
+
   const handleShareLink = useCallback(async () => {
     if (!activity) return;
     setSharingLink(true);
     try {
       let groupInviteToken: string | undefined;
       if (conversationId) {
-        const { data, error: inviteError } = await supabase.rpc("create_group_invite", {
-          p_conversation_id: conversationId,
-        });
-        if (!inviteError && typeof data === "string" && /^[a-f0-9]{64}$/i.test(data)) {
-          groupInviteToken = data;
+        const cached = inviteCacheRef.current[conversationId];
+        if (cached) {
+          groupInviteToken = cached;
+        } else {
+          const { data, error: inviteError } = await supabase.rpc("create_group_invite", {
+            p_conversation_id: conversationId,
+          });
+          if (!inviteError && typeof data === "string" && /^[a-f0-9]{64}$/i.test(data)) {
+            groupInviteToken = data;
+            inviteCacheRef.current[conversationId] = data;
+          }
         }
       }
       const url = buildSharedActivityUrl(activity.share_token, {

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useNavigate } from "react-router-dom";
@@ -26,22 +26,28 @@ function configuredSharedHosts(): Set<string> {
  */
 export function NativeSharedQuizDeepLinkBridge() {
   const navigate = useNavigate();
+  // Dedupe only the double delivery (launch URL + first appUrlOpen) around
+  // app start. A permanent set would swallow a legitimate second tap of the
+  // same link later in the session.
+  const handledRef = useRef<{ url: string; at: number } | null>(null);
 
   useEffect(() => {
     if (Capacitor.getPlatform() === "web") return;
 
     const allowedHosts = configuredSharedHosts();
     let disposed = false;
-    const processed = new Set<string>();
 
     const handleUrl = (rawUrl: string) => {
-      if (disposed || processed.has(rawUrl)) return;
+      if (disposed) return;
+      const now = Date.now();
+      const last = handledRef.current;
+      if (last && last.url === rawUrl && now - last.at < 1500) return;
+      handledRef.current = { url: rawUrl, at: now };
       const target = parseSharedQuizUrl(rawUrl, {
         allowedHosts,
         appScheme: NATIVE_APP_SCHEME,
       });
       if (!target) return;
-      processed.add(rawUrl);
       navigate(target.path, { replace: true });
     };
 

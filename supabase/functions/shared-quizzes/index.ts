@@ -529,10 +529,15 @@ Deno.serve(async (request: Request) => {
       );
       if (attempt.status === "in_progress" && !expiredAlready) {
         // Accept the final answer map in the submit request so a fast last tap
-        // is never lost to a race with the autosave queue. Expired attempts
+        // is never lost to a race with the autosave queue. Merge over the
+        // stored answers so a stale client (second tab, empty retry payload)
+        // can never wipe answers that were already saved. Expired attempts
         // ignore late answers and grade only what was saved in time.
         if (body.answers !== undefined) {
-          const finalAnswers = sanitizeAnswerMap(quiz.snapshot, body.answers);
+          const finalAnswers = {
+            ...((attempt.answers ?? {}) as Record<string, string>),
+            ...sanitizeAnswerMap(quiz.snapshot, body.answers),
+          };
           const nowIso = new Date().toISOString();
           const { data: merged, error: mergeError } = await supabase
             .from("shared_quiz_attempts")

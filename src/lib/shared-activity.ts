@@ -139,6 +139,10 @@ export function buildJupebActivitySnapshot(input: {
   const questions: SharedActivityQuestion[] = input.questions.map((question, index) => {
     const answer = input.answers[question.id] ?? "";
     const result = resultByQuestion.get(question.id);
+    // Answer keys and explanations are only embedded for questions the sharer
+    // actually attempted and that grade against a checked key — mirroring the
+    // JAMB snapshot. Unattempted questions must not leak the full year key.
+    const checked = Boolean(answer) && (result?.isGradable ?? Boolean(question.correctAnswer));
     return {
       id: question.id,
       number: index + 1,
@@ -152,11 +156,11 @@ export function buildJupebActivitySnapshot(input: {
       imageUrls: question.imageUrls,
       imagePosition: question.imagePosition,
       selectedAnswer: answer || null,
-      correctAnswer: question.correctAnswer ?? null,
+      correctAnswer: checked ? question.correctAnswer ?? null : null,
       isCorrect: answer ? (result?.isCorrect ?? null) : null,
-      isGradable: result?.isGradable ?? (question.correctAnswer ? true : false),
-      explanation: question.explanation ?? null,
-      answerGuide: question.answerGuide ?? null,
+      isGradable: checked,
+      explanation: checked ? question.explanation ?? null : null,
+      answerGuide: answer ? question.answerGuide ?? null : null,
       theoryAnswer: question.category === "objective" ? null : (answer || null),
     };
   });
@@ -197,6 +201,9 @@ export function buildJambActivitySnapshot(input: {
   const questions: SharedActivityQuestion[] = input.questions.map((question, index) => {
     const answer = input.answers[question.id] ?? "";
     const feedback = input.feedbacks[question.id];
+    // Only attempted questions may carry a checked key; an unattempted
+    // question must never leak the verified answer or explanation.
+    const graded = Boolean(answer) && feedback?.gradable === true;
     return {
       id: question.id,
       number: index + 1,
@@ -210,11 +217,11 @@ export function buildJambActivitySnapshot(input: {
       imageUrls: question.imageUrls,
       imagePosition: question.imagePosition,
       selectedAnswer: answer || null,
-      correctAnswer: feedback?.gradable ? feedback.correctOption ?? null : null,
-      isCorrect: feedback?.gradable ? feedback.isCorrect === true : null,
-      isGradable: feedback?.gradable === true,
-      explanation: feedback?.gradable ? feedback.explanation ?? null : null,
-      explanationImages: feedback?.gradable ? feedback.explanationImages : undefined,
+      correctAnswer: graded ? feedback.correctOption ?? null : null,
+      isCorrect: graded ? feedback.isCorrect === true : null,
+      isGradable: graded,
+      explanation: graded ? feedback.explanation ?? null : null,
+      explanationImages: graded ? feedback.explanationImages : undefined,
       sourceReference: question.sourceReference ?? null,
     };
   });
@@ -250,6 +257,64 @@ export function ownerFromUser(
     id: user?.id ?? "anonymous",
     displayName: metadataName || user?.email?.split("@")[0] || "Rutex learner",
     avatarUrl: metadataAvatar,
+  };
+}
+
+/**
+ * Defensive normalization for snapshots read back from the database. RLS only
+ * allows the owner to INSERT and there is no UPDATE policy, but any object
+ * can be inserted, so readers must never trust the shape (chat bubbles and
+ * the public page render fields like `questions` unconditionally).
+ */
+export function normalizeSharedActivitySnapshot(raw: unknown): SharedActivitySnapshot | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as Partial<SharedActivitySnapshot> & Record<string, unknown>;
+  if (!Array.isArray(value.questions)) return null;
+
+  const rawQuestions: unknown[] = value.questions;
+  const questions: SharedActivityQuestion[] = rawQuestions
+    .filter((question): question is Record<string, unknown> =>
+      Boolean(question) &&
+      typeof question === "object" &&
+      !Array.isArray(question) &&
+      (typeof (question as Record<string, unknown>).prompt === "string" ||
+        typeof (question as Record<string, unknown>).id === "string"))
+    .map((question, index) => ({
+      ...(question as unknown as SharedActivityQuestion),
+      id: typeof question.id === "string" && question.id ? question.id : `q${index + 1}`,
+      number: typeof question.number === "number" && Number.isFinite(question.number)
+        ? question.number
+        : index + 1,
+      prompt: typeof question.prompt === "string" ? question.prompt : "",
+      options: Array.isArray(question.options) ? question.options : undefined,
+    }));
+
+  const ownerRaw = (value.owner && typeof value.owner === "object" ? value.owner : {}) as
+    Partial<SharedActivityOwner>;
+  const owner: SharedActivityOwner = {
+    id: typeof ownerRaw.id === "string" ? ownerRaw.id : "",
+    displayName: typeof ownerRaw.displayName === "string" ? ownerRaw.displayName : null,
+    avatarUrl: typeof ownerRaw.avatarUrl === "string" ? ownerRaw.avatarUrl : null,
+  };
+
+  const examProgramId: ExamProgramId = value.examProgramId === "jamb" ? "jamb" : "jupeb";
+  const year = typeof value.year === "number" && Number.isFinite(value.year) ? value.year : null;
+
+  return {
+    version: 1,
+    examProgramId,
+    subject: typeof value.subject === "string" && value.subject ? value.subject : "general",
+    subjectLabel: typeof value.subjectLabel === "string" && value.subjectLabel
+      ? value.subjectLabel
+      : "Past questions",
+    year,
+    category: typeof value.category === "string" ? value.category : null,
+    title: typeof value.title === "string" && value.title.trim() ? value.title : "Shared year activity",
+    createdAt: typeof value.createdAt === "string" ? value.createdAt : "",
+    owner,
+    questions,
+    aiChats: sanitizeChats(value.aiChats as SharedActivitySnapshot["aiChats"] | undefined),
+    stats: makeStats(questions),
   };
 }
 
@@ -301,7 +366,11 @@ export async function getSharedActivityById(id: string): Promise<SharedActivityR
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
-  return (data as SharedActivityRecord | null) ?? null;
+  const record = data as SharedActivityRecord | null;
+  if (!record) return null;
+  const snapshot = normalizeSharedActivitySnapshot(record.snapshot);
+  if (!snapshot) throw new Error("This shared activity is damaged or no longer available.");
+  return { ...record, snapshot };
 }
 
 export async function getSharedActivityByToken(token: string): Promise<SharedActivityRecord | null> {
@@ -311,7 +380,11 @@ export async function getSharedActivityByToken(token: string): Promise<SharedAct
     p_token: safeToken,
   });
   if (error) throw error;
-  return (data as SharedActivityRecord | null) ?? null;
+  const record = data as SharedActivityRecord | null;
+  if (!record) return null;
+  const snapshot = normalizeSharedActivitySnapshot(record.snapshot);
+  if (!snapshot) throw new Error("This shared activity is damaged or no longer available.");
+  return { ...record, snapshot };
 }
 
 export async function loadSharedActivityChat(

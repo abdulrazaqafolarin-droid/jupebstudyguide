@@ -1497,7 +1497,11 @@ void (async () => {
       ? 'shared_quiz'
       : sharedActivityId
         ? 'shared_activity'
-        : msg.message_type === 'image' ? 'image' : msg.message_type === 'video' ? 'video' : msg.message_type === 'audio' ? 'audio' : 'text';
+        : msg.message_type === 'image' ? 'image'
+        : msg.message_type === 'video' ? 'video'
+        : msg.message_type === 'audio' ? 'audio'
+        : msg.message_type === 'file' ? 'file'
+        : 'text';
     const optimisticMsg: Message = {
       id: clientId,
       conversation_id: targetConversationId,
@@ -1571,6 +1575,9 @@ void (async () => {
         event: 'msg',
         payload: { message: data[0] },
       });
+      // Success/failure toasts live here so the caller can never show
+      // "forwarded" for a message that was only queued or failed.
+      toast.success('Message forwarded');
     }
 
       (async () => {

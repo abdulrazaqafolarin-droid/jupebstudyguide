@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Clock3,
@@ -86,17 +86,25 @@ export function SharedQuizBubble({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  const inviteCacheRef = useRef<Record<string, string>>({});
+
   const handleShareLink = useCallback(async () => {
     if (!data) return;
     setSharingLink(true);
     try {
       let groupInviteToken: string | undefined;
       if (conversationId) {
-        const { data: invite, error: inviteError } = await supabase.rpc("create_group_invite", {
-          p_conversation_id: conversationId,
-        });
-        if (!inviteError && typeof invite === "string" && /^[a-f0-9]{64}$/i.test(invite)) {
-          groupInviteToken = invite;
+        const cached = inviteCacheRef.current[conversationId];
+        if (cached) {
+          groupInviteToken = cached;
+        } else {
+          const { data: invite, error: inviteError } = await supabase.rpc("create_group_invite", {
+            p_conversation_id: conversationId,
+          });
+          if (!inviteError && typeof invite === "string" && /^[a-f0-9]{64}$/i.test(invite)) {
+            groupInviteToken = invite;
+            inviteCacheRef.current[conversationId] = invite;
+          }
         }
       }
       const url = buildSharedQuizUrl(data.quiz.share_token, {
@@ -155,7 +163,11 @@ export function SharedQuizBubble({
   const quizPath = buildSharedQuizPath(quiz.share_token);
 
   const openQuiz = () => {
-    navigate(`${quizPath}?start=1`);
+    // Keep the chat context so the shared page can offer "Open conversation"
+    // after the CBT, matching the deep-link entry path.
+    const params = new URLSearchParams({ start: "1" });
+    if (conversationId) params.set("conversation", conversationId);
+    navigate(`${quizPath}?${params.toString()}`);
   };
 
   return (

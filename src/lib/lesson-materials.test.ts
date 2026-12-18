@@ -105,6 +105,7 @@ describe("lesson materials", () => {
   it("creates a PDF source the tutor can read before text extraction finishes", () => {
     const pdfSource = createPdfSourceMaterial({
       file: new File(["%PDF"], "scan.pdf", { type: "application/pdf" }),
+      name: "scan.pdf",
       base64: "JVBERg==",
       pageCount: 8,
       originalPageCount: 8,

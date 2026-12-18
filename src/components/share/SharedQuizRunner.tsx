@@ -141,11 +141,18 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingSavesRef = useRef(0);
   const autoSubmitRef = useRef(false);
+  const autoRetryRef = useRef(0);
+  const retryTimerRef = useRef<number | null>(null);
+  const [autoRetryTick, setAutoRetryTick] = useState(0);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -189,11 +196,11 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
     void loadAttempt();
   }, [loadAttempt]);
 
-  const submitAttempt = useCallback(async (expired = false) => {
+  const submitAttempt = useCallback(async (expired = false): Promise<boolean> => {
     const attemptId = attemptIdRef.current;
-    if (!attemptId || submittingRef.current) return;
+    if (!attemptId || submittingRef.current) return false;
     if (!expired && !window.confirm("Submit this CBT practice? You will not be able to change your answers afterwards.")) {
-      return;
+      return false;
     }
     submittingRef.current = true;
     setSubmitting(true);
@@ -206,7 +213,8 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
         attemptId,
         answers: answersRef.current,
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return true;
+      autoRetryRef.current = 0;
       setPayload((previous) => previous ? {
         ...previous,
         attempt: response.attempt,
@@ -221,11 +229,13 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
       } else if (!response.idempotent_replay) {
         toast.success("CBT submitted");
       }
+      return true;
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) return false;
       const message = friendlyErrorMessage(error, "Submission failed. Your saved answers are safe — please try again.");
       setSubmitError(message);
       toast.error(message);
+      return false;
     } finally {
       submittingRef.current = false;
       if (mountedRef.current) setSubmitting(false);
@@ -259,8 +269,20 @@ export function SharedQuizRunner({ quiz, onBack }: SharedQuizRunnerProps) {
       return;
     }
     autoSubmitRef.current = true;
-    void submitAttempt(true);
-  }, [payload, secondsLeft, submitAttempt]);
+    void submitAttempt(true).then((ok) => {
+      // The timer hit zero and the network dropped: keep retrying a few times
+      // so saved answers are never silently left unsubmitted.
+      if (ok || !mountedRef.current || autoRetryRef.current >= 3) return;
+      autoRetryRef.current += 1;
+      const attempt = autoRetryRef.current;
+      if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        autoSubmitRef.current = false;
+        setAutoRetryTick((tick) => tick + 1);
+      }, 4000 * attempt);
+    });
+  }, [payload, secondsLeft, submitAttempt, autoRetryTick]);
 
   const handleSelect = useCallback((sequence: number, label: string) => {
     if (!payload || payload.attempt.status !== "in_progress" || submittingRef.current) return;

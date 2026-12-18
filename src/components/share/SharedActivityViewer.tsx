@@ -196,7 +196,10 @@ export function SharedActivityViewer({
     setInput("");
     setChatError(null);
     setContinuation([]);
-    if (!activityId || !viewerId || !questionId) {
+    // Only fetch the private thread when the AI panel is actually open —
+    // navigating questions with the panel closed must not fire one query
+    // per question (N+1 on 40-question reviews).
+    if (!showAI || !activityId || !viewerId || !questionId) {
       setLoadingContinuation(false);
       return;
     }
@@ -229,7 +232,7 @@ export function SharedActivityViewer({
         persistSharedReply(active, active.assistantText, false);
       }
     };
-  }, [activityId, questionId, revision, viewerId]);
+  }, [activityId, questionId, revision, viewerId, showAI]);
 
   useEffect(() => {
     if (!showAI) return;

@@ -105,6 +105,8 @@ function devicePayload(): TelemetryPayload {
 export function screenName(pathname: string): string {
   return pathname
     .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "/:id")
+    // 64-hex share tokens are bearer capabilities: never send them verbatim.
+    .replace(/\/[0-9a-f]{64}(?=[/?#]|$)/gi, "/:token")
     .replace(/\/\d{4,}/g, "/:n")
     .slice(0, 160);
 }

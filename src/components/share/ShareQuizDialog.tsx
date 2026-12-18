@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -101,6 +101,18 @@ export function ShareQuizDialog({
   const [busyAction, setBusyAction] = useState<"external" | "forward" | null>(null);
   const [createdLink, setCreatedLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Reopening the dialog must reuse the snapshot's created quiz instead of
+  // minting a second one — otherwise scores split across two dashboards.
+  const createdRef = useRef<{ key: string; quiz: SharedQuizMeta } | null>(null);
+  const creatingRef = useRef<Promise<SharedQuizMeta> | null>(null);
+
+  const snapshotKey = useMemo(
+    () =>
+      snapshot
+        ? `${snapshot.title}|${snapshot.questions.map((q) => q.id).join(",")}`
+        : "",
+    [snapshot],
+  );
 
   useEffect(() => {
     if (!open) {
@@ -116,8 +128,8 @@ export function ShareQuizDialog({
     setSelectedKeys([]);
     setError(null);
     setCreatedLink(null);
-    setQuiz(null);
-  }, [open, snapshot]);
+    setQuiz(createdRef.current?.key === snapshotKey ? createdRef.current.quiz : null);
+  }, [open, snapshotKey]);
 
   useEffect(() => {
     if (!open || stage !== "forward" || !user) return;
@@ -185,15 +197,30 @@ export function ShareQuizDialog({
 
   const ensureQuiz = useCallback(async (): Promise<SharedQuizMeta> => {
     if (quiz) return quiz;
+    if (createdRef.current?.key === snapshotKey) {
+      setQuiz(createdRef.current.quiz);
+      return createdRef.current.quiz;
+    }
     if (!snapshot) throw new Error("Nothing to share yet.");
     if (!user) throw new Error("Sign in to share this CBT practice.");
     if (snapshot.questions.length === 0) {
       throw new Error("This quiz has no gradable questions to share.");
     }
-    const created = await createSharedQuiz(snapshot);
-    setQuiz(created);
-    return created;
-  }, [quiz, snapshot, user]);
+    // One in-flight create at a time: concurrent share taps must not mint
+    // two rows for the same snapshot.
+    if (creatingRef.current) return creatingRef.current;
+    const creating = createSharedQuiz(snapshot)
+      .then((created) => {
+        createdRef.current = { key: snapshotKey, quiz: created };
+        setQuiz(created);
+        return created;
+      })
+      .finally(() => {
+        creatingRef.current = null;
+      });
+    creatingRef.current = creating;
+    return creating;
+  }, [quiz, snapshot, snapshotKey, user]);
 
   const handleExternalShare = useCallback(async () => {
     if (!snapshot) return;

@@ -2422,9 +2422,10 @@ export function ChatArea({
                     <button
                       key={conv.id}
                       onClick={() => {
+                        // forwardMessage owns the success/queued/error toasts —
+                        // showing "forwarded" here would lie on offline failures.
                         onForward?.(forwardMsgId, conv.id);
                         setForwardMsgId(null);
-                        toast.success('Message forwarded');
                       }}
                       className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-accent/30 transition-all text-left"
                     >

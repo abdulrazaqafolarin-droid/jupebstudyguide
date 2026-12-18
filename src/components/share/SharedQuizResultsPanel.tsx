@@ -126,7 +126,11 @@ export function SharedQuizResultsPanel({
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (manual = false) => {
-    if (!quizId && !token) return;
+    if (!quizId && !token) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (manual) setRefreshing(true);
     else setLoading(true);
     setError(null);
@@ -153,6 +157,16 @@ export function SharedQuizResultsPanel({
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [load, refreshing]);
+
+  // Attendee scores change while the owner is watching; a light poll keeps
+  // the dashboard honest without forcing a manual refresh.
+  useEffect(() => {
+    if (!quizId && !token) return;
+    const interval = window.setInterval(() => {
+      if (!document.hidden && !refreshing) void load(true);
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, [load, quizId, refreshing, token]);
 
   if (loading && !data) {
     return (

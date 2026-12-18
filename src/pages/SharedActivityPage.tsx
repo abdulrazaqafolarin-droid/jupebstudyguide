@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -58,17 +58,27 @@ export default function SharedActivityPage() {
   const [relationship, setRelationship] = useState<OwnerRelationship>("loading");
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
+  // Ignore stale responses when the token changes quickly (deep-link taps in
+  // a row): only the newest request may write state.
+  const loadIdRef = useRef(0);
+
   const load = useCallback(async () => {
+    const requestId = ++loadIdRef.current;
+    const stale = () => loadIdRef.current !== requestId;
     if (!token) {
+      if (stale()) return;
       setRecord(null);
       setLoadError("This shared activity link is invalid.");
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setLoadError(null);
+    if (!stale()) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
       const found = await getSharedActivityByToken(token);
+      if (stale()) return;
       if (!found) {
         setRecord(null);
         setLoadError("This shared activity is no longer available.");
@@ -76,11 +86,12 @@ export default function SharedActivityPage() {
         setRecord(found);
       }
     } catch (error) {
+      if (stale()) return;
       console.warn("[SharedActivityPage] Could not load shared activity:", error);
       setRecord(null);
       setLoadError(friendlyErrorMessage(error, "Could not open this shared activity. Check your connection and try again."));
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [token]);
 

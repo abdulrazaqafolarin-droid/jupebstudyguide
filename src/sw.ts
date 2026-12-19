@@ -78,24 +78,40 @@ self.addEventListener('install', (event) => {
 clientsClaim();
 
 self.addEventListener('message', (event) => {
+  // Only same-origin pages may control the worker lifecycle.
+  if (event.origin !== self.location.origin) return;
   if (event.data && event.data.type === 'SKIP_WAITING') {
     event.waitUntil(self.skipWaiting());
   }
 });
 
+function sanitizePushObject(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === 'string') result[key.slice(0, 64)] = entry.slice(0, 500);
+    else if (typeof entry === 'number' || typeof entry === 'boolean') result[key.slice(0, 64)] = String(entry);
+  }
+  return result;
+}
+
 self.addEventListener('push', (event) => {
-  let data: { title?: string; body?: string; data?: Record<string, unknown> } = {};
+  let parsed: Record<string, unknown> = {};
   try {
-    data = event.data ? (event.data.json() as typeof data) : {};
+    const raw = event.data ? (event.data.json() as unknown) : null;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) parsed = raw as Record<string, unknown>;
   } catch {
     /* non-JSON push payload */
   }
 
-  const title = data.title || 'JUPEB Master';
-  const notificationData = data.data || {};
+  const title = typeof parsed.title === 'string' && parsed.title.trim()
+    ? parsed.title.slice(0, 120)
+    : 'JUPEB Master';
+  const body = typeof parsed.body === 'string' ? parsed.body.slice(0, 500) : '';
+  const notificationData = sanitizePushObject(parsed.data);
   const isChat = notificationData.type === 'chat';
   const options: ActionNotificationOptions = {
-    body: data.body || '',
+    body,
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
     vibrate: [200, 100, 200],

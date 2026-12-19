@@ -337,7 +337,7 @@ export function ChatArea({
       a.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
     } catch {
-      window.open(url, '_blank', 'noopener');
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   }, []);
 
@@ -2151,8 +2151,15 @@ export function ChatArea({
                     className="w-full h-full object-cover"
                     loading="lazy"
                     onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                      (e.target as HTMLImageElement).parentElement!.innerHTML = '<span class="text-xs text-muted-foreground">Map unavailable</span>';
+                      const img = e.target as HTMLImageElement;
+                      img.style.display = 'none';
+                      const parent = img.parentElement;
+                      if (!parent) return;
+                      parent.textContent = '';
+                      const span = document.createElement('span');
+                      span.className = 'text-xs text-muted-foreground';
+                      span.textContent = 'Map unavailable';
+                      parent.appendChild(span);
                     }}
                   />
                 </div>

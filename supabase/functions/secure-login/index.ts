@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { canonicalEmail } from "../_shared/email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
@@ -71,14 +72,40 @@ Deno.serve(async (req) => {
   // Supabase's edge gateway supplies x-real-ip; do not trust a client-provided
   // X-Forwarded-For chain. Missing IP fails into a shared conservative bucket.
   const clientIp = req.headers.get("cf-connecting-ip")?.trim() || req.headers.get("x-real-ip")?.trim() || "unknown";
+  const canonical = canonicalEmail(email);
   const [accountHash, ipHash] = await Promise.all([
-    keyedHash(`account:${email}`, serviceKey),
+    keyedHash(`account:${canonical}`, serviceKey),
     keyedHash(`ip:${clientIp}`, serviceKey),
   ]);
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: fetchWithTimeout },
   });
+
+  // Resolve canonical aliases (Gmail dots, +tags) to the stored account email
+  // so a student can sign in with any equivalent form of their address.
+  let targetEmail = email;
+  try {
+    const { data: exact } = await admin
+      .from("account_email_identities")
+      .select("email")
+      .eq("email", email)
+      .maybeSingle();
+    if (typeof exact?.email === "string" && exact.email) {
+      targetEmail = exact.email;
+    } else if (canonical !== email) {
+      const { data: mapped } = await admin
+        .from("account_email_identities")
+        .select("email")
+        .eq("canonical_email", canonical)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      const stored = Array.isArray(mapped) ? mapped[0]?.email : null;
+      if (typeof stored === "string" && stored) targetEmail = stored;
+    }
+  } catch {
+    // Fall back to the normalized form supplied by the caller.
+  }
 
   const { data: gate, error: gateError } = await admin.rpc("check_login_allowed", {
     p_account_hash: accountHash,
@@ -100,7 +127,7 @@ Deno.serve(async (req) => {
     const authResponse = await fetchWithTimeout(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { "apikey": anonKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: targetEmail, password }),
     });
     const authBody = await authResponse.json().catch(() => ({}));
 

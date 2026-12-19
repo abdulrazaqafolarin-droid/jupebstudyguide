@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { canonicalEmail } from "../_shared/email.ts";
+import { clientIp, consumeRateLimit, keyedHash } from "../_shared/rate-limit.ts";
 async function checkAuthSessionActive(
   supabaseUrl: string,
   anonKey: string,
@@ -37,15 +39,19 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 };
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...extraHeaders,
+    },
   });
 
-// Best-effort brute-force throttle (per warm isolate): 10 validation attempts
-// per user per minute. Durable account/session checks remain in the database.
-const attemptBuckets = new Map<string, { count: number; resetAt: number }>();
+// Durable brute-force throttle lives in consume_rate_limit (see migration
+// 20261219140100) so limits survive edge cold starts and span isolates.
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -103,26 +109,36 @@ Deno.serve(async (req) => {
     }
 
     const isOwnerAdmin =
-      user.email?.trim().toLowerCase() === OWNER_EMAIL &&
+      canonicalEmail(user.email ?? "") === canonicalEmail(OWNER_EMAIL) &&
       callerProfile.is_admin === true;
+
+    const ipHash = await keyedHash(`ip:${clientIp(req)}`, serviceRoleKey);
+    const userHash = await keyedHash(`user:${user.id}`, serviceRoleKey);
 
     if (action === "validate") {
       if (typeof code !== "string") return json({ error: "Activation code is required" }, 400);
 
-      const nowMs = Date.now();
-      const bucket = attemptBuckets.get(user.id);
-      if (bucket && bucket.resetAt > nowMs && bucket.count >= 10) {
-        return json({ error: "Too many attempts. Please wait a minute and try again." }, 429);
+      const userLimit = await consumeRateLimit(admin, "activation_validate_user", userHash, 10, 60);
+      if (userLimit.unavailable) {
+        return json({ error: "Activation protection is temporarily unavailable" }, 503);
       }
-      if (!bucket || bucket.resetAt <= nowMs) {
-        attemptBuckets.set(user.id, { count: 1, resetAt: nowMs + 60_000 });
-      } else {
-        bucket.count += 1;
+      if (!userLimit.allowed) {
+        return json(
+          { error: "Too many attempts. Please wait a minute and try again.", retryAfter: userLimit.retryAfter },
+          429,
+          { "Retry-After": String(userLimit.retryAfter) },
+        );
       }
-      if (attemptBuckets.size > 5_000) {
-        for (const [id, entry] of attemptBuckets) {
-          if (entry.resetAt <= nowMs) attemptBuckets.delete(id);
-        }
+      const ipLimit = await consumeRateLimit(admin, "activation_validate_ip", ipHash, 120, 60);
+      if (ipLimit.unavailable) {
+        return json({ error: "Activation protection is temporarily unavailable" }, 503);
+      }
+      if (!ipLimit.allowed) {
+        return json(
+          { error: "Too many attempts. Please wait a minute and try again.", retryAfter: ipLimit.retryAfter },
+          429,
+          { "Retry-After": String(ipLimit.retryAfter) },
+        );
       }
 
       const normalizedCode = code.trim().toUpperCase();
@@ -164,6 +180,18 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === "generate-codes" || action === "assign-subscription" || action === "list-codes") {
+      const adminLimit = await consumeRateLimit(admin, "activation_admin_user", userHash, 60, 60);
+      if (adminLimit.unavailable) {
+        return json({ error: "Activation protection is temporarily unavailable" }, 503);
+      }
+      if (!adminLimit.allowed) {
+        return json({ error: "Too many requests. Please wait a moment and try again." }, 429, {
+          "Retry-After": String(adminLimit.retryAfter),
+        });
+      }
+    }
+
     if (action === "generate-codes") {
       if (!isOwnerAdmin) return json({ error: "Only the established administrator can generate activation codes" }, 403);
       const days = Number(duration_days);
@@ -179,7 +207,7 @@ Deno.serve(async (req) => {
         p_duration_days: days,
         p_exam_program_id: examProgramId,
       });
-      if (error) return json({ error: error.message || "Failed to generate codes" }, 500);
+      if (error) return json({ error: "Failed to generate activation codes" }, 500);
       return json({ success: true, codes: data ?? [] });
     }
 
@@ -198,11 +226,30 @@ Deno.serve(async (req) => {
         return json({ error: "The administrator account is not assigned paid terms" }, 400);
       }
 
-      const { data: userPage, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-      if (usersError) return json({ error: "Could not look up that account" }, 503);
-      const targetUser = userPage.users.find((candidate) =>
-        candidate.email?.trim().toLowerCase() === target_email.trim().toLowerCase()
-      );
+      // Resolve +tag and Gmail dot aliases to the canonical mailbox.
+      const targetCanonical = canonicalEmail(target_email);
+      let targetUser: { id: string; email?: string | null } | null = null;
+      const { data: identity, error: identityError } = await admin
+        .from("account_email_identities")
+        .select("user_id, email")
+        .eq("canonical_email", targetCanonical)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      if (identityError) return json({ error: "Could not look up that account" }, 503);
+      const identityRow = Array.isArray(identity) ? identity[0] : null;
+      if (identityRow?.user_id) {
+        const { data: authUser, error: authUserError } = await admin.auth.admin.getUserById(identityRow.user_id);
+        if (authUserError) return json({ error: "Could not look up that account" }, 503);
+        targetUser = authUser.user;
+      }
+      if (!targetUser) {
+        const { data: userPage, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        if (usersError) return json({ error: "Could not look up that account" }, 503);
+        const found = userPage.users.find((candidate) =>
+          candidate.email && canonicalEmail(candidate.email) === targetCanonical
+        );
+        targetUser = found ?? null;
+      }
       if (!targetUser) return json({ error: "No account was found for that email address" }, 404);
 
       const { data: existing, error: existingError } = await admin
@@ -296,7 +343,7 @@ Deno.serve(async (req) => {
 
     return json({ error: "Unknown action" }, 400);
   } catch (error) {
-    console.error("[validate-activation]", error);
-    return json({ error: error instanceof Error ? error.message : "Unknown error" }, 500);
+    console.error("[validate-activation]", error instanceof Error ? error.name : "unknown error");
+    return json({ error: "Activation service encountered an unexpected error" }, 500);
   }
 });

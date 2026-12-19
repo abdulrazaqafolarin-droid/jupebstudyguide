@@ -212,9 +212,10 @@ export default function SecuritySettings() {
                 Scan this QR code with your authenticator app, then enter the 6-digit code below.
               </p>
               <div className="flex justify-center">
-                <div
-                  className="w-48 h-48 rounded-xl bg-white p-3 flex items-center justify-center"
-                  dangerouslySetInnerHTML={{ __html: qrCode }}
+                <img
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(qrCode)}`}
+                  alt="Authenticator app QR code"
+                  className="w-full h-full object-contain"
                 />
               </div>
               {secret && (

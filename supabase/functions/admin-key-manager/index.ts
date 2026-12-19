@@ -81,8 +81,62 @@ Deno.serve(async (req) => {
     );
   }
 
-  // Verify admin email
-  if (!user.email || user.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+  // Reject displaced/revoked device sessions before touching key material.
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (anonKey) {
+    try {
+      const sessionResponse = await fetch(
+        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/current_auth_session_is_active`,
+        {
+          method: "POST",
+          headers: {
+            apikey: anonKey,
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: "{}",
+        },
+      );
+      if (!sessionResponse.ok) {
+        return new Response(
+          JSON.stringify({ error: "Session verification is temporarily unavailable" }),
+          { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        );
+      }
+      const sessionActive: unknown = await sessionResponse.json();
+      if (sessionActive !== true) {
+        return new Response(
+          JSON.stringify({ error: "This device session is no longer active. Please sign in again." }),
+          { status: 401, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        );
+      }
+    } catch {
+      return new Response(
+        JSON.stringify({ error: "Session verification is temporarily unavailable" }),
+        { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
+  }
+
+  // Require both the trusted admin email and the protected profiles.is_admin flag.
+  const { data: adminProfile, error: adminProfileError } = await supabase
+    .from("profiles")
+    .select("is_admin")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (adminProfileError) {
+    return new Response(
+      JSON.stringify({ error: "Could not verify admin permissions" }),
+      { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+    );
+  }
+  if (
+    !user.email ||
+    !ADMIN_EMAIL ||
+    user.email.trim().toLowerCase() !== ADMIN_EMAIL.trim().toLowerCase() ||
+    adminProfile?.is_admin !== true
+  ) {
     return new Response(
       JSON.stringify({ error: "Admin access required" }),
       { status: 403, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
@@ -135,9 +189,9 @@ Deno.serve(async (req) => {
         );
     }
   } catch (err) {
-    console.error("[admin-key-manager] Error:", err);
+    console.error("[admin-key-manager] Error:", err instanceof Error ? err.name : "unknown");
     return new Response(
-      JSON.stringify({ error: "internal_error", message: String(err) }),
+      JSON.stringify({ error: "internal_error" }),
       { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }

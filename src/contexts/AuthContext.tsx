@@ -174,31 +174,44 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (safeRedirectPath !== '/') {
       nativeRedirectUrl.searchParams.set('returnTo', safeRedirectPath);
     }
+    const redirectTo = Capacitor.isNativePlatform()
+      ? nativeRedirectUrl.toString()
+      : safeRedirectPath === '/'
+        ? window.location.origin
+        : new URL(safeRedirectPath, window.location.origin).toString();
 
     try {
-      const { data, error } = await withAuthRequestTimeout(
-        supabase.auth.signUp({
-          email,
+      const { data, error } = await supabase.functions.invoke('secure-signup', {
+        body: {
+          email: email.trim().toLowerCase(),
           password,
-          options: {
-            // Preserve the page that initiated signup, including group invites.
-            // Native callbacks carry the return path in a validated query value.
-            emailRedirectTo: Capacitor.isNativePlatform()
-              ? nativeRedirectUrl.toString()
-              : safeRedirectPath === '/'
-                ? window.location.origin
-                : new URL(safeRedirectPath, window.location.origin).toString(),
-            // The multi-programme trigger must leave the workspace unset. The
-            // learner chooses JUPEB or JAMB before either trial begins.
-            data: {
-              display_name: email.split('@')[0],
-              exam_program_flow: 'multi-programme-v1',
-            },
-          },
-        }),
-        "Sign up",
-      );
-      return { error, needsEmailConfirmation: !error && !data.session };
+          redirectTo,
+        },
+        timeout: AUTH_REQUEST_TIMEOUT_MS,
+      });
+      if (error) {
+        const context = (error as { context?: Response }).context;
+        let message = 'Could not create your account. Please try again.';
+        if (context) {
+          try {
+            const body = await context.clone().json();
+            if (typeof body?.error === 'string') message = body.error;
+          } catch { /* retain safe fallback */ }
+        }
+        return { error: new Error(message), needsEmailConfirmation: false };
+      }
+      if (data?.access_token && data?.refresh_token) {
+        const { error: sessionError } = await withAuthRequestTimeout(
+          supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+          }),
+          "Completing sign up",
+        );
+        if (sessionError) return { error: sessionError, needsEmailConfirmation: false };
+        return { error: null, needsEmailConfirmation: false };
+      }
+      return { error: null, needsEmailConfirmation: true };
     } catch (error) {
       return { error: error as Error, needsEmailConfirmation: false };
     }
@@ -344,7 +357,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const resetPassword = async (email: string) => {
     try {
       const { error } = await withAuthRequestTimeout(
-        supabase.auth.resetPasswordForEmail(email, {
+        supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: Capacitor.isNativePlatform()
             ? `${NATIVE_AUTH_REDIRECT_URI}?flow=recovery`
             : `${window.location.origin}/auth?flow=recovery`,

@@ -124,6 +124,7 @@ function renderInline(
                   throwOnError: false,
                   displayMode: false,
                   strict: "ignore",
+                  trust: false,
                 }),
               }}
             />,
@@ -355,6 +356,7 @@ export function BoardRichText({
                     throwOnError: false,
                     displayMode: true,
                     strict: "ignore",
+                    trust: false,
                   }),
                 }}
               />

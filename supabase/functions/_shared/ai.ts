@@ -116,6 +116,50 @@ export async function guardAiAccess(
         { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
       );
     }
+
+    // Short-window bursts are bounded independently of the daily quota so a
+    // single account cannot fan out dozens of concurrent model calls.
+    const rateClient = supabase as unknown as {
+      rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error?: unknown }>;
+    };
+    const burstLimits: Array<{ bucket: string; max: number; window: number }> = [
+      { bucket: "ai_user_minute", max: 20, window: 60 },
+      { bucket: "ai_user_hour", max: 300, window: 3600 },
+    ];
+    for (const limit of burstLimits) {
+      const { data: row, error: rateError } = await rateClient.rpc("consume_rate_limit", {
+        p_bucket: limit.bucket,
+        p_subject: user.id,
+        p_max: limit.max,
+        p_window_seconds: limit.window,
+      });
+      if (rateError) {
+        return new Response(
+          JSON.stringify({ error: "Your AI usage limit could not be checked. Please retry." }),
+          { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
+        );
+      }
+      const entry = (Array.isArray(row) ? row[0] : row) as
+        | { allowed?: boolean; retry_after?: number }
+        | null;
+      if (entry && entry.allowed === false) {
+        const retryAfter = Math.max(1, Number(entry.retry_after) || 60);
+        return new Response(
+          JSON.stringify({
+            error: "Too many AI requests. Please wait a moment and try again.",
+            retryAfter,
+          }),
+          {
+            status: 429,
+            headers: {
+              ...CORS_HEADERS,
+              "Content-Type": "application/json",
+              "Retry-After": String(retryAfter),
+            },
+          },
+        );
+      }
+    }
   }
   return null;
 }

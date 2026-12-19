@@ -1,6 +1,8 @@
 import json, os, urllib.request, re
 
-SUPABASE_TOKEN = "vcp_5wbkLahDOyDcwUmsUHiBicOHn0hxDbIIfa8XNBygj0pNuWtITh14IlmH"
+SUPABASE_TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
+if not SUPABASE_TOKEN:
+    raise SystemExit("Set SUPABASE_ACCESS_TOKEN to a Supabase personal access token before running this script.")
 PROJECT_REF = "gzyczowqqywesqhqqpdi"
 BASE = f"https://api.supabase.com/v1/projects/{PROJECT_REF}/functions"
 

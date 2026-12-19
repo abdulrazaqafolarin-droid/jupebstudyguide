@@ -10,6 +10,7 @@ import { chatCompletion } from '@/lib/ai-service';
 import { isPdfFile, normalizedMimeType } from '@/lib/ai-attachments';
 import { DOCUMENT_PARSE_PROMPT } from '@/lib/prompts';
 import { friendlyErrorMessage } from '@/lib/user-facing-error';
+import { configurePdfWorker } from '@/lib/pdf-worker';
 
 // tesseract.js (~2MB + wasm) loads on demand so the upload dialog stays light.
 async function loadTesseract() {
@@ -72,7 +73,7 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
   async function extractPDFText(file: File): Promise<string> {
     setOcrProgress('Loading PDF...');
     const pdfjsLib = await import("pdfjs-dist");
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+    configurePdfWorker(pdfjsLib);
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     let fullText = "";

@@ -18,7 +18,7 @@ import type { QuestionRef } from '@/lib/ai-service';
 import { TUTOR_SYSTEM_PROMPT } from '@/lib/prompts';
 import { JAMB_TUTOR_PROMPT } from '@/lib/jamb-prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
-import { searchRelevantChunks } from '@/lib/rag';
+import { searchRelevantChunksWithEmbedding } from '@/lib/rag';
 import type { SharedChatMessage } from '@/lib/shared-activity';
 
 export type AITutorMessage = SharedChatMessage & {
@@ -222,8 +222,13 @@ export const AITutor = ({
     const systemPrompt = programmePrompt + questionContext + syllabusContext;
 
     let ragContext = "";
+    let ragEmbedding: number[] | undefined;
     try {
-      if (user?.id) ragContext = await searchRelevantChunks(userMessage, examProgramId, user.id);
+      if (user?.id) {
+        const relevant = await searchRelevantChunksWithEmbedding(userMessage, examProgramId, user.id);
+        ragContext = relevant.context;
+        ragEmbedding = relevant.embedding ?? undefined;
+      }
     } catch (e) { console.warn("RAG unavailable, continuing without it:", e); }
 
     if (ac.signal.aborted) return;
@@ -265,7 +270,7 @@ export const AITutor = ({
       question.question,
       question.options?.map((option) => option.text).join(" ") || "",
       userMessage,
-    ].filter(Boolean).join("\n"), examProgramId);
+    ].filter(Boolean).join("\n"), examProgramId, ragEmbedding);
   }, [question, attachment, clearAttachment, messages, editingIndex, user?.id, examProgramId]);
 
   const handleSubmit = (e: React.FormEvent) => {

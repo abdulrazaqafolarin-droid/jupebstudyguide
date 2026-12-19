@@ -43,6 +43,26 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Bound document inputs before sending them to the extraction model.
+    if (typeof documentName !== "string" || documentName.length > 240 || typeof subject !== "string" || subject.length > 160) {
+      return new Response(
+        JSON.stringify({ error: "Document name or subject is too long." }),
+        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
+    if (fileBase64 !== undefined && (typeof fileBase64 !== "string" || fileBase64.length > 9_000_000)) {
+      return new Response(
+        JSON.stringify({ error: "That file is too large to process here." }),
+        { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
+    if (documentText !== undefined && (typeof documentText !== "string" || documentText.length > 300_000)) {
+      return new Response(
+        JSON.stringify({ error: "That document is too long to process here." }),
+        { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
+
     if (fileBase64 && mimeType?.startsWith("image/")) {
       // Image documents need OCR/vision. Keep the capability note in the
       // logs, not in the student's toast.

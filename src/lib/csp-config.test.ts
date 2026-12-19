@@ -54,8 +54,9 @@ describe("content security policy", () => {
 
     for (const csp of [headerCsp, metaCsp]) {
       const connectSrc = directive(csp, "connect-src");
-      expect(connectSrc).toContain("https://*.supabase.co");
-      expect(connectSrc).toContain("wss://*.supabase.co");
+      expect(connectSrc).toContain("https://gzyczowqqywesqhqqpdi.supabase.co");
+      expect(connectSrc).toContain("wss://gzyczowqqywesqhqqpdi.supabase.co");
+      expect(connectSrc).not.toContain("*.supabase.co");
       expect(connectSrc).not.toContain("ws://");
     }
   });
@@ -63,9 +64,14 @@ describe("content security policy", () => {
   it("keeps the header CSP aligned with the app's asset, font, and worker needs", () => {
     const headerCsp = findHeaderCsp();
 
-    expect(directive(headerCsp, "script-src")).toContain(
+    expect(directive(headerCsp, "script-src")).not.toContain(
       "https://cdnjs.cloudflare.com",
     );
+    expect(directive(headerCsp, "script-src")).not.toContain("'unsafe-inline'");
+    expect(directive(headerCsp, "script-src")).not.toContain("'unsafe-eval'");
+    expect(directive(headerCsp, "connect-src")).not.toContain("*.googleapis.com");
+    expect(indexHtml).toContain('<script src="/boot.js"></script>');
+    expect(indexHtml).not.toMatch(/<script>\s*\n/);
     expect(directive(headerCsp, "style-src")).toContain(
       "https://fonts.googleapis.com",
     );

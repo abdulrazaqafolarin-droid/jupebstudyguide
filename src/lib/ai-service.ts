@@ -95,6 +95,9 @@ export async function streamChat(
   /** Full active question/topic context for question-bank retrieval (not just the short prompt). */
   retrievalQuery?: string,
   examProgramId: ExamProgramId = "jupeb",
+  /** Query embedding already computed by the browser for local textbook RAG;
+   *  chat-proxy reuses it for server retrieval instead of calling Gemini twice. */
+  queryEmbedding?: number[],
 ): Promise<void> {
   const ac = new AbortController();
   let timedOut = false;
@@ -119,6 +122,7 @@ export async function streamChat(
         subject: subject || undefined,
         retrievalQuery: retrievalQuery?.trim() || undefined,
         examProgramId,
+        ...(queryEmbedding && queryEmbedding.length === 768 ? { queryEmbedding } : {}),
       }),
       signal: ac.signal,
     });

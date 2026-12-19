@@ -55,3 +55,14 @@ client_secret_*.json
 # Python import-script caches.
 __pycache__/
 *.pyc
+
+
+# Local tool caches and release binaries are not source.
+/deno_cache/
+/*.apk
+/fn-*.json
+/supabase/functions/*/fn-*.json
+
+# Local agent scratch and audit artifacts stay out of the repository.
+/.agents/
+/artifacts/

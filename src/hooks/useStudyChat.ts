@@ -7,7 +7,7 @@ import type { QuestionRef } from '@/lib/ai-service';
 import { normalizeQuestionRefs } from '@/lib/question-references';
 import { TUTOR_SYSTEM_PROMPT, GENERAL_CHAT_PROMPT } from '@/lib/prompts';
 import { getSyllabusContext, buildTopicSystemPrompt } from '@/lib/syllabus-context';
-import { searchRelevantChunks } from '@/lib/rag';
+import { searchRelevantChunksWithEmbedding } from '@/lib/rag';
 import type { AIMessage } from '@/hooks/useAITutorChats';
 import type { SyllabusTopic } from '@/types/syllabus';
 import type { Subject } from '@/types/question';
@@ -324,8 +324,13 @@ export function useStudyChat(
     if (ac.signal.aborted || activeChatIdRef.current !== chatId) return;
 
     let ragContext = '';
+    let ragEmbedding: number[] | undefined;
     try {
-      if (user?.id) ragContext = await searchRelevantChunks(userText, examProgramId, user.id);
+      if (user?.id) {
+        const relevant = await searchRelevantChunksWithEmbedding(userText, examProgramId, user.id);
+        ragContext = relevant.context;
+        ragEmbedding = relevant.embedding ?? undefined;
+      }
     } catch (e) {
       console.warn('RAG search failed:', e);
     }
@@ -458,6 +463,7 @@ export function useStudyChat(
         userText,
       ].filter(Boolean).join("\n"),
       examProgramId,
+      ragEmbedding,
     );
   }, [user, examProgramId, customSystemPrompt, extraSystemContext]);
 

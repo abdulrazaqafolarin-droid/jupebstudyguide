@@ -109,6 +109,38 @@ Deno.serve(async (req) => {
     const programme = examProgramId === "jamb" ? "jamb" : "jupeb";
     const blocked = await guardAiAccess(supabase, user, programme, token);
     if (blocked) return blocked;
+
+    // Reject oversized or malformed payloads before any paid model call.
+    if (messages !== undefined && (!Array.isArray(messages) || messages.length > 60)) {
+      return new Response(JSON.stringify({ error: "messages must contain at most 60 entries" }), { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+    }
+    if (retrievalQuery !== undefined && (typeof retrievalQuery !== "string" || retrievalQuery.length > 4_000)) {
+      return new Response(JSON.stringify({ error: "retrievalQuery is too long" }), { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+    }
+    let attachmentBase64Budget = 0;
+    for (const rawMsg of Array.isArray(messages) ? messages : []) {
+      const m = rawMsg as {
+        content?: unknown;
+        attachment?: { base64?: unknown } | null;
+        attachments?: Array<{ base64?: unknown }> | null;
+      };
+      if (typeof m?.content === "string" && m.content.length > 20_000) {
+        return new Response(JSON.stringify({ error: "Message is too long" }), { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+      }
+      const attachments = [m?.attachment, ...(Array.isArray(m?.attachments) ? m.attachments : [])];
+      for (const attachment of attachments) {
+        const b64 = attachment?.base64;
+        if (b64 === undefined) continue;
+        if (typeof b64 !== "string" || b64.length > 6_000_000) {
+          return new Response(JSON.stringify({ error: "Attachment is too large" }), { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+        }
+        attachmentBase64Budget += b64.length;
+        if (attachmentBase64Budget > 12_000_000) {
+          return new Response(JSON.stringify({ error: "Too many or oversized attachments" }), { status: 413, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+        }
+      }
+    }
+
     let systemContent = programme === "jamb" ? JAMB_TUTOR_SYSTEM_PROMPT : TUTOR_SYSTEM_PROMPT;
 
     if (programme === "jamb") {

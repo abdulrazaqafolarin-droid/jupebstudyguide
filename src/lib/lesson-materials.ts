@@ -10,6 +10,7 @@
  */
 
 import type { MaterialKind, SourceMaterial } from "@/lib/whiteboard-tutor";
+import { configurePdfWorker } from "@/lib/pdf-worker";
 
 export interface MaterialProgress {
   stage: string;
@@ -122,8 +123,7 @@ async function extractPdfText(
 ): Promise<ExtractedMaterial> {
   onProgress({ stage: "Opening the PDF", pct: 5 });
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc =
-    "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+  configurePdfWorker(pdfjs);
 
   const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);

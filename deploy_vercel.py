@@ -1,7 +1,9 @@
 import json, os, hashlib, urllib.request, urllib.error
 
 WORK = r"C:\Users\HP\Downloads\jupebstudyguide-main\jupebstudyguide-main"
-TOKEN = "vcp_5wbkLahDOyDcwUmsUHiBicOHn0hxDbIIfa8XNBygj0pNuWtITh14IlmH"
+TOKEN = os.environ.get("VERCEL_TOKEN", "")
+if not TOKEN:
+    raise SystemExit("Set VERCEL_TOKEN to a Vercel access token before running this script.")
 TEAM_ID = "team_6ex5R4HbbOoHvNMMPQbRKbUA"
 
 ignore_names = {"node_modules", ".git", "dist", ".vercel", ".next", "cache", "__pycache__", "nul", "NUL", "Nul"}

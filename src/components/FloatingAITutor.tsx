@@ -20,7 +20,7 @@ import { streamChat as aiStreamChat, type QuestionRef } from '@/lib/ai-service';
 
 import { TUTOR_SYSTEM_PROMPT, GENERAL_CHAT_PROMPT } from '@/lib/prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
-import { searchRelevantChunks } from '@/lib/rag';
+import { searchRelevantChunksWithEmbedding } from '@/lib/rag';
 
 
 const QUICK_PROMPTS = [
@@ -482,8 +482,13 @@ export const FloatingAITutor = () => {
     const systemPrompt = TUTOR_SYSTEM_PROMPT + "\n\n" + GENERAL_CHAT_PROMPT + getSyllabusContext();
 
     let ragContext = "";
+    let ragEmbedding: number[] | undefined;
     try {
-      if (user?.id) ragContext = await searchRelevantChunks(userMessage, 'jupeb', user.id);
+      if (user?.id) {
+        const relevant = await searchRelevantChunksWithEmbedding(userMessage, 'jupeb', user.id);
+        ragContext = relevant.context;
+        ragEmbedding = relevant.embedding ?? undefined;
+      }
     } catch (e) { console.warn('RAG search failed:', e); }
 
     if (ac.signal.aborted || activeChatIdRef.current !== chatId) return;
@@ -559,7 +564,7 @@ export const FloatingAITutor = () => {
         toast.error(err);
         setIsLoading(false);
       },
-    }, ragContext, undefined, ac.signal);
+    }, ragContext, undefined, ac.signal, undefined, undefined, ragEmbedding);
   }, [activeChatId, attachment, messages, setMessages, clearAttachment, saveUserMessage, saveAssistantMessage, deleteMessagesFrom, editingIndex, user?.id]);
 
   const handleSubmit = (e: React.FormEvent) => {

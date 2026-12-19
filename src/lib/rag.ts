@@ -2,11 +2,12 @@ import { generateEmbedding } from "./ai-service";
 import type { ExamProgramId } from "@/lib/exam-program";
 import { getTextbookDatabaseName } from "@/lib/textbook-library";
 export { getTextbookDatabaseName } from "@/lib/textbook-library";
+import { configurePdfWorker } from "@/lib/pdf-worker";
 let pdfjsLib: typeof import("pdfjs-dist") | null = null;
 async function getPDFJS() {
   if (!pdfjsLib) {
     pdfjsLib = await import("pdfjs-dist");
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+    configurePdfWorker(pdfjsLib);
   }
   return pdfjsLib;
 }
@@ -94,21 +95,40 @@ export async function processPDF(
   onProgress("Done!", 100);
   return { chunksCount: rawChunks.length, title };
 }
+export interface RelevantChunksResult {
+  context: string;
+  /** Present whenever the client embedding service was called; forwarded to
+   *  chat-proxy so the same query is not embedded a second time server-side. */
+  embedding: number[] | null;
+}
+
+export async function searchRelevantChunksWithEmbedding(
+  query: string,
+  program: ExamProgramId,
+  userId: string,
+  k = 5,
+): Promise<RelevantChunksResult> {
+  if (!query.trim()) return { context: "", embedding: null };
+  const chunks = await getAllChunks(program, userId);
+  if (chunks.length === 0) return { context: "", embedding: null };
+  const queryEmbedding = await generateEmbedding(query);
+  const scored = chunks
+    .map((chunk) => ({ chunk, score: cosineSimilarity(queryEmbedding, chunk.embedding) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.max(1, k));
+  return {
+    context: scored.map((item) => `[From "${item.chunk.title}"]\n${item.chunk.text}`).join("\n\n---\n\n"),
+    embedding: queryEmbedding,
+  };
+}
+
 export async function searchRelevantChunks(
   query: string,
   program: ExamProgramId,
   userId: string,
   k = 5,
 ): Promise<string> {
-  if (!query.trim()) return "";
-  const chunks = await getAllChunks(program, userId);
-  if (chunks.length === 0) return "";
-  const queryEmbedding = await generateEmbedding(query);
-  const scored = chunks
-    .map((chunk) => ({ chunk, score: cosineSimilarity(queryEmbedding, chunk.embedding) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.max(1, k));
-  return scored.map((item) => `[From "${item.chunk.title}"]\n${item.chunk.text}`).join("\n\n---\n\n");
+  return (await searchRelevantChunksWithEmbedding(query, program, userId, k)).context;
 }
 export async function clearAllTextbooks(program: ExamProgramId, userId: string): Promise<void> {
   const db = await openDB(program, userId);

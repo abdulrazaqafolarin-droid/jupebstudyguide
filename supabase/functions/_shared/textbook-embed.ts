@@ -133,10 +133,10 @@ async function geminiEmbedBatch(
   for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       const res = await fetch(
-        `${EMBED_BASE}/models/${EMBED_MODEL}:batchEmbedContents?key=${key}`,
+        `${EMBED_BASE}/models/${EMBED_MODEL}:batchEmbedContents`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
           body,
           signal: AbortSignal.timeout(60_000),
         },
@@ -185,10 +185,10 @@ async function geminiEmbed(
 ): Promise<number[] | null> {
   try {
     const res = await fetch(
-      `${EMBED_BASE}/models/${EMBED_MODEL}:embedContent?key=${key}`,
+      `${EMBED_BASE}/models/${EMBED_MODEL}:embedContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           model: `models/${EMBED_MODEL}`,
           content: { parts: [{ text }] },

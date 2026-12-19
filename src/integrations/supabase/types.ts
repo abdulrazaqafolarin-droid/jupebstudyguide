@@ -2471,12 +2471,13 @@ export type Database = {
         }[]
       }
       get_weekly_leaderboard: {
-        Args: { p_week_start?: string }
+        Args: { p_limit?: number; p_week_start?: string }
         Returns: {
           avatar_url: string
           display_name: string
           event_count: number
           rank: number
+          total_users: number
           user_id: string
           week_score: number
         }[]

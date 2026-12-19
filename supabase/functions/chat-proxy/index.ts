@@ -31,6 +31,24 @@ interface RagOutcome {
 
 const RAG_DEADLINE_MS = 12_000;
 
+// Bounded request limits: these endpoints are callable by any signed-in
+// student, so large bodies must be rejected before they reach paid model
+// providers or get persisted in chat history.
+const MAX_EMBED_TEXT_CHARS = 8_000;
+const MAX_CHAT_MESSAGES = 60;
+const MAX_MESSAGE_CHARS = 20_000;
+const MAX_ATTACHMENT_BASE64_CHARS = 6_000_000;
+const MAX_TOTAL_ATTACHMENT_BASE64_CHARS = 12_000_000;
+const MAX_SYSTEM_PROMPT_CHARS = 20_000;
+const MAX_RETRIEVAL_QUERY_CHARS = 4_000;
+
+function jsonError(message: string, status = 400): Response {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: CORS_HEADERS });
@@ -58,7 +76,7 @@ Deno.serve(async (req) => {
 
   try {
     const encoder = new TextEncoder();
-    const { action, systemPrompt, messages, text, texts, subject, retrievalQuery, examProgramId } = await req.json();
+    const { action, systemPrompt, messages, text, texts, subject, retrievalQuery, examProgramId, queryEmbedding: clientEmbedding } = await req.json();
     if (examProgramId !== undefined && examProgramId !== "jupeb" && examProgramId !== "jamb") {
       return new Response(JSON.stringify({ error: "Unsupported examination programme" }), { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
     }
@@ -68,6 +86,9 @@ Deno.serve(async (req) => {
 
     // Single embedding (client use). Vault keys first, env fallback.
     if (action === "embed") {
+      if (typeof text !== "string" || text.length === 0 || text.length > MAX_EMBED_TEXT_CHARS) {
+        return jsonError(`text must be 1-${MAX_EMBED_TEXT_CHARS} characters`);
+      }
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
         return new Response(
@@ -103,10 +124,10 @@ Deno.serve(async (req) => {
         );
       }
       if (!Array.isArray(texts) || texts.length === 0 || texts.length > 25) {
-        return new Response(
-          JSON.stringify({ error: "texts must be an array of 1-25 strings" }),
-          { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-        );
+        return jsonError("texts must be an array of 1-25 strings");
+      }
+      if (texts.some((t: unknown) => typeof t !== "string" || t.length === 0 || t.length > MAX_EMBED_TEXT_CHARS)) {
+        return jsonError(`each text must be 1-${MAX_EMBED_TEXT_CHARS} characters`);
       }
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
@@ -122,9 +143,47 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (!messages || !Array.isArray(messages)) {
-      throw new Error("messages array is required");
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_CHAT_MESSAGES) {
+      return jsonError(`messages must contain 1-${MAX_CHAT_MESSAGES} entries`);
     }
+    let base64Budget = 0;
+    for (const rawMsg of messages) {
+      const m = rawMsg as InboundMessage;
+      if (!m || typeof m !== "object") return jsonError("Invalid message");
+      if (typeof m.content === "string" && m.content.length > MAX_MESSAGE_CHARS) {
+        return jsonError("Message is too long", 413);
+      }
+      const attachments = [m.attachment, ...(Array.isArray(m.attachments) ? m.attachments : [])];
+      for (const attachment of attachments) {
+        const b64 = attachment?.base64;
+        if (b64 === undefined) continue;
+        if (typeof b64 !== "string" || b64.length > MAX_ATTACHMENT_BASE64_CHARS) {
+          return jsonError("Attachment is too large", 413);
+        }
+        base64Budget += b64.length;
+        if (base64Budget > MAX_TOTAL_ATTACHMENT_BASE64_CHARS) {
+          return jsonError("Too many or oversized attachments", 413);
+        }
+      }
+    }
+    if (systemPrompt !== undefined && (typeof systemPrompt !== "string" || systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS)) {
+      return jsonError("systemPrompt is too long", 413);
+    }
+    if (retrievalQuery !== undefined && (typeof retrievalQuery !== "string" || retrievalQuery.length > MAX_RETRIEVAL_QUERY_CHARS)) {
+      return jsonError("retrievalQuery is too long", 413);
+    }
+    if (subject !== undefined && (typeof subject !== "string" || subject.length > 200)) {
+      return jsonError("subject is invalid");
+    }
+    // The browser already embeds the user's message for its local textbook
+    // index. Accepting that 768-dim vector here avoids paying for a second
+    // Gemini embedding call (and cuts RAG latency) for the exact same text.
+    // Values are bounds-checked and only ever used as cosine-search input.
+    const suppliedEmbedding = Array.isArray(clientEmbedding)
+      && clientEmbedding.length === 768
+      && clientEmbedding.every((v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 10)
+      ? (clientEmbedding as number[])
+      : null;
 
     let systemMsg = systemPrompt || (programme === "jamb" ? "You are a helpful JAMB/UTME subject tutor." : "You are a helpful assistant for JUPEB exam preparation.");
     if (programme === "jamb") systemMsg += "\n\nJAMB/UTME workspace active. Use only JAMB-tagged question references. A verified JAMB syllabus catalogue is indexed alongside the reviewed JAMB question bank; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. Do not invent past-question years, answer keys or official exam rules. When no JAMB source is retrieved, clearly state that you are using general subject knowledge. Never cite or use JUPEB question-bank content. Never append a \"From past questions\" section, citation list, or question-reference block to a reply — use a retrieved question only when it materially helps.";
@@ -137,12 +196,16 @@ Deno.serve(async (req) => {
       messages as InboundMessage[],
     );
     if (questionSearchQuery) {
-      const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       // One embedding serves both retrieval legs (saves a duplicate Gemini
       // call per message) with a hard 6.5s budget inside a hard 12s RAG deadline.
-      const queryEmbedding = embedKeys.length > 0
-        ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
-        : null;
+      // Prefer the browser-computed embedding; only call Gemini when absent.
+      let queryEmbedding: number[] | null = suppliedEmbedding;
+      if (!queryEmbedding) {
+        const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
+        queryEmbedding = embedKeys.length > 0
+          ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
+          : null;
+      }
       const ragPromise: Promise<RagOutcome> = Promise.all([
         retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: programme === "jamb"

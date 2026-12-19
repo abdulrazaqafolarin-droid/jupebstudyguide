@@ -27,7 +27,7 @@ export function useLeaderboard(limit = 5) {
     // downloading every score event of the week).
     const { data: board, error: boardErr } = await supabase.rpc(
       "get_weekly_leaderboard",
-      { p_week_start: weekStart.slice(0, 10) }
+      { p_week_start: weekStart.slice(0, 10), p_limit: Math.max(limit, 1) }
     );
 
     if (boardErr) {
@@ -78,7 +78,10 @@ export function useLeaderboard(limit = 5) {
 
   useEffect(() => {
     fetchAll();
-    intervalRef.current = setInterval(fetchAll, 60000);
+    // Leaderboard scores move slowly during a study day; polling every five
+    // minutes (instead of every minute) keeps tens of thousands of clients
+    // from hammering the aggregate RPC.
+    intervalRef.current = setInterval(fetchAll, 300000);
     return () => clearInterval(intervalRef.current);
   }, [fetchAll]);
 

@@ -515,10 +515,10 @@ async function attemptText(
     if (provider === "gemini") {
       const model = modelFor(provider, opts);
       const res = await fetch(
-        `${GEMINI_BASE}/models/${model}:generateContent?key=${key.apiKey}`,
+        `${GEMINI_BASE}/models/${model}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key.apiKey },
           body: JSON.stringify(buildGeminiBody(systemPrompt, messages, opts)),
           signal: AbortSignal.timeout(timeoutMs),
         }
@@ -596,10 +596,10 @@ async function attemptStream(
     if (provider === "gemini") {
       const model = modelFor(provider, opts);
       const res = await fetch(
-        `${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse&key=${key.apiKey}`,
+        `${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key.apiKey },
           body: JSON.stringify(buildGeminiBody(systemPrompt, messages, opts)),
           signal: attemptAc.signal,
         }

@@ -67,18 +67,12 @@ export function NativeAuthDeepLinkBridge() {
           });
           error = result.error;
         } else {
-          const accessToken = params.get("access_token") ?? hash.get("access_token");
-          const refreshToken = params.get("refresh_token") ?? hash.get("refresh_token");
-          if (accessToken && refreshToken) {
-            const result = await supabase.auth.setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            });
-            error = result.error;
-          } else {
-            console.warn("[auth] ignored an unrecognized native auth callback");
-            return;
-          }
+          // Never accept raw access/refresh tokens from a custom-scheme URL:
+          // any installed app or web page can invoke the scheme, which would
+          // allow session fixation. Only PKCE `code` and `token_hash` flows
+          // (initiated by this app's own sign-in request) are exchanged.
+          console.warn("[auth] ignored an unrecognized native auth callback");
+          return;
         }
 
         if (error) {

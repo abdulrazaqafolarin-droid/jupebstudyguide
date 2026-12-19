@@ -55,6 +55,7 @@ export default function DiscoverPage() {
       if (!isJambWorkspace) {
         const leaderboardRes = await supabase.rpc('get_weekly_leaderboard', {
           p_week_start: new Date().toISOString().slice(0, 10),
+          p_limit: 500,
         });
         if (!leaderboardRes.error) {
           const rows = (leaderboardRes.data ?? []) as { user_id: string; week_score: number }[];

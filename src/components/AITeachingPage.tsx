@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { streamChat } from '@/lib/ai-service';
 import { TUTOR_SYSTEM_PROMPT, SYLLABUS_TEACHING_PROMPT } from '@/lib/prompts';
 import { getSyllabusContext } from '@/lib/syllabus-context';
-import { searchRelevantChunks } from '@/lib/rag';
+import { searchRelevantChunksWithEmbedding } from '@/lib/rag';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -126,8 +126,13 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
     let acc = '';
 
     let ragContext = "";
+    let ragEmbedding: number[] | undefined;
     try {
-      if (user?.id) ragContext = await searchRelevantChunks(userMessage, 'jupeb', user.id);
+      if (user?.id) {
+        const relevant = await searchRelevantChunksWithEmbedding(userMessage, 'jupeb', user.id);
+        ragContext = relevant.context;
+        ragEmbedding = relevant.embedding ?? undefined;
+      }
     } catch (e) { console.warn('RAG search failed:', e); }
 
     setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
@@ -155,7 +160,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
         toast.error(typeof err === 'string' ? err : String(err));
         setIsLoading(false);
       },
-    }, ragContext, undefined, ac.signal);
+    }, ragContext, undefined, ac.signal, undefined, undefined, ragEmbedding);
   }, [topic, task, attachment, clearAttachment, user?.id]);
 
   const startTeaching = () => {

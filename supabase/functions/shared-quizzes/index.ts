@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS } from "../_shared/jamb-http.ts";
+import { hasActiveStudyAccess } from "../_shared/exam-access.ts";
 import { isJambSubject } from "../_shared/jamb-subjects.ts";
 import {
   answerOptionsForQuestion,
@@ -63,17 +64,49 @@ function safeServerClient(url: string, key: string): SupabaseClient {
   });
 }
 
+function readBearer(request: Request): string {
+  const authorization = request.headers.get("Authorization") ?? "";
+  return authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+}
+
+/**
+ * Defense in depth: RLS already enforces the active-session check for direct
+ * table access, but service-role writes inside this function bypass RLS, so a
+ * revoked device holding an unexpired JWT must not keep acting here either.
+ * Fails open only on transport errors so a transient RPC hiccup cannot lock
+ * everyone out; an explicit `false` rejects the caller.
+ */
+async function isSessionStillActive(url: string, serviceKey: string, token: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/current_auth_session_is_active`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (!res.ok) return true;
+    return (await res.json()) !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function readCaller(
   supabase: SupabaseClient,
   request: Request,
+  url: string,
+  serviceKey: string,
 ): Promise<{ id: string; user_metadata?: Record<string, unknown>; email?: string | null } | null> {
-  const authorization = request.headers.get("Authorization") ?? "";
-  if (!authorization.startsWith("Bearer ")) return null;
-  const token = authorization.slice(7).trim();
+  const token = readBearer(request);
   if (!token) return null;
   try {
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data?.user) return null;
+    if (!(await isSessionStillActive(url, serviceKey, token))) return null;
     return data.user as { id: string; user_metadata?: Record<string, unknown>; email?: string | null };
   } catch {
     return null;
@@ -684,7 +717,7 @@ Deno.serve(async (request: Request) => {
   try {
     const body = (await request.json()) as JsonRecord;
     const action = String(body.action ?? "");
-    const caller = await readCaller(supabase, request);
+    const caller = await readCaller(supabase, request, url, serviceKey);
 
     if (action === "create") {
       if (!caller) return reply({ error: "Sign in to share this quiz practice." }, 401);
@@ -724,6 +757,21 @@ Deno.serve(async (request: Request) => {
       const examProgramId = String(body.exam_program_id ?? "");
       if (examProgramId !== "jupeb" && examProgramId !== "jamb") {
         return reply({ error: "Choose JUPEB or JAMB for this shared CBT." }, 400);
+      }
+
+      // Building a custom paper reads the whole published bank (question text,
+      // options, answer keys and explanations) with the service role, so the
+      // creator must hold an active trial/subscription for that programme —
+      // the same entitlement the direct study_questions RLS policy enforces.
+      const access = await hasActiveStudyAccess(
+        url,
+        serviceKey,
+        readBearer(request),
+        caller.id,
+        examProgramId,
+      );
+      if (!access.allowed) {
+        return reply({ error: access.reason ?? "Activate this programme to set up a shared CBT." }, 403);
       }
 
       const rawSubjects = Array.isArray(body.subjects) ? body.subjects : [];
@@ -988,6 +1036,20 @@ Deno.serve(async (request: Request) => {
       if (!attempt) {
         if (quiz.closed_at) {
           return reply({ error: "Submissions for this CBT practice are closed." }, 409);
+        }
+        // Starting a paper serves its questions; require an active programme
+        // entitlement (same rule as studying the bank directly). Existing
+        // in-progress attempts can always be resumed and submitted.
+        const quizProgram = quiz.exam_program_id === "jamb" ? "jamb" : "jupeb";
+        const access = await hasActiveStudyAccess(
+          url,
+          serviceKey,
+          readBearer(request),
+          caller.id,
+          quizProgram,
+        );
+        if (!access.allowed) {
+          return reply({ error: access.reason ?? "Activate this programme to attempt this CBT." }, 403);
         }
         const now = new Date();
         const expiresAt = quiz.duration_minutes

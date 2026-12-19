@@ -154,7 +154,14 @@ self.addEventListener('notificationclick', (event) => {
   }
 
   event.notification.close();
-  const url = raw?.url || '/';
+  let targetUrl: URL;
+  try {
+    targetUrl = new URL(raw?.url || '/', self.location.origin);
+  } catch {
+    return;
+  }
+  if (targetUrl.origin !== self.location.origin) return;
+  const url = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

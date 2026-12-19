@@ -159,12 +159,10 @@ export function InAppNotificationBar({
       )
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: `status=eq.accepted` },
+        { event: 'UPDATE', schema: 'public', table: 'friend_requests', filter: `sender_id=eq.${user.id}` },
         async (payload) => {
           const fr = payload.new as { id: string; sender_id: string; receiver_id: string };
           if (fr.sender_id !== user.id && fr.receiver_id !== user.id) return;
-          // The receiver just accepted the request — no need to tell them
-          // what they already did. Only the sender gets the confirmation.
           if (fr.receiver_id === user.id) return;
           const otherId = fr.receiver_id;
           const { data: profile } = await supabase

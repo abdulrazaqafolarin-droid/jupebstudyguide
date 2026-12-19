@@ -150,8 +150,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (document.visibilityState === "visible") void checkDeviceSession();
     };
 
+    // Five-minute heartbeat (plus focus/visibility checks above) keeps a
+    // displaced-device sign-out prompt timely without issuing ~500 session
+    // function calls per second at 10k concurrent tabs. RLS enforces the
+    // active-session check on every data request regardless.
     void checkDeviceSession();
-    const intervalId = window.setInterval(() => { void checkDeviceSession(); }, 20_000);
+    const intervalId = window.setInterval(() => { void checkDeviceSession(); }, 300_000);
     window.addEventListener("focus", handleResume);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {

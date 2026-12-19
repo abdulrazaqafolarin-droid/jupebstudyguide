@@ -51,7 +51,7 @@ export function useWeeklyLeaderboard(userId?: string | null, limit = 100) {
     // every score event of the week).
     const { data: board, error: boardErr } = await supabase.rpc(
       "get_weekly_leaderboard",
-      { p_week_start: start.slice(0, 10) }
+      { p_week_start: start.slice(0, 10), p_limit: Math.max(limit, 1) }
     );
 
     if (boardErr) {
@@ -103,7 +103,10 @@ export function useWeeklyLeaderboard(userId?: string | null, limit = 100) {
       if (found) {
         myRank = { rank: Number(found.rank), score: Number(found.week_score) };
       } else {
-        myRank = { rank: (board ?? []).length + 1, score: 0 };
+        // The RPC returns top N plus the caller's own row; when the caller has
+        // no events yet, total_users is the full ranked population for the week.
+        const totalUsers = Number((board ?? [])[0]?.total_users ?? (board ?? []).length);
+        myRank = { rank: totalUsers + 1, score: 0 };
       }
     }
 
@@ -131,7 +134,7 @@ export function useWeeklyLeaderboard(userId?: string | null, limit = 100) {
 
   useEffect(() => {
     fetchData();
-    intervalRef.current = setInterval(fetchData, 60000);
+    intervalRef.current = setInterval(fetchData, 300000);
     return () => clearInterval(intervalRef.current);
   }, [fetchData]);
 

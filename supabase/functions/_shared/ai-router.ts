@@ -112,6 +112,23 @@ export interface RouterOpts {
    * legitimately need more than the 30s default.
    */
   electionDeadlineMs?: number;
+  /**
+   * Per-call idle timeout for provider stream body reads in ms. Clamped to
+   * 5s..180s. Reasoning models can spend tens of seconds thinking before the
+   * first content delta, so long-form features may override the 45s default.
+   */
+  idleTimeoutMs?: number;
+  /**
+   * Per-call provider response-header timeout for streaming attempts in ms.
+   * Clamped to 1s..180s. Some reasoning models do not send response headers
+   * until reasoning finishes, so long-form features may override the 12s cap.
+   */
+  headersTimeoutMs?: number;
+  /**
+   * Per-call non-streaming provider timeout in ms. Clamped to 1s..180s.
+   * Defaults to the router's 55s cap; still bounded by the election deadline.
+   */
+  textTimeoutMs?: number;
 }
 
 function electionDeadlineFor(opts: RouterOpts): number {
@@ -120,6 +137,24 @@ function electionDeadlineFor(opts: RouterOpts): number {
     return Math.max(1_000, Math.min(120_000, Math.round(raw)));
   }
   return ELECTION_DEADLINE_MS;
+}
+
+function streamIdleTimeoutFor(opts: RouterOpts): number | undefined {
+  const raw = opts.idleTimeoutMs;
+  if (raw === undefined || !Number.isFinite(raw)) return undefined;
+  return Math.max(5_000, Math.min(180_000, Math.round(raw)));
+}
+
+function headersTimeoutFor(opts: RouterOpts): number {
+  const raw = opts.headersTimeoutMs;
+  if (raw === undefined || !Number.isFinite(raw)) return STREAM_HEADERS_TIMEOUT_MS;
+  return Math.max(1_000, Math.min(180_000, Math.round(raw)));
+}
+
+function textTimeoutFor(opts: RouterOpts): number {
+  const raw = opts.textTimeoutMs;
+  if (raw === undefined || !Number.isFinite(raw)) return 55_000;
+  return Math.max(1_000, Math.min(180_000, Math.round(raw)));
 }
 
 export interface RouterContext {
@@ -719,8 +754,8 @@ async function attemptText(
   // is provided, so a late attempt can't overshoot the global cap by a full
   // 55s window. Without a deadline (e.g. validateKey), keep the old behaviour.
   const timeoutMs = deadline !== undefined
-    ? Math.max(1, Math.min(55_000, deadline - Date.now()))
-    : 55_000;
+    ? Math.max(1, Math.min(textTimeoutFor(opts), deadline - Date.now()))
+    : textTimeoutFor(opts);
   const { signal: combinedSignal, cleanup } = withTimeoutSignal(timeoutMs, signal);
   try {
     if (provider === "gemini") {
@@ -812,7 +847,7 @@ async function attemptStream(
   // attempt can't overshoot the global cap by a full timeout.
   headerTimer = setTimeout(
     () => attemptAc.abort(),
-    Math.max(1, Math.min(STREAM_HEADERS_TIMEOUT_MS, deadline - Date.now()))
+    Math.max(1, Math.min(headersTimeoutFor(opts), deadline - Date.now()))
   );
   try {
     if (provider === "gemini") {
@@ -985,6 +1020,7 @@ export interface StreamSuccess {
   requestId: string;
   startedAt: number;
   attemptIndex: number;
+  idleTimeoutMs?: number;
 }
 
 // ============================================================
@@ -1272,7 +1308,7 @@ async function pipeProviderStream(
   };
   try {
     while (true) {
-      const { done, value } = await readWithIdleTimeout(reader, STREAM_IDLE_TIMEOUT_MS);
+      const { done, value } = await readWithIdleTimeout(reader, entry.idleTimeoutMs ?? STREAM_IDLE_TIMEOUT_MS);
       if (isCancelled()) {
         logCancelled();
         return;
@@ -1526,6 +1562,7 @@ async function hedgeStream(
                 requestId,
                 startedAt,
                 attemptIndex,
+                idleTimeoutMs: streamIdleTimeoutFor(opts),
               });
               return;
             }

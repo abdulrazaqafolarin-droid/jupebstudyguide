@@ -98,10 +98,16 @@ export async function streamChat(
   /** Query embedding already computed by the browser for local textbook RAG;
    *  chat-proxy reuses it for server retrieval instead of calling Gemini twice. */
   queryEmbedding?: number[],
+  /** Optional server-side task hint (for example "whiteboard") used for
+   *  feature-specific model routing and latency budgets. */
+  task?: string,
 ): Promise<void> {
   const ac = new AbortController();
   let timedOut = false;
-  const preHeadersTimer = setTimeout(() => { timedOut = true; ac.abort(); }, PRE_HEADERS_TIMEOUT_MS);
+  // Whiteboard can spend up to 100s electing a reasoning-model stream and then
+  // another 100s on the non-streaming fallback, so allow the full server window.
+  const preHeadersTimeoutMs = task === "whiteboard" ? 220_000 : PRE_HEADERS_TIMEOUT_MS;
+  const preHeadersTimer = setTimeout(() => { timedOut = true; ac.abort(); }, preHeadersTimeoutMs);
   const relayAbort = () => ac.abort();
   if (signal?.aborted) ac.abort();
   else signal?.addEventListener("abort", relayAbort, { once: true });
@@ -123,6 +129,7 @@ export async function streamChat(
         retrievalQuery: retrievalQuery?.trim() || undefined,
         examProgramId,
         ...(queryEmbedding && queryEmbedding.length === 768 ? { queryEmbedding } : {}),
+        ...(task ? { task } : {}),
       }),
       signal: ac.signal,
     });
@@ -146,7 +153,10 @@ export async function streamChat(
     let streamError: string | null = null;
     let lastChunkAt = Date.now();
     let finished = false;
-    const STALL_TIMEOUT_MS = 45000;
+    // Whiteboard lessons use a reasoning model that may think for tens of
+    // seconds before the first content delta; give it the same longer budget
+    // as the server's per-call stream idle timeout.
+    const STALL_TIMEOUT_MS = task === "whiteboard" ? 120_000 : 45_000;
     const STALL_TIMEOUT_MESSAGE = "The tutor took too long to respond. Please try again.";
     let stallTimedOut = false;
 

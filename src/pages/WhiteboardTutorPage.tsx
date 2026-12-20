@@ -873,6 +873,8 @@ export default function WhiteboardTutorPage() {
           controller.signal,
           retrievalQuery || undefined,
           programId,
+          undefined,
+          "whiteboard",
         );
       } finally {
         if (abortRef.current === controller) abortRef.current = null;

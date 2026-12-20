@@ -51,6 +51,7 @@ interface Payload {
   status?: string;
   days?: number;
   adminEmail?: string;
+  model?: string;
 }
 
 const KEY_COLUMNS =
@@ -253,9 +254,11 @@ async function handleTestKey(
     return jsonResponse({ ok: false, error: "stored value is not a valid encrypted key — delete and re-add this key" });
   }
 
+  const requestedModel = typeof payload.model === "string" ? payload.model.trim() : "";
+  const modelOverride = requestedModel.length > 0 && requestedModel.length <= 120 ? requestedModel : undefined;
   const validation = typed.provider === "fish"
     ? await validateFishKey(apiKey)
-    : await validateKey(typed.provider, apiKey);
+    : await validateKey(typed.provider, apiKey, modelOverride);
   return jsonResponse(validation);
 }
 

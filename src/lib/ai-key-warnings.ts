@@ -52,7 +52,7 @@ export interface KeyWarning {
 const PROVIDER_LABELS: Record<string, string> = {
   gemini: "Gemini",
   groq: "Groq",
-  nvidia: "Kimi (NVIDIA)",
+  nvidia: "NVIDIA",
   fish: "Fish Audio",
 };
 

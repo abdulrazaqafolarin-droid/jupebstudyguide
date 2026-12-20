@@ -75,6 +75,12 @@ function messageAttachments(message: RouterMessage): RouterAttachment[] {
 
 export interface RouterOpts {
   model?: string;
+  /**
+   * Explicit NVIDIA model override (e.g. from the admin key tester or a
+   * feature-specific route). `model` is intentionally not used for NVIDIA
+   * because callers pass Groq model ids in it.
+   */
+  nvidiaModel?: string;
   temperature?: number;
   maxTokens?: number;
   json?: boolean;
@@ -135,6 +141,21 @@ function getKey(name: string): string | null {
   return k && k.length > 0 ? k : null;
 }
 
+const NVIDIA_DEFAULT_MODEL = "qwen/qwen4-35b-a3b";
+
+function nvidiaModelFor(opts: RouterOpts): string {
+  if (opts.nvidiaModel) return opts.nvidiaModel;
+  const globalOverride = Deno.env.get("NVIDIA_MODEL");
+  if (globalOverride) return globalOverride;
+  if (opts.json) {
+    const jsonModel = Deno.env.get("NVIDIA_JSON_MODEL");
+    if (jsonModel) return jsonModel;
+  }
+  const chatModel = Deno.env.get("NVIDIA_CHAT_MODEL");
+  if (chatModel) return chatModel;
+  return NVIDIA_DEFAULT_MODEL;
+}
+
 function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   // NOTE: opts.model carries OpenAI-style ids (e.g. llama-3.3-70b-versatile)
   // used by Groq/NVIDIA. Gemini always uses its own model setting — passing a
@@ -143,9 +164,13 @@ function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   if (provider === "fish") return Deno.env.get("FISH_MODEL") || "s3-pro-free";
   // Groq callers may pass a Groq model id (e.g. llama-3.3-70b-versatile).
   if (provider === "groq") return opts.model || Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
-  // NVIDIA must never receive a Groq model id; use its own setting.
-  // Hosted Kimi K2.6 id (the old "nvidia/kimi-k2-6" id 404s).
-  return Deno.env.get("NVIDIA_MODEL") || "moonshotai/kimi-k2.6";
+  // NVIDIA must never receive a Groq model id. Use an explicit NVIDIA override
+  // first, then a JSON-specific or global env override, then the working default.
+  // Kimi K2.6 reached end of life on 2026-11-15. Its replacement K3.1 Pro is
+  // available in the catalog but did not return headers within 55s on the free
+  // endpoint in live tests, so Qwen4 35B A3B is the safe default: fast, 1M
+  // context, structured output and tool support.
+  return nvidiaModelFor(opts);
 }
 
 function envKeyName(provider: VaultProvider): string {
@@ -159,7 +184,7 @@ function providerLabel(provider: VaultProvider): string {
   if (provider === "gemini") return "Gemini";
   if (provider === "groq") return "Groq";
   if (provider === "fish") return "Fish Audio";
-  return "Kimi";
+  return "NVIDIA";
 }
 
 // ============================================================
@@ -541,7 +566,7 @@ function buildOpenAIBody(provider: VaultProvider, systemPrompt: string, messages
     stream,
   };
   if (stream && provider === "groq") body.stream_options = { include_usage: true };
-  // NVIDIA's Kimi endpoint rejects unknown request fields (additionalProperties: false).
+  // NVIDIA endpoints reject unknown request fields (additionalProperties: false).
   if (opts.json && provider !== "nvidia") body.response_format = { type: "json_object" };
   return body;
 }
@@ -1323,7 +1348,7 @@ async function pipeProviderStream(
 // ============================================================
 // Public streaming API — hedged lanes across providers AND keys.
 //
-// The old loop tried Gemini keys serially, then Groq, then Kimi. A slow
+// The old loop tried Gemini keys serially, then Groq, then NVIDIA. A slow
 // free-tier Gemini key could burn 20s before the user saw a single token.
 // OpenRouter-style hedging launches the next best lane every
 // STREAM_HEDGE_STAGGER_MS and keeps at most three in flight; the first lane
@@ -1344,7 +1369,7 @@ export interface StreamLane {
 }
 
 /**
- * Round-robin keys across providers: gemini#1, groq#1, kimi#1, gemini#2…
+ * Round-robin keys across providers: gemini#1, groq#1, nvidia#1, gemini#2…
  * This gives every provider an early shot while still exhausting each pool.
  */
 export function interleaveStreamLanes(
@@ -1681,7 +1706,7 @@ export async function routerStream(
         failures.push(err instanceof ProviderFailure ? err.message : String(err));
       }
     } else {
-      failures.push("Groq/Kimi: no usable text-only keys for the attachment fallback");
+      failures.push("Groq/NVIDIA: no usable text-only keys for the attachment fallback");
     }
   }
 
@@ -1724,7 +1749,11 @@ export async function validateKey(
   model?: string
 ): Promise<KeyValidation> {
   const t0 = performance.now();
-  const opts: RouterOpts = model ? { model, maxTokens: 16 } : { maxTokens: 16 };
+  // Reasoning-capable NVIDIA models can spend dozens of tokens thinking before
+  // emitting a tiny answer, so a 16-token smoke test can return an empty choice.
+  const opts: RouterOpts = model
+    ? { model, nvidiaModel: provider === "nvidia" ? model : undefined, maxTokens: 512 }
+    : { maxTokens: 512 };
   const resolved: ResolvedKey = { keyId: null, label: "test", apiKey, fromEnv: true };
   const attempt = await attemptText(
     provider,

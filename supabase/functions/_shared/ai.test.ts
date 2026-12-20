@@ -205,7 +205,7 @@ Deno.test("routerText aborts losing providers when the first provider answers", 
   });
 });
 
-Deno.test("NVIDIA fallback uses Kimi K2.6 and omits unsupported JSON response_format", async () => {
+Deno.test("NVIDIA fallback uses Qwen4 35B A3B by default and omits unsupported JSON response_format", async () => {
   await withEnv({
     GEMINI_API_KEY: undefined,
     GROQ_API_KEY: undefined,
@@ -214,6 +214,8 @@ Deno.test("NVIDIA fallback uses Kimi K2.6 and omits unsupported JSON response_fo
     GROQ_API_KEYS: undefined,
     NVIDIA_API_KEYS: undefined,
     NVIDIA_MODEL: undefined,
+    NVIDIA_JSON_MODEL: undefined,
+    NVIDIA_CHAT_MODEL: undefined,
   }, async () => {
     const originalFetch = globalThis.fetch;
     const captured: { body?: Record<string, unknown> } = {};
@@ -229,15 +231,34 @@ Deno.test("NVIDIA fallback uses Kimi K2.6 and omits unsupported JSON response_fo
       throw new Error(`unexpected fetch: ${url}`);
     }) as typeof fetch;
     try {
+      const ctx = { supabaseUrl: undefined, supabaseKey: undefined, encryptionSecret: undefined };
       const result = await routerText(
         "Return JSON",
         [{ role: "user", content: `nvidia-json-${crypto.randomUUID()}` }],
         { json: true, cache: false, electionDeadlineMs: 5_000, model: "llama-3.3-70b-versatile" },
-        { supabaseUrl: undefined, supabaseKey: undefined, encryptionSecret: undefined },
+        ctx,
       );
-      assert(result.provider === "Kimi", "NVIDIA key must be attributed to Kimi");
-      assert(captured.body?.model === "moonshotai/kimi-k2.6", "request must use NVIDIA's hosted Kimi K2.6 id");
+      assert(result.provider === "NVIDIA", "NVIDIA key must be attributed to NVIDIA");
+      assert(captured.body?.model === "qwen/qwen4-35b-a3b", "request must use the working NVIDIA default model");
       assert(!captured.body || !("response_format" in captured.body), "NVIDIA request must omit unsupported response_format");
+
+      const override = await routerText(
+        "Return JSON",
+        [{ role: "user", content: `nvidia-override-${crypto.randomUUID()}` }],
+        {
+          json: true,
+          cache: false,
+          electionDeadlineMs: 5_000,
+          model: "llama-3.3-70b-versatile",
+          nvidiaModel: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        },
+        ctx,
+      );
+      assert(override.provider === "NVIDIA", "NVIDIA override must still be attributed to NVIDIA");
+      assert(
+        String(captured.body?.model ?? "") === "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "explicit nvidiaModel must override the default",
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

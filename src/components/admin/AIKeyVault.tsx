@@ -49,7 +49,7 @@ interface ApiKey {
 const PROVIDERS = [
   { value: "gemini", label: "Gemini" },
   { value: "groq", label: "Groq" },
-  { value: "nvidia", label: "Kimi (NVIDIA)" },
+  { value: "nvidia", label: "NVIDIA" },
 ] as const;
 
 const PROVIDER_COLORS: Record<string, string> = {
@@ -494,7 +494,7 @@ export default function AIKeyVault() {
           <div>
               <h2 className="text-lg font-semibold">AI Key Vault</h2>
               <p className="text-sm text-muted-foreground">
-                Stack Gemini, Groq and Kimi keys with automatic failover
+                Stack Gemini, Groq and NVIDIA keys with automatic failover
               </p>
           </div>
         </div>
@@ -602,7 +602,7 @@ export default function AIKeyVault() {
               <Key className="w-4 h-4 text-primary" />
               Key Pool
             </CardTitle>
-            <CardDescription>Manage your Gemini, Groq and Kimi API keys. Keys are encrypted at rest using AES-256-GCM. Requests rotate across the least-recently-used healthy key; priority sets first-use order. Fish Audio keys live in the Voice Studio.</CardDescription>
+            <CardDescription>Manage your Gemini, Groq and NVIDIA API keys. Keys are encrypted at rest using AES-256-GCM. Requests rotate across the least-recently-used healthy key; priority sets first-use order. Fish Audio keys live in the Voice Studio.</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             {hasAnyExhausted && (

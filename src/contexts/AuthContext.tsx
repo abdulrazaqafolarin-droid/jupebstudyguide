@@ -22,6 +22,35 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+export function isRetryableAuthError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as { name?: unknown; status?: unknown };
+  if (candidate.name === "AuthRetryableFetchError") return true;
+  return typeof candidate.status === "number"
+    && (candidate.status === 0 || candidate.status === 429 || candidate.status >= 500);
+}
+
+/**
+ * Supabase keeps the persisted session in localStorage while a token refresh
+ * fails transiently (offline launch, flaky mobile network, auth timeout). Read
+ * that snapshot so a temporary network failure cannot turn into a logout.
+ */
+function readPersistedSession(): Session | null {
+  try {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+    if (!supabaseUrl) return null;
+    const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+    if (!projectRef) return null;
+    const raw = window.localStorage.getItem(`sb-${projectRef}-auth-token`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Session> | null;
+    if (!parsed?.access_token || !parsed?.user) return null;
+    return parsed as Session;
+  } catch {
+    return null;
+  }
+}
+
 const AUTH_REQUEST_TIMEOUT_MS = 15_000;
 
 function withAuthRequestTimeout<T>(request: PromiseLike<T>, action: string): Promise<T> {
@@ -67,48 +96,83 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Set up auth state listener BEFORE getting session
+    let active = true;
+    const applySession = (nextSession: Session | null) => {
+      if (!active) return;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      // Set Realtime auth token so channels can connect
+      if (nextSession?.access_token) {
+        supabase.realtime.setAuth(nextSession.access_token);
+      } else {
+        supabase.realtime.setAuth(null);
+      }
+    };
+
+    // Set up auth state listener BEFORE getting session. INITIAL_SESSION is
+    // resolved by getSession() below because the event can fire with null
+    // before the persisted session has been restored.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        // Set Realtime auth token so channels can connect
-        if (session?.access_token) {
-          supabase.realtime.setAuth(session.access_token);
-        } else {
-          supabase.realtime.setAuth(null);
-        }
-        // INITIAL_SESSION resolves via getSession() below to avoid a race
-        // where the event fires null before getSession() restores the session.
-        if (event !== 'INITIAL_SESSION') {
-          setLoading(false);
-        }
+      async (event, nextSession) => {
+        if (event === 'INITIAL_SESSION') return;
+        applySession(nextSession);
+        setLoading(false);
       }
     );
 
-    // Get initial session with timeout
-    const sessionPromise = supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      // Set Realtime auth token for channels to connect
-      if (session?.access_token) {
-        supabase.realtime.setAuth(session.access_token);
+    let timedOut = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const restoreSession = async () => {
+      try {
+        const { data: { session: restored }, error } = await supabase.auth.getSession();
+        if (restored) {
+          applySession(restored);
+        } else if (error && isRetryableAuthError(error)) {
+          // Keep the signed-in shell visible while Supabase retries the token
+          // refresh. Its own auth listener still emits SIGNED_OUT if the
+          // refresh token is genuinely invalid.
+          if (!timedOut) {
+            const stored = readPersistedSession();
+            if (stored) applySession(stored);
+            else applySession(null);
+          }
+        } else if (!timedOut) {
+          applySession(null);
+        }
+      } catch (err) {
+        if (isRetryableAuthError(err)) {
+          if (!timedOut) {
+            const stored = readPersistedSession();
+            if (stored) applySession(stored);
+            else applySession(null);
+          }
+        } else {
+          console.error('Failed to restore auth session:', err);
+          if (!timedOut) applySession(null);
+        }
+      } finally {
+        if (timeoutId !== undefined) clearTimeout(timeoutId);
+        if (active) setLoading(false);
       }
-      setLoading(false);
-    }).catch((err) => {
-      console.error('Failed to restore auth session:', err);
-      setLoading(false);
-    });
+    };
 
-    const timeoutId = setTimeout(() => {
-      setLoading(false);
-    }, 10000);
+    void restoreSession();
 
-    sessionPromise.finally(() => clearTimeout(timeoutId));
+    // authAwareFetch bounds Supabase Auth calls at 15s. This outer guard only
+    // exists for a stalled lock/initialization: prefer the persisted session
+    // over dropping the student on the login screen.
+    timeoutId = setTimeout(() => {
+      if (!active) return;
+      timedOut = true;
+      const stored = readPersistedSession();
+      if (stored) applySession(stored);
+      setLoading(false);
+    }, 20_000);
 
     return () => {
+      active = false;
       subscription.unsubscribe();
-      clearTimeout(timeoutId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
     };
   }, []);
 
@@ -120,29 +184,79 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (!accessToken) return;
 
     let cancelled = false;
+    let inFlight = false;
     const checkDeviceSession = async () => {
-      // Do not revoke another device while this sign-in is still waiting for
-      // its required second factor. The same polling check becomes active as
-      // soon as the user completes MFA (AAL2).
-      const { data: assurance, error: assuranceError } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (cancelled || assuranceError) {
-        if (assuranceError) console.warn("[auth] could not verify MFA level before device handoff");
-        return;
-      }
-      if (assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2") return;
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      try {
+        // Do not revoke another device while this sign-in is still waiting for
+        // its required second factor. The same polling check becomes active as
+        // soon as the user completes MFA (AAL2).
+        const { data: assurance, error: assuranceError } =
+          await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (cancelled || assuranceError) {
+          if (assuranceError) console.warn("[auth] could not verify MFA level before device handoff");
+          return;
+        }
+        if (assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2") return;
 
-      const { error } = await supabase.functions.invoke("enforce-single-session", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (cancelled || !error) return;
+        // Always resolve the latest session right before calling the function.
+        // The effect's captured token can be stale after the app was
+        // backgrounded and the access token expired; Supabase refreshes it on
+        // resume, and sending the old JWT here would cause a false 401/logout.
+        const { data: { session: currentSession }, error: currentSessionError } =
+          await supabase.auth.getSession();
+        if (cancelled) return;
+        const currentToken = currentSession?.access_token;
+        if (currentSessionError || !currentToken) {
+          if (currentSessionError) {
+            console.warn("[auth] could not refresh session before device check", currentSessionError);
+          }
+          return;
+        }
 
-      const response = (error as { context?: Response }).context;
-      if (response?.status === 401) {
-        await supabase.auth.signOut({ scope: "local" });
-        return;
+        let { error } = await supabase.functions.invoke("enforce-single-session", {
+          headers: { Authorization: `Bearer ${currentToken}` },
+        });
+        if (cancelled || !error) return;
+
+        let response = (error as { context?: Response }).context;
+        if (response?.status === 401) {
+          // The access token may have expired between getSession() and the
+          // edge function's getUser() check. Refresh once and retry before
+          // treating the session as displaced.
+          const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
+          if (cancelled) return;
+          const refreshedToken = refreshed.session?.access_token;
+          if (!refreshError && refreshedToken) {
+            const retry = await supabase.functions.invoke("enforce-single-session", {
+              headers: { Authorization: `Bearer ${refreshedToken}` },
+            });
+            if (cancelled || !retry.error) return;
+            error = retry.error;
+            response = (error as { context?: Response }).context;
+          } else {
+            // auth-js clears the local session and emits SIGNED_OUT when the
+            // refresh token is definitively invalid. A transient refresh error
+            // is not proof of displacement, so never force a local sign-out.
+            if (refreshError) {
+              console.warn("[auth] session refresh failed during device verification", refreshError);
+            }
+            return;
+          }
+        }
+
+        if (cancelled) return;
+        if (response?.status === 401) {
+          await supabase.auth.signOut({ scope: "local" });
+          return;
+        }
+        console.warn("[auth] temporary device-session verification failure", error);
+      } catch (err) {
+        console.warn("[auth] device-session verification error", err);
+      } finally {
+        inFlight = false;
       }
-      console.warn("[auth] temporary device-session verification failure", error);
     };
 
     const handleResume = () => { void checkDeviceSession(); };

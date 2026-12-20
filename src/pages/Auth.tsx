@@ -34,7 +34,7 @@ const Auth = () => {
   const [mfaVerifying, setMfaVerifying] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const { signIn, verifyMfa, signUp, resetPassword, updatePassword, signInWithGoogle } = useAuth();
+  const { user, signIn, verifyMfa, signUp, resetPassword, updatePassword, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const requestedLocation = location.state?.from as { pathname?: string; search?: string; hash?: string } | undefined;
@@ -52,6 +52,15 @@ const Auth = () => {
       setMode('recovery');
     }
   }, [location.search]);
+
+  // If a valid session is restored after a slow/flaky startup already routed
+  // the user to /auth, send them back into the app instead of leaving them
+  // stranded on the login form. MFA and recovery flows must stay on this page.
+  useEffect(() => {
+    if (!user || loading || mode === 'mfa' || mode === 'recovery') return;
+    if (new URLSearchParams(location.search).get('flow') === 'recovery') return;
+    navigate(returnTo, { replace: true });
+  }, [user, loading, mode, location.search, navigate, returnTo]);
   const { toast } = useToast();
 
   const validateForm = () => {

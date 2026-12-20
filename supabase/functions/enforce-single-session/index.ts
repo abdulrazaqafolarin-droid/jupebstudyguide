@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isTransientAuthVerificationError } from "../_shared/auth-session.ts";
 
 const OWNER_EMAIL = "abdulrazaqafolarin@gmail.com";
 const corsHeaders = {
@@ -37,7 +38,15 @@ Deno.serve(async (req) => {
 
   const { data: userData, error: userError } = await userClient.auth.getUser(token);
   const user = userData.user;
-  if (userError || !user) return json({ error: "Your session is no longer valid. Please sign in again." }, 401);
+  if (userError) {
+    // A transient Auth outage/network error is not proof the session was
+    // revoked. Returning 401 here used to make clients sign out themselves.
+    if (isTransientAuthVerificationError(userError)) {
+      return json({ error: "Could not verify your session. Please retry." }, 503);
+    }
+    return json({ error: "Your session is no longer valid. Please sign in again." }, 401);
+  }
+  if (!user) return json({ error: "Your session is no longer valid. Please sign in again." }, 401);
 
   // Fail closed if this exact Supabase session has already been revoked.
   const { data: sessionIsActive, error: sessionError } = await userClient.rpc("current_auth_session_is_active");

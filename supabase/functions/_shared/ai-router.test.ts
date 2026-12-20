@@ -11,8 +11,16 @@ import {
   canUseTextFallback,
   providerOrderForMessages,
   interleaveStreamLanes,
+  modelFor,
+  withTaskDefaults,
   type RouterMessage,
 } from "./ai-router.ts";
+import {
+  MODEL_CAPABILITY_REGISTRY,
+  isCuratedNvidiaModel,
+  normalizeAiTask,
+  resolveTaskRoute,
+} from "./ai-task-routing.ts";
 
 function assertEquals(actual: unknown, expected: unknown, msg: string): void {
   if (actual !== expected) {
@@ -151,4 +159,131 @@ Deno.test("stream lanes tolerate an empty provider pool", () => {
     ["gemini", "groq", "nvidia"],
   );
   assertEquals(lanes.map((lane) => lane.key.label).join(","), "g1,n1", "no empty lane is emitted");
+});
+
+function withEnv(
+  overrides: Record<string, string | undefined>,
+  fn: () => Promise<void> | void,
+): Promise<void> {
+  const previous = new Map<string, string | undefined>();
+  for (const [key, value] of Object.entries(overrides)) {
+    previous.set(key, Deno.env.get(key));
+    if (value === undefined) Deno.env.delete(key);
+    else Deno.env.set(key, value);
+  }
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      for (const [key, value] of previous) {
+        if (value === undefined) Deno.env.delete(key);
+        else Deno.env.set(key, value);
+      }
+    });
+}
+
+Deno.test("unknown task hints fall back to general chat", () => {
+  assertEquals(normalizeAiTask(undefined), "chat", "missing task");
+  assertEquals(normalizeAiTask("whiteboard"), "whiteboard", "known task preserved");
+  assertEquals(normalizeAiTask("not-a-real-task"), "chat", "unknown task is safe");
+});
+
+Deno.test("whiteboard task selects Inkling with long timeouts and no RAG", () => {
+  const route = resolveTaskRoute("whiteboard");
+  assertEquals(route.feature, "whiteboard", "whiteboard feature label");
+  assertEquals(route.maxTokens, 4096, "whiteboard token cap");
+  assertEquals(route.skipRag, true, "whiteboard skips server RAG");
+  assertEquals(route.electionDeadlineMs, 100_000, "whiteboard election deadline");
+  assertEquals(route.headersTimeoutMs, 100_000, "whiteboard header timeout");
+  assertEquals(route.idleTimeoutMs, 120_000, "whiteboard idle timeout");
+  assertEquals(route.textTimeoutMs, 100_000, "whiteboard fallback timeout");
+  assertEquals(
+    route.providerOrder.join(","),
+    "gemini,groq,nvidia",
+    "whiteboard keeps provider failover",
+  );
+});
+
+Deno.test("document parsing is a priority structured task that skips RAG", () => {
+  const route = resolveTaskRoute("document_parse");
+  assertEquals(route.strategy, "priority", "document parse tries providers in order");
+  assertEquals(route.skipRag, true, "document parse skips interactive RAG");
+  assertEquals(route.json, true, "document parse requests JSON");
+  assertEquals(route.maxTokens, 8192, "document parse token budget");
+  assertEquals(route.electionDeadlineMs, 60_000, "document parse election deadline");
+  const routed = withTaskDefaults({ task: "document_parse" });
+  assertEquals(routed.feature, "document-parse", "document parse feature label");
+  assertEquals(routed.json, true, "task defaults propagate JSON mode");
+  assertEquals(routed.textTimeoutMs, 60_000, "task defaults propagate text timeout");
+});
+
+Deno.test("marking skips RAG while interactive chat keeps it", () => {
+  const marking = resolveTaskRoute("marking");
+  assertEquals(marking.skipRag, true, "marking prompt already has the answer");
+  assertEquals(marking.feature, "marking", "marking feature label");
+  const chat = resolveTaskRoute("chat");
+  assertEquals(chat.skipRag, false, "normal chat keeps RAG");
+  assertEquals(chat.feature, "chat-proxy", "normal chat feature label");
+  assertEquals(chat.maxTokens, 8192, "normal chat token budget");
+});
+
+Deno.test("task-aware NVIDIA models come from the curated allowlist", () => {
+  for (const model of MODEL_CAPABILITY_REGISTRY.filter((entry) => entry.provider === "nvidia")) {
+    assertEquals(isCuratedNvidiaModel(model.id), true, `registry model ${model.id} is allowlisted`);
+  }
+  assertEquals(isCuratedNvidiaModel("moonshotai/kimi-k2.6"), false, "EOL model is not allowlisted");
+  return withEnv(
+    {
+      NVIDIA_MODEL: undefined,
+      NVIDIA_CHAT_MODEL: undefined,
+      NVIDIA_JSON_MODEL: undefined,
+      NVIDIA_WHITEBOARD_MODEL: undefined,
+    },
+    () => {
+      const chat = withTaskDefaults({ task: "chat" });
+      assertEquals(modelFor("nvidia", chat), "qwen/qwen4-35b-a3b", "chat uses Qwen");
+      const whiteboard = withTaskDefaults({ task: "whiteboard" });
+      assertEquals(
+        modelFor("nvidia", whiteboard),
+        "thinkingmachines/inkling-2-mini",
+        "whiteboard uses Inkling",
+      );
+      const parse = withTaskDefaults({ task: "document_parse" });
+      assertEquals(modelFor("nvidia", parse), "qwen/qwen4-35b-a3b", "document parse uses Qwen");
+    },
+  );
+});
+
+Deno.test("explicit and env NVIDIA overrides keep their precedence", () => {
+  return withEnv(
+    {
+      NVIDIA_MODEL: "custom/global",
+      NVIDIA_CHAT_MODEL: "custom/chat",
+      NVIDIA_JSON_MODEL: undefined,
+      NVIDIA_WHITEBOARD_MODEL: undefined,
+    },
+    async () => {
+      const whiteboard = withTaskDefaults({ task: "whiteboard" });
+      assertEquals(
+        modelFor("nvidia", whiteboard),
+        "thinkingmachines/inkling-2-mini",
+        "global/chat NVIDIA overrides must not displace the dedicated whiteboard model",
+      );
+      const chat = withTaskDefaults({ task: "chat" });
+      assertEquals(modelFor("nvidia", chat), "custom/global", "global NVIDIA_MODEL applies to chat");
+      const explicit = withTaskDefaults({
+        task: "whiteboard",
+        nvidiaModel: "custom/explicit",
+        maxTokens: 1234,
+        electionDeadlineMs: 5000,
+      });
+      assertEquals(modelFor("nvidia", explicit), "custom/explicit", "explicit model wins");
+      assertEquals(explicit.maxTokens, 1234, "explicit token budget wins");
+      assertEquals(explicit.electionDeadlineMs, 5000, "explicit deadline wins");
+
+      await withEnv({ NVIDIA_WHITEBOARD_MODEL: "custom/whiteboard" }, () => {
+        const routed = withTaskDefaults({ task: "whiteboard" });
+        assertEquals(modelFor("nvidia", routed), "custom/whiteboard", "task env override wins");
+      });
+    },
+  );
 });

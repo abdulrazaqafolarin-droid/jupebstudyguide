@@ -138,6 +138,7 @@ Return a JSON object with this exact format:
         temperature: 0.1,
         maxTokens: 8192,
         feature: "parse-document",
+        task: "document_parse",
         electionDeadlineMs: 60_000,
       }
     )) as { questions?: ParsedQuestion[] };

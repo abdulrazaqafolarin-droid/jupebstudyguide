@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS, guardAiAccess } from "../_shared/ai.ts";
 import { classifyError, loadRouterContext, resolveKeys } from "../_shared/ai-router.ts";
 import { runInBackground } from "../_shared/background.ts";
+import { DEFAULT_FISH_MODEL } from "../_shared/ai-task-routing.ts";
 import {
   FishAudioError,
   synthesizeFishSpeech,
@@ -111,7 +112,7 @@ Deno.serve(async (req) => {
     );
   }
 
-  const model = Deno.env.get("FISH_MODEL") || "s3-pro-free";
+  const model = Deno.env.get("FISH_MODEL") || DEFAULT_FISH_MODEL;
   let lastDetail = "Narration failed.";
   const startedAt = Date.now();
   const bookkeeping = (task: () => Promise<void>) => {

@@ -160,7 +160,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
         toast.error(typeof err === 'string' ? err : String(err));
         setIsLoading(false);
       },
-    }, ragContext, undefined, ac.signal, undefined, undefined, ragEmbedding);
+    }, ragContext, undefined, ac.signal, undefined, undefined, ragEmbedding, "lesson");
   }, [topic, task, attachment, clearAttachment, user?.id]);
 
   const startTeaching = () => {

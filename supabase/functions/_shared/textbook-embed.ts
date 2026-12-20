@@ -1,7 +1,15 @@
 import { getVaultKeys } from "./keyVault.ts";
+import { DEFAULT_GEMINI_EMBED_MODEL } from "./ai-task-routing.ts";
 
 const EMBED_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const EMBED_MODEL = "gemini-embedding-001";
+function resolveEmbedModel(): string {
+  try {
+    return Deno.env.get("GEMINI_EMBED_MODEL") || DEFAULT_GEMINI_EMBED_MODEL;
+  } catch {
+    return DEFAULT_GEMINI_EMBED_MODEL;
+  }
+}
+const EMBED_MODEL = resolveEmbedModel();
 // Must match VECTOR(768) in textbook_chunks / study_question_embeddings.
 export const EMBED_DIMS = 768;
 type EmbedTaskType = "RETRIEVAL_QUERY" | "RETRIEVAL_DOCUMENT";

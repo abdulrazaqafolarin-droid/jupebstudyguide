@@ -294,7 +294,7 @@ export function TheoryAnswerFeedback({
       q.topic || '',
       questionText,
       evaluationAnswerRef.current,
-    ].filter(Boolean).join("\n"));
+    ].filter(Boolean).join("\n"), undefined, undefined, "marking");
     } catch (err) {
       if (evaluationAbortRef.current === ac) evaluationAbortRef.current = null;
       hasStarted.current = false;
@@ -528,7 +528,7 @@ export function TheoryAnswerFeedback({
       questionRef.current.topic || '',
       questionRef.current.question || questionRef.current.title || '',
       userText,
-    ].filter(Boolean).join("\n"));
+    ].filter(Boolean).join("\n"), undefined, undefined, "tutor");
   }, [chatInput, chatAttachments, isChatLoading, editingChatIndex, chatMessages]);
 
   if (!isOpen) return null;

@@ -256,14 +256,19 @@ export async function streamChat(
   }
 }
 
-export async function chatCompletion(systemPrompt: string, messages: AIChatMessage[], ragContext?: string): Promise<string> {
+export async function chatCompletion(
+  systemPrompt: string,
+  messages: AIChatMessage[],
+  ragContext?: string,
+  task?: string,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     let full = "";
     streamChat(systemPrompt, messages, {
       onDelta: (t) => { full += t; },
       onDone: () => resolve(full),
       onError: (e) => reject(new Error(e)),
-    }, ragContext);
+    }, ragContext, undefined, undefined, undefined, undefined, undefined, task);
   });
 }
 

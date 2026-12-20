@@ -279,7 +279,13 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
         Deno.env,
         systemContent,
         chatMessages,
-        { temperature: 0.7, maxTokens: 8192, feature: "ai-tutor", electionDeadlineMs: 20_000 },
+        {
+          temperature: 0.7,
+          maxTokens: 8192,
+          feature: "ai-tutor",
+          task: "tutor",
+          electionDeadlineMs: 20_000,
+        },
         true,
       );
     } catch (streamError) {
@@ -290,6 +296,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
           temperature: 0.7,
           maxTokens: 8192,
           feature: "ai-tutor-fallback",
+          task: "tutor",
           bypassBackoff: true,
           electionDeadlineMs: 12_000,
         });

@@ -97,7 +97,7 @@ IMPORTANT: Return ONLY valid JSON. No markdown, no backticks, no extra text.`;
 
   const raw = await chatCompletion(ALEVEL_MARKING_PROMPT, [
     { role: "user", content: prompt, attachment: imageAttachment },
-  ]);
+  ], undefined, "marking");
 
   try {
     const cleaned = raw.replace(/```(?:json)?\s*/gi, "").trim();

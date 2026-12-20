@@ -145,7 +145,7 @@ const DocumentUpload: React.FC<DocumentUploadProps> = ({ onUploadComplete, onClo
       setProgress(60);
 
       const fullPrompt = DOCUMENT_PARSE_PROMPT + `\n\nDocument name: ${selectedFile.name}\nSubject: ${subject}\n\nDocument content:\n${textContent}`;
-      const response = await chatCompletion(fullPrompt, []);
+      const response = await chatCompletion(fullPrompt, [], undefined, "document_parse");
 
       setStatus('saving');
       setProgress(80);

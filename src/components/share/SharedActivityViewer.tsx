@@ -381,6 +381,8 @@ export function SharedActivityViewer({
         controller.signal,
         retrievalQuery,
         snapshot.examProgramId,
+        undefined,
+        "shared_activity",
       );
     } catch (error) {
       if (activeStreamRef.current !== stream || abortRef.current !== controller) return;

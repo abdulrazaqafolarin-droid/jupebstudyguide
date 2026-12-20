@@ -15,6 +15,7 @@ import {
   resolveEmbedKeys,
   lastEmbedError,
 } from "../_shared/textbook-embed.ts";
+import { isKnownAiTask, resolveTaskRoute } from "../_shared/ai-task-routing.ts";
 
 interface InboundAttachment {
   base64?: string;
@@ -40,14 +41,6 @@ const RAG_TOTAL_BUDGET_MS = 6_000;
 const RAG_EMBED_BUDGET_MS = 3_500;
 /** Budget for a direct client `embed` request. */
 const EMBED_ACTION_BUDGET_MS = 12_000;
-/** Fast structured-output model for the whiteboard feature on NVIDIA. */
-const WHITEBOARD_NVIDIA_MODEL = "thinkingmachines/inkling-2-mini";
-const WHITEBOARD_MAX_TOKENS = 4_096;
-/** Reasoning models may think for tens of seconds before response headers/deltas. */
-const WHITEBOARD_ELECTION_DEADLINE_MS = 100_000;
-const WHITEBOARD_HEADERS_TIMEOUT_MS = 100_000;
-const WHITEBOARD_TEXT_TIMEOUT_MS = 100_000;
-const WHITEBOARD_STREAM_IDLE_TIMEOUT_MS = 120_000;
 
 // Bounded request limits: these endpoints are callable by any signed-in
 // student, so large bodies must be rejected before they reach paid model
@@ -102,7 +95,7 @@ Deno.serve(async (req) => {
     if (task !== undefined && (typeof task !== "string" || task.length > 64)) {
       return jsonError("task is invalid");
     }
-    const isWhiteboard = task === "whiteboard";
+    const taskRoute = resolveTaskRoute(isKnownAiTask(task) ? task : undefined);
 
     const isEmbedAction = action === "embed";
     const isEmbedChunksAction = action === "embed-chunks";
@@ -270,7 +263,7 @@ Deno.serve(async (req) => {
       typeof retrievalQuery === "string" ? retrievalQuery : undefined,
       inboundMessages,
     );
-    if (questionSearchQuery && !isWhiteboard) {
+    if (questionSearchQuery && !taskRoute.skipRag) {
       // One embedding serves both retrieval legs (saves a duplicate Gemini
       // call per message). Embed + retrieval share ONE overall budget so a
       // slow embedding can never push time-to-first-byte past the deadline.
@@ -396,9 +389,6 @@ Deno.serve(async (req) => {
     let aiStream: ReadableStream<Uint8Array> | null = null;
     let fallbackText: string | null = null;
     let streamFailure = "";
-    const nvidiaModel = isWhiteboard
-      ? (Deno.env.get("NVIDIA_WHITEBOARD_MODEL") || WHITEBOARD_NVIDIA_MODEL)
-      : undefined;
     try {
       aiStream = await aiChatStream(
         Deno.env,
@@ -406,14 +396,9 @@ Deno.serve(async (req) => {
         chatMessages,
         {
           temperature: 0.7,
-          maxTokens: isWhiteboard ? WHITEBOARD_MAX_TOKENS : 8192,
-          feature: isWhiteboard ? "whiteboard" : "chat-proxy",
-          electionDeadlineMs: isWhiteboard ? WHITEBOARD_ELECTION_DEADLINE_MS : 15_000,
-          ...(isWhiteboard ? {
-            headersTimeoutMs: WHITEBOARD_HEADERS_TIMEOUT_MS,
-            idleTimeoutMs: WHITEBOARD_STREAM_IDLE_TIMEOUT_MS,
-          } : {}),
-          ...(nvidiaModel ? { nvidiaModel } : {}),
+          feature: taskRoute.feature,
+          electionDeadlineMs: taskRoute.electionDeadlineMs ?? 15_000,
+          task: taskRoute.task,
         },
         true
       );
@@ -423,12 +408,10 @@ Deno.serve(async (req) => {
       try {
         fallbackText = await aiChatText(Deno.env, systemMsg, chatMessages, {
           temperature: 0.7,
-          maxTokens: isWhiteboard ? WHITEBOARD_MAX_TOKENS : 8192,
-          feature: isWhiteboard ? "whiteboard-fallback" : "chat-proxy-fallback",
+          feature: `${taskRoute.feature}-fallback`,
           bypassBackoff: true,
-          electionDeadlineMs: isWhiteboard ? WHITEBOARD_ELECTION_DEADLINE_MS : 12_000,
-          ...(isWhiteboard ? { textTimeoutMs: WHITEBOARD_TEXT_TIMEOUT_MS } : {}),
-          ...(nvidiaModel ? { nvidiaModel } : {}),
+          electionDeadlineMs: taskRoute.electionDeadlineMs ?? 12_000,
+          task: taskRoute.task,
         });
         console.warn("[chat-proxy] non-streaming fallback succeeded");
       } catch (err2) {

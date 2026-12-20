@@ -94,7 +94,7 @@ export const Flashcard = ({ question, onAnswer, showControls = true }: Flashcard
           setAiTheoryLoading(false);
           if (aiAnswerAbortRef.current === controller) aiAnswerAbortRef.current = null;
         },
-      }, undefined, question.subject, controller.signal);
+      }, undefined, question.subject, controller.signal, undefined, undefined, undefined, "theory_answer");
     } catch (error) {
       if (controller.signal.aborted) return;
       setAiTheoryError(friendlyAIError(error, 'Could not generate an AI answer. Please try again.'));

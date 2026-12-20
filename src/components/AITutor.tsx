@@ -270,7 +270,7 @@ export const AITutor = ({
       question.question,
       question.options?.map((option) => option.text).join(" ") || "",
       userMessage,
-    ].filter(Boolean).join("\n"), examProgramId, ragEmbedding);
+    ].filter(Boolean).join("\n"), examProgramId, ragEmbedding, "tutor");
   }, [question, attachment, clearAttachment, messages, editingIndex, user?.id, examProgramId]);
 
   const handleSubmit = (e: React.FormEvent) => {

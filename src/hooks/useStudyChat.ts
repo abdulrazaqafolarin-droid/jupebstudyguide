@@ -464,6 +464,7 @@ export function useStudyChat(
       ].filter(Boolean).join("\n"),
       examProgramId,
       ragEmbedding,
+      "chat",
     );
   }, [user, examProgramId, customSystemPrompt, extraSystemContext]);
 

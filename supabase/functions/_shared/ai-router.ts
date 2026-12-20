@@ -2,6 +2,15 @@ import { recordSuccess, recordError, shouldTryProvider } from "./provider-health
 import { runInBackground } from "./background.ts";
 import { TtlCache, hashCacheKey } from "./ttl-cache.ts";
 import {
+  DEFAULT_FISH_MODEL,
+  DEFAULT_GEMINI_CHAT_MODEL,
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_NVIDIA_MODEL,
+  isCuratedNvidiaModel,
+  normalizeAiTask,
+  resolveTaskRoute,
+} from "./ai-task-routing.ts";
+import {
   getVaultKeysForProviders,
   markKeyUsed,
   recordKeySuccess,
@@ -102,10 +111,14 @@ export interface RouterOpts {
   cache?: boolean;
   /**
    * Optional feature label stored in ai_usage_log for attribution (defaults
-   * to "ai-router" / "ai-router-stream"). Edge functions should pass their own
-   * feature name so telemetry is not all grouped under one generic bucket.
+   * to the task route's feature label, e.g. "chat-proxy" or "whiteboard").
    */
   feature?: string;
+  /**
+   * Task hint used for task-aware routing (provider order, model choice,
+   * token budget, timeout policy). Unknown values safely fall back to chat.
+   */
+  task?: string;
   /**
    * Per-call election deadline override in ms. Clamped to 1s..120s. Used by
    * interactive fallbacks that must stay snappy and by long JSON parses that
@@ -157,6 +170,31 @@ function textTimeoutFor(opts: RouterOpts): number {
   return Math.max(1_000, Math.min(180_000, Math.round(raw)));
 }
 
+/**
+ * Fill routing defaults from the task policy while preserving every explicit
+ * per-call option. Explicit RouterOpts always win, so admin key tests and
+ * special callers keep their exact overrides.
+ */
+export function withTaskDefaults(opts: RouterOpts): RouterOpts {
+  const route = resolveTaskRoute(opts.task);
+  return {
+    ...opts,
+    task: route.task,
+    feature: opts.feature ?? route.feature,
+    maxTokens: opts.maxTokens ?? route.maxTokens,
+    electionDeadlineMs: opts.electionDeadlineMs ?? route.electionDeadlineMs,
+    headersTimeoutMs: opts.headersTimeoutMs ?? route.headersTimeoutMs,
+    idleTimeoutMs: opts.idleTimeoutMs ?? route.idleTimeoutMs,
+    textTimeoutMs: opts.textTimeoutMs ?? route.textTimeoutMs,
+    json: opts.json ?? route.json,
+  };
+}
+
+/** Normalise the task hint once for logs/cache keys and route lookups. */
+export function routerTaskFor(opts: RouterOpts): string {
+  return normalizeAiTask(opts.task);
+}
+
 export interface RouterContext {
   supabaseUrl: string | undefined;
   supabaseKey: string | undefined;
@@ -176,10 +214,21 @@ function getKey(name: string): string | null {
   return k && k.length > 0 ? k : null;
 }
 
-const NVIDIA_DEFAULT_MODEL = "qwen/qwen4-35b-a3b";
+const NVIDIA_DEFAULT_MODEL = DEFAULT_NVIDIA_MODEL;
 
 function nvidiaModelFor(opts: RouterOpts): string {
   if (opts.nvidiaModel) return opts.nvidiaModel;
+  const route = resolveTaskRoute(opts.task);
+  if (route.nvidiaModelEnv) {
+    const taskOverride = Deno.env.get(route.nvidiaModelEnv);
+    if (taskOverride) return taskOverride;
+  }
+  // Dedicated task models (whiteboard -> Inkling) are deliberately isolated
+  // from the global NVIDIA_MODEL switch; use NVIDIA_WHITEBOARD_MODEL to
+  // override them explicitly.
+  if (route.dedicatedNvidiaModel && isCuratedNvidiaModel(route.nvidiaModel)) {
+    return route.nvidiaModel;
+  }
   const globalOverride = Deno.env.get("NVIDIA_MODEL");
   if (globalOverride) return globalOverride;
   if (opts.json) {
@@ -188,19 +237,19 @@ function nvidiaModelFor(opts: RouterOpts): string {
   }
   const chatModel = Deno.env.get("NVIDIA_CHAT_MODEL");
   if (chatModel) return chatModel;
-  return NVIDIA_DEFAULT_MODEL;
+  return isCuratedNvidiaModel(route.nvidiaModel) ? route.nvidiaModel : NVIDIA_DEFAULT_MODEL;
 }
 
-function modelFor(provider: VaultProvider, opts: RouterOpts): string {
+export function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   // NOTE: opts.model carries OpenAI-style ids (e.g. llama-3.3-70b-versatile)
   // used by Groq/NVIDIA. Gemini always uses its own model setting — passing a
   // Groq id to Gemini 404s, so it is deliberately ignored here.
-  if (provider === "gemini") return Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
-  if (provider === "fish") return Deno.env.get("FISH_MODEL") || "s3-pro-free";
+  if (provider === "gemini") return Deno.env.get("GEMINI_MODEL") || DEFAULT_GEMINI_CHAT_MODEL;
+  if (provider === "fish") return Deno.env.get("FISH_MODEL") || DEFAULT_FISH_MODEL;
   // Groq callers may pass a Groq model id (e.g. llama-3.3-70b-versatile).
-  if (provider === "groq") return opts.model || Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
-  // NVIDIA must never receive a Groq model id. Use an explicit NVIDIA override
-  // first, then a JSON-specific or global env override, then the working default.
+  if (provider === "groq") return opts.model || Deno.env.get("GROQ_MODEL") || DEFAULT_GROQ_MODEL;
+  // NVIDIA must never receive a Groq model id. Task-aware routing selects a
+  // curated allowlisted model, then explicit JSON/global env overrides apply.
   // Kimi K2.6 reached end of life on 2026-11-15. Its replacement K3.1 Pro is
   // available in the catalog but did not return headers within 55s on the free
   // endpoint in live tests, so Qwen4 35B A3B is the safe default: fast, 1M
@@ -1038,7 +1087,8 @@ async function responseCacheKey(
   opts: RouterOpts,
 ): Promise<string> {
   return hashCacheKey({
-    v: 2,
+    v: 3,
+    task: routerTaskFor(opts),
     model: opts.model ?? null,
     geminiModel: modelFor("gemini", opts),
     groqModel: modelFor("groq", opts),
@@ -1061,6 +1111,7 @@ export async function routerText(
   opts: RouterOpts = {},
   ctx: RouterContext = loadRouterContext()
 ): Promise<ProviderSuccess> {
+  opts = withTaskDefaults(opts);
   // Identical text prompts within the TTL skip the provider entirely — this is
   // the single biggest quota saver for classroom-style repeated questions.
   const cacheable =
@@ -1150,7 +1201,44 @@ async function routerTextUncached(
   if (hasAttachment(messages)) {
     return geminiFirstScope(ctx, systemPrompt, messages, opts, deadline, feature, requestId);
   }
-  return raceProviderText(ctx, PROVIDER_ORDER, systemPrompt, messages, opts, feature, deadline, requestId);
+  const route = resolveTaskRoute(opts.task);
+  const providers = [...route.providerOrder];
+  if (route.strategy === "priority") {
+    const failures: string[] = [];
+    for (let index = 0; index < providers.length; index += 1) {
+      const provider = providers[index];
+      const now = Date.now();
+      if (now >= deadline) {
+        failures.push(`${providerLabel(provider)}: election deadline reached`);
+        break;
+      }
+      // Give each provider a fair slice of the remaining election budget so a
+      // hanging primary can never consume the whole window before failover.
+      const remaining = deadline - now;
+      const providersLeft = providers.length - index;
+      const sliceMs = providersLeft <= 1
+        ? remaining
+        : Math.max(1_000, Math.floor(remaining / providersLeft));
+      const providerDeadline = Math.min(deadline, now + sliceMs);
+      try {
+        return await runProviderText(
+          ctx,
+          provider,
+          systemPrompt,
+          messages,
+          opts,
+          feature,
+          providerDeadline,
+          undefined,
+          requestId
+        );
+      } catch (err) {
+        failures.push(err instanceof ProviderFailure ? err.message : String(err));
+      }
+    }
+    throw new Error(`All AI providers failed (${failures.join(" | ") || "no providers configured"})`);
+  }
+  return raceProviderText(ctx, providers, systemPrompt, messages, opts, feature, deadline, requestId);
 }
 
 
@@ -1657,7 +1745,11 @@ export async function routerStream(
   ctx: RouterContext = loadRouterContext(),
   strict = false
 ): Promise<ReadableStream<Uint8Array>> {
-  const providers = providerOrderForMessages(messages);
+  opts = withTaskDefaults(opts);
+  const route = resolveTaskRoute(opts.task);
+  const providers = hasAttachment(messages)
+    ? providerOrderForMessages(messages)
+    : [...route.providerOrder];
   const deadline = Date.now() + electionDeadlineFor(opts);
   const feature = opts.feature || "ai-router-stream";
   const requestId = crypto.randomUUID();

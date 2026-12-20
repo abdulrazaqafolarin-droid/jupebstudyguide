@@ -204,3 +204,42 @@ Deno.test("routerText aborts losing providers when the first provider answers", 
     }
   });
 });
+
+Deno.test("NVIDIA fallback uses Kimi K2.6 and omits unsupported JSON response_format", async () => {
+  await withEnv({
+    GEMINI_API_KEY: undefined,
+    GROQ_API_KEY: undefined,
+    NVIDIA_API_KEY: "test-nvidia-key",
+    GEMINI_API_KEYS: undefined,
+    GROQ_API_KEYS: undefined,
+    NVIDIA_API_KEYS: undefined,
+    NVIDIA_MODEL: undefined,
+  }, async () => {
+    const originalFetch = globalThis.fetch;
+    const captured: { body?: Record<string, unknown> } = {};
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("integrate.api.nvidia.com")) {
+        captured.body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return jsonResponse({
+          choices: [{ message: { content: "{\"ok\":true}" } }],
+          usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 },
+        });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as typeof fetch;
+    try {
+      const result = await routerText(
+        "Return JSON",
+        [{ role: "user", content: `nvidia-json-${crypto.randomUUID()}` }],
+        { json: true, cache: false, electionDeadlineMs: 5_000, model: "llama-3.3-70b-versatile" },
+        { supabaseUrl: undefined, supabaseKey: undefined, encryptionSecret: undefined },
+      );
+      assert(result.provider === "Kimi", "NVIDIA key must be attributed to Kimi");
+      assert(captured.body?.model === "moonshotai/kimi-k2.6", "request must use NVIDIA's hosted Kimi K2.6 id");
+      assert(!captured.body || !("response_format" in captured.body), "NVIDIA request must omit unsupported response_format");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

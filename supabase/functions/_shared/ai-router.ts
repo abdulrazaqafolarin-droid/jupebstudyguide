@@ -141,9 +141,11 @@ function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   // Groq id to Gemini 404s, so it is deliberately ignored here.
   if (provider === "gemini") return Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
   if (provider === "fish") return Deno.env.get("FISH_MODEL") || "s3-pro-free";
-  if (opts.model) return opts.model;
-  if (provider === "groq") return Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
-  return Deno.env.get("NVIDIA_MODEL") || "nvidia/kimi-k2-6";
+  // Groq callers may pass a Groq model id (e.g. llama-3.3-70b-versatile).
+  if (provider === "groq") return opts.model || Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
+  // NVIDIA must never receive a Groq model id; use its own setting.
+  // Hosted Kimi K2.6 id (the old "nvidia/kimi-k2-6" id 404s).
+  return Deno.env.get("NVIDIA_MODEL") || "moonshotai/kimi-k2.6";
 }
 
 function envKeyName(provider: VaultProvider): string {
@@ -539,7 +541,8 @@ function buildOpenAIBody(provider: VaultProvider, systemPrompt: string, messages
     stream,
   };
   if (stream && provider === "groq") body.stream_options = { include_usage: true };
-  if (opts.json) body.response_format = { type: "json_object" };
+  // NVIDIA's Kimi endpoint rejects unknown request fields (additionalProperties: false).
+  if (opts.json && provider !== "nvidia") body.response_format = { type: "json_object" };
   return body;
 }
 

@@ -1,6 +1,5 @@
 import { routerText, routerJSON, routerStream } from "./ai-router.ts";
 import type { RouterMessage, RouterOpts } from "./ai-router.ts";
-import { isProgrammeEntitlementActive } from "./trial-access.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGIN = Deno.env.get("CORS_ORIGIN") || "*";
@@ -9,23 +8,29 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface EntitlementRow {
-  trial_expires_at: string | null;
-  subscription_expires_at: string | null;
-}
-interface ProfileRow { is_admin: boolean | null }
-type Query = {
-  eq(column: string, value: string): Query;
-  maybeSingle(): PromiseLike<{ data: ProfileRow | EntitlementRow | null; error?: unknown }>;
-};
 interface AiAccessClient {
-  from(table: "profiles" | "exam_program_entitlements"): {
-    select(columns: string): Query;
-  };
   rpc(
-    fn: "check_ai_rate_limit",
-    args: { p_user_id: string; p_limit: number },
-  ): PromiseLike<{ data: boolean | null; error?: unknown }>;
+    fn: string,
+    args: Record<string, unknown>,
+  ): PromiseLike<{ data: unknown; error?: unknown }>;
+}
+
+interface GuardAiAccessResult {
+  allowed?: boolean;
+  reason?: "ok" | "admin" | "profile_missing" | "entitlement" | "daily_limit" | "burst" | "invalid_request";
+  retry_after?: number;
+  is_admin?: boolean;
+}
+
+function jsonError(
+  body: Record<string, unknown>,
+  status: number,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json", ...(extraHeaders || {}) },
+  });
 }
 
 export async function aiChatText(_env: unknown, systemPrompt: string, messages: RouterMessage[], opts?: RouterOpts): Promise<string> {
@@ -47,119 +52,104 @@ export async function guardAiAccess(
   user: { id: string },
   examProgramId: "jupeb" | "jamb",
   accessToken: string,
+  purpose: "chat" | "embed" = "chat",
 ): Promise<Response | null> {
   const supabase = supabaseClient as AiAccessClient;
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey || !accessToken) {
-    return new Response(
-      JSON.stringify({ error: "Your sign-in session could not be verified. Please retry." }),
-      { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
-    );
+    return jsonError({ error: "Your sign-in session could not be verified. Please retry." }, 503);
   }
 
   const userScoped = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: "Bearer " + accessToken } },
   });
-  // Session check and the profile/entitlement lookup are independent — run
-  // them concurrently so the entitlement gate costs one round trip, not two.
-  const [sessionRes, [profileResult, entitlementResult]] = await Promise.all([
-    userScoped.rpc("current_auth_session_is_active"),
-    Promise.all([
-      supabase.from("profiles").select("is_admin").eq("user_id", user.id).maybeSingle(),
-      supabase.from("exam_program_entitlements").select("trial_expires_at,subscription_expires_at")
-        .eq("user_id", user.id).eq("exam_program_id", examProgramId).maybeSingle(),
-    ]),
-  ]);
+
+  // Session check and the programme/rate-limit guard are independent, so run
+  // them concurrently. guard_ai_access performs profile, entitlement, daily
+  // quota and minute/hour burst checks atomically in a single SQL round trip.
+  let sessionRes: Awaited<ReturnType<AiAccessClient["rpc"]>>;
+  let guardRes: Awaited<ReturnType<AiAccessClient["rpc"]>>;
+  try {
+    [sessionRes, guardRes] = await Promise.all([
+      userScoped.rpc("current_auth_session_is_active"),
+      purpose === "embed"
+        ? supabase.rpc("guard_embed_access", {
+          p_user_id: user.id,
+          p_exam_program_id: examProgramId,
+        })
+        : supabase.rpc("guard_ai_access", {
+          p_user_id: user.id,
+          p_exam_program_id: examProgramId,
+          p_daily_limit: 100,
+          p_minute_limit: 20,
+          p_hour_limit: 300,
+        }),
+    ]);
+  } catch (error) {
+    console.error("[guardAiAccess] verification request failed:", error);
+    return jsonError({ error: "Your sign-in session could not be verified. Please retry." }, 503);
+  }
+
   const { data: sessionActive, error: sessionError } = sessionRes;
   if (sessionError || sessionActive !== true) {
-    return new Response(
-      JSON.stringify({ error: sessionActive === false
-        ? "This device session is no longer active. Please sign in again."
-        : "Your sign-in session could not be verified. Please retry." }),
-      { status: sessionActive === false ? 401 : 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
-    );
-  }
-  if (profileResult.error || entitlementResult.error || !profileResult.data) {
-    return new Response(
-      JSON.stringify({ error: "Your programme access could not be verified. Please retry." }),
-      { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
+    return jsonError(
+      {
+        error: sessionActive === false
+          ? "This device session is no longer active. Please sign in again."
+          : "Your sign-in session could not be verified. Please retry.",
+      },
+      sessionActive === false ? 401 : 503,
     );
   }
 
-  const profile = profileResult.data as ProfileRow;
-  const entitlement = entitlementResult.data as EntitlementRow | null;
-  const isAdmin = profile.is_admin === true;
-  if (!isProgrammeEntitlementActive({
-    is_admin: isAdmin,
-    trial_expires_at: entitlement?.trial_expires_at,
-    subscription_expires_at: entitlement?.subscription_expires_at,
-  })) {
-    return new Response(
-      JSON.stringify({ error: `Your ${examProgramId.toUpperCase()} trial or subscription has ended. Activate this programme to continue using AI features.` }),
-      { status: 403, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
+  const { data: guardData, error: guardError } = guardRes;
+  if (guardError || !guardData || typeof guardData !== "object") {
+    console.error("[guardAiAccess] guard_ai_access failed:", guardError);
+    return jsonError({ error: "Your programme access could not be verified. Please retry." }, 503);
+  }
+  const guard = guardData as GuardAiAccessResult;
+  if (guard.reason === "profile_missing") {
+    return jsonError({ error: "Your programme access could not be verified. Please retry." }, 503);
+  }
+  if (guard.reason === "entitlement") {
+    return jsonError(
+      {
+        error: `Your ${examProgramId.toUpperCase()} trial or subscription has ended. Activate this programme to continue using AI features.`,
+      },
+      403,
     );
   }
-
-  if (!isAdmin) {
-    const { data: allowed, error } = await supabase.rpc("check_ai_rate_limit", { p_user_id: user.id, p_limit: 100 });
-    if (error) {
-      return new Response(
-        JSON.stringify({ error: "Your AI usage limit could not be checked. Please retry." }),
-        { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
+  if (guard.allowed !== true) {
+    if (guard.reason === "daily_limit") {
+      return jsonError(
+        {
+          error: purpose === "embed"
+            ? "Daily embedding limit reached. Try again tomorrow."
+            : "Daily AI limit reached (100 requests). Try again tomorrow.",
+        },
+        429,
       );
     }
-    if (!allowed) {
-      return new Response(
-        JSON.stringify({ error: "Daily AI limit reached (100 requests). Try again tomorrow." }),
-        { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
+    if (guard.reason === "burst") {
+      const retryAfter = Math.max(1, Number(guard.retry_after) || 60);
+      return jsonError(
+        {
+          error: purpose === "embed"
+            ? "Too many embedding requests. Please wait a moment and try again."
+            : "Too many AI requests. Please wait a moment and try again.",
+          retryAfter,
+        },
+        429,
+        { "Retry-After": String(retryAfter) },
       );
     }
-
-    // Short-window bursts are bounded independently of the daily quota so a
-    // single account cannot fan out dozens of concurrent model calls.
-    const rateClient = supabase as unknown as {
-      rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error?: unknown }>;
-    };
-    const burstLimits: Array<{ bucket: string; max: number; window: number }> = [
-      { bucket: "ai_user_minute", max: 20, window: 60 },
-      { bucket: "ai_user_hour", max: 300, window: 3600 },
-    ];
-    for (const limit of burstLimits) {
-      const { data: row, error: rateError } = await rateClient.rpc("consume_rate_limit", {
-        p_bucket: limit.bucket,
-        p_subject: user.id,
-        p_max: limit.max,
-        p_window_seconds: limit.window,
-      });
-      if (rateError) {
-        return new Response(
-          JSON.stringify({ error: "Your AI usage limit could not be checked. Please retry." }),
-          { status: 503, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } },
-        );
-      }
-      const entry = (Array.isArray(row) ? row[0] : row) as
-        | { allowed?: boolean; retry_after?: number }
-        | null;
-      if (entry && entry.allowed === false) {
-        const retryAfter = Math.max(1, Number(entry.retry_after) || 60);
-        return new Response(
-          JSON.stringify({
-            error: "Too many AI requests. Please wait a moment and try again.",
-            retryAfter,
-          }),
-          {
-            status: 429,
-            headers: {
-              ...CORS_HEADERS,
-              "Content-Type": "application/json",
-              "Retry-After": String(retryAfter),
-            },
-          },
-        );
-      }
-    }
+    return jsonError({
+      error: purpose === "embed"
+        ? "Your embedding limit could not be checked. Please retry."
+        : "Your AI usage limit could not be checked. Please retry.",
+    }, 503);
   }
   return null;
 }

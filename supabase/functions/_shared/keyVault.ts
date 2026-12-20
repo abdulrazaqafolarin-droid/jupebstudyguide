@@ -104,20 +104,17 @@ interface VaultRow {
   cooldown_until: string | null;
   token_exhausted: boolean;
   exhausted_at: string | null;
+  exhausted_cause?: ExhaustionCause | null;
+  revive_count?: number | null;
   total_requests: number;
   consecutive_failures: number;
   last_used_at: string | null;
 }
 
-const QUOTA_FAILURES_BEFORE_EXHAUSTED = 5;
-const MAX_COOLDOWN_SECONDS = 24 * 3600;
+export type ExhaustionCause = "quota" | "auth" | "manual";
+
 /** Free-tier quotas reset daily; a key parked for a full day deserves a retry. */
 const EXHAUSTION_RECOVERY_MS = 24 * 3600 * 1000;
-
-function cooldownSecondsForQuotaFailures(consecutiveFailures: number): number {
-  const next = consecutiveFailures + 1;
-  return Math.min(300 * 2 ** (next - 1), MAX_COOLDOWN_SECONDS);
-}
 
 function toVaultKey(row: VaultRow, apiKey: string): VaultKey {
   return {
@@ -193,10 +190,9 @@ export async function getVaultKeysForProviders(
   if (providers.length === 0) return grouped;
 
   const supabase = createClient(supabaseUrl, supabaseKey);
-  const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("ai_api_keys")
-    .select("id, label, api_key, provider, priority, cooldown_until, token_exhausted, exhausted_at, total_requests, consecutive_failures, last_used_at")
+    .select("id, label, api_key, provider, priority, cooldown_until, token_exhausted, exhausted_at, exhausted_cause, revive_count, total_requests, consecutive_failures, last_used_at")
     .in("provider", providers)
     .eq("is_active", true)
     .order("priority", { ascending: true });
@@ -206,50 +202,85 @@ export async function getVaultKeysForProviders(
     return grouped;
   }
 
-  for (const row of data as VaultRow[]) {
-    // Daily quota recovery: a key exhausted more than a day ago is allowed
-    // back into the pool automatically instead of waiting for an admin reset.
-    if (row.token_exhausted) {
-      const exhaustedAt = row.exhausted_at ? Date.parse(row.exhausted_at) : 0;
-      const recoverable = Number.isFinite(exhaustedAt) && Date.now() - exhaustedAt >= EXHAUSTION_RECOVERY_MS;
-      if (!recoverable) continue;
-      void (async () => {
-        const { error: resetError } = await supabase
-          .from("ai_api_keys")
-          .update({
-            token_exhausted: false,
-            exhausted_at: null,
-            consecutive_failures: 0,
-            cooldown_until: null,
-            last_error: null,
-          })
-          .eq("id", row.id);
-        if (resetError) console.warn(`[KeyVault] Could not auto-recover key "${row.label}":`, resetError.message);
-      })();
-    }
+  const rows = data as VaultRow[];
+  const nowMs = Date.now();
+
+  // Daily quota recovery: only keys parked for quota (never auth/manual ones),
+  // once 24h have passed, at most 3 auto-revivals without a success between.
+  // The SQL RPC is conditional and atomic, so concurrent isolates cannot
+  // double-revive a key or clear an auth/manual park.
+  const reviveCandidates = rows.filter((row) => {
+    if (!row.token_exhausted) return false;
+    if ((row.exhausted_cause ?? "quota") !== "quota") return false;
+    if ((row.revive_count ?? 0) >= 3) return false;
+    const exhaustedAt = row.exhausted_at ? Date.parse(row.exhausted_at) : 0;
+    return !Number.isFinite(exhaustedAt) || exhaustedAt === 0 || nowMs - exhaustedAt >= EXHAUSTION_RECOVERY_MS;
+  });
+  const revived = new Set<string>();
+  if (reviveCandidates.length > 0) {
+    await Promise.all(
+      reviveCandidates.map(async (row) => {
+        try {
+          const { data: didRevive, error: reviveError } = await supabase.rpc("revive_quota_key", {
+            p_key_id: row.id,
+          });
+          if (reviveError) {
+            console.warn(`[KeyVault] Could not auto-recover key "${row.label}":`, reviveError.message);
+            return;
+          }
+          if (didRevive === true) {
+            revived.add(row.id);
+            row.token_exhausted = false;
+            row.exhausted_at = null;
+            row.cooldown_until = null;
+          }
+        } catch (err) {
+          console.warn(`[KeyVault] Auto-recovery error for "${row.label}":`, String(err).slice(0, 120));
+        }
+      })
+    );
+  }
+
+  const usableRows = rows.filter((row) => {
+    if (row.token_exhausted && !revived.has(row.id)) return false;
 
     // Transient cooldowns protect across requests; a deliberate same-request
     // retry (chat-proxy non-stream fallback) passes bypassCooldowns so keys
     // just exercised on the *streaming* endpoint can be tried on the
     // *non-streaming* one.
-    if (!bypassCooldowns && row.cooldown_until && row.cooldown_until > now) continue;
-
-    try {
-      const apiKey = await decryptApiKey(row.api_key, encryptionSecret);
-      if (!apiKey) throw new Error("decrypted to empty string");
-      const provider = isVaultProvider(row.provider) ? row.provider : "gemini";
-      if (!providers.includes(provider)) continue;
-      grouped[provider].push(toVaultKey(row, apiKey));
-    } catch (err) {
-      // A single corrupt row (e.g. plaintext stored by an old version)
-      // must never take down the whole provider — record and skip.
-      console.error(`[KeyVault] Skipping ${row.provider} key "${row.label}" (undecryptable):`, String(err).slice(0, 120));
-      await supabase
-        .from("ai_api_keys")
-        .update({ last_error: "Stored value is not a valid encrypted key — delete and re-add this key." })
-        .eq("id", row.id);
+    if (!bypassCooldowns && row.cooldown_until) {
+      const cooldownMs = Date.parse(row.cooldown_until);
+      if (Number.isFinite(cooldownMs) && cooldownMs > nowMs) return false;
     }
-  }
+    return true;
+  });
+
+  // Decrypt in parallel: the PBKDF2 derivation is shared/cached and WebCrypto
+  // decrypts concurrently, so pooling 16+ keys does not serialize per-key
+  // decrypt cost onto the request's TTFT.
+  await Promise.all(
+    usableRows.map(async (row) => {
+      try {
+        const apiKey = await decryptApiKey(row.api_key, encryptionSecret);
+        if (!apiKey) throw new Error("decrypted to empty string");
+        const provider = isVaultProvider(row.provider) ? row.provider : "gemini";
+        if (!providers.includes(provider)) return;
+        grouped[provider].push(toVaultKey(row, apiKey));
+      } catch (err) {
+        // A single corrupt row (e.g. plaintext stored by an old version)
+        // must never take down the whole provider — record and skip off the
+        // hot path so the write never delays the answer.
+        console.error(`[KeyVault] Skipping ${row.provider} key "${row.label}" (undecryptable):`, String(err).slice(0, 120));
+        runInBackground(async () => {
+          const { error: markError } = await supabase
+            .from("ai_api_keys")
+            .update({ last_error: "Stored value is not a valid encrypted key — delete and re-add this key." })
+            .eq("id", row.id);
+          if (markError) console.warn("[KeyVault] Could not record corrupt-key warning:", markError.message);
+        });
+      }
+    })
+  );
 
   for (const provider of providers) grouped[provider] = sortVaultKeys(grouped[provider]);
   return grouped;
@@ -288,26 +319,30 @@ export function markKeyUsed(supabaseUrl: string, supabaseKey: string, keyId: str
   });
 }
 
-async function touchKey(
+async function callKeyRpc(
   supabaseUrl: string,
   supabaseKey: string,
-  keyId: string,
-  patch: Record<string, string | number | boolean | null>
+  fn: string,
+  args: Record<string, unknown>
 ): Promise<void> {
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  await supabase.from("ai_api_keys").update(patch).eq("id", keyId);
+  try {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { error } = await supabase.rpc(fn, args);
+    if (error) console.warn(`[KeyVault] ${fn} failed:`, error.message);
+  } catch (err) {
+    console.warn(`[KeyVault] ${fn} threw:`, String(err).slice(0, 160));
+  }
 }
 
 export async function recordKeySuccess(
   supabaseUrl: string,
   supabaseKey: string,
-  keyId: string
+  keyId: string,
+  tokens = 0
 ): Promise<void> {
-  await touchKey(supabaseUrl, supabaseKey, keyId, {
-    consecutive_failures: 0,
-    cooldown_until: null,
-    last_error: null,
-    last_used_at: new Date().toISOString(),
+  await callKeyRpc(supabaseUrl, supabaseKey, "record_key_success", {
+    p_key_id: keyId,
+    p_tokens: Math.max(0, Math.round(Number.isFinite(tokens) ? tokens : 0)),
   });
 }
 
@@ -317,25 +352,10 @@ export async function recordKeyQuotaFailure(
   keyId: string,
   errorMessage: string
 ): Promise<void> {
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  const { data } = await supabase
-    .from("ai_api_keys")
-    .select("consecutive_failures")
-    .eq("id", keyId)
-    .maybeSingle();
-  const failures = ((data as { consecutive_failures?: number } | null)?.consecutive_failures ?? 0) + 1;
-  const cooldownSeconds = cooldownSecondsForQuotaFailures(failures - 1);
-  const cooldownUntil = new Date(Date.now() + cooldownSeconds * 1000).toISOString();
-  const patch: Record<string, string | number | boolean | null> = {
-    consecutive_failures: failures,
-    cooldown_until: cooldownUntil,
-    last_error: errorMessage.slice(0, 300),
-  };
-  if (failures >= QUOTA_FAILURES_BEFORE_EXHAUSTED) {
-    patch.token_exhausted = true;
-    patch.exhausted_at = new Date().toISOString();
-  }
-  await supabase.from("ai_api_keys").update(patch).eq("id", keyId);
+  await callKeyRpc(supabaseUrl, supabaseKey, "record_key_quota_failure", {
+    p_key_id: keyId,
+    p_error: errorMessage.slice(0, 300),
+  });
 }
 
 export async function recordKeyTransientFailure(
@@ -344,9 +364,9 @@ export async function recordKeyTransientFailure(
   keyId: string,
   errorMessage: string
 ): Promise<void> {
-  await touchKey(supabaseUrl, supabaseKey, keyId, {
-    cooldown_until: new Date(Date.now() + 60 * 1000).toISOString(),
-    last_error: errorMessage.slice(0, 300),
+  await callKeyRpc(supabaseUrl, supabaseKey, "record_key_transient_failure", {
+    p_key_id: keyId,
+    p_error: errorMessage.slice(0, 300),
   });
 }
 
@@ -357,10 +377,10 @@ export async function recordKeyFatalFailure(
   errorMessage: string
 ): Promise<void> {
   // Auth/config errors (401/403/400/404): the key will keep failing until a
-  // human intervenes, so park it briefly and surface the reason in the UI.
-  await touchKey(supabaseUrl, supabaseKey, keyId, {
-    cooldown_until: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
-    last_error: errorMessage.slice(0, 300),
+  // human intervenes, so park it and surface the reason in the UI.
+  await callKeyRpc(supabaseUrl, supabaseKey, "record_key_fatal_failure", {
+    p_key_id: keyId,
+    p_error: errorMessage.slice(0, 300),
   });
 }
 
@@ -374,41 +394,70 @@ export interface GeminiUsageMeta {
   totalTokenCount?: number;
 }
 
+export interface KeyUsageLogParams {
+  /** Null for env-fallback keys (no vault row exists to attribute to). */
+  keyId: string | null;
+  feature: string;
+  usageMeta?: GeminiUsageMeta | null;
+  model?: string;
+  status: "success" | "quota_error" | "error";
+  errorMessage?: string;
+  requestId?: string;
+  attemptIndex?: number;
+  provider?: string;
+  keySource?: "vault" | "env";
+  errorKind?: string;
+  httpStatus?: number;
+  latencyMs?: number;
+  ttftMs?: number;
+  streamed?: boolean;
+  usageSource?: string;
+}
+
+function clampInt(value: number | undefined): number | null {
+  if (value === undefined || !Number.isFinite(value)) return null;
+  return Math.max(0, Math.round(value));
+}
+
 export async function logKeyUsage(
   supabaseUrl: string,
   supabaseKey: string,
-  params: {
-    keyId: string;
-    feature: string;
-    usageMeta?: GeminiUsageMeta | null;
-    model?: string;
-    status: "success" | "quota_error" | "error";
-    errorMessage?: string;
-  }
+  params: KeyUsageLogParams
 ): Promise<void> {
-  const supabase = createClient(supabaseUrl, supabaseKey);
   const usage = params.usageMeta || {};
-  const promptTokens = usage.promptTokenCount ?? 0;
-  const completionTokens = usage.candidatesTokenCount ?? 0;
-  const totalTokens = usage.totalTokenCount ?? (promptTokens + completionTokens);
+  const promptTokens = clampInt(usage.promptTokenCount) ?? 0;
+  const completionTokens = clampInt(usage.candidatesTokenCount) ?? 0;
+  const totalTokens = clampInt(usage.totalTokenCount) ?? (promptTokens + completionTokens);
 
-  await supabase.from("ai_usage_log").insert({
-    key_id: params.keyId,
-    feature: params.feature,
-    prompt_tokens: promptTokens,
-    completion_tokens: completionTokens,
-    total_tokens: totalTokens,
-    model: params.model || "gemini",
-    status: params.status,
-    error_message: params.errorMessage,
-  });
-
-  if (params.status === "success") {
-    await supabase.rpc("increment_key_stats", {
-      p_key_id: params.keyId,
-      p_token_count: totalTokens,
+  try {
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { error } = await supabase.from("ai_usage_log").insert({
+      key_id: params.keyId,
+      feature: (params.feature || "unknown").slice(0, 80),
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: totalTokens,
+      model: (params.model || "gemini").slice(0, 100),
+      status: params.status,
+      error_message: params.errorMessage ? params.errorMessage.slice(0, 300) : null,
+      request_id: params.requestId ? params.requestId.slice(0, 64) : null,
+      attempt_index: params.attemptIndex ?? null,
+      provider: params.provider ? params.provider.slice(0, 40) : null,
+      key_source: params.keySource ?? (params.keyId ? "vault" : "env"),
+      error_kind: params.errorKind ? params.errorKind.slice(0, 20) : null,
+      http_status: params.httpStatus && params.httpStatus > 0 ? params.httpStatus : null,
+      latency_ms: clampInt(params.latencyMs),
+      ttft_ms: clampInt(params.ttftMs),
+      streamed: typeof params.streamed === "boolean" ? params.streamed : null,
+      usage_source: params.usageSource ? params.usageSource.slice(0, 24) : null,
     });
+    if (error) console.warn("[KeyVault] Could not log AI usage:", error.message);
+  } catch (err) {
+    console.warn("[KeyVault] Could not log AI usage:", String(err).slice(0, 160));
   }
+  // NOTE: key counters (total_requests / total_tokens_used) are updated
+  // atomically by record_key_success() so success bookkeeping and the log row
+  // never diverge.
 }
 
 // ============================================================
@@ -426,6 +475,7 @@ export async function markKeyExhausted(
     .update({
       token_exhausted: true,
       exhausted_at: new Date().toISOString(),
+      exhausted_cause: "manual",
     })
     .eq("id", keyId);
 }

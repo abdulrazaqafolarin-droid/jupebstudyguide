@@ -1,4 +1,4 @@
-import { generateEmbedding } from "./ai-service";
+import { generateEmbedding, generateEmbeddingsBatch } from "./ai-service";
 import type { ExamProgramId } from "@/lib/exam-program";
 import { getTextbookDatabaseName } from "@/lib/textbook-library";
 export { getTextbookDatabaseName } from "@/lib/textbook-library";
@@ -86,11 +86,21 @@ export async function processPDF(
   if (rawChunks.length === 0) throw new Error("No searchable text was found in this PDF.");
   onProgress(`Generating embeddings (${rawChunks.length} chunks)...`, 60);
   let done = 0;
-  for (const text of rawChunks) {
-    const embedding = await generateEmbedding(text);
-    await putChunk({ id: crypto.randomUUID(), title, text, embedding }, program, userId);
-    done++;
-    onProgress(`Embedding chunk ${done}/${rawChunks.length}...`, 60 + Math.round((done / rawChunks.length) * 30));
+  // Batch up to 25 chunks per request: far fewer round-trips, and the chunk
+  // index is paid for on the separate embedding quota, not the tutor's quota.
+  const EMBED_BATCH_SIZE = 25;
+  for (let start = 0; start < rawChunks.length; start += EMBED_BATCH_SIZE) {
+    const batch = rawChunks.slice(start, start + EMBED_BATCH_SIZE);
+    const embeddings = await generateEmbeddingsBatch(batch);
+    for (let index = 0; index < batch.length; index += 1) {
+      const embedding = embeddings[index];
+      if (!embedding || embedding.length !== 768) {
+        throw new Error("We couldn't index all of this PDF right now. Please try again in a moment.");
+      }
+      await putChunk({ id: crypto.randomUUID(), title, text: batch[index], embedding }, program, userId);
+      done += 1;
+      onProgress(`Embedding chunk ${done}/${rawChunks.length}...`, 60 + Math.round((done / rawChunks.length) * 30));
+    }
   }
   onProgress("Done!", 100);
   return { chunksCount: rawChunks.length, title };

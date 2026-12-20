@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
   Shield, Eye, EyeOff, ArrowUpDown, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { computeKeyWarnings } from "@/lib/ai-key-warnings";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { motion, type Variants } from "framer-motion";
@@ -36,6 +37,12 @@ interface ApiKey {
   total_tokens_used: number;
   last_used_at: string | null;
   exhausted_at: string | null;
+  exhausted_cause?: string | null;
+  revive_source?: string | null;
+  revive_count?: number | null;
+  last_revival_at?: string | null;
+  last_success_at?: string | null;
+  last_failure_at?: string | null;
   created_at: string;
 }
 
@@ -100,22 +107,46 @@ const STATUS_COLORS: Record<string, string> = {
 
 // ---- Helpers ----
 
-async function callAdminManager(action: string, payload: Record<string, unknown> = {}) {
+async function callAdminManager(
+  action: string,
+  payload: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("No session");
 
-  const res = await fetch(
-    `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-key-manager`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ action, ...payload }),
+  let res: Response;
+  try {
+    res = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-key-manager`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ action, ...payload }),
+        signal: AbortSignal.timeout(20_000),
+      }
+    );
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new Error("The admin service took too long to respond. Please try again.");
     }
-  );
-  return res.json();
+    throw error;
+  }
+  let data: Record<string, unknown>;
+  try {
+    data = await res.json() as Record<string, unknown>;
+  } catch {
+    throw new Error(`Admin request failed (${res.status})`);
+  }
+  if (!res.ok) {
+    throw new Error(typeof data.error === "string" && data.error ? data.error : `Admin request failed (${res.status})`);
+  }
+  if (typeof data.error === "string" && data.error && data.ok !== false) {
+    throw new Error(data.error);
+  }
+  return data;
 }
 
 // ---- Component ----
@@ -151,65 +182,122 @@ export default function AIKeyVault() {
 
   // Auto-refresh
   const intervalRef = useRef<ReturnType<typeof setInterval>>();
+  const loadSeqRef = useRef(0);
+  const logsSeqRef = useRef(0);
+  const visibleKeyIdsRef = useRef<Set<string>>(new Set());
 
-  const loadData = useCallback(async (showLoader = true) => {
+  useEffect(() => {
+    visibleKeyIdsRef.current = new Set(keys.map((key) => key.id));
+  }, [keys]);
+
+  const loadData = useCallback(async (showLoader = true, silent = false): Promise<boolean> => {
+    const seq = ++loadSeqRef.current;
     if (showLoader) setKeysLoading(true);
+    let ok = true;
     try {
-      const [keysResult, summaryResult] = await Promise.all([
+      // Load keys and summary independently: a failure in one must never wipe
+      // the other or discard the last known state.
+      const [keysOutcome, summaryOutcome] = await Promise.allSettled([
         callAdminManager("list-keys") as Promise<{ keys: ApiKey[] }>,
         callAdminManager("get-usage-summary") as Promise<UsageSummary>,
       ]);
-      const visibleKeys = (keysResult.keys ?? []).filter((key) => key.provider !== "fish");
-      if (keysResult.keys) setKeys(visibleKeys);
-      if (summaryResult) {
-        const visibleKeyIds = new Set(visibleKeys.map((key) => key.id));
-        setSummary({
-          ...summaryResult,
-          byKey: (summaryResult.byKey || []).filter((entry) => visibleKeyIds.has(entry.keyId)),
-        });
+      if (seq !== loadSeqRef.current) return false;
+
+      if (
+        keysOutcome.status === "fulfilled" &&
+        keysOutcome.value &&
+        Array.isArray(keysOutcome.value.keys)
+      ) {
+        const visibleKeys = keysOutcome.value.keys.filter((key) => key.provider !== "fish");
+        visibleKeyIdsRef.current = new Set(visibleKeys.map((key) => key.id));
+        setKeys(visibleKeys);
+      } else {
+        ok = false;
+        console.warn(
+          "Failed to load key vault list:",
+          keysOutcome.status === "rejected" ? keysOutcome.reason : "invalid response",
+        );
       }
+
+      if (
+        summaryOutcome.status === "fulfilled" &&
+        summaryOutcome.value &&
+        typeof summaryOutcome.value === "object"
+      ) {
+        const value = summaryOutcome.value;
+        const visibleKeyIds = visibleKeyIdsRef.current;
+        setSummary({
+          ...value,
+          byKey: (Array.isArray(value.byKey) ? value.byKey : []).filter((entry) =>
+            visibleKeyIds.has(entry.keyId)
+          ),
+        });
+      } else {
+        ok = false;
+        console.warn(
+          "Failed to load usage summary:",
+          summaryOutcome.status === "rejected" ? summaryOutcome.reason : "invalid response",
+        );
+      }
+
       try {
-        const healthResult = await callAdminManager("get-key-health", { days: 7 }) as {
+        const healthResult = await callAdminManager("get-key-health", { days: 7 }) as unknown as {
           health?: KeyHealthEntry[];
         };
-        if (healthResult.health) {
+        if (seq === loadSeqRef.current && Array.isArray(healthResult.health)) {
           setKeyHealth(Object.fromEntries(healthResult.health.map((entry) => [entry.keyId, entry])));
+        } else if (seq === loadSeqRef.current) {
+          ok = false;
         }
       } catch (healthError) {
+        ok = false;
         console.warn("Key health unavailable:", healthError);
       }
-    } catch (err) {
-      console.error("Failed to load key vault data:", err);
     } finally {
-      if (showLoader) setKeysLoading(false);
+      if (seq === loadSeqRef.current) setKeysLoading(false);
     }
+    return ok && seq === loadSeqRef.current;
   }, []);
 
-  const loadLogs = useCallback(async () => {
-    setLogsLoading(true);
+  const loadLogs = useCallback(async (silent = false): Promise<boolean> => {
+    const seq = ++logsSeqRef.current;
+    if (!silent) setLogsLoading(true);
     try {
-      const result = await callAdminManager("get-recent-logs", { limit: 50 }) as { logs: UsageLog[] };
-      if (result.logs) setLogs(result.logs);
+      const result = await callAdminManager("get-recent-logs", { limit: 50 }) as unknown as {
+        logs?: UsageLog[];
+      };
+      if (seq !== logsSeqRef.current) return false;
+      if (!Array.isArray(result.logs)) return false;
+      setLogs(result.logs);
+      return true;
     } catch (err) {
-      console.error("Failed to load logs:", err);
+      console.warn("Failed to load logs:", err);
+      return false;
     } finally {
-      setLogsLoading(false);
+      if (seq === logsSeqRef.current && !silent) setLogsLoading(false);
     }
   }, []);
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([loadData(false), loadLogs()]);
+    const [dataOk, logsOk] = await Promise.all([loadData(false), loadLogs()]);
     setRefreshing(false);
-    toast.success("Key vault refreshed");
+    if (dataOk && logsOk) {
+      toast.success("Key vault refreshed");
+    } else {
+      toast.error("Some key vault data couldn't be refreshed. Showing the last known values.");
+    }
   }, [loadData, loadLogs]);
 
   useEffect(() => {
-    loadData();
-    loadLogs();
-    intervalRef.current = setInterval(() => { loadData(false); }, 60000);
+    void loadData();
+    void loadLogs();
+    intervalRef.current = setInterval(() => { void loadData(false, true); }, 60000);
     return () => clearInterval(intervalRef.current);
   }, [loadData, loadLogs]);
+
+  const errorMessage = (err: unknown, fallback: string) =>
+    err instanceof Error && err.message ? err.message : fallback;
 
   const handleAddKey = async () => {
     if (!newLabel.trim() || !newKey.trim()) {
@@ -224,19 +312,22 @@ export default function AIKeyVault() {
         provider: newProvider,
         priority: newPriority ? parseInt(newPriority) : undefined,
       });
-      if (result.key) {
-        toast.success(`Key "${result.key.label}" added`);
-        setKeys(prev => [...prev, result.key].sort((a, b) => a.priority - b.priority));
+      const key = result.key as ApiKey | undefined;
+      if (key) {
+        toast.success(`Key "${key.label}" added`);
+        setKeys(prev => [...prev.filter((entry) => entry.id !== key.id), key].sort((a, b) => a.priority - b.priority));
+        visibleKeyIdsRef.current = new Set([...visibleKeyIdsRef.current, key.id]);
         setNewLabel("");
         setNewKey("");
         setNewProvider("gemini");
         setNewPriority("");
         setShowAddForm(false);
+        void loadData(false, true);
       } else {
-        toast.error(result.error || "Failed to add key");
+        toast.error("Failed to add key: the server returned an unexpected response.");
       }
     } catch (err) {
-      toast.error("Failed to add key");
+      toast.error(errorMessage(err, "Failed to add key"));
     } finally {
       setAdding(false);
     }
@@ -245,7 +336,7 @@ export default function AIKeyVault() {
   const handleTestKey = async (id: string, label: string) => {
     setTestingId(id);
     try {
-      const result = await callAdminManager("test-key", { id }) as {
+      const result = await callAdminManager("test-key", { id }) as unknown as {
         ok: boolean; provider?: string; model?: string; latencyMs?: number; error?: string;
       };
       if (result.ok) {
@@ -253,60 +344,133 @@ export default function AIKeyVault() {
       } else {
         toast.error(`"${label}" failed: ${result.error || "unknown error"}`, { duration: 8000 });
       }
-      loadData(false);
+      void loadData(false, true);
     } catch (err) {
-      toast.error("Key test failed");
+      toast.error(`"${label}" test failed: ${errorMessage(err, "unknown error")}`);
     } finally {
       setTestingId(null);
     }
   };
 
   const handleToggleActive = async (id: string, current: boolean) => {
-    const result = await callAdminManager("update-key", { id, is_active: !current });
-    if (result.key) {
-      setKeys(prev => prev.map(k => k.id === id ? { ...k, is_active: !current } : k));
-      toast.success(`Key ${current ? "disabled" : "enabled"}`);
+    try {
+      const result = await callAdminManager("update-key", { id, is_active: !current });
+      const key = result.key as ApiKey | undefined;
+      if (key) {
+        setKeys(prev => prev.map(k => k.id === id ? key : k));
+        toast.success(`Key ${current ? "disabled" : "enabled"}`);
+      } else {
+        toast.error("Failed to update key: the server returned an unexpected response.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to update key"));
     }
   };
 
   const handleResetExhausted = async (id: string) => {
-    const result = await callAdminManager("reset-exhausted", { id });
-    if (result.key) {
-      setKeys(prev => prev.map(k => k.id === id ? result.key : k));
-      toast.success("Key reset");
+    try {
+      const result = await callAdminManager("reset-exhausted", { id });
+      const key = result.key as Partial<ApiKey> | undefined;
+      if (key) {
+        setKeys(prev => prev.map(k => k.id === id ? { ...k, ...key } : k));
+        toast.success("Key reset");
+      } else {
+        toast.error("Failed to reset key: the server returned an unexpected response.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to reset key"));
     }
   };
 
   const handleResetAllExhausted = async () => {
-    const result = await callAdminManager("reset-all-exhausted") as { resetCount: number };
-    if (result.resetCount !== undefined) {
-      setKeys(prev => prev.map(k => ({ ...k, token_exhausted: false, exhausted_at: null })));
-      toast.success(`Reset ${result.resetCount} exhausted keys`);
+    try {
+      const result = await callAdminManager("reset-all-exhausted");
+      if (typeof result.resetCount === "number") {
+        const resetCount = result.resetCount;
+        setKeys(prev => prev.map(k => ({
+          ...k,
+          token_exhausted: false,
+          exhausted_at: null,
+          exhausted_cause: null,
+          consecutive_failures: 0,
+          cooldown_until: null,
+          last_error: null,
+        })));
+        toast.success(`Reset ${resetCount} exhausted keys`);
+        void loadData(false, true);
+      } else {
+        toast.error("Failed to reset keys: the server returned an unexpected response.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to reset keys"));
     }
   };
 
   const handleDelete = async (id: string) => {
-    const result = await callAdminManager("delete-key", { id });
-    if (result.success) {
-      setKeys(prev => prev.filter(k => k.id !== id));
-      toast.success("Key deleted");
+    const label = keys.find((key) => key.id === id)?.label || "this key";
+    if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
+    try {
+      const result = await callAdminManager("delete-key", { id });
+      if (result.success === true) {
+        setKeys(prev => prev.filter(k => k.id !== id));
+        logsSeqRef.current += 1;
+        setLogs(prev => prev.filter(entry => entry.key_id !== id));
+        toast.success("Key deleted");
+        void loadData(false, true);
+      } else {
+        toast.error("Failed to delete key: the server returned an unexpected response.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to delete key"));
     }
   };
 
   const handleReorder = async (id: string, direction: "up" | "down") => {
-    const idx = keys.findIndex(k => k.id === id);
+    const target = keys.find((k) => k.id === id);
+    if (!target) return;
+    // Priorities are unique per provider and the API renders keys grouped by
+    // provider. Reorder within that provider's pool only; swapping across a
+    // provider boundary would make the clicked key jump unexpectedly after
+    // the backend re-sorts by (provider, priority).
+    const providerKeys = keys
+      .filter((k) => k.provider === target.provider)
+      .sort((a, b) => a.priority - b.priority);
+    const idx = providerKeys.findIndex((k) => k.id === id);
     if (idx < 0) return;
-    const newKeys = [...keys];
     const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-    if (swapIdx < 0 || swapIdx >= newKeys.length) return;
-    [newKeys[idx], newKeys[swapIdx]] = [newKeys[swapIdx], newKeys[idx]];
-    const orderedIds = newKeys.map(k => k.id);
-    const result = await callAdminManager("reorder-keys", { orderedIds });
-    if (result.success) {
-      setKeys(newKeys.map((k, i) => ({ ...k, priority: i + 1 })));
-      toast.success("Keys reordered");
+    if (swapIdx < 0 || swapIdx >= providerKeys.length) return;
+    const reordered = [...providerKeys];
+    [reordered[idx], reordered[swapIdx]] = [reordered[swapIdx], reordered[idx]];
+    const orderedIds = reordered.map((k) => k.id);
+    try {
+      const result = await callAdminManager("reorder-keys", { orderedIds });
+      if (result.success === true) {
+        setKeys((prev) => prev
+          .map((k) => {
+            const position = orderedIds.indexOf(k.id);
+            return position >= 0 ? { ...k, priority: position + 1 } : k;
+          })
+          .sort((a, b) => a.provider.localeCompare(b.provider) || a.priority - b.priority));
+        toast.success("Keys reordered");
+      } else {
+        toast.error("Failed to reorder keys: the server returned an unexpected response.");
+      }
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to reorder keys"));
     }
   };
+
+  const keyWarnings = useMemo(() => computeKeyWarnings(
+    keys,
+    Object.fromEntries(
+      Object.entries(keyHealth).map(([keyId, entry]) => [keyId, {
+        requests: entry.requests,
+        successRate: entry.successRate,
+        quotaErrors: entry.quotaErrors,
+      }]),
+    ),
+    logs,
+  ), [keys, keyHealth, logs]);
 
   if (!user) return null;
 
@@ -316,6 +480,8 @@ export default function AIKeyVault() {
 
   const safeDailyUsage = summary?.dailyUsage || [];
   const safeByFeature = summary?.byFeature || [];
+
+  const criticalWarningCount = keyWarnings.filter((warning) => warning.severity === "critical").length;
 
   return (
     <div className="space-y-8">
@@ -337,6 +503,53 @@ export default function AIKeyVault() {
           Refresh
         </Button>
       </div>
+
+      {/* Advance-warning notifications: surface risk before the last key fails */}
+      {keyWarnings.length > 0 && (
+        <Card
+          role="alert"
+          aria-live="polite"
+          className={cn(
+            "border-l-4",
+            criticalWarningCount > 0 ? "border-l-red-500 border-red-500/30 bg-red-500/5" : "border-l-amber-500 border-amber-500/30 bg-amber-500/5",
+          )}
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertTriangle className={cn("w-4 h-4", criticalWarningCount > 0 ? "text-red-500" : "text-amber-500")} />
+              Advance key warnings
+              <Badge variant={criticalWarningCount > 0 ? "destructive" : "secondary"} className="text-[10px] h-4">
+                {criticalWarningCount > 0 ? `${criticalWarningCount} critical` : `${keyWarnings.length} warning${keyWarnings.length === 1 ? "" : "s"}`}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              Add a replacement key now, before students see AI requests fail.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <ul className="space-y-2">
+              {keyWarnings.map((warning) => (
+                <li key={warning.id} className="flex items-start gap-2 text-sm">
+                  {warning.severity === "critical" ? (
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-red-500" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+                  )}
+                  <div>
+                    <p className={cn("font-medium", warning.severity === "critical" ? "text-red-500" : "text-amber-500")}>
+                      {warning.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{warning.message}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Button size="sm" variant="outline" onClick={() => setShowAddForm(true)} className="gap-1.5">
+              <Plus className="w-3.5 h-3.5" /> Add replacement key
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Stats Summary Strip */}
       <motion.div
@@ -497,7 +710,8 @@ export default function AIKeyVault() {
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => handleReorder(key.id, "up")}
-                      disabled={idx === 0}
+                      disabled={!keys.some((other) => other.provider === key.provider && other.priority < key.priority)}
+                      title="Move up in this provider's pool"
                       className="text-muted-foreground hover:text-foreground disabled:opacity-20 p-0.5"
                     >
                       <ArrowUpDown className="w-3 h-3 rotate-90" />
@@ -522,6 +736,7 @@ export default function AIKeyVault() {
                       ) : key.token_exhausted ? (
                         <Badge variant="destructive" className="text-[10px] h-4 gap-1">
                           <AlertTriangle className="w-2.5 h-2.5" /> Exhausted
+                          {key.exhausted_cause ? ` (${key.exhausted_cause})` : ""}
                         </Badge>
                       ) : (
                         <Badge className="text-[10px] h-4 bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/20 gap-1">
@@ -555,6 +770,9 @@ export default function AIKeyVault() {
                       {key.exhausted_at && (
                         <span className="text-[10px] text-red-400">
                           &middot; Exhausted: {format(new Date(key.exhausted_at), "MMM d, HH:mm")}
+                          {typeof key.revive_count === "number" && key.revive_count > 0
+                            ? ` · auto-revived ${key.revive_count}/3`
+                            : ""}
                         </span>
                       )}
                       {key.cooldown_until && new Date(key.cooldown_until).getTime() > Date.now() && (

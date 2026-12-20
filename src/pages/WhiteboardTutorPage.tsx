@@ -218,8 +218,11 @@ export default function WhiteboardTutorPage() {
   // Beats already spoken this page visit, so a re-run of the board effect
   // (continue past a checkpoint, focus a topic) never repeats the tutor.
   const narrationCompletedRef = useRef<Set<string>>(new Set());
-  const prefetchInFlightRef = useRef<Set<string>>(new Set());
-  const prefetchControllersRef = useRef<Set<AbortController>>(new Set());
+  const prefetchInFlightRef = useRef<Map<string, { promise: Promise<Blob>; controller: AbortController }>>(new Map());
+  const clearPrefetch = useCallback(() => {
+    for (const entry of prefetchInFlightRef.current.values()) entry.controller.abort();
+    prefetchInFlightRef.current.clear();
+  }, []);
 
   const busy = phase === "thinking" || phase === "streaming";
   const pageKey = String(pageIndex);
@@ -294,12 +297,11 @@ export default function WhiteboardTutorPage() {
   // Cached blob URLs live for the page's lifetime; revoke them on unmount.
   useEffect(
     () => () => {
-      for (const controller of prefetchControllersRef.current) controller.abort();
-      prefetchControllersRef.current.clear();
+      clearPrefetch();
       for (const entry of narrationCacheRef.current.values()) URL.revokeObjectURL(entry.url);
       narrationCacheRef.current.clear();
     },
-    [],
+    [clearPrefetch],
   );
 
   const narrationSpeed = active?.settings?.speed ?? 1;
@@ -316,11 +318,19 @@ export default function WhiteboardTutorPage() {
     if (existing) return existing.url;
     const url = URL.createObjectURL(blob);
     while (cache.size >= 24) {
-      const oldest = cache.keys().next().value;
-      if (oldest === undefined) break;
-      const entry = cache.get(oldest);
-      cache.delete(oldest);
-      URL.revokeObjectURL(entry.url);
+      // Never revoke the URL currently loaded in the audio element or the
+      // beat being handed to it; evict the oldest other entry instead.
+      const protectedKey = narrationBeatRef.current?.key;
+      const playingUrl = narrationAudioRef.current?.src;
+      let evicted = false;
+      for (const [candidateKey, candidate] of cache) {
+        if (candidateKey === key || candidateKey === protectedKey || candidate.url === playingUrl) continue;
+        cache.delete(candidateKey);
+        URL.revokeObjectURL(candidate.url);
+        evicted = true;
+        break;
+      }
+      if (!evicted) break;
     }
     cache.set(key, { url, blob });
     return url;
@@ -371,14 +381,28 @@ export default function WhiteboardTutorPage() {
       try {
         let url = narrationCacheRef.current.get(cacheKey)?.url;
         if (!url) {
-          const blob = await synthesizeNarrationWithRetry({
-            text: spoken,
-            examProgramId: programId,
-            voiceId: activeRef.current?.settings?.voiceId ?? null,
-            signal: controller.signal,
-          });
+          // Single-flight with pre-buffering: if a prefetch for this exact beat
+          // is already in flight, wait for it instead of synthesizing twice.
+          const inFlight = prefetchInFlightRef.current.get(cacheKey);
+          let blob: Blob | null = null;
+          if (inFlight) {
+            try {
+              blob = await inFlight.promise;
+            } catch {
+              blob = null;
+            }
+            if (controller.signal.aborted) return;
+          }
+          if (!blob) {
+            blob = await synthesizeNarrationWithRetry({
+              text: spoken,
+              examProgramId: programId,
+              voiceId: activeRef.current?.settings?.voiceId ?? null,
+              signal: controller.signal,
+            });
+          }
           if (controller.signal.aborted) return;
-          url = storeNarration(cacheKey, blob);
+          url = narrationCacheRef.current.get(cacheKey)?.url ?? storeNarration(cacheKey, blob);
         }
         if (controller.signal.aborted) return;
         const beatPromise = new Promise<void>((resolve) => {
@@ -569,8 +593,11 @@ export default function WhiteboardTutorPage() {
   }, []);
 
   useEffect(() => {
-    if (narrationMuted) stopNarration();
-  }, [narrationMuted, stopNarration]);
+    if (narrationMuted) {
+      stopNarration();
+      clearPrefetch();
+    }
+  }, [clearPrefetch, narrationMuted, stopNarration]);
 
   // Lesson pause freezes the tutor in place: the voice stops at the current
   // word (position preserved, captions stay up) and the chalk freezes. Resume
@@ -598,10 +625,8 @@ export default function WhiteboardTutorPage() {
       const text = buildStepNarration(step, index, total);
       const key = narrationCacheKey([activeRef.current?.id ?? "", turnKey, index, text]);
       if (narrationCacheRef.current.has(key) || prefetchInFlightRef.current.has(key)) return;
-      prefetchInFlightRef.current.add(key);
       const controller = new AbortController();
-      prefetchControllersRef.current.add(controller);
-      void synthesizeNarrationWithRetry({
+      const promise = synthesizeNarrationWithRetry({
         text,
         examProgramId: programId,
         voiceId: activeRef.current?.settings?.voiceId ?? null,
@@ -609,12 +634,15 @@ export default function WhiteboardTutorPage() {
       })
         .then((blob) => {
           storeNarration(key, blob);
+          return blob;
         })
-        .catch(() => undefined)
         .finally(() => {
-          prefetchInFlightRef.current.delete(key);
-          prefetchControllersRef.current.delete(controller);
+          if (prefetchInFlightRef.current.get(key)?.controller === controller) {
+            prefetchInFlightRef.current.delete(key);
+          }
         });
+      prefetchInFlightRef.current.set(key, { promise, controller });
+      void promise.catch(() => undefined);
     },
     [narrationMuted, programId, sharedView, storeNarration],
   );
@@ -650,6 +678,7 @@ export default function WhiteboardTutorPage() {
       runSeq.current = runId;
       stopDrawingTimer();
       stopNarration();
+      clearPrefetch();
       abortRef.current?.abort();
 
       const controller = new AbortController();
@@ -671,7 +700,7 @@ export default function WhiteboardTutorPage() {
       // Keep the previous board fully visible while the next reply streams and
       // restart the reveal only once the new board is complete.
       setLiveAutoPlay(false);
-    setPlaybackPaused(false);
+      setPlaybackPaused(false);
       setRevealedTopic(0);
       setFocusStep(null);
       // The first answer gets a planning pause so the student sees the route
@@ -849,7 +878,7 @@ export default function WhiteboardTutorPage() {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration],
+    [clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration],
   );
 
   const startLesson = useCallback(
@@ -888,6 +917,7 @@ export default function WhiteboardTutorPage() {
     abortRef.current = null;
     stopDrawingTimer();
     stopNarration();
+    clearPrefetch();
     setActive(null);
     setPhase("idle");
     setStreamError(null);
@@ -912,7 +942,7 @@ export default function WhiteboardTutorPage() {
     setRevealedTopic(0);
     setFocusStep(null);
     clearAttachment();
-  }, [clearAttachment, setActive, stopDrawingTimer, stopNarration]);
+  }, [clearAttachment, clearPrefetch, setActive, stopDrawingTimer, stopNarration]);
 
   const openSession = useCallback(
     (session: WhiteboardSession) => {
@@ -921,6 +951,7 @@ export default function WhiteboardTutorPage() {
       abortRef.current = null;
       stopDrawingTimer();
       stopNarration();
+      clearPrefetch();
       const normalized = normalizeSession(session);
       setActive({
         ...normalized,
@@ -938,12 +969,12 @@ export default function WhiteboardTutorPage() {
       setCollapsed(false);
       setPlanPreview(null);
       setLiveAutoPlay(false);
-    setPlaybackPaused(false);
+      setPlaybackPaused(false);
       setLivePlayKey((value) => value + 1);
       setRevealedTopic(0);
       setFocusStep(null);
     },
-    [setActive, stopDrawingTimer, stopNarration],
+    [clearPrefetch, setActive, stopDrawingTimer, stopNarration],
   );
 
   const deleteSession = useCallback(
@@ -1041,7 +1072,7 @@ export default function WhiteboardTutorPage() {
   const addPdfMaterial = useCallback(
     async (file: File, { attachToPrompt = false }: { attachToPrompt?: boolean } = {}) => {
       if (file.size > MAX_TUTOR_PDF_BYTES) {
-        toast.error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
+        toast.error("That PDF is larger than 4.5 MB. Choose a smaller file or split it.");
         return;
       }
 

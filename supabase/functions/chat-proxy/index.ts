@@ -9,7 +9,12 @@ import {
   getRequestedQuestionCount,
   type RetrievedQuestion,
 } from "../_shared/question-retrieve.ts";
-import { embedQueryWithBudget, generateEmbedding, generateEmbeddings, resolveEmbedKeys, lastEmbedError } from "../_shared/textbook-embed.ts";
+import {
+  embedQueryWithBudget,
+  generateEmbeddingBatch,
+  resolveEmbedKeys,
+  lastEmbedError,
+} from "../_shared/textbook-embed.ts";
 
 interface InboundAttachment {
   base64?: string;
@@ -29,7 +34,12 @@ interface RagOutcome {
   questions: RetrievedQuestion[];
 }
 
-const RAG_DEADLINE_MS = 12_000;
+/** Total wall-clock budget for embedding + both retrieval legs before the model call. */
+const RAG_TOTAL_BUDGET_MS = 6_000;
+/** Slice of that budget an interactive embedding call may consume. */
+const RAG_EMBED_BUDGET_MS = 3_500;
+/** Budget for a direct client `embed` request. */
+const EMBED_ACTION_BUDGET_MS = 12_000;
 
 // Bounded request limits: these endpoints are callable by any signed-in
 // student, so large bodies must be rejected before they reach paid model
@@ -78,17 +88,83 @@ Deno.serve(async (req) => {
     const encoder = new TextEncoder();
     const { action, systemPrompt, messages, text, texts, subject, retrievalQuery, examProgramId, queryEmbedding: clientEmbedding } = await req.json();
     if (examProgramId !== undefined && examProgramId !== "jupeb" && examProgramId !== "jamb") {
-      return new Response(JSON.stringify({ error: "Unsupported examination programme" }), { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
+      return jsonError("Unsupported examination programme");
     }
     const programme = examProgramId === "jamb" ? "jamb" : "jupeb";
-    const blocked = await guardAiAccess(supabase, user, programme, token);
-    if (blocked) return blocked;
 
-    // Single embedding (client use). Vault keys first, env fallback.
-    if (action === "embed") {
+    const isEmbedAction = action === "embed";
+    const isEmbedChunksAction = action === "embed-chunks";
+    const isEmbedBatchAction = action === "embed-batch";
+    let suppliedEmbedding: number[] | null = null;
+
+    // Validate cheap request shape BEFORE charging quota, so malformed or
+    // oversized requests do not burn limits.
+    if (isEmbedAction) {
       if (typeof text !== "string" || text.length === 0 || text.length > MAX_EMBED_TEXT_CHARS) {
         return jsonError(`text must be 1-${MAX_EMBED_TEXT_CHARS} characters`);
       }
+    } else if (isEmbedBatchAction || isEmbedChunksAction) {
+      if (!Array.isArray(texts) || texts.length === 0 || texts.length > 25) {
+        return jsonError("texts must be an array of 1-25 strings");
+      }
+      if (texts.some((t: unknown) => typeof t !== "string" || t.length === 0 || t.length > MAX_EMBED_TEXT_CHARS)) {
+        return jsonError(`each text must be 1-${MAX_EMBED_TEXT_CHARS} characters`);
+      }
+    } else {
+      if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_CHAT_MESSAGES) {
+        return jsonError(`messages must contain 1-${MAX_CHAT_MESSAGES} entries`);
+      }
+      let base64Budget = 0;
+      for (const rawMsg of messages) {
+        const m = rawMsg as InboundMessage;
+        if (!m || typeof m !== "object") return jsonError("Invalid message");
+        if (typeof m.content === "string" && m.content.length > MAX_MESSAGE_CHARS) {
+          return jsonError("Message is too long", 413);
+        }
+        const attachments = [m.attachment, ...(Array.isArray(m.attachments) ? m.attachments : [])];
+        for (const attachment of attachments) {
+          const b64 = attachment?.base64;
+          if (b64 === undefined) continue;
+          if (typeof b64 !== "string" || b64.length > MAX_ATTACHMENT_BASE64_CHARS) {
+            return jsonError("Attachment is too large", 413);
+          }
+          base64Budget += b64.length;
+          if (base64Budget > MAX_TOTAL_ATTACHMENT_BASE64_CHARS) {
+            return jsonError("Too many or oversized attachments", 413);
+          }
+        }
+      }
+      if (systemPrompt !== undefined && (typeof systemPrompt !== "string" || systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS)) {
+        return jsonError("systemPrompt is too long", 413);
+      }
+      if (retrievalQuery !== undefined && (typeof retrievalQuery !== "string" || retrievalQuery.length > MAX_RETRIEVAL_QUERY_CHARS)) {
+        return jsonError("retrievalQuery is too long", 413);
+      }
+      if (subject !== undefined && (typeof subject !== "string" || subject.length > 200)) {
+        return jsonError("subject is invalid");
+      }
+      // The browser already embeds the user's message for its local textbook
+      // index. Accepting that 768-dim vector here avoids paying for a second
+      // Gemini embedding call (and cuts RAG latency) for the exact same text.
+      // Values are bounds-checked and only ever used as cosine-search input.
+      suppliedEmbedding = Array.isArray(clientEmbedding)
+        && clientEmbedding.length === 768
+        && clientEmbedding.every((v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 10)
+        ? (clientEmbedding as number[])
+        : null;
+    }
+
+    const blocked = await guardAiAccess(
+      supabase,
+      user,
+      programme,
+      token,
+      isEmbedAction || isEmbedChunksAction ? "embed" : "chat",
+    );
+    if (blocked) return blocked;
+
+    // Single embedding (client use). Vault keys first, env fallback.
+    if (isEmbedAction) {
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
         return new Response(
@@ -96,7 +172,7 @@ Deno.serve(async (req) => {
           { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
         );
       }
-      const embedding = await generateEmbedding(text || "", embedKeys, "RETRIEVAL_QUERY");
+      const embedding = await embedQueryWithBudget(text as string, embedKeys, EMBED_ACTION_BUDGET_MS);
       if (!embedding) {
         return new Response(
           JSON.stringify({ embedding: [], error: "Search is temporarily unavailable. Please try again." }),
@@ -109,25 +185,53 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Client-facing batch embeddings for textbook indexing (up to 25 chunks
+    // per call). Uses the separate embedding quota so uploading a textbook
+    // never consumes the student's 100/day tutor quota or 20/min chat burst.
+    if (isEmbedChunksAction) {
+      const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
+      if (embedKeys.length === 0) {
+        return new Response(
+          JSON.stringify({ error: "Embedding service unavailable. Please try again." }),
+          { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        );
+      }
+      const batchController = new AbortController();
+      const batchTimer = setTimeout(() => batchController.abort(), 25_000);
+      let embeddings: (number[] | null)[];
+      try {
+        embeddings = await generateEmbeddingBatch(
+          texts as string[],
+          embedKeys,
+          "RETRIEVAL_DOCUMENT",
+          25,
+          batchController.signal,
+        );
+      } finally {
+        clearTimeout(batchTimer);
+      }
+      if (batchController.signal.aborted) {
+        return jsonError("Embedding service timed out. Please try again.", 504);
+      }
+      return new Response(
+        JSON.stringify({ embeddings }),
+        { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
+
     // Admin-only batch embeddings for backfilling the question-bank index.
     // Body: { action: "embed-batch", texts: string[] } (max 25 per call).
-    if (action === "embed-batch") {
-      const { data: profile } = await supabase
+    if (isEmbedBatchAction) {
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("is_admin")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
+      if (profileError) {
+        return jsonError("Could not verify admin permissions", 503);
+      }
       if (!profile?.is_admin) {
-        return new Response(
-          JSON.stringify({ error: "Admin only" }),
-          { status: 403, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-        );
-      }
-      if (!Array.isArray(texts) || texts.length === 0 || texts.length > 25) {
-        return jsonError("texts must be an array of 1-25 strings");
-      }
-      if (texts.some((t: unknown) => typeof t !== "string" || t.length === 0 || t.length > MAX_EMBED_TEXT_CHARS)) {
-        return jsonError(`each text must be 1-${MAX_EMBED_TEXT_CHARS} characters`);
+        return jsonError("Admin only", 403);
       }
       const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
       if (embedKeys.length === 0) {
@@ -136,55 +240,14 @@ Deno.serve(async (req) => {
           { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
         );
       }
-      const embeddings = await generateEmbeddings(texts, embedKeys, "RETRIEVAL_DOCUMENT");
+      const embeddings = await generateEmbeddingBatch(texts as string[], embedKeys, "RETRIEVAL_DOCUMENT", 25);
       return new Response(
         JSON.stringify({ embeddings, embedError: lastEmbedError }),
         { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_CHAT_MESSAGES) {
-      return jsonError(`messages must contain 1-${MAX_CHAT_MESSAGES} entries`);
-    }
-    let base64Budget = 0;
-    for (const rawMsg of messages) {
-      const m = rawMsg as InboundMessage;
-      if (!m || typeof m !== "object") return jsonError("Invalid message");
-      if (typeof m.content === "string" && m.content.length > MAX_MESSAGE_CHARS) {
-        return jsonError("Message is too long", 413);
-      }
-      const attachments = [m.attachment, ...(Array.isArray(m.attachments) ? m.attachments : [])];
-      for (const attachment of attachments) {
-        const b64 = attachment?.base64;
-        if (b64 === undefined) continue;
-        if (typeof b64 !== "string" || b64.length > MAX_ATTACHMENT_BASE64_CHARS) {
-          return jsonError("Attachment is too large", 413);
-        }
-        base64Budget += b64.length;
-        if (base64Budget > MAX_TOTAL_ATTACHMENT_BASE64_CHARS) {
-          return jsonError("Too many or oversized attachments", 413);
-        }
-      }
-    }
-    if (systemPrompt !== undefined && (typeof systemPrompt !== "string" || systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS)) {
-      return jsonError("systemPrompt is too long", 413);
-    }
-    if (retrievalQuery !== undefined && (typeof retrievalQuery !== "string" || retrievalQuery.length > MAX_RETRIEVAL_QUERY_CHARS)) {
-      return jsonError("retrievalQuery is too long", 413);
-    }
-    if (subject !== undefined && (typeof subject !== "string" || subject.length > 200)) {
-      return jsonError("subject is invalid");
-    }
-    // The browser already embeds the user's message for its local textbook
-    // index. Accepting that 768-dim vector here avoids paying for a second
-    // Gemini embedding call (and cuts RAG latency) for the exact same text.
-    // Values are bounds-checked and only ever used as cosine-search input.
-    const suppliedEmbedding = Array.isArray(clientEmbedding)
-      && clientEmbedding.length === 768
-      && clientEmbedding.every((v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 10)
-      ? (clientEmbedding as number[])
-      : null;
-
+    const inboundMessages = messages as InboundMessage[];
     let systemMsg = systemPrompt || (programme === "jamb" ? "You are a helpful JAMB/UTME subject tutor." : "You are a helpful assistant for JUPEB exam preparation.");
     if (programme === "jamb") systemMsg += "\n\nJAMB/UTME workspace active. Use only JAMB-tagged question references. A verified JAMB syllabus catalogue is indexed alongside the reviewed JAMB question bank; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. Do not invent past-question years, answer keys or official exam rules. When no JAMB source is retrieved, clearly state that you are using general subject knowledge. Never cite or use JUPEB question-bank content. Never append a \"From past questions\" section, citation list, or question-reference block to a reply — use a retrieved question only when it materially helps.";
     else systemMsg += "\n\nNever append a \"From past questions\" section, citation list, or question-reference block to a reply — use a retrieved question only when it materially helps.";
@@ -193,19 +256,23 @@ Deno.serve(async (req) => {
 
     const questionSearchQuery = buildQuestionRetrievalQuery(
       typeof retrievalQuery === "string" ? retrievalQuery : undefined,
-      messages as InboundMessage[],
+      inboundMessages,
     );
     if (questionSearchQuery) {
       // One embedding serves both retrieval legs (saves a duplicate Gemini
-      // call per message) with a hard 6.5s budget inside a hard 12s RAG deadline.
-      // Prefer the browser-computed embedding; only call Gemini when absent.
+      // call per message). Embed + retrieval share ONE overall budget so a
+      // slow embedding can never push time-to-first-byte past the deadline.
+      const ragStartedAt = Date.now();
+      const ragDeadline = ragStartedAt + RAG_TOTAL_BUDGET_MS;
       let queryEmbedding: number[] | null = suppliedEmbedding;
       if (!queryEmbedding) {
+        const embedBudget = Math.min(RAG_EMBED_BUDGET_MS, Math.max(250, ragDeadline - Date.now()));
         const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
         queryEmbedding = embedKeys.length > 0
-          ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
+          ? await embedQueryWithBudget(questionSearchQuery, embedKeys, embedBudget)
           : null;
       }
+      const remainingRagMs = Math.max(250, ragDeadline - Date.now());
       const ragPromise: Promise<RagOutcome> = Promise.all([
         retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: programme === "jamb"
@@ -227,16 +294,21 @@ Deno.serve(async (req) => {
           console.error("[RAG] retrieval failed:", String(err).slice(0, 200));
           return { chunks: [] as RetrievedChunk[], questions: [] as RetrievedQuestion[] };
         });
-      const outcome = await Promise.race([
-        ragPromise,
-        new Promise<RagOutcome>((resolve) => {
-          const timer = setTimeout(() => {
-            console.error(`[RAG] retrieval exceeded ${RAG_DEADLINE_MS}ms — continuing without RAG`);
-            resolve({ chunks: [], questions: [] });
-          }, RAG_DEADLINE_MS);
-          void ragPromise.then(() => clearTimeout(timer));
-        }),
-      ]);
+      const outcome = await new Promise<RagOutcome>((resolve) => {
+        let settled = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const finish = (value: RagOutcome) => {
+          if (settled) return;
+          settled = true;
+          if (timer !== undefined) clearTimeout(timer);
+          resolve(value);
+        };
+        timer = setTimeout(() => {
+          console.error(`[RAG] retrieval exceeded ${RAG_TOTAL_BUDGET_MS}ms — continuing without RAG`);
+          finish({ chunks: [], questions: [] });
+        }, remainingRagMs);
+        void ragPromise.then(finish);
+      });
       const rag = buildRAGContext(outcome.chunks);
       if (rag.promptBlock) {
         systemMsg += rag.promptBlock;
@@ -249,7 +321,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const chatMessages = (messages || []).filter((m: InboundMessage) => m.role !== "system").map((m: InboundMessage) => {
+    const chatMessages = inboundMessages.filter((m) => m.role !== "system").map((m) => {
       const attachments = [
         ...(m.attachment?.base64 ? [m.attachment] : []),
         ...(Array.isArray(m.attachments) ? m.attachments : []),
@@ -267,31 +339,48 @@ Deno.serve(async (req) => {
       };
     });
 
-    // Prepend the RAG reference events to whichever payload stream we end up
-    // sending (streamed answer, non-stream fallback, or structured error).
-    const withReferenceEvents = (base: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> =>
-      new ReadableStream({
+    // Prepend the RAG reference events to successful answer payloads only
+    // (streamed answer or non-stream fallback) — never to structured errors.
+    const withReferenceEvents = (base: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
+      const reader = base.getReader();
+      return new ReadableStream<Uint8Array>({
         async start(controller) {
-          if (referencesEvent) {
-            controller.enqueue(encoder.encode(referencesEvent));
+          try {
+            if (referencesEvent) controller.enqueue(encoder.encode(referencesEvent));
+            if (questionRefsEvent) controller.enqueue(encoder.encode(questionRefsEvent));
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              controller.enqueue(value);
+            }
+            controller.close();
+          } catch (err) {
+            console.error("[chat-proxy] stream relay failed:", String(err).slice(0, 200));
+            try {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "The tutor is taking a short breather. Please try again in a moment." })}\n\n`));
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+            } catch {
+              // Client already disconnected.
+            }
           }
-          if (questionRefsEvent) {
-            controller.enqueue(encoder.encode(questionRefsEvent));
+        },
+        async cancel(reason) {
+          try {
+            await reader.cancel(reason);
+          } catch {
+            // Already closed.
           }
-          const reader = base.getReader();
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            controller.enqueue(value);
-          }
-          controller.close();
         },
       });
+    };
 
     // Try streaming first (strict → throws on total election failure so we can
     // fall back). During Gemini capacity crunches the streaming endpoint can
     // 503 or hang while plain generateContent still answers — this keeps the
     // AI usable by delivering the whole answer as a single choices delta.
+    // Both stages use bounded election deadlines so a worst-case fallback does
+    // not stack two 30s elections on top of each other.
     let aiStream: ReadableStream<Uint8Array> | null = null;
     let fallbackText: string | null = null;
     let streamFailure = "";
@@ -300,14 +389,25 @@ Deno.serve(async (req) => {
         Deno.env,
         systemMsg,
         chatMessages,
-        { temperature: 0.7, maxTokens: 8192 },
+        {
+          temperature: 0.7,
+          maxTokens: 8192,
+          feature: "chat-proxy",
+          electionDeadlineMs: 15_000,
+        },
         true
       );
     } catch (err) {
       streamFailure = err instanceof Error ? err.message : String(err);
       console.warn("[chat-proxy] streaming election failed, trying non-streaming fallback:", streamFailure.slice(0, 300));
       try {
-        fallbackText = await aiChatText(Deno.env, systemMsg, chatMessages, { temperature: 0.7, maxTokens: 8192, bypassBackoff: true });
+        fallbackText = await aiChatText(Deno.env, systemMsg, chatMessages, {
+          temperature: 0.7,
+          maxTokens: 8192,
+          feature: "chat-proxy-fallback",
+          bypassBackoff: true,
+          electionDeadlineMs: 12_000,
+        });
         console.warn("[chat-proxy] non-streaming fallback succeeded");
       } catch (err2) {
         const textFailure = err2 instanceof Error ? err2.message : String(err2);
@@ -320,7 +420,7 @@ Deno.serve(async (req) => {
             c.close();
           },
         });
-        return new Response(withReferenceEvents(errStream), {
+        return new Response(errStream, {
           headers: { ...SSE_HEADERS },
         });
       }

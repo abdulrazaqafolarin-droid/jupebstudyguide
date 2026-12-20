@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { computeKeyWarnings } from "@/lib/ai-key-warnings";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
@@ -192,6 +193,11 @@ export default function FishAudioStudio() {
     () => keys.filter((key) => key.is_active && !key.token_exhausted).length,
     [keys],
   );
+  const keyWarnings = useMemo(
+    () => (keys.length > 0 ? computeKeyWarnings(keys, health) : []),
+    [keys, health],
+  );
+  const criticalWarningCount = keyWarnings.filter((warning) => warning.severity === "critical").length;
 
   const refreshAll = async () => {
     setRefreshing(true);
@@ -421,6 +427,39 @@ export default function FishAudioStudio() {
           />
         </div>
       </motion.section>
+
+      {keyWarnings.length > 0 && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className={cn(
+            "rounded-2xl border px-4 py-3 text-sm",
+            criticalWarningCount > 0
+              ? "border-red-500/30 bg-red-500/5"
+              : "border-amber-500/30 bg-amber-500/5",
+          )}
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", criticalWarningCount > 0 ? "text-red-500" : "text-amber-500")} />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Advance key warnings</p>
+              <ul className="mt-2 space-y-1.5">
+                {keyWarnings.map((warning) => (
+                  <li key={warning.id}>
+                    <span className={cn("font-medium", warning.severity === "critical" ? "text-red-500" : "text-amber-500")}>
+                      {warning.title}:
+                    </span>{" "}
+                    <span className="text-muted-foreground">{warning.message}</span>
+                  </li>
+                ))}
+              </ul>
+              <Button size="sm" variant="outline" onClick={() => setShowAdd(true)} className="mt-3">
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Add replacement key
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="flex flex-col gap-3 rounded-2xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between">

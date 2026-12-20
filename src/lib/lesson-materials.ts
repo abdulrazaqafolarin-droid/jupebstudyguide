@@ -30,8 +30,11 @@ const MAX_SOURCE_TEXT = 600_000;
 const MAX_PDF_PAGES = 500;
 const MAX_OCR_PDF_PAGES = 12;
 
-/** Solvely's tutor upload contract: one PDF, 20 MB and the first 20 pages. */
-export const MAX_TUTOR_PDF_BYTES = 20 * 1024 * 1024;
+/**
+ * Tutor attachment contract: at most 4.5 MB of PDF bytes (6,000,000 base64
+ * chars, matching chat-proxy's per-attachment cap) and the first 20 pages.
+ */
+export const MAX_TUTOR_PDF_BYTES = 4_500_000;
 export const MAX_TUTOR_PDF_PAGES = 20;
 
 export interface PreparedPdf {
@@ -204,7 +207,7 @@ async function extractPdfText(
 
 /**
  * Prepare a PDF the same way Solvely's tutor does before it reaches the
- * server: reject anything over 20 MB and keep only the first 20 pages. The
+ * server: reject anything over 4.5 MB and keep only the first 20 pages. The
  * returned base64 is what goes to Gemini as an inline PDF attachment, so a
  * 300-page handbook costs the same as the pages the student actually asked
  * about.
@@ -214,7 +217,7 @@ export async function preparePdfForTutor(
   onProgress: (progress: MaterialProgress) => void = () => {},
 ): Promise<PreparedPdf> {
   if (file.size > MAX_TUTOR_PDF_BYTES) {
-    throw new Error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
+    throw new Error("That PDF is larger than 4.5 MB. Choose a smaller file or split it.");
   }
   if (file.size === 0) throw new Error("That PDF is empty.");
 
@@ -259,7 +262,7 @@ export async function preparePdfForTutor(
   const name = safePdfName(file.name);
   const prepared = new File([bytes as BlobPart], name, { type: "application/pdf" });
   if (prepared.size > MAX_TUTOR_PDF_BYTES) {
-    throw new Error("That PDF is still larger than 20 MB after trimming. Try a smaller file.");
+    throw new Error("That PDF is still larger than 4.5 MB after trimming. Try a smaller file.");
   }
 
   onProgress({ stage: "PDF ready", pct: 99, pages: pageCount });

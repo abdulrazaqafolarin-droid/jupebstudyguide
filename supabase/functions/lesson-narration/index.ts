@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS, guardAiAccess } from "../_shared/ai.ts";
 import { classifyError, loadRouterContext, resolveKeys } from "../_shared/ai-router.ts";
+import { runInBackground } from "../_shared/background.ts";
 import {
   FishAudioError,
   synthesizeFishSpeech,
@@ -16,6 +17,9 @@ import {
 
 const MAX_TEXT_CHARS = 1_200;
 const MAX_VOICE_ID_CHARS = 120;
+/** Overall wall-clock cap across every key attempt for one narration request. */
+const NARRATION_TOTAL_BUDGET_MS = 30_000;
+const NARRATION_PER_KEY_TIMEOUT_MS = 22_000;
 
 interface NarrationBody {
   text?: unknown;
@@ -83,6 +87,9 @@ Deno.serve(async (req) => {
   const text = rawText.replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_CHARS);
   if (!text) return badRequest("Narration text is required.");
 
+  if (body.examProgramId !== undefined && body.examProgramId !== "jupeb" && body.examProgramId !== "jamb") {
+    return badRequest("Unsupported examination programme.");
+  }
   const programme = body.examProgramId === "jamb" ? "jamb" : "jupeb";
   const blocked = await guardAiAccess(supabase, user, programme, token);
   if (blocked) return blocked;
@@ -98,31 +105,56 @@ Deno.serve(async (req) => {
       vaultConfigured,
     });
     return serviceUnavailable(
-      "Lesson narration is not configured yet. Ask your admin to add a Fish Audio key.",
+      vaultConfigured
+        ? "Lesson narration is cooling down right now. Try again in a moment."
+        : "Lesson narration is not configured yet. Ask your admin to add a Fish Audio key.",
     );
   }
 
   const model = Deno.env.get("FISH_MODEL") || "s3-pro-free";
   let lastDetail = "Narration failed.";
+  const startedAt = Date.now();
+  const bookkeeping = (task: () => Promise<void>) => {
+    // Bookkeeping never sits on the audio response path and never turns a
+    // successful (or failed) synthesis into an unhandled rejection.
+    runInBackground(async () => {
+      try {
+        await task();
+      } catch (bookkeepingError) {
+        console.error("[lesson-narration] Bookkeeping failed:", String(bookkeepingError).slice(0, 200));
+      }
+    });
+  };
+
   for (const key of keys) {
+    const remainingMs = NARRATION_TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (remainingMs <= 100) {
+      lastDetail = "Narration overall time budget reached.";
+      break;
+    }
+    const keyStarted = performance.now();
     if (key.keyId) markKeyUsed(supabaseUrl, supabaseKey, key.keyId);
     try {
       const speech = await synthesizeFishSpeech(key.apiKey, text, {
         model,
         referenceId: voiceId,
-        signal: AbortSignal.timeout(22_000),
+        signal: AbortSignal.timeout(Math.min(NARRATION_PER_KEY_TIMEOUT_MS, remainingMs)),
       });
-      if (key.keyId) {
-        await recordKeySuccess(supabaseUrl, supabaseKey, key.keyId);
+      const latencyMs = Math.round(performance.now() - keyStarted);
+      bookkeeping(async () => {
+        if (key.keyId) await recordKeySuccess(supabaseUrl, supabaseKey, key.keyId);
         await logKeyUsage(supabaseUrl, supabaseKey, {
           keyId: key.keyId,
           feature: "lesson-narration",
           model: speech.model,
           status: "success",
-        }).catch((error) => {
-          console.error("[lesson-narration] Failed to log usage:", error);
+          provider: "fish",
+          latencyMs,
+          httpStatus: 200,
+          keySource: key.keyId ? "vault" : "env",
+          usageSource: "tts",
         });
-      }
+      });
       return new Response(speech.audio, {
         headers: {
           ...CORS_HEADERS,
@@ -131,24 +163,21 @@ Deno.serve(async (req) => {
         },
       });
     } catch (error) {
+      const latencyMs = Math.round(performance.now() - keyStarted);
       const detail = error instanceof FishAudioError
         ? `[${error.status || "network"}] ${error.detail || error.message}`
         : error instanceof Error
           ? error.message
           : String(error);
       lastDetail = detail;
+      const status = error instanceof FishAudioError ? error.status : 0;
+      const kind = classifyError(status, detail);
       console.warn(`[lesson-narration] Key "${key.label}" failed: ${detail}`);
-      if (key.keyId) {
-        const kind = classifyError(
-          error instanceof FishAudioError ? error.status : 0,
-          detail,
-        );
-        if (kind === "quota") {
-          await recordKeyQuotaFailure(supabaseUrl, supabaseKey, key.keyId, detail);
-        } else if (kind === "fatal") {
-          await recordKeyFatalFailure(supabaseUrl, supabaseKey, key.keyId, detail);
-        } else {
-          await recordKeyTransientFailure(supabaseUrl, supabaseKey, key.keyId, detail);
+      bookkeeping(async () => {
+        if (key.keyId) {
+          if (kind === "quota") await recordKeyQuotaFailure(supabaseUrl, supabaseKey, key.keyId, detail);
+          else if (kind === "fatal") await recordKeyFatalFailure(supabaseUrl, supabaseKey, key.keyId, detail);
+          else await recordKeyTransientFailure(supabaseUrl, supabaseKey, key.keyId, detail);
         }
         await logKeyUsage(supabaseUrl, supabaseKey, {
           keyId: key.keyId,
@@ -156,13 +185,18 @@ Deno.serve(async (req) => {
           model,
           status: kind === "quota" ? "quota_error" : "error",
           errorMessage: detail.slice(0, 300),
-        }).catch((logError) => {
-          console.error("[lesson-narration] Failed to log error:", logError);
+          provider: "fish",
+          keySource: key.keyId ? "vault" : "env",
+          errorKind: kind,
+          httpStatus: status,
+          latencyMs,
+          usageSource: "tts",
         });
-      }
+      });
     }
   }
 
+  console.warn("[lesson-narration] All Fish Audio attempts failed:", lastDetail.slice(0, 200));
   return serviceUnavailable(
     "The tutor could not speak this step right now. The lesson continues on screen; try again in a moment.",
   );

@@ -77,11 +77,11 @@ function buildMessages(system: string, history: AIChatMessage[], ragContext?: st
 }
 
 /** How long to wait for response headers before giving up. Must exceed
- * chat-proxy's worst case (RAG ~12s + stream election ~57s + non-stream
- * fallback ~45s + overhead) — otherwise the client would kill requests the
- * server is still working on. Once headers arrive, the stall watchdog below
- * owns the body (also matches the server's own 45s idle watchdog). */
-const PRE_HEADERS_TIMEOUT_MS = 120_000;
+ * chat-proxy's worst case (RAG ~6s + stream election ~15s + non-stream
+ * fallback ~12s + overhead) so the client doesn't kill work the server is
+ * still completing. Once headers arrive, the stall watchdog owns the body
+ * (matching the server's own 45s idle watchdog). */
+const PRE_HEADERS_TIMEOUT_MS = 60_000;
 
 export async function streamChat(
   systemPrompt: string,
@@ -147,13 +147,18 @@ export async function streamChat(
     let lastChunkAt = Date.now();
     let finished = false;
     const STALL_TIMEOUT_MS = 45000;
+    const STALL_TIMEOUT_MESSAGE = "The tutor took too long to respond. Please try again.";
+    let stallTimedOut = false;
 
-    // Stall watchdog: a silent stream is cancelled so we never hang forever.
+    // Stall watchdog: a silent stream is cancelled and surfaced as an error
+    // (never a clean onDone, which would leave the student with a blank reply).
     void (async () => {
       while (!finished) {
-        await new Promise((r) => setTimeout(r, 5000));
+        await new Promise((r) => setTimeout(r, 1000));
         if (!finished && Date.now() - lastChunkAt > STALL_TIMEOUT_MS) {
+          stallTimedOut = true;
           try { await reader.cancel("stall timeout"); } catch { /* already closed */ }
+          ac.abort();
           return;
         }
       }
@@ -174,6 +179,10 @@ export async function streamChat(
         if (!trimmed || !trimmed.startsWith("data: ")) continue;
         const data = trimmed.slice(6).trim();
         if (data === "[DONE]") {
+          if (stallTimedOut) {
+            callbacks.onError(STALL_TIMEOUT_MESSAGE);
+            return;
+          }
           if (streamError && !receivedContent) {
             console.warn("[AI] stream error:", streamError);
             callbacks.onError(friendlyAIError(streamError));
@@ -202,6 +211,10 @@ export async function streamChat(
         } catch (e) { console.warn('AI stream parse error:', e); }
       }
     }
+    if (stallTimedOut) {
+      callbacks.onError(STALL_TIMEOUT_MESSAGE);
+      return;
+    }
     if (streamError && !receivedContent) {
       console.warn("[AI] stream error:", streamError);
       callbacks.onError(friendlyAIError(streamError));
@@ -215,6 +228,10 @@ export async function streamChat(
     // User pressed stop → keep the partial answer and finish cleanly.
     if (signal?.aborted) {
       callbacks.onDone();
+      return;
+    }
+    if (stallTimedOut) {
+      callbacks.onError(STALL_TIMEOUT_MESSAGE);
       return;
     }
     if (timedOut) {
@@ -259,8 +276,45 @@ export async function generateEmbedding(text: string): Promise<number[]> {
   }
 
   const data = await res.json();
-  if (!data.embedding?.length) {
-    throw new Error("Empty embedding returned");
+  if (!isValidEmbedding(data?.embedding)) {
+    throw new Error("Empty or invalid embedding returned");
   }
   return data.embedding as number[];
+}
+
+function isValidEmbedding(value: unknown): value is number[] {
+  return Array.isArray(value)
+    && value.length === 768
+    && value.every((entry) => typeof entry === "number" && Number.isFinite(entry));
+}
+
+/**
+ * Embed up to 25 chunks in one request using the separate embedding quota
+ * (so textbook indexing never eats the tutor's daily/burst AI allowance).
+ * Returns null entries for chunks the provider failed to embed.
+ */
+export async function generateEmbeddingsBatch(texts: string[]): Promise<(number[] | null)[]> {
+  if (texts.length === 0) return [];
+  const token = await getAuthToken();
+  const res = await fetch(FUNCTION_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action: "embed-chunks", texts }),
+    signal: AbortSignal.timeout(35000),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    console.warn(`Embedding batch failed (${res.status}):`, body.slice(0, 300));
+    throw new Error(`Embedding error (${res.status}): ${body}`);
+  }
+  const data = await res.json();
+  if (!Array.isArray(data.embeddings) || data.embeddings.length !== texts.length) {
+    throw new Error("Invalid embedding batch response");
+  }
+  return data.embeddings.map((embedding: unknown) =>
+    isValidEmbedding(embedding) ? embedding : null,
+  );
 }

@@ -51,7 +51,7 @@ export function fileToBase64(file: File): Promise<string> {
 
 /**
  * Turn a selected file into the exact payload the tutor receives. PDFs go
- * through the same 20 MB/first-20-pages preparation as whiteboard materials,
+ * through the same 4.5 MB/first-20-pages preparation as whiteboard materials,
  * so every AI surface sends a readable, bounded document rather than relying
  * on the browser's MIME guess or an untrimmed upload.
  */

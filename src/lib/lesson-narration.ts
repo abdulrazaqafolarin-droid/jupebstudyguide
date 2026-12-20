@@ -12,7 +12,37 @@ import type { BoardStep } from "@/lib/whiteboard-tutor";
 
 const NARRATION_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lesson-narration`;
 const MAX_NARRATION_CHARS = 1_200;
-const REQUEST_TIMEOUT_MS = 20_000;
+// The edge function may spend up to 30s across its Fish key pool; leave room
+// for auth/guard/key-resolution overhead so this timeout only cuts truly hung
+// requests and never aborts a valid server-side second-key attempt.
+const REQUEST_TIMEOUT_MS = 35_000;
+
+/** HTTP failure carrying the status so retries can tell permanent from transient. */
+class NarrationHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "NarrationHttpError";
+    this.status = status;
+  }
+}
+
+function narrationErrorMessage(body: string, status: number): string {
+  const trimmed = body.trim();
+  if (trimmed) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: unknown };
+      if (typeof parsed?.error === "string" && parsed.error.trim()) {
+        return parsed.error.trim().slice(0, 400);
+      }
+    } catch {
+      // Plain-text body.
+    }
+    return trimmed.slice(0, 400);
+  }
+  return `Narration request failed (${status}).`;
+}
 
 export type NarrationProgram = ExamProgramId;
 
@@ -87,41 +117,67 @@ export async function synthesizeNarrationAudio({
   signal,
 }: NarrationRequest): Promise<Blob> {
   const spoken = cleanNarrationText(text);
-  if (!spoken) throw new Error("Narration text is empty.");
+  if (!spoken) throw new NarrationHttpError(400, "Narration text is empty.");
 
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("No active session.");
+  if (!session) throw new NarrationHttpError(401, "No active session.");
 
-  const response = await fetch(NARRATION_FUNCTION_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify({
-      text: spoken,
-      examProgramId,
-      ...(voiceId ? { voiceId } : {}),
-    }),
-    signal: signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  // One controller owns both the caller's abort and the request timeout, so a
+  // caller-supplied signal never disables the timeout (or vice versa).
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(detail || `Narration request failed (${response.status}).`);
+  try {
+    const response = await fetch(NARRATION_FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        text: spoken,
+        examProgramId,
+        ...(voiceId ? { voiceId } : {}),
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new NarrationHttpError(response.status, narrationErrorMessage(detail, response.status));
+    }
+
+    const audio = await response.blob();
+    if (!audio.size) throw new Error("Narration audio was empty.");
+    return audio;
+  } catch (error) {
+    if (timedOut && !signal?.aborted) {
+      throw new DOMException("Narration request timed out", "TimeoutError");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", abortFromCaller);
   }
-
-  const audio = await response.blob();
-  if (!audio.size) throw new Error("Narration audio was empty.");
-  return audio;
 }
 
 const RETRY_DELAYS_MS = [0, 900, 2_500];
 
 /** Permanent failures must fail fast so the board never stalls on them. */
 function isPermanentNarrationError(error: unknown): boolean {
+  if (error instanceof NarrationHttpError) {
+    if (error.status === 429 || error.status === 408 || error.status >= 500) return false;
+    if (error.status >= 400 && error.status < 500) return true;
+  }
   const message = error instanceof Error ? error.message : String(error);
-  return /no active session|narration text is empty|401|403/i.test(message);
+  return /no active session|narration text is empty|unauthori[sz]ed|forbidden|programme access/i.test(message);
 }
 
 /**
@@ -139,18 +195,27 @@ export async function synthesizeNarrationWithRetry(
     if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     if (RETRY_DELAYS_MS[index] > 0) {
       await new Promise<void>((resolve) => {
-        const timer = window.setTimeout(resolve, RETRY_DELAYS_MS[index]);
-        request.signal?.addEventListener("abort", () => {
+        const onAbort = () => {
           window.clearTimeout(timer);
+          cleanup();
           resolve();
-        }, { once: true });
+        };
+        const cleanup = () => {
+          request.signal?.removeEventListener("abort", onAbort);
+        };
+        const timer = window.setTimeout(() => {
+          cleanup();
+          resolve();
+        }, RETRY_DELAYS_MS[index]);
+        request.signal?.addEventListener("abort", onAbort, { once: true });
       });
       if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     }
     try {
       return await synthesizeNarrationAudio(request);
     } catch (error) {
-      if (request.signal?.aborted || isPermanentNarrationError(error)) throw error;
+      if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (isPermanentNarrationError(error)) throw error;
       lastError = error;
     }
   }

@@ -12,6 +12,7 @@ import {
   type VaultKey,
   type VaultProvider,
   type GeminiUsageMeta,
+  type KeyUsageLogParams,
 } from "./keyVault.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
@@ -93,6 +94,26 @@ export interface RouterOpts {
    * callers that must always see fresh provider output). Defaults to true.
    */
   cache?: boolean;
+  /**
+   * Optional feature label stored in ai_usage_log for attribution (defaults
+   * to "ai-router" / "ai-router-stream"). Edge functions should pass their own
+   * feature name so telemetry is not all grouped under one generic bucket.
+   */
+  feature?: string;
+  /**
+   * Per-call election deadline override in ms. Clamped to 1s..120s. Used by
+   * interactive fallbacks that must stay snappy and by long JSON parses that
+   * legitimately need more than the 30s default.
+   */
+  electionDeadlineMs?: number;
+}
+
+function electionDeadlineFor(opts: RouterOpts): number {
+  const raw = opts.electionDeadlineMs;
+  if (raw !== undefined && Number.isFinite(raw)) {
+    return Math.max(1_000, Math.min(120_000, Math.round(raw)));
+  }
+  return ELECTION_DEADLINE_MS;
 }
 
 export interface RouterContext {
@@ -187,8 +208,27 @@ export function transientRetryDelayMs(
   return Date.now() + delay < deadline ? delay : null;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener("abort", finish);
+      resolve();
+    };
+    timer = setTimeout(finish, ms);
+    if (signal) {
+      if (signal.aborted) {
+        finish();
+        return;
+      }
+      signal.addEventListener("abort", finish, { once: true });
+    }
+  });
 }
 
 // ============================================================
@@ -277,6 +317,68 @@ export async function resolveKeysForProviders(
  * the moment the provider responds instead of after two extra PostgREST
  * round trips.
  */
+interface AttemptTelemetry {
+  requestId?: string;
+  latencyMs?: number;
+  ttftMs?: number;
+  streamed?: boolean;
+  httpStatus?: number;
+  attemptIndex?: number;
+  usageSource?: string;
+  errorKind?: string;
+}
+
+function totalTokensFrom(usageMeta?: GeminiUsageMeta): number {
+  if (!usageMeta) return 0;
+  const prompt = usageMeta.promptTokenCount ?? 0;
+  const completion = usageMeta.candidatesTokenCount ?? 0;
+  return Math.max(0, Math.round(usageMeta.totalTokenCount ?? prompt + completion));
+}
+
+function keySourceFor(key: ResolvedKey): "vault" | "env" {
+  return key.keyId ? "vault" : "env";
+}
+
+function usageLogParams(
+  key: ResolvedKey,
+  providerName: string,
+  status: "success" | "quota_error" | "error",
+  detail: string,
+  feature: string,
+  model: string,
+  usageMeta: GeminiUsageMeta | undefined,
+  telemetry: AttemptTelemetry
+): KeyUsageLogParams {
+  return {
+    keyId: key.keyId,
+    feature,
+    usageMeta,
+    model,
+    status,
+    errorMessage: status === "success" ? undefined : detail.slice(0, 300),
+    requestId: telemetry.requestId,
+    attemptIndex: telemetry.attemptIndex,
+    provider: providerName,
+    keySource: keySourceFor(key),
+    errorKind: status === "success" ? undefined : telemetry.errorKind,
+    httpStatus: telemetry.httpStatus,
+    latencyMs: telemetry.latencyMs,
+    ttftMs: telemetry.ttftMs,
+    streamed: telemetry.streamed,
+    usageSource: telemetry.usageSource ?? (usageMeta ? "provider" : undefined),
+  };
+}
+
+/**
+ * Bookkeeping must not sit on the critical path. The isolate stays alive
+ * via waitUntil, so the write still lands, but the student gets the answer
+ * the moment the provider responds instead of after extra PostgREST round
+ * trips. Provider-level health is handled once per provider by the runners,
+ * never here (a single key failure must not double-count its provider).
+ *
+ * Env-fallback keys are logged too (key_id NULL, key_source 'env') so admin
+ * telemetry no longer silently drops traffic that never touched the vault.
+ */
 function recordAttempt(
   ctx: RouterContext,
   providerName: string,
@@ -285,43 +387,60 @@ function recordAttempt(
   detail: string,
   feature: string,
   model: string,
-  usageMeta?: GeminiUsageMeta
+  usageMeta?: GeminiUsageMeta,
+  telemetry: AttemptTelemetry = {}
 ): void {
-  if (!key.keyId) {
-    // Env fallback key — no DB row to update; track in memory only.
-    if (kind === "success") recordSuccess(providerName, 0);
-    else recordError(providerName, detail, 0);
-    return;
-  }
+  const url = ctx.supabaseUrl;
+  const sk = ctx.supabaseKey;
+  if (!url || !sk) return;
+  const status: "success" | "quota_error" | "error" =
+    kind === "success" ? "success" : kind === "quota" ? "quota_error" : "error";
+  const params = usageLogParams(
+    key,
+    providerName,
+    status,
+    detail,
+    feature,
+    model,
+    usageMeta,
+    { ...telemetry, errorKind: kind === "success" ? undefined : telemetry.errorKind ?? kind }
+  );
   const keyId = key.keyId;
   if (kind === "success") {
-    recordSuccess(providerName, 0);
+    const tokens = totalTokensFrom(usageMeta);
     runInBackground(async () => {
-      await recordKeySuccess(ctx.supabaseUrl as string, ctx.supabaseKey as string, keyId);
-      await logKeyUsage(ctx.supabaseUrl as string, ctx.supabaseKey as string, {
-        keyId, feature, usageMeta, model, status: "success",
-      });
+      if (keyId) await recordKeySuccess(url, sk, keyId, tokens);
+      await logKeyUsage(url, sk, params);
     });
     return;
   }
-  recordError(providerName, detail, 0);
-  const url = ctx.supabaseUrl as string;
-  const sk = ctx.supabaseKey as string;
   runInBackground(async () => {
-    if (kind === "quota") {
-      await recordKeyQuotaFailure(url, sk, keyId, detail);
-      await logKeyUsage(url, sk, {
-        keyId, feature, model, status: "quota_error", errorMessage: detail,
-      });
-    } else if (kind === "fatal") {
-      await recordKeyFatalFailure(url, sk, keyId, detail);
-      await logKeyUsage(url, sk, {
-        keyId, feature, model, status: "error", errorMessage: detail,
-      });
-    } else {
-      await recordKeyTransientFailure(url, sk, keyId, detail);
+    if (keyId) {
+      if (kind === "quota") await recordKeyQuotaFailure(url, sk, keyId, detail);
+      else if (kind === "fatal") await recordKeyFatalFailure(url, sk, keyId, detail);
+      else await recordKeyTransientFailure(url, sk, keyId, detail);
     }
+    await logKeyUsage(url, sk, params);
   });
+}
+
+/** Log a terminal stream outcome without penalizing the key (e.g. client disconnected). */
+function logAttemptOnly(
+  ctx: RouterContext,
+  providerName: string,
+  key: ResolvedKey,
+  status: "success" | "quota_error" | "error",
+  detail: string,
+  feature: string,
+  model: string,
+  usageMeta: GeminiUsageMeta | undefined,
+  telemetry: AttemptTelemetry = {}
+): void {
+  const url = ctx.supabaseUrl;
+  const sk = ctx.supabaseKey;
+  if (!url || !sk) return;
+  const params = usageLogParams(key, providerName, status, detail, feature, model, usageMeta, telemetry);
+  runInBackground(() => logKeyUsage(url, sk, params));
 }
 
 // ============================================================
@@ -406,6 +525,8 @@ interface OpenAIBody {
   temperature: number;
   max_tokens: number;
   stream: boolean;
+  /** Groq emits a final usage chunk when asked; keeps stream token counts accurate. */
+  stream_options?: { include_usage: boolean };
   response_format?: { type: string };
 }
 
@@ -417,6 +538,7 @@ function buildOpenAIBody(provider: VaultProvider, systemPrompt: string, messages
     max_tokens: opts.maxTokens ?? 2048,
     stream,
   };
+  if (stream && provider === "groq") body.stream_options = { include_usage: true };
   if (opts.json) body.response_format = { type: "json_object" };
   return body;
 }
@@ -449,6 +571,7 @@ function parseGeminiUsage(data: GeminiResponse): GeminiUsageMeta | undefined {
 
 interface OpenAIResponse {
   choices?: Array<{ message?: { content?: string }; delta?: { content?: string } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   error?: { message?: string };
 }
 
@@ -456,19 +579,41 @@ function parseOpenAIText(data: OpenAIResponse): string | null {
   return data.choices?.[0]?.message?.content || null;
 }
 
-function parseSSEDelta(line: string): string | null {
+function parseOpenAIUsage(data: OpenAIResponse): GeminiUsageMeta | undefined {
+  const u = data.usage;
+  if (!u) return undefined;
+  if (
+    u.prompt_tokens === undefined &&
+    u.completion_tokens === undefined &&
+    u.total_tokens === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    promptTokenCount: u.prompt_tokens,
+    candidatesTokenCount: u.completion_tokens,
+    totalTokenCount: u.total_tokens,
+  };
+}
+
+interface ParsedSSELine {
+  delta?: string;
+  usage?: GeminiUsageMeta;
+}
+
+function parseSSELine(line: string): ParsedSSELine {
   const trimmed = line.trim();
-  if (!trimmed.startsWith("data: ")) return null;
-  const data = trimmed.slice(6).trim();
-  if (data === "[DONE]") return null;
+  if (!trimmed.startsWith("data:")) return {};
+  const data = trimmed.slice(5).trim();
+  if (!data || data === "[DONE]") return {};
   try {
     const parsed = JSON.parse(data) as OpenAIResponse & GeminiResponse;
-    const delta = parsed.choices?.[0]?.delta?.content;
-    if (delta) return delta;
-    const geminiText = parseGeminiText(parsed);
-    if (geminiText) return geminiText;
-  } catch { /* ignore parse error */ }
-  return null;
+    const delta = parsed.choices?.[0]?.delta?.content || parseGeminiText(parsed) || undefined;
+    const usage = parseOpenAIUsage(parsed) ?? parseGeminiUsage(parsed);
+    return { delta, usage };
+  } catch {
+    return {};
+  }
 }
 
 // ============================================================
@@ -480,17 +625,45 @@ export interface KeyAttemptFailure {
   kind: FailureKind;
   status: number;
   detail: string;
+  latencyMs?: number;
 }
 
 interface TextAttemptOk {
   ok: true;
   text: string;
   usageMeta?: GeminiUsageMeta;
+  latencyMs: number;
 }
 
 interface TextAttemptFail {
   ok: false;
   failure: KeyAttemptFailure;
+}
+
+function withTimeoutSignal(
+  timeoutMs: number,
+  external?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    try {
+      controller.abort(new DOMException("Request timed out", "TimeoutError"));
+    } catch {
+      controller.abort();
+    }
+  }, Math.max(1, timeoutMs));
+  const onAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) controller.abort(external.reason);
+    else external.addEventListener("abort", onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener("abort", onAbort);
+    },
+  };
 }
 
 async function attemptText(
@@ -499,11 +672,20 @@ async function attemptText(
   systemPrompt: string,
   messages: RouterMessage[],
   opts: RouterOpts,
-  deadline?: number
+  deadline?: number,
+  signal?: AbortSignal
 ): Promise<TextAttemptOk | TextAttemptFail> {
+  const t0 = performance.now();
+  const elapsed = () => Math.round(performance.now() - t0);
   const fail = (status: number, detail: string): TextAttemptFail => ({
     ok: false,
-    failure: { label: key.label, kind: classifyError(status, detail), status, detail },
+    failure: {
+      label: key.label,
+      kind: classifyError(status, detail),
+      status,
+      detail: signal?.aborted ? "aborted" : detail,
+      latencyMs: elapsed(),
+    },
   });
   // Clamp the per-attempt timeout to the remaining election deadline when one
   // is provided, so a late attempt can't overshoot the global cap by a full
@@ -511,6 +693,7 @@ async function attemptText(
   const timeoutMs = deadline !== undefined
     ? Math.max(1, Math.min(55_000, deadline - Date.now()))
     : 55_000;
+  const { signal: combinedSignal, cleanup } = withTimeoutSignal(timeoutMs, signal);
   try {
     if (provider === "gemini") {
       const model = modelFor(provider, opts);
@@ -520,7 +703,7 @@ async function attemptText(
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key.apiKey },
           body: JSON.stringify(buildGeminiBody(systemPrompt, messages, opts)),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: combinedSignal,
         }
       );
       if (!res.ok) {
@@ -530,14 +713,14 @@ async function attemptText(
       const data = (await res.json()) as GeminiResponse;
       const text = parseGeminiText(data);
       if (!text) return fail(200, "empty candidates in Gemini response");
-      return { ok: true, text, usageMeta: parseGeminiUsage(data) };
+      return { ok: true, text, usageMeta: parseGeminiUsage(data), latencyMs: elapsed() };
     }
     const base = provider === "groq" ? GROQ_BASE : NVIDIA_BASE;
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.apiKey}` },
       body: JSON.stringify(buildOpenAIBody(provider, systemPrompt, messages, opts, false)),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: combinedSignal,
     });
     if (!res.ok) {
       const err = await res.text().catch(() => "unknown");
@@ -546,10 +729,21 @@ async function attemptText(
     const data = (await res.json()) as OpenAIResponse;
     const text = parseOpenAIText(data);
     if (!text) return fail(200, "empty choices in provider response");
-    return { ok: true, text };
+    return { ok: true, text, usageMeta: parseOpenAIUsage(data), latencyMs: elapsed() };
   } catch (err) {
-    const detail = String(err).slice(0, 200);
-    return { ok: false, failure: { label: key.label, kind: "transient" as FailureKind, status: 0, detail } };
+    const detail = signal?.aborted ? "aborted" : `network: ${String(err).slice(0, 200)}`;
+    return {
+      ok: false,
+      failure: {
+        label: key.label,
+        kind: "transient" as FailureKind,
+        status: 0,
+        detail,
+        latencyMs: elapsed(),
+      },
+    };
+  } finally {
+    cleanup();
   }
 }
 
@@ -626,7 +820,7 @@ async function attemptStream(
     return { ok: true, stream: res.body };
   } catch (err) {
     disarm();
-    const detail = String(err).slice(0, 200);
+    const detail = signal.aborted ? "aborted" : String(err).slice(0, 200);
     return { ok: false, failure: { label: key.label, kind: "transient", status: 0, detail } };
   }
 }
@@ -662,10 +856,15 @@ async function runProviderText(
   messages: RouterMessage[],
   opts: RouterOpts,
   feature: string,
-  deadline: number
+  deadline: number,
+  signal?: AbortSignal,
+  requestId?: string
 ): Promise<ProviderSuccess> {
   const t0 = performance.now();
   const label = providerLabel(provider);
+  const abortedFailure = () =>
+    new ProviderFailure(label, [{ label: "-", kind: "transient", status: 0, detail: "aborted" }]);
+  if (signal?.aborted) throw abortedFailure();
   if (!opts.bypassBackoff && !shouldTryProvider(label)) {
     throw new ProviderFailure(label, [{ label: "-", kind: "transient", status: 0, detail: "provider in backoff" }]);
   }
@@ -674,10 +873,11 @@ async function runProviderText(
       label: "-",
       kind: "transient",
       status: 0,
-      detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
+      detail: `election deadline (${electionDeadlineFor(opts)}ms) reached`,
     }]);
   }
   const { keys, vaultConfigured } = await resolveKeys(ctx, provider, opts.bypassBackoff === true);
+  if (signal?.aborted) throw abortedFailure();
   if (keys.length === 0) {
     throw new ProviderFailure(label, [{
       label: "-",
@@ -690,13 +890,15 @@ async function runProviderText(
   }
   const model = modelFor(provider, opts);
   const keyFailures: KeyAttemptFailure[] = [];
+  let attemptIndex = 0;
   for (const key of keys) {
+    if (signal?.aborted) break;
     if (Date.now() >= deadline) {
       keyFailures.push({
         label: key.label,
         kind: "transient",
         status: 0,
-        detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
+        detail: `election deadline (${electionDeadlineFor(opts)}ms) reached`,
       });
       break;
     }
@@ -704,23 +906,41 @@ async function runProviderText(
     if (key.keyId && ctx.supabaseUrl && ctx.supabaseKey) {
       markKeyUsed(ctx.supabaseUrl, ctx.supabaseKey, key.keyId);
     }
-    let attempt = await attemptText(provider, key, systemPrompt, messages, opts, deadline);
-    while (!attempt.ok) {
+    attemptIndex += 1;
+    let attempt = await attemptText(provider, key, systemPrompt, messages, opts, deadline, signal);
+    while (!attempt.ok && !signal?.aborted) {
       const delay = transientRetryDelayMs(attempt.failure, retryCount, deadline);
       if (delay === null) break;
-      retryCount++;
-      if (delay > 0) await sleep(delay);
-      attempt = await attemptText(provider, key, systemPrompt, messages, opts, deadline);
+      retryCount += 1;
+      if (delay > 0) await sleep(delay, signal);
+      if (signal?.aborted || Date.now() >= deadline) break;
+      attemptIndex += 1;
+      attempt = await attemptText(provider, key, systemPrompt, messages, opts, deadline, signal);
     }
     if (attempt.ok) {
+      if (signal?.aborted) throw abortedFailure();
       const ms = Math.round(performance.now() - t0);
       recordSuccess(label, ms);
-      recordAttempt(ctx, label, key, "success", "", feature, model, attempt.usageMeta);
+      recordAttempt(ctx, label, key, "success", "", feature, model, attempt.usageMeta, {
+        requestId,
+        latencyMs: attempt.latencyMs,
+        httpStatus: 200,
+        attemptIndex,
+        usageSource: attempt.usageMeta ? "provider" : "unknown",
+      });
       return { text: attempt.text, provider: label, keyLabel: key.label, latency: ms };
     }
+    if (signal?.aborted) break;
     keyFailures.push(attempt.failure);
-    recordAttempt(ctx, label, key, attempt.failure.kind, attempt.failure.detail, feature, model);
+    recordAttempt(ctx, label, key, attempt.failure.kind, attempt.failure.detail, feature, model, undefined, {
+      requestId,
+      latencyMs: attempt.failure.latencyMs,
+      httpStatus: attempt.failure.status,
+      attemptIndex,
+      usageSource: "unknown",
+    });
   }
+  if (signal?.aborted) throw abortedFailure();
   const ms = Math.round(performance.now() - t0);
   recordError(label, keyFailures.map((k) => k.detail).join("; ").slice(0, 200), ms);
   throw new ProviderFailure(label, keyFailures);
@@ -731,6 +951,12 @@ export interface StreamSuccess {
   provider: string;
   keyLabel: string;
   key: ResolvedKey;
+  ctx: RouterContext;
+  feature: string;
+  model: string;
+  requestId: string;
+  startedAt: number;
+  attemptIndex: number;
 }
 
 // ============================================================
@@ -748,8 +974,11 @@ async function responseCacheKey(
   opts: RouterOpts,
 ): Promise<string> {
   return hashCacheKey({
-    v: 1,
+    v: 2,
     model: opts.model ?? null,
+    geminiModel: modelFor("gemini", opts),
+    groqModel: modelFor("groq", opts),
+    nvidiaModel: modelFor("nvidia", opts),
     temperature: opts.temperature ?? 0.7,
     maxTokens: opts.maxTokens ?? 2048,
     json: Boolean(opts.json),
@@ -788,41 +1017,76 @@ export async function routerText(
   return result;
 }
 
+/**
+ * True first-success race across providers: every provider starts immediately
+ * and the first one to produce text wins; the others are aborted so their
+ * in-flight fetches/retries stop and cannot record false key failures.
+ */
+async function raceProviderText(
+  ctx: RouterContext,
+  providers: VaultProvider[],
+  systemPrompt: string,
+  messages: RouterMessage[],
+  opts: RouterOpts,
+  feature: string,
+  deadline: number,
+  requestId: string
+): Promise<ProviderSuccess> {
+  if (providers.length === 0) throw new Error("All AI providers failed (no providers configured)");
+  return new Promise<ProviderSuccess>((resolve, reject) => {
+    const controllers = new Map<VaultProvider, AbortController>();
+    const failures: string[] = [];
+    let remaining = providers.length;
+    let settled = false;
+    for (const provider of providers) {
+      const ac = new AbortController();
+      controllers.set(provider, ac);
+      runProviderText(ctx, provider, systemPrompt, messages, opts, feature, deadline, ac.signal, requestId)
+        .then((result) => {
+          if (settled) return;
+          settled = true;
+          for (const [otherProvider, other] of controllers) {
+            if (otherProvider !== provider) other.abort();
+          }
+          console.log(`[Router] ${result.provider} responded in ${result.latency}ms`);
+          resolve(result);
+        })
+        .catch((err) => {
+          remaining -= 1;
+          if (settled) return;
+          failures.push(err instanceof ProviderFailure ? err.message : String(err));
+          if (remaining <= 0) {
+            settled = true;
+            reject(new Error(`All AI providers failed (${failures.join(" | ")})`));
+          }
+        });
+    }
+  });
+}
+
 async function routerTextUncached(
   systemPrompt: string,
   messages: RouterMessage[],
   opts: RouterOpts = {},
   ctx: RouterContext = loadRouterContext()
 ): Promise<ProviderSuccess> {
+  const deadline = Date.now() + electionDeadlineFor(opts);
+  const feature = opts.feature || "ai-router";
+  const requestId = crypto.randomUUID();
   // Images require Gemini Vision. Never strip an image and silently obtain
   // a text-only answer. Preserve the established PDF/file fallback behaviour.
   if (hasImageAttachment(messages)) {
-    const deadline = Date.now() + ELECTION_DEADLINE_MS;
     try {
-      return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, "ai-router", deadline);
+      return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, feature, deadline, undefined, requestId);
     } catch (err) {
       const detail = err instanceof ProviderFailure ? err.message : String(err);
       throw new Error(`Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${detail})`);
     }
   }
   if (hasAttachment(messages)) {
-    return geminiFirstScope(ctx, systemPrompt, messages, opts);
+    return geminiFirstScope(ctx, systemPrompt, messages, opts, deadline, feature, requestId);
   }
-  const deadline = Date.now() + ELECTION_DEADLINE_MS;
-  const settled = await Promise.allSettled(
-    PROVIDER_ORDER.map((p) => runProviderText(ctx, p, systemPrompt, messages, opts, "ai-router", deadline))
-  );
-  for (const s of settled) {
-    if (s.status === "fulfilled") {
-      console.log(`[Router] ${s.value.provider} responded in ${s.value.latency}ms`);
-      return s.value;
-    }
-  }
-  const reasons = settled
-    .filter((s): s is PromiseRejectedResult => s.status === "rejected")
-    .map((s) => (s.reason instanceof ProviderFailure ? s.reason.message : String(s.reason)))
-    .join(" | ");
-  throw new Error(`All AI providers failed (${reasons})`);
+  return raceProviderText(ctx, PROVIDER_ORDER, systemPrompt, messages, opts, feature, deadline, requestId);
 }
 
 
@@ -830,25 +1094,34 @@ async function geminiFirstScope(
   ctx: RouterContext,
   systemPrompt: string,
   messages: RouterMessage[],
-  opts: RouterOpts
+  opts: RouterOpts,
+  deadline: number,
+  feature: string,
+  requestId: string
 ): Promise<ProviderSuccess> {
-  const deadline = Date.now() + ELECTION_DEADLINE_MS;
   try {
-    return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, "ai-router", deadline);
+    return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, feature, deadline, undefined, requestId);
   } catch (err) {
     console.warn("[Router] Gemini failed for non-image attachment request, falling back to text-only providers");
     const textOnly = stripAttachments(messages);
-    const settled = await Promise.allSettled(
-      (["groq", "nvidia"] as VaultProvider[]).map((p) => runProviderText(ctx, p, systemPrompt, textOnly, opts, "ai-router", deadline))
-    );
-    for (const result of settled) {
-      if (result.status === "fulfilled") return result.value;
+    try {
+      return await raceProviderText(
+        ctx,
+        ["groq", "nvidia"],
+        systemPrompt,
+        textOnly,
+        opts,
+        feature,
+        deadline,
+        requestId
+      );
+    } catch (fallbackErr) {
+      throw new Error(
+        `All AI providers failed for attachment request (Gemini: ${
+          err instanceof ProviderFailure ? err.message : String(err)
+        } | ${fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)})`
+      );
     }
-    const reasons = settled
-      .filter((result): result is PromiseRejectedResult => result.status === "rejected")
-      .map((result) => (result.reason instanceof ProviderFailure ? result.reason.message : String(result.reason)))
-      .join(" | ");
-    throw new Error(`All AI providers failed for attachment request (Gemini: ${err instanceof ProviderFailure ? err.message : String(err)} | ${reasons})`);
   }
 }
 
@@ -928,34 +1201,119 @@ async function readWithIdleTimeout<T>(
 
 async function pipeProviderStream(
   entry: StreamSuccess,
-  controller: ReadableStreamDefaultController<Uint8Array>
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  isCancelled: () => boolean
 ): Promise<void> {
-  const reader = entry.stream.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let ttftMs: number | null = null;
+  let usageMeta: GeminiUsageMeta | undefined;
+  let usageSource: string | undefined;
+  const startedAt = entry.startedAt || performance.now();
+  const elapsed = () => Math.round(performance.now() - startedAt);
+  const telemetry = (): AttemptTelemetry => ({
+    requestId: entry.requestId,
+    latencyMs: elapsed(),
+    ttftMs: ttftMs ?? undefined,
+    streamed: true,
+    httpStatus: 200,
+    attemptIndex: entry.attemptIndex,
+    usageSource: usageSource ?? (usageMeta ? "provider_stream" : "unknown"),
+  });
+  const logCancelled = () => {
+    logAttemptOnly(
+      entry.ctx,
+      entry.provider,
+      entry.key,
+      "error",
+      "client disconnected before stream completed",
+      entry.feature,
+      entry.model,
+      usageMeta,
+      { ...telemetry(), errorKind: "aborted" }
+    );
+  };
+  const consumeLine = (line: string): string | undefined => {
+    const { delta, usage } = parseSSELine(line);
+    if (usage) {
+      usageMeta = usage;
+      usageSource = "provider_stream";
+    }
+    return delta;
+  };
   try {
     while (true) {
       const { done, value } = await readWithIdleTimeout(reader, STREAM_IDLE_TIMEOUT_MS);
+      if (isCancelled()) {
+        logCancelled();
+        return;
+      }
       if (done) break;
+      if (ttftMs === null) ttftMs = elapsed();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
       for (const line of lines) {
-        const delta = parseSSEDelta(line);
+        const delta = consumeLine(line);
+        if (delta) controller.enqueue(sseChoices(delta));
+      }
+    }
+    if (isCancelled()) {
+      logCancelled();
+      return;
+    }
+    if (buffer.trim()) {
+      for (const line of buffer.split("\n")) {
+        const delta = consumeLine(line);
         if (delta) controller.enqueue(sseChoices(delta));
       }
     }
     controller.enqueue(sseDone());
     controller.close();
+    // Usage/outcome is recorded only after the stream finishes, with real
+    // token counts, latency, TTFT and streaming flag.
+    recordAttempt(
+      entry.ctx,
+      entry.provider,
+      entry.key,
+      "success",
+      "",
+      entry.feature,
+      entry.model,
+      usageMeta,
+      telemetry()
+    );
   } catch (err) {
     try {
       await reader.cancel();
     } catch {
       // already closed — nothing to do
     }
-    controller.enqueue(sseError(`Stream failed (${entry.provider}): ${err}`));
-    controller.enqueue(sseDone());
-    controller.close();
+    if (isCancelled()) {
+      logCancelled();
+      return;
+    }
+    const detail = `stream failed: ${String(err).slice(0, 200)}`;
+    recordAttempt(
+      entry.ctx,
+      entry.provider,
+      entry.key,
+      "transient",
+      detail,
+      entry.feature,
+      entry.model,
+      usageMeta,
+      { ...telemetry(), errorKind: "stream_error" }
+    );
+    recordError(entry.provider, detail, elapsed());
+    try {
+      controller.enqueue(sseError(`Stream failed (${entry.provider}): ${err}`));
+      controller.enqueue(sseDone());
+      controller.close();
+    } catch {
+      // Client already went away.
+    }
   }
 }
 
@@ -1011,7 +1369,8 @@ async function hedgeStream(
   messages: RouterMessage[],
   opts: RouterOpts,
   feature: string,
-  deadline: number
+  deadline: number,
+  requestId: string
 ): Promise<StreamSuccess> {
   const keyFailures: KeyAttemptFailure[] = [];
   if (lanes.length === 0) throw new ProviderFailure("stream", keyFailures);
@@ -1066,6 +1425,7 @@ async function hedgeStream(
           markKeyUsed(ctx.supabaseUrl, ctx.supabaseKey, lane.key.keyId);
         }
 
+        let attemptIndex = 1;
         void (async () => {
           let attempt = await attemptStream(
             lane.provider,
@@ -1082,8 +1442,9 @@ async function hedgeStream(
           if (!attempt.ok) {
             const delay = transientRetryDelayMs(attempt.failure, 0, deadline);
             if (delay !== null) {
-              if (delay > 0) await sleep(delay);
+              if (delay > 0) await sleep(delay, ac.signal);
               if (!ac.signal.aborted) {
+                attemptIndex += 1;
                 attempt = await attemptStream(
                   lane.provider,
                   lane.key,
@@ -1096,35 +1457,47 @@ async function hedgeStream(
               }
             }
           }
-          return attempt;
+          return { attempt, attemptIndex };
         })()
-          .then((attempt) => {
+          .then(({ attempt, attemptIndex }) => {
             active -= 1;
             controllers.delete(ac);
-            if (settled) return;
+            if (settled) {
+              // Another lane won while this one already had response headers.
+              // Cancel its body so the losing provider stops generating (and
+              // the connection is released) instead of being silently dropped.
+              if (attempt.ok) {
+                try {
+                  void attempt.stream.cancel().catch(() => undefined);
+                } catch {
+                  // Stream already locked/closed.
+                }
+              }
+              return;
+            }
+            const laneMs = Math.round(performance.now() - startedAt);
+            const laneModel = modelFor(lane.provider, opts);
 
             if (attempt.ok) {
               settled = true;
               cleanup();
               for (const other of controllers) other.abort();
               controllers.clear();
-              const laneMs = Math.round(performance.now() - startedAt);
               console.log(`[Router] stream lane ${lane.providerLabel} responded in ${laneMs}ms (${lane.key.label})`);
               recordSuccess(lane.providerLabel, laneMs);
-              recordAttempt(
-                ctx,
-                lane.providerLabel,
-                lane.key,
-                "success",
-                "",
-                feature,
-                modelFor(lane.provider, opts)
-              );
+              // Key/usage bookkeeping is deferred until the SSE pipe finishes
+              // so the log row has real tokens, latency, TTFT and outcome.
               resolve({
                 stream: attempt.stream,
                 provider: lane.providerLabel,
                 keyLabel: lane.key.label,
                 key: lane.key,
+                ctx,
+                feature,
+                model: laneModel,
+                requestId,
+                startedAt,
+                attemptIndex,
               });
               return;
             }
@@ -1132,6 +1505,7 @@ async function hedgeStream(
             // A lane aborted because another lane won is not a key failure.
             if (!ac.signal.aborted) {
               keyFailures.push(attempt.failure);
+              recordError(lane.providerLabel, attempt.failure.detail, laneMs);
               recordAttempt(
                 ctx,
                 lane.providerLabel,
@@ -1139,7 +1513,15 @@ async function hedgeStream(
                 attempt.failure.kind,
                 attempt.failure.detail,
                 feature,
-                modelFor(lane.provider, opts)
+                laneModel,
+                undefined,
+                {
+                  requestId,
+                  latencyMs: laneMs,
+                  httpStatus: attempt.failure.status,
+                  attemptIndex,
+                  usageSource: "unknown",
+                }
               );
             }
             launch(ramp);
@@ -1149,12 +1531,32 @@ async function hedgeStream(
             active -= 1;
             controllers.delete(ac);
             if (settled) return;
+            const detail = String(err).slice(0, 200);
             keyFailures.push({
               label: `[${lane.providerLabel}] ${lane.key.label}`,
               kind: "transient",
               status: 0,
-              detail: String(err).slice(0, 200),
+              detail,
             });
+            if (!ac.signal.aborted) {
+              recordAttempt(
+                ctx,
+                lane.providerLabel,
+                lane.key,
+                "transient",
+                detail,
+                feature,
+                modelFor(lane.provider, opts),
+                undefined,
+                {
+                  requestId,
+                  latencyMs: Math.round(performance.now() - startedAt),
+                  httpStatus: 0,
+                  attemptIndex,
+                  usageSource: "unknown",
+                }
+              );
+            }
             launch(ramp);
             failIfDone();
           });
@@ -1168,7 +1570,7 @@ async function hedgeStream(
             label: `[${lane.providerLabel}] ${lane.key.label}`,
             kind: "transient",
             status: 0,
-            detail: `election deadline (${ELECTION_DEADLINE_MS}ms) reached`,
+            detail: `election deadline (${electionDeadlineFor(opts)}ms) reached`,
           });
         }
       }
@@ -1191,12 +1593,21 @@ export async function routerStream(
   strict = false
 ): Promise<ReadableStream<Uint8Array>> {
   const providers = providerOrderForMessages(messages);
-  const deadline = Date.now() + ELECTION_DEADLINE_MS;
+  const deadline = Date.now() + electionDeadlineFor(opts);
+  const feature = opts.feature || "ai-router-stream";
+  const requestId = crypto.randomUUID();
   const failures: string[] = [];
 
+  // Resolve every provider once, including the text-only fallbacks for
+  // attachment requests, so a Gemini failure doesn't trigger a second vault
+  // round-trip before streaming can start.
+  const resolveProviders: VaultProvider[] =
+    hasAttachment(messages) && canUseTextFallback(messages)
+      ? ["gemini", "groq", "nvidia"]
+      : providers;
   const { keysByProvider, vaultConfigured } = await resolveKeysForProviders(
     ctx,
-    providers,
+    resolveProviders,
     opts.bypassBackoff === true
   );
   for (const provider of providers) {
@@ -1208,6 +1619,24 @@ export async function routerStream(
     }`);
   }
 
+  const makeStream = (entry: StreamSuccess): ReadableStream<Uint8Array> => {
+    const reader = entry.stream.getReader();
+    let cancelled = false;
+    return new ReadableStream<Uint8Array>({
+      async start(controller) {
+        await pipeProviderStream(entry, controller, reader, () => cancelled);
+      },
+      async cancel(reason) {
+        cancelled = true;
+        try {
+          await reader.cancel(reason);
+        } catch {
+          // Already closed.
+        }
+      },
+    });
+  };
+
   const lanes = interleaveStreamLanes(keysByProvider, providers);
   if (lanes.length > 0) {
     try {
@@ -1217,14 +1646,11 @@ export async function routerStream(
         systemPrompt,
         messages,
         opts,
-        "ai-router-stream",
-        deadline
+        feature,
+        deadline,
+        requestId
       );
-      return new ReadableStream<Uint8Array>({
-        async start(controller) {
-          await pipeProviderStream(entry, controller);
-        },
-      });
+      return makeStream(entry);
     } catch (err) {
       failures.push(err instanceof ProviderFailure ? err.message : String(err));
     }
@@ -1234,8 +1660,7 @@ export async function routerStream(
     // Preserve the existing fallback for non-image documents only.
     const textOnly = stripAttachments(messages);
     const fallbackProviders: VaultProvider[] = ["groq", "nvidia"];
-    const fallback = await resolveKeysForProviders(ctx, fallbackProviders, opts.bypassBackoff === true);
-    const fallbackLanes = interleaveStreamLanes(fallback.keysByProvider, fallbackProviders);
+    const fallbackLanes = interleaveStreamLanes(keysByProvider, fallbackProviders);
     if (fallbackLanes.length > 0) {
       try {
         const entry = await hedgeStream(
@@ -1244,14 +1669,11 @@ export async function routerStream(
           systemPrompt,
           textOnly,
           opts,
-          "ai-router-stream",
-          deadline
+          feature,
+          deadline,
+          requestId
         );
-        return new ReadableStream<Uint8Array>({
-          async start(controller) {
-            await pipeProviderStream(entry, controller);
-          },
-        });
+        return makeStream(entry);
       } catch (err) {
         failures.push(err instanceof ProviderFailure ? err.message : String(err));
       }
@@ -1301,7 +1723,14 @@ export async function validateKey(
   const t0 = performance.now();
   const opts: RouterOpts = model ? { model, maxTokens: 16 } : { maxTokens: 16 };
   const resolved: ResolvedKey = { keyId: null, label: "test", apiKey, fromEnv: true };
-  const attempt = await attemptText(provider, resolved, "Reply with: ok", [{ role: "user", content: "Reply with: ok" }], opts);
+  const attempt = await attemptText(
+    provider,
+    resolved,
+    "Reply with: ok",
+    [{ role: "user", content: "Reply with: ok" }],
+    opts,
+    Date.now() + 15_000
+  );
   const ms = Math.round(performance.now() - t0);
   if (attempt.ok) {
     return { ok: true, provider: providerLabel(provider), model: modelFor(provider, opts), latencyMs: ms };

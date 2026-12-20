@@ -141,6 +141,21 @@ describe("FishAudioStudio", () => {
     expect(screen.getByText("Healthy keys")).toBeInTheDocument();
   });
 
+  it("shows an advance warning when the Fish pool has no failover capacity", async () => {
+    mocks.fetch.mockImplementation(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { action: string };
+      if (body.action === "list-keys") return jsonResponse({ keys: [fishKey] });
+      if (body.action === "get-key-health") return jsonResponse({ health: [] });
+      return jsonResponse({});
+    });
+    render(<FishAudioStudio />);
+
+    expect(await screen.findByText("Advance key warnings")).toBeInTheDocument();
+    expect(screen.getByText(/Only one healthy Fish Audio key/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /add replacement key/i }));
+    expect(screen.getByPlaceholderText("e.g. Primary, Backup, Team")).toBeInTheDocument();
+  });
+
   it("adds a Fish key and immediately runs the live test", async () => {
     render(<FishAudioStudio />);
     await screen.findByText("Primary Fish");

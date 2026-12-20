@@ -44,10 +44,40 @@ export async function resolveEmbedKey(
   return keys[0] || null;
 }
 
+function withTimeoutSignal(
+  timeoutMs: number,
+  external?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    try {
+      controller.abort(new DOMException("Embedding timed out", "TimeoutError"));
+    } catch {
+      controller.abort();
+    }
+  }, Math.max(1, timeoutMs));
+  const onAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) controller.abort(external.reason);
+    else external.addEventListener("abort", onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+/** Overall wall clock cap for a single-embedding call across all keys. */
+const EMBED_TOTAL_BUDGET_MS = 20_000;
+
 export async function generateEmbedding(
   text: string,
   apiKey?: string | string[],
-  taskType: EmbedTaskType = "RETRIEVAL_QUERY"
+  taskType: EmbedTaskType = "RETRIEVAL_QUERY",
+  signal?: AbortSignal
 ): Promise<number[] | null> {
   const keys = Array.isArray(apiKey) ? apiKey : apiKey ? [apiKey] : [];
   if (keys.length === 0) {
@@ -58,9 +88,14 @@ export async function generateEmbedding(
     console.warn("[Embed] No Gemini key available — embeddings unavailable");
     return null;
   }
-  // Fail over across keys (e.g. 429 on the first) before giving up.
+  // Fail over across keys (e.g. 429 on the first) before giving up, but bound
+  // the whole loop so N keys cannot multiply the per-key timeout by N.
+  const deadline = Date.now() + EMBED_TOTAL_BUDGET_MS;
   for (const key of keys) {
-    const vec = await geminiEmbed(text, key, taskType);
+    if (signal?.aborted) return null;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const vec = await geminiEmbed(text, key, taskType, signal, Math.min(15_000, remaining));
     if (vec) return vec;
   }
   return null;
@@ -71,7 +106,7 @@ export async function generateEmbeddings(
   apiKey?: string | string[],
   taskType: EmbedTaskType = "RETRIEVAL_DOCUMENT"
 ): Promise<(number[] | null)[]> {
-  return Promise.all(texts.map((t) => generateEmbedding(t, apiKey, taskType)));
+  return generateEmbeddingBatch(texts, apiKey, taskType, 20);
 }
 
 /**
@@ -84,6 +119,7 @@ export async function generateEmbeddingBatch(
   apiKey?: string | string[],
   taskType: EmbedTaskType = "RETRIEVAL_DOCUMENT",
   chunkSize = 20,
+  signal?: AbortSignal,
 ): Promise<(number[] | null)[]> {
   const keys = Array.isArray(apiKey) ? apiKey : apiKey ? [apiKey] : [];
   if (keys.length === 0) {
@@ -97,10 +133,12 @@ export async function generateEmbeddingBatch(
 
   const results: (number[] | null)[] = texts.map(() => null);
   for (let start = 0; start < texts.length; start += chunkSize) {
+    if (signal?.aborted) break;
     const chunk = texts.slice(start, start + chunkSize);
     let vectors: (number[] | null)[] | null = null;
     for (const key of keys) {
-      vectors = await geminiEmbedBatch(chunk, key, taskType);
+      if (signal?.aborted) break;
+      vectors = await geminiEmbedBatch(chunk, key, taskType, signal);
       if (vectors) break;
     }
     if (!vectors) continue;
@@ -111,6 +149,23 @@ export async function generateEmbeddingBatch(
   return results;
 }
 
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (timer !== undefined) clearTimeout(timer);
+      signal?.removeEventListener("abort", finish);
+      resolve();
+    };
+    timer = setTimeout(finish, ms);
+    signal?.addEventListener("abort", finish, { once: true });
+  });
+}
+
 // Batches run for hours and one exhausted key should not add a 15 second
 // backoff to every page. Park a key briefly after a 429, then try it again.
 const batchKeyCooldowns = new Map<string, number>();
@@ -119,7 +174,9 @@ async function geminiEmbedBatch(
   texts: string[],
   key: string,
   taskType: EmbedTaskType,
+  signal?: AbortSignal,
 ): Promise<(number[] | null)[] | null> {
+  if (signal?.aborted) return null;
   if ((batchKeyCooldowns.get(key) ?? 0) > Date.now()) return null;
 
   const body = JSON.stringify({
@@ -131,6 +188,8 @@ async function geminiEmbedBatch(
     })),
   });
   for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (signal?.aborted) return null;
+    const { signal: attemptSignal, cleanup } = withTimeoutSignal(signal ? 24_000 : 60_000, signal);
     try {
       const res = await fetch(
         `${EMBED_BASE}/models/${EMBED_MODEL}:batchEmbedContents`,
@@ -138,11 +197,12 @@ async function geminiEmbedBatch(
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key },
           body,
-          signal: AbortSignal.timeout(60_000),
+          signal: attemptSignal,
         },
       );
       if (!res.ok) {
         const err = await res.text().catch(() => "unknown");
+        if (signal?.aborted) return null;
         lastEmbedError = `Gemini batch error (${res.status}): ${err.slice(0, 900)}`;
         console.error(`[Embed] ${lastEmbedError}`);
         if (res.status === 429) {
@@ -152,7 +212,7 @@ async function geminiEmbedBatch(
           return null;
         }
         if (res.status >= 500) {
-          await new Promise((resolve) => setTimeout(resolve, 1_000 * 2 ** attempt));
+          await abortableSleep(1_000 * 2 ** attempt, signal);
           continue;
         }
         return null;
@@ -170,9 +230,12 @@ async function geminiEmbedBatch(
       lastEmbedError = null;
       return vectors;
     } catch (err) {
+      if (signal?.aborted) return null;
       lastEmbedError = `Gemini batch request failed: ${String(err).slice(0, 160)}`;
       console.error(`[Embed] ${lastEmbedError}`);
-      await new Promise((resolve) => setTimeout(resolve, 1_000 * 2 ** attempt));
+      await abortableSleep(1_000 * 2 ** attempt, signal);
+    } finally {
+      cleanup();
     }
   }
   return null;
@@ -181,8 +244,11 @@ async function geminiEmbedBatch(
 async function geminiEmbed(
   text: string,
   key: string,
-  taskType: EmbedTaskType
+  taskType: EmbedTaskType,
+  externalSignal?: AbortSignal,
+  timeoutMs = 15_000,
 ): Promise<number[] | null> {
+  const { signal, cleanup } = withTimeoutSignal(timeoutMs, externalSignal);
   try {
     const res = await fetch(
       `${EMBED_BASE}/models/${EMBED_MODEL}:embedContent`,
@@ -196,7 +262,7 @@ async function geminiEmbed(
           outputDimensionality: EMBED_DIMS,
         }),
         // A stalled embed call must never hang the whole chat request.
-        signal: AbortSignal.timeout(15_000),
+        signal,
       }
     );
     if (!res.ok) {
@@ -215,8 +281,14 @@ async function geminiEmbed(
     lastEmbedError = null;
     return values;
   } catch (err) {
-    console.error("[Embed] Gemini request failed:", String(err));
+    if (externalSignal?.aborted) {
+      console.warn("[Embed] Gemini request aborted:", String(err).slice(0, 120));
+    } else {
+      console.error("[Embed] Gemini request failed:", String(err));
+    }
     return null;
+  } finally {
+    cleanup();
   }
 }
 
@@ -224,23 +296,35 @@ async function geminiEmbed(
  * Embed a retrieval query with a hard wall-clock budget. Retrieval must never
  * take down the chat turn, so the embedding call is allowed at most
  * `budgetMs` before resolving to null (the caller then falls back to lexical
- * matching / no vector leg).
+ * matching / no vector leg). The timeout aborts the underlying fetch too, so
+ * abandoned requests stop consuming provider quota.
  */
 export async function embedQueryWithBudget(
   query: string,
   apiKey: string | string[] | undefined,
   budgetMs = 6_500,
+  externalSignal?: AbortSignal,
 ): Promise<number[] | null> {
-  const embeddingPromise = generateEmbedding(query, apiKey, "RETRIEVAL_QUERY")
-    .catch((err) => {
-      console.warn("[Embed] query embedding unavailable:", String(err).slice(0, 160));
-      return null;
-    });
-  return await new Promise<number[] | null>((resolve) => {
-    const timer = setTimeout(() => resolve(null), budgetMs);
-    void embeddingPromise.then((embedding) => {
-      clearTimeout(timer);
-      resolve(embedding);
-    });
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    try {
+      controller.abort(new DOMException("embedding budget exceeded", "TimeoutError"));
+    } catch {
+      controller.abort();
+    }
+  }, Math.max(1, budgetMs));
+  const onAbort = () => controller.abort(externalSignal?.reason);
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort(externalSignal.reason);
+    else externalSignal.addEventListener("abort", onAbort, { once: true });
+  }
+  try {
+    return await generateEmbedding(query, apiKey, "RETRIEVAL_QUERY", controller.signal);
+  } catch (err) {
+    console.warn("[Embed] query embedding unavailable:", String(err).slice(0, 160));
+    return null;
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", onAbort);
+  }
 }

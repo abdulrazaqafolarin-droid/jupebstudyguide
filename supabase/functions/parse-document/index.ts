@@ -32,8 +32,6 @@ Deno.serve(async (req) => {
         { status: 401, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
-    const blocked = await guardAiAccess(supabase, user, programme, token);
-    if (blocked) return blocked;
     const userId = user.id;
 
     if (!documentName || !subject) {
@@ -81,6 +79,9 @@ Deno.serve(async (req) => {
         { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
+
+    const blocked = await guardAiAccess(supabase, user, programme, token);
+    if (blocked) return blocked;
 
     const systemPrompt = `You are an expert at extracting exam questions from documents. Parse the provided content and extract ALL questions with their answers and explanations.
 
@@ -132,29 +133,75 @@ Return a JSON object with this exact format:
       Deno.env,
       systemPrompt,
       [{ role: "user", content: userMessage }],
-      { model: "llama-3.3-70b-versatile", temperature: 0.1, maxTokens: 16384 }
+      {
+        model: "llama-3.3-70b-versatile",
+        temperature: 0.1,
+        maxTokens: 8192,
+        feature: "parse-document",
+        electionDeadlineMs: 60_000,
+      }
     )) as { questions?: ParsedQuestion[] };
 
-    if (!result.questions || !Array.isArray(result.questions)) {
+    if (!result || !Array.isArray(result.questions)) {
       return new Response(
         JSON.stringify({ error: "No questions found in the document" }),
         { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    const questionsToInsert = result.questions.map((q: ParsedQuestion) => ({
-      document_name: documentName,
-      subject: subject,
-      year: q.year || null,
-      topic: q.topic || null,
-      question: q.question,
-      question_type: q.type || 'mcq',
-      options: q.options || null,
-      correct_answer: q.correctAnswer,
-      explanation: q.explanation,
-      difficulty: q.difficulty || 'medium',
-      user_id: userId,
-    }));
+    // Bound what a hostile or hallucinating document can write: cap the
+    // number of questions and every text field before inserting.
+    const MAX_QUESTIONS = 150;
+    const clampText = (value: unknown, max: number): string | null => {
+      if (typeof value !== "string") return null;
+      const trimmed = value.trim();
+      return trimmed ? trimmed.slice(0, max) : null;
+    };
+    const clampOptions = (options: unknown): unknown => {
+      if (!Array.isArray(options)) return null;
+      return options.slice(0, 8).map((option) => {
+        if (!option || typeof option !== "object") return null;
+        const opt = option as { label?: unknown; text?: unknown };
+        return {
+          label: clampText(opt.label, 8) || "",
+          text: clampText(opt.text, 2_000) || "",
+        };
+      }).filter(Boolean);
+    };
+    const questionsToInsert = result.questions
+      .slice(0, MAX_QUESTIONS)
+      .map((q: ParsedQuestion) => {
+        const questionText = clampText(q?.question, 8_000);
+        if (!questionText) return null;
+        const rawYear = q?.year;
+        const year = typeof rawYear === "number" && Number.isInteger(rawYear) && rawYear >= 1950 && rawYear <= 2100
+          ? rawYear
+          : null;
+        const difficulty = clampText(q?.difficulty, 10);
+        return {
+          document_name: documentName,
+          subject: subject,
+          year,
+          topic: clampText(q?.topic, 200),
+          question: questionText,
+          question_type: clampText(q?.type, 10) || "mcq",
+          options: clampOptions(q?.options),
+          correct_answer: clampText(q?.correctAnswer, 2_000),
+          explanation: clampText(q?.explanation, 6_000),
+          difficulty: difficulty && ["easy", "medium", "hard"].includes(difficulty.toLowerCase())
+            ? difficulty.toLowerCase()
+            : "medium",
+          user_id: userId,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    if (questionsToInsert.length === 0) {
+      return new Response(
+        JSON.stringify({ error: "No questions found in the document" }),
+        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      );
+    }
 
     const insertRes = await fetch(`${supabaseUrl}/rest/v1/custom_questions`, {
       method: "POST",

@@ -96,10 +96,10 @@ describe("lesson materials", () => {
     expect(prepared.file.size).toBeGreaterThan(0);
   });
 
-  it("rejects a PDF above the tutor's 20 MB upload limit", async () => {
+  it("rejects a PDF above the tutor's 4.5 MB upload limit", async () => {
     const file = new File(["%PDF"], "huge.pdf", { type: "application/pdf" });
     Object.defineProperty(file, "size", { value: MAX_TUTOR_PDF_BYTES + 1 });
-    await expect(preparePdfForTutor(file)).rejects.toThrow("larger than 20 MB");
+    await expect(preparePdfForTutor(file)).rejects.toThrow("larger than 4.5 MB");
   });
 
   it("creates a PDF source the tutor can read before text extraction finishes", () => {

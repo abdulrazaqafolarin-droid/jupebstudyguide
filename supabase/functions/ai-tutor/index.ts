@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { CORS_HEADERS, SSE_HEADERS, aiChatStream, guardAiAccess } from "../_shared/ai.ts";
+import { CORS_HEADERS, SSE_HEADERS, aiChatStream, aiChatText, guardAiAccess } from "../_shared/ai.ts";
 import { retrieveRelevantChunks, buildRAGContext, serializeReferencesEvent } from "../_shared/textbook-retrieve.ts";
 import {
   retrieveRelevantQuestions,
@@ -9,6 +9,11 @@ import {
   getRequestedQuestionCount,
 } from "../_shared/question-retrieve.ts";
 import { embedQueryWithBudget, resolveEmbedKeys } from "../_shared/textbook-embed.ts";
+
+/** Shared wall-clock budget for embedding + both retrieval legs. */
+const RAG_TOTAL_BUDGET_MS = 6_000;
+/** Portion of that budget an interactive embedding call may consume. */
+const RAG_EMBED_BUDGET_MS = 3_500;
 
 interface InboundMessage {
   role: string;
@@ -107,10 +112,9 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Unsupported examination programme" }), { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
     }
     const programme = examProgramId === "jamb" ? "jamb" : "jupeb";
-    const blocked = await guardAiAccess(supabase, user, programme, token);
-    if (blocked) return blocked;
 
-    // Reject oversized or malformed payloads before any paid model call.
+    // Reject oversized or malformed payloads before charging AI quota or
+    // calling any paid model provider.
     if (messages !== undefined && (!Array.isArray(messages) || messages.length > 60)) {
       return new Response(JSON.stringify({ error: "messages must contain at most 60 entries" }), { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
     }
@@ -140,6 +144,9 @@ Deno.serve(async (req) => {
         }
       }
     }
+
+    const blocked = await guardAiAccess(supabase, user, programme, token);
+    if (blocked) return blocked;
 
     let systemContent = programme === "jamb" ? JAMB_TUTOR_SYSTEM_PROMPT : TUTOR_SYSTEM_PROMPT;
 
@@ -186,16 +193,22 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
       messages || [],
     );
     if (questionSearchQuery) {
+      // One overall budget covers embedding + both retrieval legs so RAG can
+      // never add ~18s before the tutor starts speaking.
+      const ragStartedAt = Date.now();
+      const ragDeadline = ragStartedAt + RAG_TOTAL_BUDGET_MS;
+      const rawSubject = typeof subject === "string" ? subject.trim() : "";
+      const syllabusSubject = programme === "jamb"
+        ? (rawSubject ? (rawSubject.startsWith("jamb:") ? rawSubject : "jamb:" + rawSubject) : undefined)
+        : rawSubject || undefined;
       const ragPromise = (async () => {
-        const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
-        const rawSubject = typeof subject === "string" ? subject.trim() : "";
-        const syllabusSubject = programme === "jamb"
-          ? (rawSubject ? (rawSubject.startsWith("jamb:") ? rawSubject : "jamb:" + rawSubject) : undefined)
-          : rawSubject || undefined;
         // One embedding serves both retrieval legs (saves a duplicate Gemini call).
-        const queryEmbedding = embedKeys.length > 0
-          ? await embedQueryWithBudget(questionSearchQuery, embedKeys)
-          : null;
+        let queryEmbedding: number[] | null = null;
+        const embedKeys = await resolveEmbedKeys(supabaseUrl, supabaseKey, Deno.env.get("KEY_ENCRYPTION_SECRET"));
+        if (embedKeys.length > 0) {
+          const embedBudget = Math.min(RAG_EMBED_BUDGET_MS, Math.max(250, ragDeadline - Date.now()));
+          queryEmbedding = await embedQueryWithBudget(questionSearchQuery, embedKeys, embedBudget);
+        }
         const chunkPromise = retrieveRelevantChunks(supabaseUrl, supabaseKey, questionSearchQuery, {
           subject: syllabusSubject,
           subjectPrefix: programme === "jamb" ? "jamb:" : undefined,
@@ -218,6 +231,7 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
           Awaited<ReturnType<typeof retrieveRelevantQuestions>>,
         ];
       });
+      const remainingRagMs = Math.max(250, ragDeadline - Date.now());
       let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
       const [chunks, questions] = await Promise.race([
         ragPromise,
@@ -225,7 +239,10 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
           Awaited<ReturnType<typeof retrieveRelevantChunks>>,
           Awaited<ReturnType<typeof retrieveRelevantQuestions>>,
         ]>((resolve) => {
-          deadlineTimer = setTimeout(() => resolve([[], []]), 12_000);
+          deadlineTimer = setTimeout(() => {
+            console.error(`[ai-tutor] RAG exceeded ${RAG_TOTAL_BUDGET_MS}ms — continuing without references`);
+            resolve([[], []]);
+          }, remainingRagMs);
         }),
       ]);
       if (deadlineTimer) clearTimeout(deadlineTimer);
@@ -241,7 +258,9 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
       }
     }
 
-    const chatMessages = (messages || []).map((m: InboundMessage) => ({
+    const chatMessages = (messages || [])
+      .filter((m: InboundMessage) => m.role !== "system")
+      .map((m: InboundMessage) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: m.attachment?.mimeType?.startsWith('image/')
         ? `[User attached an image: ${m.attachment.name}]\n${m.content || ''}`
@@ -249,29 +268,86 @@ Begin teaching this topic step by step. Start with fundamentals and build up to 
       ...(m.attachment?.base64 ? { attachment: { base64: m.attachment.base64, mimeType: m.attachment.mimeType, name: m.attachment.name } } : {}),
     }));
 
-    const aiStream = await aiChatStream(
-      Deno.env,
-      systemContent,
-      chatMessages,
-      { temperature: 0.7, maxTokens: 8192 }
-    );
+    // Strict election throws when every provider is unavailable so we can try
+    // a non-streaming fallback before emitting a structured SSE error. References
+    // are only prepended to a successful answer stream, never to errors.
+    let aiStream: ReadableStream<Uint8Array> | null = null;
+    let fallbackText: string | null = null;
+    let streamFailure = "";
+    try {
+      aiStream = await aiChatStream(
+        Deno.env,
+        systemContent,
+        chatMessages,
+        { temperature: 0.7, maxTokens: 8192, feature: "ai-tutor", electionDeadlineMs: 20_000 },
+        true,
+      );
+    } catch (streamError) {
+      streamFailure = streamError instanceof Error ? streamError.message : String(streamError);
+      console.warn("[ai-tutor] streaming election failed, trying non-stream fallback:", streamFailure.slice(0, 300));
+      try {
+        fallbackText = await aiChatText(Deno.env, systemContent, chatMessages, {
+          temperature: 0.7,
+          maxTokens: 8192,
+          feature: "ai-tutor-fallback",
+          bypassBackoff: true,
+          electionDeadlineMs: 12_000,
+        });
+      } catch (textError) {
+        const textFailure = textError instanceof Error ? textError.message : String(textError);
+        console.error(`[ai-tutor] all providers unavailable (streaming: ${streamFailure}; non-streaming: ${textFailure})`.slice(0, 600));
+        const errStream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "The tutor is taking a short breather. Please try again in a moment." })}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          },
+        });
+        return new Response(errStream, { headers: { ...SSE_HEADERS } });
+      }
+    }
 
-    const combinedStream = new ReadableStream({
-      async start(controller) {
-        if (referencesEvent) {
-          controller.enqueue(encoder.encode(referencesEvent));
-        }
-        if (questionRefsEvent) {
-          controller.enqueue(encoder.encode(questionRefsEvent));
-        }
-        const reader = aiStream.getReader();
-        const decoder = new TextDecoder();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          controller.enqueue(value);
-        }
+    const baseStream: ReadableStream<Uint8Array> = aiStream ?? new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: fallbackText ?? "" } }] })}\n\n`));
+        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
+      },
+    });
+
+    const reader = baseStream.getReader();
+    const combinedStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          if (referencesEvent) {
+            controller.enqueue(encoder.encode(referencesEvent));
+          }
+          if (questionRefsEvent) {
+            controller.enqueue(encoder.encode(questionRefsEvent));
+          }
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            controller.enqueue(value);
+          }
+          controller.close();
+        } catch (streamError) {
+          console.error("[ai-tutor] stream relay failed:", String(streamError).slice(0, 200));
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "The tutor is taking a short breather. Please try again in a moment." })}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+          } catch {
+            // Client already disconnected.
+          }
+        }
+      },
+      async cancel(reason) {
+        try {
+          await reader.cancel(reason);
+        } catch {
+          // Already closed.
+        }
       },
     });
 

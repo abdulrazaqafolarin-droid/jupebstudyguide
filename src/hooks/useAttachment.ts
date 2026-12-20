@@ -24,7 +24,7 @@ const VALID_TYPES = [
   'image/gif',
 ];
 
-const MAX_SIZE = 20 * 1024 * 1024; // 20MB
+const MAX_SIZE = MAX_TUTOR_PDF_BYTES;
 
 export function useAttachment() {
   const [attachment, setAttachment] = useState<Attachment | null>(null);
@@ -42,12 +42,8 @@ export function useAttachment() {
       return;
     }
     const pdf = isPdfFile(file);
-    if (pdf && file.size > MAX_TUTOR_PDF_BYTES) {
-      toast.error('That PDF is larger than 20 MB. Choose a smaller file or split it.');
-      return;
-    }
-    if (!pdf && file.size > MAX_SIZE) {
-      toast.error('File must be less than 20MB');
+    if (file.size > MAX_SIZE) {
+      toast.error(pdf ? 'That PDF is larger than 4.5 MB. Choose a smaller file or split it.' : 'File must be less than 4.5MB');
       return;
     }
     if (file.size === 0) {

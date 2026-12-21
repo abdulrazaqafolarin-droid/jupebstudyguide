@@ -161,15 +161,14 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0 || signal?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     let done = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (done) return;
       done = true;
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       signal?.removeEventListener("abort", finish);
       resolve();
     };
-    timer = setTimeout(finish, ms);
+    const timer = setTimeout(finish, ms);
     signal?.addEventListener("abort", finish, { once: true });
   });
 }

@@ -323,15 +323,14 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       signal?.removeEventListener("abort", finish);
       resolve();
     };
-    timer = setTimeout(finish, ms);
+    const timer = setTimeout(finish, ms);
     if (signal) {
       if (signal.aborted) {
         finish();

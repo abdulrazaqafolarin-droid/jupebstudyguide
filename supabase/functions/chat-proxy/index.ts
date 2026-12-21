@@ -301,14 +301,13 @@ Deno.serve(async (req) => {
         });
       const outcome = await new Promise<RagOutcome>((resolve) => {
         let settled = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
         const finish = (value: RagOutcome) => {
           if (settled) return;
           settled = true;
-          if (timer !== undefined) clearTimeout(timer);
+          clearTimeout(timer);
           resolve(value);
         };
-        timer = setTimeout(() => {
+        const timer = setTimeout(() => {
           console.error(`[RAG] retrieval exceeded ${RAG_TOTAL_BUDGET_MS}ms — continuing without RAG`);
           finish({ chunks: [], questions: [] });
         }, remainingRagMs);

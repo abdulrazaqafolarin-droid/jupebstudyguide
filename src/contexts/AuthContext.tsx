@@ -131,7 +131,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     );
 
     let timedOut = false;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    // authAwareFetch bounds Supabase Auth calls at 15s. This outer guard only
+    // exists for a stalled lock/initialization: prefer the persisted session
+    // over dropping the student on the login screen.
+    const timeoutId = setTimeout(() => {
+      if (!active) return;
+      timedOut = true;
+      const stored = readPersistedSession();
+      if (stored) applySession(stored);
+      setLoading(false);
+    }, 20_000);
     const restoreSession = async () => {
       try {
         const { data: { session: restored }, error } = await supabase.auth.getSession();
@@ -161,28 +170,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           if (!timedOut) applySession(null);
         }
       } finally {
-        if (timeoutId !== undefined) clearTimeout(timeoutId);
+        clearTimeout(timeoutId);
         if (active) setLoading(false);
       }
     };
 
     void restoreSession();
 
-    // authAwareFetch bounds Supabase Auth calls at 15s. This outer guard only
-    // exists for a stalled lock/initialization: prefer the persisted session
-    // over dropping the student on the login screen.
-    timeoutId = setTimeout(() => {
-      if (!active) return;
-      timedOut = true;
-      const stored = readPersistedSession();
-      if (stored) applySession(stored);
-      setLoading(false);
-    }, 20_000);
-
     return () => {
       active = false;
       subscription.unsubscribe();
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
+      clearTimeout(timeoutId);
     };
   }, []);
 

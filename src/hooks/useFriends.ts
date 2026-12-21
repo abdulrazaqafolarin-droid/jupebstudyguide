@@ -141,7 +141,7 @@ export function useFriends() {
           console.warn('[useFriends] Realtime channel state:', status, error);
         }
       });
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void Promise.resolve(supabase.removeChannel(channel)).catch(() => {}); };
   }, [user, fetchData]);
 
   const sendRequest = useCallback(async (receiverId: string) => {

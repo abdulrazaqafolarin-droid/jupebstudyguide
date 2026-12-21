@@ -19,6 +19,13 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
     persistSession: true,
     autoRefreshToken: true,
     flowType: 'pkce',
+    // No navigator.locks acquire timeout: auth-js's unawaited background timer
+    // awaits a possibly-rejected initialize promise with no catch, so an
+    // aborted lock wait surfaced as "signal is aborted without reason" /
+    // "The operation was aborted." unhandled rejections. Waiting instead of
+    // aborting is safe here — the 15s auth fetch bound and the 20s session
+    // restore guard already limit how long real auth work can run.
+    lockAcquireTimeout: -1,
   },
   global: { fetch: authAwareFetch },
   // iOS Safari can throw from `new WebSocket()` when CSP or an in-app browser

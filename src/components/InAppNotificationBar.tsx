@@ -209,8 +209,8 @@ export function InAppNotificationBar({
 
     return () => {
       window.removeEventListener('chat-new-message', handleNewMessage);
-      supabase.removeChannel(frChannel);
-      supabase.removeChannel(groupAddChannel);
+      void Promise.resolve(supabase.removeChannel(frChannel)).catch(() => {});
+      void Promise.resolve(supabase.removeChannel(groupAddChannel)).catch(() => {});
     };
   }, [user, show]);
 

@@ -85,7 +85,7 @@ export function useRealtimeChat({
         ) {
           console.warn('[useRealtimeChat] channel reconnecting:', status, error);
           channelRef.current = null;
-          void supabase.removeChannel(channel);
+          void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
           scheduleReconnect();
         }
       });
@@ -108,7 +108,7 @@ export function useRealtimeChat({
       }
       const channel = channelRef.current;
       channelRef.current = null;
-      if (channel) void supabase.removeChannel(channel);
+      if (channel) void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
     };
   }, [conversationId, currentUserId]);
 }

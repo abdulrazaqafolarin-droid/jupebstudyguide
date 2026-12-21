@@ -838,7 +838,7 @@ export function useChat() {
             if (retryTimer) clearTimeout(retryTimer);
             retryTimer = setTimeout(() => {
               retryTimer = null;
-              void supabase.removeChannel(channel);
+              void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
               createGlobalChannel();
             }, delay + Math.floor(Math.random() * 500));
           } else {
@@ -857,6 +857,7 @@ export function useChat() {
     // Mutable holder so cleanup always removes the latest resubscribed channel.
     const msgBroadcastBox: { current: ReturnType<typeof supabase.channel> | null } = { current: null };
     const createMsgBroadcast = () => {
+      let handledFailure = false;
       const ch = supabase
         .channel('msg-broadcast', { config: { broadcast: { self: false } } })
       .on('broadcast', { event: 'msg' }, (payload) => {
@@ -937,11 +938,15 @@ void (async () => {
         }));
       })
       .subscribe((status) => {
-        if (disposed || (msgBroadcastBox.current && msgBroadcastBox.current !== ch)) return;
+        if (disposed || handledFailure || (msgBroadcastBox.current && msgBroadcastBox.current !== ch)) return;
         if (status === 'SUBSCRIBED') {
           msgBroadcastRef.current = ch;
           msgBroadcastRetry = 0;
         } else if (status === 'CHANNEL_ERROR' || status === 'CLOSED' || status === 'TIMED_OUT') {
+          // removeChannel() emits CLOSED synchronously while tearing the
+          // channel down. The per-channel guard stops that re-entrant callback
+          // from scheduling a second resubscribe behind the replacement.
+          handledFailure = true;
           debugWarn('[realtime] msg-broadcast', status, '- scheduling resubscribe');
           // The Postgres Changes channel covers new messages; keep this broadcast channel retrying quietly
           // with capped backoff instead of dying silently.
@@ -949,8 +954,16 @@ void (async () => {
           const delay = Math.min(3000 * Math.pow(1.5, msgBroadcastRetry++), 30000);
           msgBroadcastTimer = setTimeout(() => {
             if (disposed) return;
-            supabase.removeChannel(ch);
-            msgBroadcastBox.current = createMsgBroadcast();
+            if (msgBroadcastBox.current === ch) {
+              msgBroadcastBox.current = null;
+              msgBroadcastRef.current = null;
+            }
+            void Promise.resolve(supabase.removeChannel(ch)).catch(() => {});
+            const replacement = createMsgBroadcast();
+            msgBroadcastBox.current = replacement;
+            // Point sends at the replacement right away; unacked sends buffer
+            // until its join completes instead of dying with the old channel.
+            msgBroadcastRef.current = replacement;
           }, delay + Math.random() * 1000);
         }
       });
@@ -965,9 +978,9 @@ void (async () => {
       disposed = true;
       if (retryTimer) clearTimeout(retryTimer);
       clearTimeout(msgBroadcastTimer);
-      if (activeGlobalChannel) void supabase.removeChannel(activeGlobalChannel);
+      if (activeGlobalChannel) void Promise.resolve(supabase.removeChannel(activeGlobalChannel)).catch(() => {});
       activeGlobalChannel = null;
-      if (msgBroadcastBox.current) void supabase.removeChannel(msgBroadcastBox.current);
+      if (msgBroadcastBox.current) void Promise.resolve(supabase.removeChannel(msgBroadcastBox.current)).catch(() => {});
       msgBroadcastRef.current = null;
     };
   }, [user, fetchConversations, fetchMessages, markIncomingSeen]);

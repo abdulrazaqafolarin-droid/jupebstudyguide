@@ -33,6 +33,10 @@ const onlineStatusCache = new Map<string, { allowed: boolean; at: number }>();
 const ONLINE_STATUS_TTL_MS = 5 * 60 * 1000;
 const ONLINE_STATUS_MAX = 500;
 
+function ignoreRejection(result: PromiseLike<unknown> | void): void {
+  void Promise.resolve(result).catch(() => {});
+}
+
 async function canViewOnlineStatus(viewerId: string, targetId: string): Promise<boolean> {
   const cacheKey = `${viewerId}_${targetId}`;
   const cached = onlineStatusCache.get(cacheKey);
@@ -122,7 +126,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     myStateRef.current = merged;
     const ch = channelRef.current;
     if (ch) {
-      void ch.track(merged);
+      ignoreRejection(ch.track(merged));
     } else {
       pendingTrackRef.current = { ...(pendingTrackRef.current ?? {}), ...partial };
     }
@@ -152,8 +156,12 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     const row: { user_id: string; status?: string; last_seen?: string } = { user_id: user.id };
     row.status = data.is_online === false ? 'offline' : 'online';
     row.last_seen = data.last_seen_at ?? new Date().toISOString();
-    const { error } = await supabase.from('user_presence').upsert(row);
-    if (error) console.warn('[presence] user_presence upsert failed:', error.message);
+    try {
+      const { error } = await supabase.from('user_presence').upsert(row);
+      if (error) console.warn('[presence] user_presence upsert failed:', error.message);
+    } catch (error) {
+      console.warn('[presence] user_presence upsert failed:', error);
+    }
   }, [user]);
 
   // Update last_seen_at in DB when user goes offline
@@ -170,21 +178,27 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     const channel = supabase.channel('chat-presence', {
       config: { presence: { key: user.id } },
     });
+    let handledFailure = false;
+    const cleanupVisibilityHandlers = () => {
+      visibilityHandlersRef.current?.();
+      visibilityHandlersRef.current = null;
+    };
     const handleVisibilityChange = () => {
+      if (disposedRef.current) return;
       if (document.visibilityState === 'hidden') {
-        channel.untrack();
-        updateLastSeen();
-        syncPresenceToDb({ is_online: false, last_seen_at: new Date().toISOString(), immediate: true });
-
+        ignoreRejection(channel.untrack());
+        void updateLastSeen();
+        void syncPresenceToDb({ is_online: false, last_seen_at: new Date().toISOString(), immediate: true });
       } else {
         trackState({ online_at: new Date().toISOString(), typing_in: null, recording_vn_in: null });
-        syncPresenceToDb({ is_online: true, immediate: true });
+        void syncPresenceToDb({ is_online: true, immediate: true });
       }
     };
     const handleBeforeUnload = () => {
-      channel.untrack();
-      updateLastSeen();
-      syncPresenceToDb({ is_online: false, last_seen_at: new Date().toISOString(), immediate: true });
+      if (disposedRef.current) return;
+      ignoreRejection(channel.untrack());
+      void updateLastSeen();
+      void syncPresenceToDb({ is_online: false, last_seen_at: new Date().toISOString(), immediate: true });
     };
     channel
       .on('presence', { event: 'sync' }, () => {
@@ -222,16 +236,18 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
             setOnlineUsers(filteredOnline);
             setTypingUsers(filteredTyping);
             setRecordingUsers(filteredRecording);
-          });
+          }).catch(() => {});
         } else {
           setOnlineUsers(online);
           setTypingUsers(typing);
           setRecordingUsers(recording);
         }
       })
-      .subscribe(async (status) => {
+      .subscribe((status) => {
+        if (disposedRef.current || handledFailure) return;
 
         if (status === 'SUBSCRIBED') {
+          if (channelRef.current && channelRef.current !== channel) return;
           channelRef.current = channel;
           const now = new Date().toISOString();
           const queued = pendingTrackRef.current;
@@ -239,24 +255,30 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           // Re-apply anything queued while disconnected (typing/recording),
           // otherwise start a clean online state.
           trackState({ online_at: now, typing_in: null, recording_vn_in: null, ...(queued ?? {}) });
-          syncPresenceToDb({ is_online: true, immediate: true });
+          void syncPresenceToDb({ is_online: true, immediate: true });
 
+          cleanupVisibilityHandlers();
           document.addEventListener('visibilitychange', handleVisibilityChange);
           window.addEventListener('beforeunload', handleBeforeUnload);
           visibilityHandlersRef.current = () => {
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             window.removeEventListener('beforeunload', handleBeforeUnload);
           };
-        } else if (status === 'CHANNEL_ERROR' || status === 'CLOSED' || status === 'TIMED_OUT') {
-          if (disposedRef.current) return;
-          // A channel we tore down ourselves reports CLOSED — ignore it.
-          if (channelRef.current !== null && channelRef.current !== channel) return;
-          if (reconnectTimerRef.current) return;
+          return;
+        }
+
+        if (status === 'CHANNEL_ERROR' || status === 'CLOSED' || status === 'TIMED_OUT') {
+          // Ignore events from a channel another connection has superseded.
+          if (channelRef.current && channelRef.current !== channel) return;
+          // removeChannel() can synchronously emit CLOSED while it tears the
+          // channel down. Mark this attempt handled first so that re-entrant
+          // callback cannot call removeChannel() again and recurse forever.
+          handledFailure = true;
           console.warn('[presence] channel', status, '— reconnecting in 3s');
           channelRef.current = null;
-          visibilityHandlersRef.current?.();
-          visibilityHandlersRef.current = null;
-          void supabase.removeChannel(channel);
+          cleanupVisibilityHandlers();
+          ignoreRejection(supabase.removeChannel(channel));
+          if (reconnectTimerRef.current) return;
           reconnectTimerRef.current = setTimeout(() => {
             reconnectTimerRef.current = null;
             reconnectPresence();
@@ -276,7 +298,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         reconnectTimerRef.current = null;
       }
       if (channelRef.current) {
-        void supabase.removeChannel(channelRef.current);
+        ignoreRejection(supabase.removeChannel(channelRef.current));
         channelRef.current = null;
       }
       visibilityHandlersRef.current?.();
@@ -319,7 +341,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         payload => applyRow(payload.new as { user_id?: string; last_seen?: string | null }))
       .subscribe();
     return () => {
-      void supabase.removeChannel(tableChannel);
+      ignoreRejection(supabase.removeChannel(tableChannel));
     };
   }, [user]);
 
@@ -333,7 +355,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     // trackState queues updates until the channel subscribes, so the first
     // keystrokes in a conversation are no longer silently dropped.
     trackState({ typing_in: isTyping ? activeConvRef.current : null });
-    syncPresenceToDb({ is_online: true });
+    void syncPresenceToDb({ is_online: true });
 
     if (isTyping) {
       typingTimeoutRef.current = setTimeout(() => {
@@ -345,7 +367,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const setRecordingVn = useCallback((isRecording: boolean) => {
     if (!user) return;
     trackState({ recording_vn_in: isRecording ? activeConvRef.current : null });
-    syncPresenceToDb({ is_online: true });
+    void syncPresenceToDb({ is_online: true });
   }, [user, trackState, syncPresenceToDb]);
 
   const setActiveConversation = useCallback((convId: string | null) => {
@@ -364,12 +386,16 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     // Dedupe in-flight lookups so group headers don't fan out N identical RPCs.
     if (!lastSeenInflight.current.has(userId)) {
       lastSeenInflight.current.add(userId);
-      supabase.rpc('get_last_seen', { p_target_user_id: userId }).then(({ data, error }) => {
-        lastSeenInflight.current.delete(userId);
-        if (!error) {
-          setLastSeenCache(prev => ({ ...prev, [userId]: data || '' }));
-        }
-      });
+      void supabase.rpc('get_last_seen', { p_target_user_id: userId })
+        .then(({ data, error }) => {
+          if (!error) {
+            setLastSeenCache(prev => ({ ...prev, [userId]: data || '' }));
+          }
+        })
+        .catch(() => { /* unavailable; retry on next render */ })
+        .finally(() => {
+          lastSeenInflight.current.delete(userId);
+        });
     }
     return null;
   }, [onlineUsers, lastSeenCache]);

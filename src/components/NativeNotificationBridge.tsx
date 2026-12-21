@@ -239,7 +239,7 @@ export function NativeNotificationBridge() {
       .subscribe();
 
     return () => {
-      void supabase.removeChannel(channel);
+      void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
     };
   }, [user]);
 

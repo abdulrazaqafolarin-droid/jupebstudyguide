@@ -53,6 +53,16 @@ function readPersistedSession(): Session | null {
 
 const AUTH_REQUEST_TIMEOUT_MS = 15_000;
 
+function applyRealtimeAuth(token: string | null): void {
+  try {
+    void Promise.resolve(supabase.realtime.setAuth(token)).catch((error) => {
+      console.warn("[auth] realtime auth update failed", error);
+    });
+  } catch (error) {
+    console.warn("[auth] realtime auth update failed", error);
+  }
+}
+
 function withAuthRequestTimeout<T>(request: PromiseLike<T>, action: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let settled = false;
@@ -103,9 +113,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(nextSession?.user ?? null);
       // Set Realtime auth token so channels can connect
       if (nextSession?.access_token) {
-        supabase.realtime.setAuth(nextSession.access_token);
+        applyRealtimeAuth(nextSession.access_token);
       } else {
-        supabase.realtime.setAuth(null);
+        applyRealtimeAuth(null);
       }
     };
 
@@ -113,7 +123,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // resolved by getSession() below because the event can fire with null
     // before the persisted session has been restored.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, nextSession) => {
+      (event, nextSession) => {
         if (event === 'INITIAL_SESSION') return;
         applySession(nextSession);
         setLoading(false);
@@ -415,7 +425,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       );
       if (error) return { error, needsMfa: false };
       if (data.session?.access_token) {
-        supabase.realtime.setAuth(data.session.access_token);
+        applyRealtimeAuth(data.session.access_token);
       }
       const { data: aal } = await withAuthRequestTimeout(
         supabase.auth.mfa.getAuthenticatorAssuranceLevel(),

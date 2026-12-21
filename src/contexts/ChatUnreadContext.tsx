@@ -333,7 +333,7 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
             if (channel !== nextChannel) return;
             setStaleUnread(true);
             channel = null;
-            void supabase.removeChannel(nextChannel);
+            void Promise.resolve(supabase.removeChannel(nextChannel)).catch(() => {});
             if (error) console.warn("[chat-unread] realtime channel reconnecting:", error);
             scheduleReconnect();
           }
@@ -356,7 +356,7 @@ export function ChatUnreadProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (retryTimer) clearTimeout(retryTimer);
       if (refreshTimer) clearTimeout(refreshTimer);
-      if (channel) void supabase.removeChannel(channel);
+      if (channel) void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
       channel = null;
     };
   }, [user?.id]);

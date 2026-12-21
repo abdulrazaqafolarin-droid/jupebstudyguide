@@ -77,30 +77,39 @@ export function useAITutorChats() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      setChats([]); setActiveChatId(null); setMessages([]);
+      setChats([]); setActiveChatId(null); setMessages([]); setIsLoading(false);
       return;
     }
+    let cancelled = false;
     (async () => {
       setIsLoading(true);
-      const list = await loadChats();
-      if (list && list.length > 0) {
-        setActiveChatId(list[0].id);
-        await loadMessages(list[0].id);
-      } else {
-        // create first chat
-        const { data: created } = await supabase
-          .from('ai_chats')
-          .insert({ user_id: user.id, title: 'New Chat' })
-          .select('id,title,created_at,updated_at')
-          .single();
-        if (created) {
-          setChats([created]);
-          setActiveChatId(created.id);
-          setMessages([]);
+      try {
+        const list = await loadChats();
+        if (cancelled) return;
+        if (list && list.length > 0) {
+          setActiveChatId(list[0].id);
+          await loadMessages(list[0].id);
+        } else {
+          // create first chat
+          const { data: created, error } = await supabase
+            .from('ai_chats')
+            .insert({ user_id: user.id, title: 'New Chat' })
+            .select('id,title,created_at,updated_at')
+            .single();
+          if (error) console.warn('[ai-tutor] Could not create initial chat:', error);
+          if (!cancelled && created) {
+            setChats([created]);
+            setActiveChatId(created.id);
+            setMessages([]);
+          }
         }
+      } catch (error) {
+        console.warn('[ai-tutor] Could not load AI tutor chats:', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-      setIsLoading(false);
     })();
+    return () => { cancelled = true; };
   }, [user, authLoading, loadChats, loadMessages]);
 
   const switchChat = useCallback(async (chatId: string) => {

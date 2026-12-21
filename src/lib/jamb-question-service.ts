@@ -650,6 +650,93 @@ export async function searchJambQuestions(args: {
   return { questions: pageEntry.questions, count: pageEntry.count };
 }
 
+export async function searchJambQuestionsGlobal(args: {
+  search: string;
+  offset?: number;
+  limit?: number;
+  signal?: AbortSignal;
+}): Promise<{ questions: JambQuestion[]; count: number }> {
+  const normalizedSearch = args.search.trim();
+  if (!normalizedSearch) return { questions: [], count: 0 };
+
+  const userId = await requireJambSession();
+  const safeOffset = Math.max(0, Math.floor(args.offset ?? 0));
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(args.limit ?? 60)));
+  const cacheKey = [
+    "global",
+    userId,
+    normalizedSearch.toLocaleLowerCase(),
+    safeOffset,
+    safeLimit,
+  ].join("|");
+  const cached = jambQuestionSearchCache.get(cacheKey);
+  const now = Date.now();
+  const entry = cached && now - cached.loadedAt < JAMB_QUESTION_SEARCH_CACHE_TTL_MS
+    ? cached
+    : undefined;
+  if (entry) return { questions: entry.questions, count: entry.count };
+
+  const timeoutFactory = (AbortSignal as unknown as {
+    timeout?: (milliseconds: number) => AbortSignal;
+  }).timeout;
+  const anyFactory = (AbortSignal as unknown as {
+    any?: (signals: AbortSignal[]) => AbortSignal;
+  }).any;
+  const timeoutSignal = typeof timeoutFactory === "function" ? timeoutFactory(15_000) : undefined;
+  const requestSignal = args.signal && timeoutSignal
+    ? (typeof anyFactory === "function" ? anyFactory([args.signal, timeoutSignal]) : args.signal)
+    : args.signal ?? timeoutSignal;
+
+  const rpcRequest = supabase.rpc("search_jamb_past_questions_global", {
+    p_search: normalizedSearch,
+    p_offset: safeOffset,
+    p_limit: safeLimit,
+  });
+  const boundedRequest = requestSignal
+    && typeof (rpcRequest as { abortSignal?: unknown }).abortSignal === "function"
+    ? (rpcRequest as unknown as { abortSignal: (signal: AbortSignal) => typeof rpcRequest })
+        .abortSignal(requestSignal)
+    : rpcRequest;
+  const { data, error } = await boundedRequest;
+
+  if (error) {
+    if (
+      error.code === "PGRST202" ||
+      /could not find the function .*search_jamb_past_questions_global/i.test(error.message ?? "")
+    ) {
+      throw new JambSchemaUnavailableError("The JAMB question search migration has not been applied yet.");
+    }
+    if (isMissingJambSchema(error)) throw new JambSchemaUnavailableError();
+    throw error;
+  }
+
+  const payload = data && typeof data === "object"
+    ? data as { count?: number | string; questions?: unknown }
+    : {};
+  const rows = Array.isArray(payload.questions)
+    ? payload.questions as QuestionRow[]
+    : [];
+  const questions = rows.map(mapQuestion);
+  const rawCount = Number(payload.count ?? questions.length);
+  const count = Number.isFinite(rawCount) ? rawCount : questions.length;
+
+  assertJambUserUnchanged(userId);
+  const pageEntry: SearchCacheEntry = {
+    userId,
+    loadedAt: Date.now(),
+    questions,
+    count,
+  };
+  if (questions.length > 0) {
+    if (jambQuestionSearchCache.size >= JAMB_QUESTION_SEARCH_CACHE_MAX_ENTRIES) {
+      const oldestKey = jambQuestionSearchCache.keys().next().value;
+      if (oldestKey) jambQuestionSearchCache.delete(oldestKey);
+    }
+    jambQuestionSearchCache.set(cacheKey, pageEntry);
+  }
+  return { questions, count };
+}
+
 export async function getJambPublishedQuestionById(questionId: string): Promise<JambQuestion | null> {
   const userId = await requireJambSession();
   const { data, error } = await supabase

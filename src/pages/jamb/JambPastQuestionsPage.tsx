@@ -19,7 +19,7 @@ import {
 import {
   compareJambQuestionOrder, getJambQuestionYearSummaries, getJambPublishedQuestionById, getJambSubjectSummaries,
   invalidateJambQuestionSearchCache, JambSchemaUnavailableError, searchJambQuestions,
-  type JambQuestion, type JambSubjectSummary,
+  searchJambQuestionsGlobal, type JambQuestion, type JambSubjectSummary,
 } from "@/lib/jamb-question-service";
 import { YearAccordion } from "@/components/study-past-questions/YearAccordion";
 import { SubjectCardGrid } from "@/components/study-past-questions/SubjectCardGrid";
@@ -148,7 +148,10 @@ export default function JambPastQuestionsPage() {
   const [showGlobalSearch, setShowGlobalSearch] = useState(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState("");
   const [globalSearchResults, setGlobalSearchResults] = useState<JambQuestion[]>([]);
+  const [globalSearchCount, setGlobalSearchCount] = useState(0);
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
+  const [globalSearchError, setGlobalSearchError] = useState<string | null>(null);
+  const [globalSearchRetry, setGlobalSearchRetry] = useState(0);
   const [questions, setQuestions] = useState<JambQuestion[]>([]);
   const [bookmarkQuestions, setBookmarkQuestions] = useState<JambQuestion[]>([]);
   const [count, setCount] = useState(0);
@@ -258,6 +261,8 @@ export default function JambPastQuestionsPage() {
       setTutorQuestion(null);
       setShareSnapshot(null);
       setGlobalSearchResults([]);
+      setGlobalSearchCount(0);
+      setGlobalSearchError(null);
       setError(null);
       setSchemaUnavailable(false);
 
@@ -388,28 +393,48 @@ export default function JambPastQuestionsPage() {
   }, [view, bookmarks, bookmarksReady, authRevision]);
 
   useEffect(() => {
-    if (!showGlobalSearch || globalSearchTerm.trim().length < 2) {
+    const query = globalSearchTerm.trim();
+    if (!showGlobalSearch || query.length < 2) {
       setGlobalSearchResults([]);
+      setGlobalSearchCount(0);
+      setGlobalSearchError(null);
       setGlobalSearchLoading(false);
       return;
     }
+
     let active = true;
+    const controller = new AbortController();
+    // Let the learner finish typing before touching the question bank. The
+    // cleanup aborts any superseded request so stale searches cannot pile up.
+    setGlobalSearchLoading(true);
+    setGlobalSearchError(null);
     const timer = window.setTimeout(() => {
-      setGlobalSearchLoading(true);
-      Promise.all(JAMB_QUESTION_BANK_SUBJECTS.map((searchSubject) =>
-        searchJambQuestions({ subject: searchSubject, search: globalSearchTerm.trim(), limit: 25 }),
-      ))
-        .then((results) => {
-          if (active) setGlobalSearchResults(results.flatMap((result) => result.questions));
+      searchJambQuestionsGlobal({ search: query, limit: 60, signal: controller.signal })
+        .then((result) => {
+          if (!active) return;
+          setGlobalSearchResults(result.questions);
+          setGlobalSearchCount(result.count);
+          setGlobalSearchError(null);
         })
         .catch((reason: unknown) => {
-          if (active) setGlobalSearchResults([]);
-          if (active) setError(friendlyErrorMessage(reason, "Could not search JAMB questions. Please try again."));
+          if (!active || controller.signal.aborted) return;
+          setGlobalSearchResults([]);
+          setGlobalSearchCount(0);
+          setGlobalSearchError(friendlyErrorMessage(
+            reason,
+            "Could not search JAMB questions. Check your connection and try again.",
+          ));
         })
-        .finally(() => { if (active) setGlobalSearchLoading(false); });
-    }, 250);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [showGlobalSearch, globalSearchTerm, authRevision]);
+        .finally(() => {
+          if (active) setGlobalSearchLoading(false);
+        });
+    }, 300);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [showGlobalSearch, globalSearchTerm, authRevision, globalSearchRetry]);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -812,26 +837,7 @@ export default function JambPastQuestionsPage() {
       <header className="sticky top-0 z-10 bg-gradient-to-b from-background/95 to-background/80 backdrop-blur-xl border-b border-border/50">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-2">
-          {view === "subjects" && showGlobalSearch ? (
-            <div className="flex items-center gap-2 w-full">
-              <input
-                type="text"
-                value={globalSearchTerm}
-                onChange={(event) => setGlobalSearchTerm(event.target.value)}
-                placeholder="Search questions..."
-                className="flex-1 bg-secondary/50 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 border border-border/40"
-                autoFocus
-              />
-              <button
-                type="button"
-                onClick={() => { setShowGlobalSearch(false); setGlobalSearchTerm(""); setGlobalSearchResults([]); }}
-                className="flex-shrink-0 p-2 rounded-xl hover:bg-accent transition-colors"
-                aria-label="Close search"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : view === "subjects" ? (
+          {view === "subjects" ? (
             <>
               <Link
                 to="/jamb"
@@ -987,17 +993,34 @@ export default function JambPastQuestionsPage() {
           <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className="space-y-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input autoFocus value={globalSearchTerm} onChange={(event) => setGlobalSearchTerm(event.target.value)} placeholder="Search JAMB questions..." className="border-border/50 bg-secondary/30 pl-9 pr-10" />
-              <button type="button" onClick={() => { setShowGlobalSearch(false); setGlobalSearchTerm(""); setGlobalSearchResults([]); }} aria-label="Close search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent">
+              <Input autoFocus aria-label="Search JAMB questions" value={globalSearchTerm} onChange={(event) => setGlobalSearchTerm(event.target.value)} placeholder="Search JAMB questions..." className="border-border/50 bg-secondary/30 pl-9 pr-10" />
+              <button type="button" onClick={() => { setShowGlobalSearch(false); setGlobalSearchTerm(""); setGlobalSearchResults([]); setGlobalSearchCount(0); setGlobalSearchError(null); }} aria-label="Close search" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent">
                 <X className="h-4 w-4" />
               </button>
             </div>
             {globalSearchTerm.trim().length >= 2 && (globalSearchLoading ? (
               <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            ) : globalSearchError ? (
+              <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                <p className="text-destructive">{globalSearchError}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => setGlobalSearchRetry((value) => value + 1)}
+                >
+                  Retry search
+                </Button>
+              </div>
             ) : globalSearchResults.length === 0 ? (
               <p className="py-5 text-center text-sm text-muted-foreground">No questions found</p>
             ) : (
               <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  {globalSearchCount > globalSearchResults.length
+                    ? `Showing ${globalSearchResults.length} of ${globalSearchCount.toLocaleString()} matching questions`
+                    : `${globalSearchCount.toLocaleString()} question${globalSearchCount === 1 ? "" : "s"} found`}
+                </p>
                 {globalSearchResults.map((question) => (
                   <button key={question.id} type="button" onClick={() => {
                     const inYear = globalSearchResults.filter((item) => item.subject === question.subject && item.year === question.year);

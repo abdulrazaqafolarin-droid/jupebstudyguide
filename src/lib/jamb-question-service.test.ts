@@ -24,6 +24,7 @@ import {
   invalidateJambQuestionSearchCache,
   isJambCbtQuestionCandidate,
   searchJambQuestions,
+  searchJambQuestionsGlobal,
   toSafeJambQuestionPayload,
   type JambQuestion,
 } from "./jamb-question-service";
@@ -142,6 +143,56 @@ describe("JAMB question session-aware loading", () => {
     await searchJambQuestions({ subject: "physics", year: 2024, offset: 0, limit: 20 });
 
     expect(supabaseMocks.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses one protected cross-subject RPC for global search and caches the page", async () => {
+    supabaseMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "student-global-search" } } },
+      error: null,
+    });
+    supabaseMocks.rpc.mockResolvedValue({
+      data: {
+        count: 17,
+        questions: [{
+          id: "jamb-biology-2023-12",
+          subject: "biology",
+          year: 2023,
+          category: "objective",
+          question: "Which organelle carries out photosynthesis?",
+          options: [{ label: "A", text: "Chloroplast" }],
+          course: "Cell Biology",
+          sort_order: 12,
+          image_url: null,
+          image_urls: [],
+          image_position: null,
+          source_ref: "Biology 2023",
+          source_document: null,
+          source_page: null,
+          source_question_number: "12",
+        }],
+      },
+      error: null,
+    });
+
+    const first = await searchJambQuestionsGlobal({ search: "  photosynthesis  ", limit: 60 });
+    const second = await searchJambQuestionsGlobal({ search: "photosynthesis", limit: 60 });
+
+    expect(supabaseMocks.rpc).toHaveBeenCalledTimes(1);
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith("search_jamb_past_questions_global", {
+      p_search: "photosynthesis",
+      p_offset: 0,
+      p_limit: 60,
+    });
+    expect(supabaseMocks.from).not.toHaveBeenCalled();
+    expect(first.count).toBe(17);
+    expect(second.questions).toHaveLength(1);
+    expect(second.questions[0]).toMatchObject({
+      id: "jamb-biology-2023-12",
+      subject: "biology",
+      year: 2023,
+      question: "Which organelle carries out photosynthesis?",
+      topic: "Cell Biology",
+    });
   });
 
   it("waits for session restoration and keeps summary caches isolated by account", async () => {

@@ -111,6 +111,25 @@ export function captionIndexAtProgress(progress: number, chunkCount: number): nu
   return Math.min(chunkCount - 1, Math.max(0, Math.floor(progress * chunkCount)));
 }
 
+/**
+ * Caption index weighted by chunk length. Speech spends roughly the same time
+ * per character, so a long sentence stays up longer than a short one and the
+ * caption stays aligned with the voice instead of cutting long lines short.
+ */
+export function captionIndexForChunks(progress: number, chunks: string[]): number {
+  if (!chunks.length) return -1;
+  if (!Number.isFinite(progress) || progress <= 0) return 0;
+  if (progress >= 1) return chunks.length - 1;
+  const weights = chunks.map((chunk) => Math.max(1, chunk.trim().length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let seen = 0;
+  for (let index = 0; index < weights.length; index += 1) {
+    seen += weights[index];
+    if (progress * total < seen) return index;
+  }
+  return chunks.length - 1;
+}
+
 /** Audio duration is unknown until metadata arrives; this is the caption fallback. */
 export function estimatedCaptionDurationSeconds(units: number): number {
   return Math.max(0.8, units * 0.075);

@@ -22,20 +22,24 @@ import {
   newMessageId,
   normalizeSession,
   parseLessonPlan,
-  resolveBoard,
+  resolveBoardTurn,
   resolveLessonPlan,
   sessionTitleFromPrompt,
   trimSessions,
+  type BoardLesson,
+  type BoardQuestion,
+  type BoardUpdateOp,
+  type BoardStep,
   type InkColorKey,
   type InkStroke,
-  type BoardLesson,
-  type BoardStep,
   type LessonPlan,
   type SourceMaterial,
   type TutorMode,
   type TutorPhase,
   type WhiteboardMessage,
   type WhiteboardSession,
+  type WhiteboardTurnContext,
+  type WhiteboardTurnIntent,
 } from "@/lib/whiteboard-tutor";
 import {
   MAX_TUTOR_PDF_BYTES,
@@ -55,7 +59,7 @@ import {
   synthesizeNarrationWithRetry,
 } from "@/lib/lesson-narration";
 import { parseSharedLesson } from "@/lib/lesson-share";
-import { splitCaptionChunks, captionIndexAtProgress } from "@/lib/board-writing";
+import { splitCaptionChunks, captionIndexForChunks } from "@/lib/board-writing";
 import { countBoardVisuals } from "@/lib/board-tools";
 import { printLesson } from "@/lib/board-export";
 import { track } from "@/lib/telemetry";
@@ -90,6 +94,13 @@ interface PlanPreviewState {
   subject: string | null;
 }
 
+interface TurnOptions {
+  intent?: WhiteboardTurnIntent;
+  selectionText?: string | null;
+  checkpointFocus?: { questionId: string; correct: boolean } | null;
+  focusStepIndex?: number | null;
+}
+
 function uniqueAttachments(candidates: Array<AttachmentPayload | null | undefined>): AttachmentPayload[] {
   const seen = new Set<string>();
   const output: AttachmentPayload[] = [];
@@ -118,6 +129,36 @@ function subjectKeyFor(label: string | null | undefined): string | undefined {
 
 function closeEnoughBoard(a: WhiteboardSession["board"], b: WhiteboardSession["board"]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function preservedQuestionIds(
+  baseBoard: BoardLesson | null | undefined,
+  nextBoard: BoardLesson | null | undefined,
+): Set<string> {
+  const ids = new Set<string>();
+  if (!baseBoard || !nextBoard) return ids;
+  for (const question of nextBoard.questions ?? []) {
+    const previous = baseBoard.questions?.find((entry) => entry.id === question.id);
+    if (
+      previous &&
+      previous.prompt === question.prompt &&
+      previous.correctIndex === question.correctIndex &&
+      previous.kind === question.kind &&
+      previous.options.join("|") === question.options.join("|") &&
+      (previous.acceptedAnswers ?? []).join("|") === (question.acceptedAnswers ?? []).join("|")
+    ) {
+      ids.add(question.id);
+    }
+  }
+  return ids;
+}
+
+function keepEntries<T>(record: Record<string, T> | undefined, ids: Set<string>): Record<string, T> {
+  const output: Record<string, T> = {};
+  for (const [key, value] of Object.entries(record ?? {})) {
+    if (ids.has(key)) output[key] = value;
+  }
+  return output;
 }
 
 function errorMessage(error: unknown): string {
@@ -180,6 +221,7 @@ export default function WhiteboardTutorPage() {
   const [liveAutoPlay, setLiveAutoPlay] = useState(false);
   const [playbackPaused, setPlaybackPaused] = useState(false);
   const [livePlayKey, setLivePlayKey] = useState(0);
+  const [liveStartRevealed, setLiveStartRevealed] = useState(1);
   const [revealedTopic, setRevealedTopic] = useState(0);
   const [focusStep, setFocusStep] = useState<{ index: number; nonce: number } | null>(null);
 
@@ -189,6 +231,7 @@ export default function WhiteboardTutorPage() {
   const [narrationStepIndex, setNarrationStepIndex] = useState<number | null>(null);
   const [narrationCaption, setNarrationCaption] = useState<string | null>(null);
   const [narrationPaused, setNarrationPaused] = useState(false);
+  const [narrationBlocked, setNarrationBlocked] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const narrationActive = narrationStatus !== "idle";
 
@@ -207,6 +250,12 @@ export default function WhiteboardTutorPage() {
   const materialJobRef = useRef(0);
   const narrationAbortRef = useRef<AbortController | null>(null);
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const narrationBlockedRef = useRef(false);
+  const playbackPausedRef = useRef(false);
+  const revealedCountRef = useRef(0);
+  const pageIndexRef = useRef(0);
+  /** Assistant messages whose <lesson> text should be spoken as a single answer. */
+  const answerNarrationIdsRef = useRef<Set<string>>(new Set());
   const narratedLessonKeyRef = useRef<string | null>(null);
   const narrationStatusRef = useRef<BoardNarrationStatus>("idle");
   // Solvely's tutor never falls silent between beats: the next segment is
@@ -260,7 +309,10 @@ export default function WhiteboardTutorPage() {
     setMode(shared.mode);
     setLiveAutoPlay(false);
     setPlaybackPaused(false);
+    setLiveStartRevealed(1);
     setPageIndex(0);
+    pageIndexRef.current = 0;
+    revealedCountRef.current = 0;
     setHistoryOpen(false);
     toast("Shared lesson", { description: `${shared.title} · read only` });
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
@@ -278,6 +330,11 @@ export default function WhiteboardTutorPage() {
     setNarrationStatus(status);
   }, []);
 
+  const applyNarrationBlocked = useCallback((blocked: boolean) => {
+    narrationBlockedRef.current = blocked;
+    setNarrationBlocked(blocked);
+  }, []);
+
   const stopNarration = useCallback(() => {
     // Resolve any pending beat first so the board never waits on a dead promise.
     if (narrationBeatRef.current?.done) narrationBeatRef.current.done();
@@ -289,12 +346,13 @@ export default function WhiteboardTutorPage() {
       narrationAudioRef.current.src = "";
       narrationAudioRef.current = null;
     }
+    applyNarrationBlocked(false);
     applyNarrationStatus("idle");
     setNarrationProgress(null);
     setNarrationStepIndex(null);
     setNarrationCaption(null);
     setNarrationPaused(false);
-  }, [applyNarrationStatus]);
+  }, [applyNarrationBlocked, applyNarrationStatus]);
 
   useEffect(() => () => stopNarration(), [stopNarration]);
 
@@ -351,15 +409,35 @@ export default function WhiteboardTutorPage() {
       const spoken = narrationTextFromLesson(text);
       if (!spoken) return;
 
-      // Resuming the beat that is already loaded (pause/resume path): continue
-      // the element exactly where it stopped, and hand the board the SAME
-      // completion promise so it waits for the voice instead of skipping on.
+      // Resuming the beat that is already loaded (pause/resume or unlock path):
+      // continue the element exactly where it stopped, and hand the board the
+      // SAME completion promise so it waits for the voice instead of skipping on.
       const beat = narrationBeatRef.current;
       const element = narrationAudioRef.current;
       if (beat?.key === cacheKey && beat.promise && element) {
+        if (narrationBlockedRef.current) {
+          // Still waiting for a tap; retrying play() from an effect would fail
+          // silently and look like a second block.
+          await beat.promise;
+          return;
+        }
         setNarrationPaused(false);
         applyNarrationStatus("playing");
-        if (element.paused) void element.play().catch(() => undefined);
+        if (element.paused) {
+          try {
+            const resume = element.play();
+            if (resume && typeof resume.catch === "function") {
+              void resume.catch((error) => {
+                if (error instanceof Error && error.name === "NotAllowedError") {
+                  applyNarrationBlocked(true);
+                  applyNarrationStatus("blocked");
+                }
+              });
+            }
+          } catch {
+            // Best effort: the beat promise still settles on stop.
+          }
+        }
         await beat.promise;
         return;
       }
@@ -429,27 +507,62 @@ export default function WhiteboardTutorPage() {
               ? Math.min(1, Math.max(0, audio.currentTime / duration))
               : 0;
           setNarrationProgress(progress);
-          const index = captionIndexAtProgress(progress, chunks.length);
+          const index = captionIndexForChunks(progress, chunks);
           setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
         };
         audio.addEventListener("loadedmetadata", updateCaption);
         audio.addEventListener("timeupdate", updateCaption);
 
-        applyNarrationStatus("playing");
-        track("whiteboard_narration_started", {
-          stepIndex,
-          chars: spoken.length,
-          speed: narrationSpeed,
-        });
-
         const finish = () => {
           audio.removeEventListener("ended", finish);
           audio.removeEventListener("error", finish);
+          applyNarrationBlocked(false);
           beatDone?.();
         };
         audio.addEventListener("ended", finish);
         audio.addEventListener("error", finish);
-        void audio.play().catch(() => finish());
+
+        const handlePlayFailure = (error: unknown) => {
+          if (error instanceof Error && error.name === "NotAllowedError") {
+            // Mobile browsers refuse audio that starts without a tap. Hold the
+            // beat here so the board never runs ahead of a silent tutor; the
+            // "Turn on sound" control resumes this exact element on a gesture.
+            applyNarrationBlocked(true);
+            applyNarrationStatus("blocked");
+            setNarrationPaused(false);
+            track("whiteboard_voice_blocked", { stepIndex });
+            return;
+          }
+          finish();
+        };
+
+        const startAudio = () => {
+          try {
+            const promise = audio.play();
+            if (promise && typeof promise.catch === "function") {
+              void promise.catch(handlePlayFailure);
+            }
+          } catch (error) {
+            handlePlayFailure(error);
+          }
+        };
+
+        if (playbackPausedRef.current) {
+          // The student paused while this beat was still synthesising. Keep the
+          // audio at zero so resuming starts from the top instead of speaking
+          // over a paused lesson.
+          audio.pause();
+          applyNarrationStatus("paused");
+          setNarrationPaused(true);
+        } else {
+          applyNarrationStatus("playing");
+          track("whiteboard_narration_started", {
+            stepIndex,
+            chars: spoken.length,
+            speed: narrationSpeed,
+          });
+          startAudio();
+        }
 
         await beatPromise;
         // A stop or a jump supersedes this beat; never let a finished beat
@@ -471,6 +584,7 @@ export default function WhiteboardTutorPage() {
             audio.src = "";
             narrationAudioRef.current = null;
           }
+          applyNarrationBlocked(false);
           applyNarrationStatus("idle");
           setNarrationProgress(null);
           setNarrationStepIndex(null);
@@ -488,6 +602,7 @@ export default function WhiteboardTutorPage() {
           narrationAudioRef.current = null;
         }
         narrationBeatRef.current = null;
+        applyNarrationBlocked(false);
         applyNarrationStatus("idle");
         setNarrationProgress(null);
         setNarrationStepIndex(null);
@@ -502,6 +617,7 @@ export default function WhiteboardTutorPage() {
       }
     },
     [
+      applyNarrationBlocked,
       applyNarrationStatus,
       narrationMuted,
       narrationSpeed,
@@ -566,6 +682,44 @@ export default function WhiteboardTutorPage() {
     setPlaybackPaused((value) => !value);
   }, []);
 
+  const resumeBlockedNarration = useCallback(() => {
+    const audio = narrationAudioRef.current;
+    if (!audio) {
+      applyNarrationBlocked(false);
+      return;
+    }
+    const markPlaying = () => {
+      applyNarrationBlocked(false);
+      if (narrationBeatRef.current) applyNarrationStatus("playing");
+      track("whiteboard_voice_unlocked", {});
+    };
+    try {
+      const promise = audio.play();
+      if (promise && typeof promise.then === "function") {
+        void promise.then(markPlaying).catch(() => {
+          applyNarrationStatus("blocked");
+        });
+      } else {
+        markPlaying();
+      }
+    } catch {
+      // Still blocked; keep the prompt up.
+    }
+  }, [applyNarrationBlocked, applyNarrationStatus]);
+
+  const skipBlockedNarration = useCallback(() => {
+    setNarrationMuted(true);
+    stopNarration();
+  }, [stopNarration]);
+
+  const stopNarrationFromUi = useCallback(() => {
+    const wasLive = activeRef.current?.mode === "live" && narrationStatusRef.current !== "idle";
+    stopNarration();
+    // In a live lesson "Stop" means "stop talking" — the board should keep
+    // teaching at writing pace instead of the next step starting to speak.
+    if (wasLive) setNarrationMuted(true);
+  }, [stopNarration]);
+
   const toggleNarrationPause = useCallback(() => {
     // During a live lesson the voice bar and the dock share one pause, so the
     // voice, the chalk and the pacing can never drift apart. Notes lessons are
@@ -574,18 +728,50 @@ export default function WhiteboardTutorPage() {
       togglePlaybackPause();
       return;
     }
+    if (narrationBlockedRef.current) {
+      resumeBlockedNarration();
+      return;
+    }
     const audio = narrationAudioRef.current;
     if (!audio) return;
     if (audio.paused) {
-      void audio.play().catch(() => undefined);
-      setNarrationPaused(false);
-      applyNarrationStatus("playing");
+      try {
+        const promise = audio.play();
+        if (promise && typeof promise.then === "function") {
+          void promise
+            .then(() => {
+              applyNarrationBlocked(false);
+              setNarrationPaused(false);
+              applyNarrationStatus("playing");
+            })
+            .catch((error) => {
+              if (error instanceof Error && error.name === "NotAllowedError") {
+                applyNarrationBlocked(true);
+                applyNarrationStatus("blocked");
+              }
+            });
+        } else {
+          setNarrationPaused(false);
+          applyNarrationStatus("playing");
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "NotAllowedError") {
+          applyNarrationBlocked(true);
+          applyNarrationStatus("blocked");
+        }
+      }
     } else {
       audio.pause();
       setNarrationPaused(true);
       applyNarrationStatus("paused");
     }
-  }, [applyNarrationStatus, liveAutoPlay, togglePlaybackPause]);
+  }, [
+    applyNarrationBlocked,
+    applyNarrationStatus,
+    liveAutoPlay,
+    resumeBlockedNarration,
+    togglePlaybackPause,
+  ]);
 
   const changeNarrationSpeed = useCallback(
     (speed: number) => {
@@ -626,6 +812,7 @@ export default function WhiteboardTutorPage() {
   // word (position preserved, captions stay up) and the chalk freezes. Resume
   // continues all three — voice, reveal and pacing — from the same point.
   useEffect(() => {
+    playbackPausedRef.current = playbackPaused;
     const audio = narrationAudioRef.current;
     if (playbackPaused) {
       if (audio && !audio.paused) audio.pause();
@@ -634,11 +821,41 @@ export default function WhiteboardTutorPage() {
       return;
     }
     setNarrationPaused(false);
-    if (audio && audio.paused && narrationStatusRef.current === "paused") {
-      void audio.play().catch(() => undefined);
-      applyNarrationStatus("playing");
+    if (
+      audio &&
+      audio.paused &&
+      !narrationBlockedRef.current &&
+      (narrationStatusRef.current === "paused" || narrationStatusRef.current === "blocked")
+    ) {
+      try {
+        const promise = audio.play();
+        if (promise && typeof promise.then === "function") {
+          void promise
+            .then(() => {
+              applyNarrationBlocked(false);
+              if (narrationStatusRef.current === "paused") applyNarrationStatus("playing");
+            })
+            .catch((error) => {
+              if (error instanceof Error && error.name === "NotAllowedError") {
+                applyNarrationBlocked(true);
+                applyNarrationStatus("blocked");
+              }
+            });
+        } else if (narrationStatusRef.current === "paused") {
+          applyNarrationStatus("playing");
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "NotAllowedError") {
+          applyNarrationBlocked(true);
+          applyNarrationStatus("blocked");
+        }
+      }
     }
-  }, [applyNarrationStatus, playbackPaused]);
+  }, [applyNarrationBlocked, applyNarrationStatus, playbackPaused]);
+
+  useEffect(() => {
+    pageIndexRef.current = pageIndex;
+  }, [pageIndex]);
 
   // Pre-buffer the current and upcoming beats so the voice flows from one step
   // into the next without a synthesis gap. Skipped while paused or muted.
@@ -696,12 +913,20 @@ export default function WhiteboardTutorPage() {
       prompt: string,
       payload: AttachmentPayload | null,
       materialsOverride?: AttachmentPayload[],
+      turnOptions?: TurnOptions,
     ) => {
       const runId = runSeq.current + 1;
       runSeq.current = runId;
       const turnStartedAt = Date.now();
       let firstDeltaAt = 0;
       let firstBoardAt = 0;
+      // Capture how much of the board the student had seen before this turn:
+      // the model gets it as grounded state and appended steps resume from it.
+      const previousRevealedCount = base.mode === "live" ? revealedCountRef.current : 0;
+      const previousPageIndex = pageIndexRef.current;
+      const previousStepCount = base.board?.steps.length ?? 0;
+      const turnIntent: WhiteboardTurnIntent =
+        turnOptions?.intent ?? (base.board ? "follow_up" : "lesson");
       stopDrawingTimer();
       stopNarration();
       clearPrefetch();
@@ -719,19 +944,22 @@ export default function WhiteboardTutorPage() {
       // A follow-up on a board that is already open should write straight onto
       // the paper. Only the first turn of a lesson opens the transcript, so the
       // student can follow the plan and the streamed explanation.
-      if (!base.board) setCollapsed(false);
-      setPageIndex(0);
+      if (!base.board) {
+        setCollapsed(false);
+        setPageIndex(0);
+        pageIndexRef.current = 0;
+      }
       setTool("hand");
-      setRevealedTopic(0);
       setFocusStep(null);
 
-      // Live lessons reveal step by step; a fresh turn always starts again.
-      // Keep the previous board fully visible while the next reply streams and
-      // restart the reveal only once the new board is complete.
+      // Live lessons reveal step by step; a fresh turn keeps the previous board
+      // fully visible while the next reply streams and restarts the reveal only
+      // once the new board (or appended steps) is complete.
       setLiveAutoPlay(false);
       setPlaybackPaused(false);
       setRevealedTopic(0);
-      setFocusStep(null);
+      revealedCountRef.current = 0;
+      setLiveStartRevealed(1);
       // The first answer gets a planning pause so the student sees the route
       // before the paper fills in. Follow-ups keep the board in view.
       if (!base.board) {
@@ -787,6 +1015,28 @@ export default function WhiteboardTutorPage() {
         };
       });
       const sourceContext = selectSourceContext(base.sources, prompt, 14_000);
+      const focusStepIndex =
+        turnOptions?.focusStepIndex ??
+        (base.mode === "notes"
+          ? previousPageIndex
+          : previousRevealedCount > 0
+            ? Math.min(previousRevealedCount - 1, Math.max(0, previousStepCount - 1))
+            : null);
+      const turnContext: WhiteboardTurnContext = {
+        board: base.board,
+        mode: base.mode,
+        answers: base.answers,
+        answerText: base.answerText,
+        checkpointState: base.checkpointState,
+        revealedCount:
+          base.mode === "live"
+            ? Math.min(previousStepCount, Math.max(previousRevealedCount, base.board ? 1 : 0))
+            : undefined,
+        focusStepIndex,
+        selectionText: turnOptions?.selectionText ?? null,
+        checkpointFocus: turnOptions?.checkpointFocus ?? null,
+        intent: turnIntent,
+      };
       const systemPrompt = buildWhiteboardSystemPrompt({
         program: programId,
         subject: base.subject,
@@ -796,34 +1046,85 @@ export default function WhiteboardTutorPage() {
         character: base.settings?.character ?? "patient",
         goal: base.settings?.goal ?? "basics",
         density: base.settings?.density ?? "comfortable",
+        context: turnContext,
       });
       const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
       const finish = (raw: string) => {
         if (runSeq.current !== runId) return;
-        const board = raw.trim() ? resolveBoard(raw, titleHint) : null;
+        const resolved = raw.trim()
+          ? resolveBoardTurn(raw, titleHint, base.board)
+          : {
+              board: null,
+              op: "replace" as BoardUpdateOp,
+              addedSteps: 0,
+              preservedSteps: false,
+            };
+        const board = resolved.board;
         const visible = raw.trim() ? extractLessonText(raw).trim() : "";
         const resolvedPlan = raw.trim() ? resolveLessonPlan(raw, board, titleHint) : null;
+        const boardChanged = Boolean(board && !closeEnoughBoard(base.board, board));
+        const preserved = Boolean(board && base.board && resolved.preservedSteps);
+        const nextStepCount = board?.steps.length ?? 0;
+        const addedSteps = preserved
+          ? Math.max(0, nextStepCount - previousStepCount)
+          : boardChanged
+            ? nextStepCount
+            : 0;
+        const keptQuestions = preservedQuestionIds(base.board, board);
+        const keepQuestionState = Boolean(boardChanged && preserved);
+        // Appended steps resume the live reveal at the first new step. A kept
+        // board has nothing new to write, so the <lesson> answer is spoken as a
+        // single reply instead of silently skipping the tutor's voice.
+        const liveKeptBoard =
+          base.mode === "live" && Boolean(board) && Boolean(base.board) && addedSteps === 0;
+        const liveResume =
+          base.mode === "live" && Boolean(board) && Boolean(base.board) && preserved && addedSteps > 0;
+        if (liveKeptBoard && visible) {
+          answerNarrationIdsRef.current.add(assistantMessage.id);
+        }
 
         setActive((previous) => {
           if (!previous || previous.id !== seed.id) return previous;
           // Compare with the board at the start of the turn: the live draft
           // already replaced previous.board while streaming, but ink, answers
           // and stats must reset only when the finished board really changed.
-          const boardChanged = Boolean(board && !closeEnoughBoard(base.board, board));
-          const sketch = boardChanged ? {} : previous.ink;
-          const counts = boardChanged ? countBoardVisuals(board) : {};
+          const sketch = boardChanged && !preserved ? {} : previous.ink;
+          const counts =
+            boardChanged && board
+              ? countBoardVisuals(
+                  preserved
+                    ? { ...board, steps: board.steps.slice(previousStepCount) }
+                    : board,
+                )
+              : {};
           return {
             ...previous,
             board: board ?? previous.board,
             plan: resolvedPlan ?? previous.plan,
             title: base.board ? previous.title : (board?.title ?? previous.title),
             ink: sketch,
-            // Question ids are stable within a board only; a new board needs a
-            // fresh answer sheet or an old q-0 would score the new question.
-            answers: boardChanged ? {} : previous.answers,
-            answerText: boardChanged ? {} : previous.answerText,
-            checkpointState: boardChanged ? {} : previous.checkpointState,
+            // Question ids are stable within a board only. Appending keeps the
+            // old ids (new questions get fresh ids), so old answers survive; a
+            // brand-new board starts with a fresh answer sheet.
+            answers:
+              boardChanged && !preserved
+                ? {}
+                : keepQuestionState
+                  ? keepEntries(previous.answers, keptQuestions)
+                  : previous.answers,
+            answerText:
+              boardChanged && !preserved
+                ? {}
+                : keepQuestionState
+                  ? keepEntries(previous.answerText, keptQuestions)
+                  : previous.answerText,
+            checkpointState:
+              boardChanged && !preserved
+                ? {}
+                : keepQuestionState
+                  ? keepEntries(previous.checkpointState, keptQuestions)
+                  : previous.checkpointState,
             stats: {
               ...previous.stats,
               turns: (previous.stats?.turns ?? 0) + 1,
@@ -844,7 +1145,10 @@ export default function WhiteboardTutorPage() {
                   }
                 : {}),
             },
-            boardVersion: boardChanged ? (previous.boardVersion ?? 0) + 1 : previous.boardVersion,
+            boardVersion:
+              boardChanged && !preserved
+                ? (previous.boardVersion ?? 0) + 1
+                : previous.boardVersion,
             endedAt: undefined,
             updatedAt: Date.now(),
             messages: previous.messages.map((message) =>
@@ -859,14 +1163,27 @@ export default function WhiteboardTutorPage() {
         track("whiteboard_turn_timing", {
           mode: base.mode,
           followUp: Boolean(base.board),
+          intent: turnIntent,
+          boardOp: resolved.op,
+          addedSteps,
+          preservedBoard: preserved,
+          boardReused: Boolean(board) && !boardChanged,
           firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
           boardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
           totalMs: Date.now() - turnStartedAt,
         });
         if (base.mode === "live" && board) {
-          setLiveAutoPlay(true);
-          setPlaybackPaused(false);
-          setLivePlayKey((value) => value + 1);
+          if (liveKeptBoard) {
+            // Keep the paper exactly as it is and speak the explanation.
+            setLiveAutoPlay(false);
+            setPlaybackPaused(false);
+          } else {
+            const startAt = liveResume ? previousStepCount + 1 : 1;
+            setLiveStartRevealed(Math.min(nextStepCount, Math.max(1, startAt)));
+            setLiveAutoPlay(true);
+            setPlaybackPaused(false);
+            setLivePlayKey((value) => value + 1);
+          }
         }
 
         if (board) {
@@ -907,7 +1224,7 @@ export default function WhiteboardTutorPage() {
               // Steps only complete at a closing brace/bracket, so skip the
               // draft scan on ordinary text deltas.
               if (delta.includes("}") || delta.includes("]")) {
-                const draft = extractBoardDraft(rawRef.current);
+                const draft = extractBoardDraft(rawRef.current, base.board);
                 if (draft?.steps.length) {
                   setPlanBoardReady(true);
                   const signature = JSON.stringify(draft);
@@ -1007,8 +1324,12 @@ export default function WhiteboardTutorPage() {
     setSharedView(false);
     setLiveAutoPlay(false);
     setPlaybackPaused(false);
+    setLiveStartRevealed(1);
     setRevealedTopic(0);
     setFocusStep(null);
+    revealedCountRef.current = 0;
+    pageIndexRef.current = 0;
+    answerNarrationIdsRef.current.clear();
     clearAttachment();
   }, [clearAttachment, clearPrefetch, setActive, stopDrawingTimer, stopNarration]);
 
@@ -1039,8 +1360,12 @@ export default function WhiteboardTutorPage() {
       setLiveAutoPlay(false);
       setPlaybackPaused(false);
       setLivePlayKey((value) => value + 1);
+      setLiveStartRevealed(1);
       setRevealedTopic(0);
       setFocusStep(null);
+      revealedCountRef.current = 0;
+      pageIndexRef.current = 0;
+      answerNarrationIdsRef.current.clear();
     },
     [clearPrefetch, setActive, stopDrawingTimer, stopNarration],
   );
@@ -1356,6 +1681,8 @@ export default function WhiteboardTutorPage() {
         current,
         `${MATERIAL_LESSON_PROMPT} The file is "${source.name}".`,
         null,
+        undefined,
+        { intent: "lesson" },
       );
     },
     [busy, runTurn],
@@ -1485,12 +1812,83 @@ export default function WhiteboardTutorPage() {
           : previous,
       );
       track("whiteboard_region_ask", { chars: clean.length });
-      void runTurn(current, `Explain this part of the board in more detail, as if I circled it: "${clean}"`, null);
+      void runTurn(
+        current,
+        `Explain this part of the board in more detail, as if I circled it: "${clean}"`,
+        null,
+        undefined,
+        { intent: "follow_up", selectionText: clean },
+      );
     },
     [busy, runTurn, setActive, sharedView],
   );
 
+  /**
+   * Student-paced continuation: instead of an arbitrary 10/20/30-minute timer
+   * the student asks for the next idea when they are ready. Each part gets its
+   * own board and checkpoints, so the lesson can chain without a fixed promise.
+   */
+  const continueLesson = useCallback(() => {
+    const current = activeRef.current;
+    if (!current || busy || sharedView) return;
+    if (!current.board?.steps.length) return;
+    setCompleteOpen(false);
+    setCollapsed(false);
+    setTool("hand");
+    track("whiteboard_continue_lesson", {
+      steps: current.board.steps.length,
+      mode: current.mode,
+    });
+    void runTurn(
+      current,
+      "Keep teaching. Continue with the next high-yield idea that builds on this lesson without repeating what is already on the board. Put the next idea, a worked example and the exam trap on the board, then explain it.",
+      null,
+      undefined,
+      { intent: "continue" },
+    );
+  }, [busy, runTurn, sharedView]);
+
+  const askAboutCheckpoint = useCallback(
+    (question: BoardQuestion, correct: boolean) => {
+      const current = activeRef.current;
+      if (!current || busy) return;
+      if (sharedView) {
+        toast("This shared lesson is read-only. Start your own lesson to ask about it.");
+        return;
+      }
+      if (!current.board?.questions?.some((entry) => entry.id === question.id)) return;
+      const selected = current.answers?.[question.id];
+      const typed = current.answerText?.[question.id]?.trim() ?? "";
+      const chosen =
+        question.kind === "short_answer"
+          ? typed || "(no answer)"
+          : typeof selected === "number"
+            ? question.options[selected] ?? "(no answer)"
+            : "(no answer)";
+      const correctAnswer =
+        question.kind === "short_answer"
+          ? (question.acceptedAnswers ?? []).join(" or ")
+          : question.options[question.correctIndex] ?? "";
+      const explanation = question.explanation?.trim();
+      const prompt = correct
+        ? `I got this checkpoint right: "${question.prompt}". Give me one harder exam-style question on the same idea and add a short step showing how to crack it.`
+        : `I got this checkpoint wrong: "${question.prompt}". I answered "${chosen}". The correct answer is "${correctAnswer}".${explanation ? ` The board's explanation was: "${explanation}".` : ""} Explain what I got wrong and add one short correction step to the board.`;
+      setCollapsed(false);
+      track("whiteboard_checkpoint_followup", {
+        correct,
+        kind: question.kind ?? "multiple_choice",
+      });
+      void runTurn(current, prompt, null, undefined, {
+        intent: "checkpoint_help",
+        checkpointFocus: { questionId: question.id, correct },
+        focusStepIndex: Math.max(0, question.afterStep - 1),
+      });
+    },
+    [busy, runTurn, sharedView],
+  );
+
   const handleStepRevealed = useCallback((count: number) => {
+    revealedCountRef.current = Math.max(0, count);
     setRevealedTopic(Math.max(0, count - 1));
     setActive((previous) =>
       previous
@@ -1656,31 +2054,39 @@ export default function WhiteboardTutorPage() {
 
   const topics = useMemo(() => {
     if (!active) return [];
-    const labels = active.plan?.steps?.length
-      ? active.plan.steps
-      : (active.board?.steps.map((step) => step.label) ?? []);
-    return labels.map((label, index) => ({
-      index,
-      label,
-      body: active.board?.steps[index]?.body ?? "",
-    }));
+    // The board is the source of truth for topics: a continued or appended
+    // lesson grows past the original plan, and every step should be jumpable.
+    const boardSteps = active.board?.steps ?? [];
+    if (boardSteps.length) {
+      return boardSteps.map((step, index) => ({
+        index,
+        label: step.label,
+        body: step.body,
+      }));
+    }
+    return (active.plan?.steps ?? []).map((label, index) => ({ index, label, body: "" }));
   }, [active]);
 
   const activeTopicIndex = active?.mode === "live" ? revealedTopic : pageIndex;
 
-  // Notes lessons speak the finished explanation once the board lands.
+  // Notes lessons speak the finished explanation once the board lands. A live
+  // follow-up that kept the board has no new step to write, so its <lesson>
+  // reply is spoken as a single answer instead of leaving the tutor silent.
   useEffect(() => {
-    if (!active || sharedView || active.mode !== "notes" || !active.board) return;
+    if (!active || sharedView || !active.board) return;
     if (phase !== "drawing" && phase !== "ready") return;
     const assistant = [...active.messages]
       .reverse()
       .find((message) => message.role === "assistant" && message.content.trim());
     if (!assistant) return;
+    const liveAnswer = active.mode === "live" && answerNarrationIdsRef.current.has(assistant.id);
+    if (active.mode !== "notes" && !liveAnswer) return;
     const text = narrationTextFromLesson(extractLessonText(assistant.content));
     if (!text) return;
     const key = `${active.id}:${assistant.id}`;
     if (narratedLessonKeyRef.current === key) return;
     narratedLessonKeyRef.current = key;
+    if (liveAnswer) answerNarrationIdsRef.current.delete(assistant.id);
     const cacheKey = narrationCacheKey([active.id, assistant.id]);
     void playNarration(text, cacheKey, null, new AbortController().signal);
   }, [active, phase, playNarration, sharedView]);
@@ -1858,6 +2264,7 @@ export default function WhiteboardTutorPage() {
                     autoPlay={active.mode === "live" && liveAutoPlay}
                     playbackPaused={playbackPaused}
                     playKey={`${active.id}:${livePlayKey}`}
+                    startRevealed={liveStartRevealed}
                     focusStep={focusStep}
                     followNonce={followNonce}
                     onStepRevealed={handleStepRevealed}
@@ -1871,9 +2278,14 @@ export default function WhiteboardTutorPage() {
                     narrationCaption={narrationCaption}
                     narrationSpeed={narrationSpeed}
                     narrationPaused={narrationPaused}
+                    narrationBlocked={narrationBlocked}
+                    onResumeNarration={resumeBlockedNarration}
+                    onSkipBlockedVoice={skipBlockedNarration}
                     onNarrationSpeed={cycleNarrationSpeed}
                     onToggleNarrationPause={toggleNarrationPause}
-                    onStopNarration={stopNarration}
+                    onStopNarration={stopNarrationFromUi}
+                    onAskCheckpoint={sharedView ? undefined : askAboutCheckpoint}
+                    onContinueLesson={sharedView ? undefined : continueLesson}
                     onExport={handleExport}
                     onOpenSettings={sharedView ? undefined : () => setSettingsOpen(true)}
                     compact={active.settings?.density === "compact"}
@@ -1987,12 +2399,13 @@ export default function WhiteboardTutorPage() {
             onToggle={() => setCollapsed((value) => !value)}
             onStop={() => {
               abortRef.current?.abort();
-              stopNarration();
+              stopNarrationFromUi();
             }}
             onRetry={retry}
             hasBoard={Boolean(currentBoard)}
             narrationActive={narrationActive}
-            onStopNarration={stopNarration}
+            onStopNarration={stopNarrationFromUi}
+            onContinueLesson={sharedView ? undefined : continueLesson}
             fillHeight={Boolean(active && !collapsed)}
           />
         )}
@@ -2094,6 +2507,14 @@ export default function WhiteboardTutorPage() {
           setCompleteOpen(false);
           setCollapsed(false);
         }}
+        onContinueLesson={
+          sharedView
+            ? undefined
+            : () => {
+                setCompleteOpen(false);
+                continueLesson();
+              }
+        }
       />
     </div>
   );

@@ -446,6 +446,149 @@ describe("WhiteboardTutorPage", () => {
     ).toBeInTheDocument();
   }, 20_000);
 
+  it("keeps the board and its state when a follow-up returns keep", async () => {
+    emitReply();
+    emitReply([
+      '<board>{"keep":true}</board><lesson>Gravity only pulls downwards, so the horizontal velocity never changes.</lesson>',
+    ]);
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Ask the whiteboard tutor");
+    fireEvent.change(input, {
+      target: { value: "Why does gravity not change the horizontal velocity?" },
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [systemPrompt] = mocks.streamChat.mock.calls[1];
+    expect(systemPrompt).toContain("--- LESSON STATE");
+    expect(systemPrompt).toContain('Board on screen: "Projectiles"');
+    expect(systemPrompt).toContain("FOLLOW-UP ON AN EXISTING BOARD");
+    expect(systemPrompt).toContain('{"keep":true}');
+
+    expect(await screen.findByText(/Gravity only pulls downwards/)).toBeInTheDocument();
+    // The paper is untouched: same lesson, same page.
+    expect(
+      screen.getByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+  });
+
+  it("appends a correction step to the existing board on a follow-up", async () => {
+    emitReply();
+    emitReply([
+      '<board>{"append":true,"steps":[{"kind":"tip","label":"Exam trap","body":"Never mix horizontal and vertical time."}]}</board>' +
+        "<lesson>One trap to remember for the exam.</lesson>",
+    ]);
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Ask the whiteboard tutor");
+    fireEvent.change(input, { target: { value: "Add the exam trap" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [systemPrompt] = mocks.streamChat.mock.calls[1];
+    expect(systemPrompt).toContain("FOLLOW-UP ON AN EXISTING BOARD");
+    expect(systemPrompt).toContain('"append":true');
+    expect(await screen.findByText(/One trap to remember/)).toBeInTheDocument();
+
+    // The append patched the board instead of replacing it: the original
+    // steps are still there and the new step lands after them.
+    expect(
+      screen.getByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(await screen.findByText("Vertical displacement")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(await screen.findByText("Time of flight is 2.0 s.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(
+      await screen.findByText("Never mix horizontal and vertical time."),
+    ).toBeInTheDocument();
+  });
+
+  it("continues to the next idea when the student taps Keep teaching", async () => {
+    emitReply();
+    emitReply([
+      '<board>{"title":"Energy in projectiles","steps":[{"kind":"concept","label":"The idea","body":"Mechanical energy is conserved when only gravity acts."},{"kind":"answer","label":"Answer","body":"Speed at the ground is 20 m/s."}]}</board>' +
+        "<lesson>Now let us look at energy.</lesson>",
+    ]);
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    const keepTeaching = await screen.findByRole(
+      "button",
+      { name: "Keep teaching" },
+      { timeout: 5000 },
+    );
+    fireEvent.click(keepTeaching);
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[1];
+    expect(systemPrompt).toContain("CONTINUE LESSON");
+    expect(systemPrompt).toContain('Board on screen: "Projectiles"');
+    expect(systemPrompt).toContain("Steps already on the board (never repeat these):");
+    const history = messages as Array<{ role: string; content: string }>;
+    expect(history[history.length - 1].content).toMatch(/Keep teaching/);
+
+    expect((await screen.findAllByText("Energy in projectiles")).length).toBeGreaterThan(0);
+    expect(
+      await screen.findByText("Mechanical energy is conserved when only gravity acts."),
+    ).toBeInTheDocument();
+  });
+
+  it("lets the student ask why a checkpoint was wrong and appends the fix", async () => {
+    emitReply([LIVE_REPLY]);
+    emitReply([
+      '<board>{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Only gravity changes vertical speed.","speak":"Gravity is vertical, so it never touches horizontal speed."}]}</board>' +
+        "<lesson>You picked vertical, but gravity is vertical so it is the horizontal velocity that stays constant.</lesson>",
+    ]);
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    const question = await screen.findByText(
+      "Which velocity stays constant?",
+      undefined,
+      { timeout: 8000 },
+    );
+    expect(question).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Vertical/ }));
+    const askWhy = await screen.findByRole("button", { name: "Ask why I got it wrong" });
+    fireEvent.click(askWhy);
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[1];
+    expect(systemPrompt).toContain("CHECKPOINT HELP");
+    expect(systemPrompt).toContain("checkpoint 1 (they answered it incorrectly)");
+    expect(systemPrompt).toContain('"append":true');
+    expect(systemPrompt).toContain('student chose "Vertical" (incorrect)');
+    const history = messages as Array<{ role: string; content: string }>;
+    expect(history[history.length - 1].content).toContain("I got this checkpoint wrong");
+    expect(history[history.length - 1].content).toContain("Gravity only changes the vertical velocity");
+
+    expect(await screen.findByText(/You picked vertical/)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Only gravity changes vertical speed.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+  }, 25_000);
+
   it("opens a shared lesson as a read-only copy", async () => {
     const shared = {
       ...createSession({

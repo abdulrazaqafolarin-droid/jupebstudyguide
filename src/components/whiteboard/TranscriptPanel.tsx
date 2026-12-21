@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, ImageIcon, RotateCcw, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, ImageIcon, RotateCcw, Sparkles, Square } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
 import {
@@ -56,6 +56,8 @@ interface TranscriptPanelProps {
   /** Narration is playing, so the stop control should also stop the voice. */
   narrationActive?: boolean;
   onStopNarration?: () => void;
+  /** Student-paced continuation: next idea after the lesson lands. */
+  onContinueLesson?: () => void;
   /** Split-screen mode: fill the height the splitter hands over. */
   fillHeight?: boolean;
 }
@@ -77,6 +79,7 @@ export function TranscriptPanel({
   hasBoard = true,
   narrationActive = false,
   onStopNarration,
+  onContinueLesson,
   fillHeight = false,
 }: TranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -217,6 +220,19 @@ export function TranscriptPanel({
               >
                 <RotateCcw className="h-3 w-3" />
                 Retry
+              </button>
+            </div>
+          )}
+
+          {onContinueLesson && hasBoard && phase === "ready" && messages.length > 0 && (
+            <div className="flex justify-center pb-1 pt-0.5">
+              <button
+                type="button"
+                onClick={onContinueLesson}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/[0.07] px-3.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Keep teaching
               </button>
             </div>
           )}

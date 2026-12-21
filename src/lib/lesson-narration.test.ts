@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildStepNarration,
   narrationTextFromLesson,
+  speakableMath,
   synthesizeNarrationAudio,
   synthesizeNarrationWithRetry,
 } from "./lesson-narration";
@@ -46,6 +47,54 @@ describe("lesson narration helpers", () => {
       "## Newton's law\n- **Force** equals mass times acceleration.\n\n$F = ma$",
     );
     expect(text).toBe("Newton's law Force equals mass times acceleration. F = ma");
+  });
+
+  it("speaks LaTeX as words instead of reading commands", () => {
+    expect(speakableMath("\\frac{1}{2}at^2")).toContain("1 over 2");
+    expect(speakableMath("\\frac{1}{2}at^2")).toContain("squared");
+    expect(speakableMath("\\sqrt{x^2 + y^2}")).toContain("square root of");
+    expect(speakableMath("v \\times t \\div 2")).toContain("times");
+    expect(speakableMath("\\theta \\leq 90^\\circ")).toContain("theta");
+    expect(speakableMath("\\theta \\leq 90^\\circ")).toContain("less than or equal to");
+    const spoken = narrationTextFromLesson("Use $\\frac{1}{2}at^2$ for distance.");
+    expect(spoken).toContain("1 over 2");
+    expect(spoken).toContain("squared");
+    expect(spoken).not.toContain("\\frac");
+  });
+
+  it("prefers the model-written speak line and skips the generic closer", () => {
+    const text = buildStepNarration(
+      {
+        kind: "answer",
+        label: "Answer",
+        body: "Time is 2.0 s",
+        speak: "So the time of flight is two seconds. What if the speed doubled?",
+      },
+      2,
+      3,
+    );
+    expect(text.startsWith("And that's the lesson.")).toBe(false);
+    expect(text).toContain("[excited] Answer.");
+    expect(text).toContain("So the time of flight is two seconds.");
+    expect(text).toContain("What if the speed doubled?");
+  });
+
+  it("puts the visual cue before the spoken reasoning", () => {
+    const text = buildStepNarration(
+      {
+        kind: "concept",
+        label: "Graph",
+        body: "Velocity rises linearly",
+        speak: "Look how the velocity climbs steadily.",
+        visual: { kind: "graph", functions: [] },
+      },
+      0,
+      3,
+    );
+    expect(text).toContain("Let's begin.");
+    expect(text.indexOf("The graph is on the board.")).toBeLessThan(
+      text.indexOf("Look how the velocity climbs steadily."),
+    );
   });
 });
 

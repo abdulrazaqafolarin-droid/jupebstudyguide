@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   captionIndexAtProgress,
+  captionIndexForChunks,
   countGraphemes,
   monotonicProgress,
   revealText,
@@ -34,5 +35,14 @@ describe("board writing", () => {
     expect(captionIndexAtProgress(0, chunks.length)).toBe(0);
     expect(captionIndexAtProgress(0.9, chunks.length)).toBe(1);
     expect(captionIndexAtProgress(1, chunks.length)).toBe(1);
+  });
+
+  it("weights caption progress by chunk length so long sentences stay up longer", () => {
+    const chunks = ["Short.", "This second caption is much longer than the first one."];
+    expect(captionIndexForChunks(0, chunks)).toBe(0);
+    expect(captionIndexForChunks(0.05, chunks)).toBe(0);
+    expect(captionIndexForChunks(0.3, chunks)).toBe(1);
+    expect(captionIndexForChunks(1, chunks)).toBe(1);
+    expect(captionIndexForChunks(0.5, [])).toBe(-1);
   });
 });

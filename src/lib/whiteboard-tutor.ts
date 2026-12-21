@@ -13,6 +13,34 @@ export type WhiteboardProgram = "jupeb" | "jamb";
 /** The two ways a lesson can use the paper. */
 export type TutorMode = "notes" | "live";
 
+/** What the student is asking for on this turn. */
+export type WhiteboardTurnIntent = "lesson" | "follow_up" | "continue" | "checkpoint_help";
+
+/**
+ * Grounded lesson state handed to the model on every turn. Without this the
+ * tutor only sees the plain transcript and redraws the board from scratch on a
+ * follow-up; with it the tutor can answer about a specific step or checkpoint
+ * and patch the board in place.
+ */
+export interface WhiteboardTurnContext {
+  /** The board currently on screen before this turn. */
+  board?: BoardLesson | null;
+  mode?: TutorMode;
+  answers?: Record<string, number>;
+  answerText?: Record<string, string>;
+  checkpointState?: Record<string, "unseen" | "correct" | "incorrect" | "skipped" | "revealed">;
+  /** How many live steps the student has already seen (1-based count). */
+  revealedCount?: number;
+  /** 0-based index of the step the student is focused on. */
+  focusStepIndex?: number | null;
+  /** Text the student circled on the board, if any. */
+  selectionText?: string | null;
+  /** Checkpoint the student just answered, when they ask about it. */
+  checkpointFocus?: { questionId: string; correct: boolean } | null;
+  /** What this turn is for. */
+  intent?: WhiteboardTurnIntent;
+}
+
 /** Lifecycle of a tutor turn, shared by the orb, the transcript and the page. */
 export type TutorPhase = "idle" | "thinking" | "streaming" | "drawing" | "ready" | "error";
 
@@ -285,6 +313,18 @@ export interface BoardLesson {
   objects?: BoardObject[];
   /** One-line takeaway shown at the end of a live lesson. */
   summary?: string;
+}
+
+/** How a turn changed the board that was already on screen. */
+export type BoardUpdateOp = "replace" | "append" | "keep";
+
+export interface ResolvedBoardTurn {
+  board: BoardLesson | null;
+  op: BoardUpdateOp;
+  /** Number of steps added by this turn. */
+  addedSteps: number;
+  /** True when every step on the previous board is still on the new one. */
+  preservedSteps: boolean;
 }
 
 /** The compact outline shown while the tutor prepares the board. */
@@ -691,6 +731,10 @@ export function entryStarters(
 
 export const MAX_STEPS = 6;
 export const MAX_QUESTIONS = 3;
+/** A continued board can grow, but never without bound. */
+export const MAX_BOARD_STEPS = 12;
+export const MAX_BOARD_QUESTIONS = 6;
+export const MAX_APPEND_STEPS = 3;
 export const MAX_PLAN_STEPS = 5;
 export const MAX_SESSIONS = 8;
 export const MAX_SOURCES = 4;
@@ -740,6 +784,121 @@ const TUTOR_CHARACTER_RULES: Record<TutorCharacter, string> = {
   examiner: "A strict examiner. State what earns marks, what loses marks, and the exact command word.",
 };
 
+/** Compact state block so the tutor knows the board it already drew. */
+export function buildWhiteboardContextBlock(context: WhiteboardTurnContext): string {
+  const board = context.board ?? null;
+  const lines: string[] = [];
+  if (board) {
+    lines.push(`Board on screen: "${clampText(board.title, 72)}"`);
+    if (context.mode === "live" || context.revealedCount !== undefined) {
+      const revealed = Math.min(
+        board.steps.length,
+        Math.max(0, context.revealedCount ?? board.steps.length),
+      );
+      lines.push(`Live progress: ${revealed} of ${board.steps.length} steps shown to the student.`);
+    }
+    if (
+      context.focusStepIndex !== null &&
+      context.focusStepIndex !== undefined &&
+      board.steps[context.focusStepIndex]
+    ) {
+      const focused = board.steps[context.focusStepIndex];
+      lines.push(
+        `Student focus: step ${context.focusStepIndex + 1} (${clampText(focused.label, 52)}).`,
+      );
+    }
+    lines.push("Steps already on the board (never repeat these):");
+    board.steps.forEach((step, index) => {
+      const kind = step.kind === "step" ? "" : `[${step.kind}] `;
+      const latex = step.latex ? ` | latex: ${clampText(step.latex, 120)}` : "";
+      const visual = step.visual ? ` | visual: ${step.visual.kind}` : "";
+      const speak = step.speak ? ` | speak: ${clampText(step.speak, 180)}` : "";
+      lines.push(
+        `${index + 1}. ${kind}${clampText(step.label, 52)}: ${clampText(step.body, 180)}${latex}${visual}${speak}`,
+      );
+    });
+
+    const questions = board.questions ?? [];
+    if (questions.length) {
+      lines.push("Checkpoints already on the board:");
+      questions.forEach((question, index) => {
+        const state = context.checkpointState?.[question.id];
+        let result = "not answered yet";
+        if (question.kind === "short_answer") {
+          const typed = context.answerText?.[question.id]?.trim();
+          if (typed) {
+            result = `student wrote "${clampText(typed, 80)}" (${state === "correct" ? "correct" : "incorrect"})`;
+          } else if (state === "skipped") {
+            result = "skipped";
+          }
+        } else {
+          const selected = context.answers?.[question.id];
+          if (typeof selected === "number") {
+            const chosen = question.options[selected] ?? "?";
+            const isCorrect = state ? state === "correct" : selected === question.correctIndex;
+            result = `student chose "${clampText(chosen, 80)}" (${isCorrect ? "correct" : "incorrect"})`;
+          } else if (state === "skipped") {
+            result = "skipped";
+          }
+        }
+        const correct =
+          question.kind === "short_answer"
+            ? (question.acceptedAnswers ?? []).join(" / ")
+            : question.options[question.correctIndex] ?? "";
+        const choices = question.options.length
+          ? question.options
+              .map(
+                (option, optionIndex) =>
+                  `${String.fromCharCode(65 + optionIndex)}) ${clampText(option, 60)}`,
+              )
+              .join(", ")
+          : "short answer";
+        lines.push(
+          `${index + 1}. after step ${question.afterStep}: "${clampText(question.prompt, 160)}" | choices: ${choices} | correct: ${clampText(correct, 120)} | ${result}`,
+        );
+      });
+    }
+  }
+
+  if (context.selectionText?.trim()) {
+    lines.push(`Circled on the board by the student: "${clampText(context.selectionText, 500)}"`);
+  }
+  if (context.checkpointFocus) {
+    const questions = board?.questions ?? [];
+    const index = questions.findIndex(
+      (question) => question.id === context.checkpointFocus?.questionId,
+    );
+    if (index >= 0) {
+      lines.push(
+        `The student is asking about checkpoint ${index + 1} (they answered it ${context.checkpointFocus.correct ? "correctly" : "incorrectly"}).`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+function buildTurnIntentRules(
+  intent: WhiteboardTurnIntent,
+  hasBoard: boolean,
+  live: boolean,
+): string {
+  if (intent === "continue") {
+    return `
+- CONTINUE LESSON: the student wants the next part of the lesson. Teach the next logical high-yield idea that builds on the previous board without repeating its steps or examples. Return a fresh plan and a fresh full board (3 to 6 steps); the new board replaces the previous one.`;
+  }
+  if (!hasBoard || intent === "lesson") return "";
+  const keepExample = `{"keep":true}`;
+  const appendExample = live
+    ? `{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Short correction.","speak":"One or two plain spoken sentences.","accent":"coral"}]}`
+    : `{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Short correction.","accent":"coral"}]}`;
+  if (intent === "checkpoint_help") {
+    return `
+- CHECKPOINT HELP: the student just answered a checkpoint on the board and asked for help. In <lesson>, respond directly to their answer: if wrong, name the exact misconception and show the right reasoning; if right, affirm briefly and raise the difficulty with one exam-style twist. Then add ONE short step (kind "tip" or "step") that captures the correction or the harder idea, or return <board>${keepExample}</board> if no board change is needed. Use the append form: <board>${appendExample}</board>. In append mode the existing steps are kept automatically, steps are added after the board, and afterStep is 1-based within the appended steps.`;
+  }
+  return `
+- FOLLOW-UP ON AN EXISTING BOARD: the student is asking about the lesson already on the board. Answer their question directly and concisely in <lesson>; do not reteach the whole lesson or repeat steps already on the board. The <board> you return replaces the one on screen, so keep every existing step unchanged unless the student explicitly asks to rewrite the lesson. If no board change is needed, return <board>${keepExample}</board>. If a short addition or correction helps, return <board>${appendExample}</board> with only the new step(s) (1 to 3); the existing steps are kept automatically and afterStep is 1-based within the appended steps. Only return a normal full board (3 to 6 steps) when the student asks for a new topic or an explicit rewrite.`;
+}
+
 export function buildWhiteboardSystemPrompt({
   program = "jupeb",
   subject,
@@ -749,6 +908,7 @@ export function buildWhiteboardSystemPrompt({
   character = "patient",
   goal = "basics",
   density = "comfortable",
+  context,
 }: {
   program?: WhiteboardProgram;
   subject?: string | null;
@@ -763,6 +923,8 @@ export function buildWhiteboardSystemPrompt({
   goal?: LessonGoal;
   /** Compact keeps each step to one sentence for small phones. */
   density?: "comfortable" | "compact";
+  /** Grounded board/checkpoint state for this turn. */
+  context?: WhiteboardTurnContext;
 } = {}): string {
   const level =
     program === "jamb"
@@ -771,10 +933,14 @@ export function buildWhiteboardSystemPrompt({
   const subjectLine = subject ? ` The current subject is ${subject}.` : "";
   const live = mode === "live";
   const languageName = LESSON_LANGUAGE_NAMES[language] ?? "English";
+  const hasBaseBoard = Boolean(context?.board);
+  const intent: WhiteboardTurnIntent =
+    context?.intent ?? (hasBaseBoard ? "follow_up" : "lesson");
+  const patching = hasBaseBoard && (intent === "follow_up" || intent === "checkpoint_help");
 
   const planExample = `{"title":"Short title","steps":["Idea","Work","Answer"]}`;
   const boardExample = live
-    ? `{"title":"Short title","steps":[{"kind":"concept","label":"Idea","body":"**Key phrase** in one sentence.","accent":"blue"},{"kind":"step","label":"Work","body":"Use $v = u + at$.","latex":"v = u + at","accent":"mint"},{"kind":"answer","label":"Answer","body":"Final result.","accent":"mint"}],"questions":[{"kind":"multiple_choice","afterStep":2,"prompt":"Which quantity stays constant?","options":["Vertical velocity","Horizontal velocity","Both","Neither"],"correctIndex":1,"explanation":"Short reason."}]}`
+    ? `{"title":"Short title","steps":[{"kind":"concept","label":"Idea","body":"**Key phrase** in one sentence.","speak":"Let's start with the big idea. It says that the two motions do not affect each other.","accent":"blue"},{"kind":"step","label":"Work","body":"Use $v = u + at$.","latex":"v = u + at","speak":"Now we use the formula. Acceleration only changes the vertical speed.","accent":"mint"},{"kind":"answer","label":"Answer","body":"Final result.","speak":"So the final result is two seconds. Which quantity stayed constant?","accent":"mint"}],"questions":[{"kind":"multiple_choice","afterStep":2,"prompt":"Which quantity stays constant?","options":["Vertical velocity","Horizontal velocity","Both","Neither"],"correctIndex":1,"explanation":"Short reason."}]}`
     : `{"title":"Short title","steps":[{"kind":"concept","label":"Idea","body":"**Key phrase** in one sentence.","accent":"blue"},{"kind":"step","label":"Step","body":"One short instruction.","accent":"peach"},{"kind":"answer","label":"Answer","body":"The final result.","accent":"mint"}]}`;
 
   const sourceBlock = sourceContext?.trim()
@@ -813,9 +979,37 @@ Use these materials as the source of truth for facts, names, formulae and page r
     ? "- Compact: one sentence per body under 90 characters; prefer a visual over a second sentence."
     : "- Each body is at most 140 characters.";
 
+  const boardShapeRule = patching
+    ? `- Board: ONE valid JSON object. On a follow-up, return either {"keep":true} when no board change is needed or {"append":true,"steps":[...],"questions":[...]} with only 1 to 3 new steps; return a normal full board (3 to 6 steps) only when the student asks for a new topic or an explicit rewrite. Body is short markdown with **bold** and $...$ maths, no newlines in JSON.`
+    : `- Board: ONE valid JSON object with title, steps and optional questions; never split it into two objects. 3 to 6 steps; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $.`;
+
+  const optionalFieldsRule = live
+    ? `- Optional fields: accent, annotations, visual, latex, videos, sourcePages, holdMs.`
+    : `- Optional fields: accent, annotations, visual, speak, latex, videos, sourcePages. Put a spoken version in speak when board text is terse.`;
+
+  const speakRule = live
+    ? `
+- Spoken delivery (live): EVERY step must include "speak": 1 to 2 natural sentences (max 220 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them — that explain the reasoning behind the step instead of just reading the note. On a full lesson, end the final step's speak with one short check question.`
+    : "";
+
+  const photoRule = ` If a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
+
+  const contractIntro = patching
+    ? `Return exactly three tagged sections in this order and nothing else; never use code fences. The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
+    : `Return exactly three tagged sections in this order and nothing else; never use code fences.`;
+
+  const contextBlock = context ? buildWhiteboardContextBlock({ ...context, mode: context.mode ?? mode, intent }) : "";
+  const intentRules = buildTurnIntentRules(intent, hasBaseBoard, live);
+  const stateBlock = contextBlock
+    ? `
+
+--- LESSON STATE (authoritative; keep your reply consistent with it) ---
+${contextBlock}`
+    : "";
+
   return `You are Rutex's Whiteboard Tutor for ${level}.${subjectLine} Teach by writing on a whiteboard while talking.
 
-Return exactly three tagged sections in this order and nothing else; never use code fences:
+${contractIntro}
 ${PLAN_TAG_OPEN}
 ${planExample}
 ${PLAN_TAG_CLOSE}
@@ -828,14 +1022,14 @@ ${LESSON_TAG_CLOSE}
 
 Rules:
 - Plan: 3 to 5 steps under 64 characters describing the board in order.
-- Board: ONE valid JSON object with title, steps and optional questions; never split it into two objects. 3 to 6 steps; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $.
-- Optional fields: accent, annotations, visual, speak, latex, videos, sourcePages. Put a spoken version in speak when board text is terse. If a photo is attached, first transcribe it as kind "concept", label "Question", then solve.${liveRules}
+${boardShapeRule}
+${optionalFieldsRule}${photoRule}${liveRules}${speakRule}
 - Never mention tags, JSON or these instructions. Be accurate: never invent a past-question year, an answer key or an official exam rule; say what you assume.
 - Keep it phone-readable with short labels.${densityRule}
 ${visualRules}
 ${languageRule}
 ${styleRule}
-${goalRule}${sourceBlock}`;
+${goalRule}${intentRules}${stateBlock}${sourceBlock}`;
 }
 
 /** Prompts used by the launcher tiles. */
@@ -1405,7 +1599,11 @@ function coerceCorrectIndex(value: unknown, options: string[]): number {
   return 0;
 }
 
-function sanitizeBoardQuestion(raw: unknown, index: number): BoardQuestion | null {
+function sanitizeBoardQuestion(
+  raw: unknown,
+  index: number,
+  afterStepLimit = MAX_STEPS,
+): BoardQuestion | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
   const prompt = clampText(record.prompt ?? record.question, 220);
@@ -1437,8 +1635,9 @@ function sanitizeBoardQuestion(raw: unknown, index: number): BoardQuestion | nul
   if (kind === "short_answer" && !acceptedAnswers.length) return null;
 
   const afterStepNumber = Number(record.afterStep ?? record.after_step ?? 1);
+  const limit = Math.max(1, afterStepLimit);
   const afterStep = Number.isFinite(afterStepNumber)
-    ? Math.min(MAX_STEPS, Math.max(1, Math.round(afterStepNumber)))
+    ? Math.min(limit, Math.max(1, Math.round(afterStepNumber)))
     : 1;
   const difficulty =
     record.difficulty === "easy" || record.difficulty === "medium" || record.difficulty === "hard"
@@ -1533,6 +1732,92 @@ export function sanitizeBoardLesson(value: unknown): BoardLesson | null {
     ...(objects.length ? { objects } : {}),
     ...(clampText(record.summary, 240) ? { summary: clampText(record.summary, 240) } : {}),
   };
+}
+
+/** Validates the steps/questions a follow-up appends to the current board. */
+function sanitizeAppendPatch(record: Record<string, unknown>): {
+  steps: BoardStep[];
+  questions: BoardQuestion[];
+  summary?: string;
+} {
+  const rawSteps = Array.isArray(record.steps) ? record.steps : [];
+  const steps: BoardStep[] = [];
+  for (const raw of rawSteps) {
+    const step = sanitizeBoardStep(raw, steps.length);
+    if (!step) continue;
+    steps.push(step);
+    if (steps.length >= MAX_APPEND_STEPS) break;
+  }
+  if (!steps.length) return { steps: [], questions: [] };
+  const rawQuestions = Array.isArray(record.questions) ? record.questions : [];
+  const questions = rawQuestions
+    .map((question, index) => sanitizeBoardQuestion(question, index, steps.length))
+    .filter((question): question is BoardQuestion => Boolean(question))
+    .slice(0, MAX_QUESTIONS);
+  const summary = clampText(record.summary, 240);
+  return { steps, questions, ...(summary ? { summary } : {}) };
+}
+
+/** Adds a validated patch after the existing steps without touching them. */
+function mergeAppendedBoard(
+  base: BoardLesson,
+  patch: { steps: BoardStep[]; questions: BoardQuestion[]; summary?: string },
+): BoardLesson {
+  const offset = base.steps.length;
+  const room = Math.max(0, MAX_BOARD_STEPS - offset);
+  const usedStepIds = new Set(
+    base.steps.map((step) => step.id).filter((id): id is string => Boolean(id)),
+  );
+  const addedSteps = patch.steps.slice(0, room).map((step, index) => {
+    const id = step.id && !usedStepIds.has(step.id) ? step.id : `s-${offset + index + 1}`;
+    usedStepIds.add(id);
+    return { ...step, id };
+  });
+
+  const existingQuestions = base.questions ?? [];
+  const usedQuestionIds = new Set(existingQuestions.map((question) => question.id));
+  const questionRoom = Math.max(0, MAX_BOARD_QUESTIONS - existingQuestions.length);
+  const addedQuestions = addedSteps.length
+    ? patch.questions.slice(0, questionRoom).map((question, index) => {
+        let id = question.id;
+        if (!id || usedQuestionIds.has(id)) {
+          let next = existingQuestions.length + index;
+          id = `q-${next}`;
+          while (usedQuestionIds.has(id)) {
+            next += 1;
+            id = `q-${next}`;
+          }
+        }
+        usedQuestionIds.add(id);
+        return {
+          ...question,
+          id,
+          afterStep: Math.min(offset + addedSteps.length, offset + question.afterStep),
+        };
+      })
+    : [];
+
+  return {
+    ...base,
+    steps: [...base.steps, ...addedSteps],
+    ...(existingQuestions.length || addedQuestions.length
+      ? { questions: [...existingQuestions, ...addedQuestions] }
+      : {}),
+    ...(patch.summary ? { summary: patch.summary } : {}),
+  };
+}
+
+function stepSignature(step: BoardStep): string {
+  return JSON.stringify([step.kind, step.label, step.body, step.latex ?? ""]);
+}
+
+/** True when every step on the old board is still present in the same order. */
+export function isBoardPrefix(
+  base: BoardLesson | null | undefined,
+  next: BoardLesson | null | undefined,
+): boolean {
+  if (!base || !next || base.steps.length > next.steps.length) return false;
+  return base.steps.every((step, index) => stepSignature(step) === stepSignature(next.steps[index]));
 }
 
 /** Validates the pre-board outline. */
@@ -1690,25 +1975,45 @@ function extractCompleteObjects(payload: string, key: string): string[] {
  * model has finished writing, so the board can fill in while the reply is
  * still arriving instead of waiting for the closing tag.
  */
-export function extractBoardDraft(raw: string): BoardLesson | null {
+export function extractBoardDraft(
+  raw: string,
+  baseBoard?: BoardLesson | null,
+): BoardLesson | null {
   const payload = extractBoardPayload(raw);
   if (!payload) return null;
+  const complete = tryParseJson(payload);
+  const record =
+    complete && typeof complete === "object" ? (complete as Record<string, unknown>) : null;
+  const appendMode =
+    Boolean(baseBoard) &&
+    (record ? record.append === true : /"append"\s*:\s*true/.test(payload));
+  const keepMode =
+    Boolean(baseBoard) &&
+    (record
+      ? record.keep === true && !Array.isArray(record.steps)
+      : /"keep"\s*:\s*true/.test(payload) && !/"steps"\s*:/.test(payload));
+  if (keepMode) return null;
 
+  const stepCap = appendMode ? MAX_APPEND_STEPS : MAX_STEPS;
   const steps: BoardStep[] = [];
   for (const object of extractCompleteObjects(payload, "steps")) {
     const step = sanitizeBoardStep(tryParseJson(object), steps.length);
     if (!step) continue;
     steps.push(step);
-    if (steps.length >= MAX_STEPS) break;
+    if (steps.length >= stepCap) break;
   }
 
   if (!steps.length) return null;
   const questions: BoardQuestion[] = [];
   for (const object of extractCompleteObjects(payload, "questions")) {
-    const question = sanitizeBoardQuestion(tryParseJson(object), questions.length);
+    const question = sanitizeBoardQuestion(tryParseJson(object), questions.length, steps.length);
     if (!question) continue;
     questions.push(question);
     if (questions.length >= MAX_QUESTIONS) break;
+  }
+
+  if (appendMode && baseBoard) {
+    return mergeAppendedBoard(baseBoard, { steps, questions });
   }
 
   const title = clampText(readJsonString(payload, "title"), 72) || "Today's lesson";
@@ -1812,6 +2117,73 @@ export function resolveBoard(raw: string, fallbackTitle: string): BoardLesson | 
   const structured = parseBoardLesson(raw);
   if (structured) return structured;
   return deriveBoardFromLesson(extractLessonText(raw) || raw, fallbackTitle);
+}
+
+/**
+ * Resolves the board for a turn that may already have a board on screen.
+ * Follow-ups can keep the board (`{"keep":true}`) or append new steps
+ * (`{"append":true,"steps":[...]}`), so a clarifying question never wipes the
+ * lesson. A follow-up that ignores the contract keeps the existing board
+ * instead of replacing it with a markdown-derived guess.
+ */
+export function resolveBoardTurn(
+  raw: string,
+  fallbackTitle: string,
+  baseBoard?: BoardLesson | null,
+): ResolvedBoardTurn {
+  const payload = extractBoardPayload(raw);
+  const parsed = payload ? tryParseJson(payload) : null;
+  const record =
+    parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+
+  if (baseBoard) {
+    if (record && record.keep === true) {
+      return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
+    }
+    if (record && record.append === true) {
+      const patch = sanitizeAppendPatch(record);
+      if (patch.steps.length) {
+        const board = mergeAppendedBoard(baseBoard, patch);
+        return {
+          board,
+          op: "append",
+          addedSteps: board.steps.length - baseBoard.steps.length,
+          preservedSteps: true,
+        };
+      }
+      return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
+    }
+    const replacement = sanitizeBoardLesson(parsed);
+    if (replacement) {
+      const preserved = isBoardPrefix(baseBoard, replacement);
+      return {
+        board: replacement,
+        op: "replace",
+        addedSteps: preserved
+          ? Math.max(0, replacement.steps.length - baseBoard.steps.length)
+          : replacement.steps.length,
+        preservedSteps: preserved,
+      };
+    }
+    return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
+  }
+
+  const structured = sanitizeBoardLesson(parsed);
+  if (structured) {
+    return {
+      board: structured,
+      op: "replace",
+      addedSteps: structured.steps.length,
+      preservedSteps: false,
+    };
+  }
+  const derived = deriveBoardFromLesson(extractLessonText(raw) || raw, fallbackTitle);
+  return {
+    board: derived,
+    op: "replace",
+    addedSteps: derived?.steps.length ?? 0,
+    preservedSteps: false,
+  };
 }
 
 /**

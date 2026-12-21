@@ -1,4 +1,4 @@
-import { CheckCircle2, Flag, Plus, RotateCcw, Share2, Target } from "lucide-react";
+import { CheckCircle2, Flag, Plus, RotateCcw, Share2, Sparkles, Target } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,8 @@ interface LessonCompleteSheetProps {
   onShare: () => void;
   onNewLesson: () => void;
   onReopen: () => void;
+  /** Student-paced continuation: keep going with the next idea. */
+  onContinueLesson?: () => void;
 }
 
 export function LessonCompleteSheet({
@@ -25,6 +27,7 @@ export function LessonCompleteSheet({
   onShare,
   onNewLesson,
   onReopen,
+  onContinueLesson,
 }: LessonCompleteSheetProps) {
   if (!session) return null;
   const questions = session.board?.questions ?? [];
@@ -109,6 +112,19 @@ export function LessonCompleteSheet({
             </div>
           )}
         </div>
+
+        {onContinueLesson && (
+          <div className="px-5 pb-3.5">
+            <button
+              type="button"
+              onClick={onContinueLesson}
+              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-transform active:scale-[0.99]"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Keep teaching next idea
+            </button>
+          </div>
+        )}
 
         <DialogFooter className="gap-2 border-t border-border/60 bg-background/40 px-5 py-3.5 sm:flex-row sm:justify-stretch">
           <button

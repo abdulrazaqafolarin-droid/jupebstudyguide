@@ -4,10 +4,13 @@ import {
   BOARD_TAG_OPEN,
   LESSON_TAG_CLOSE,
   LESSON_TAG_OPEN,
+  MAX_APPEND_STEPS,
+  MAX_BOARD_STEPS,
   MAX_STEPS,
   MAX_POINTS_PER_STROKE,
   MAX_QUESTIONS,
   buildStrokePath,
+  buildWhiteboardContextBlock,
   buildWhiteboardSystemPrompt,
   clipSession,
   createSession,
@@ -19,6 +22,7 @@ import {
   findSubjectGuide,
   formatSessionDate,
   guidedLessonPrompt,
+  isBoardPrefix,
   lassoHitsRect,
   launcherPrompt,
   normalizeSession,
@@ -28,6 +32,7 @@ import {
   planFromBoard,
   pointInPolygon,
   resolveBoard,
+  resolveBoardTurn,
   resolveLessonPlan,
   sanitizeBoardLesson,
   sanitizeLessonPlan,
@@ -93,6 +98,85 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/final "answer" step/i);
     expect(prompt).toMatch(/afterStep/i);
     expect(prompt).toMatch(/short clarification or follow-up needs none/i);
+    expect(prompt).toMatch(/EVERY step must include "speak"/);
+  });
+
+  it("grounds follow-ups in the board and teaches keep/append instead of rewriting", () => {
+    const board = parseBoardLesson(validBoard);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      mode: "live",
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+    });
+    expect(prompt).toContain("--- LESSON STATE");
+    expect(prompt).toContain('Board on screen: "Projectile motion"');
+    expect(prompt).toContain("Live progress: 2 of 3 steps shown to the student.");
+    expect(prompt).toContain("Steps already on the board (never repeat these):");
+    expect(prompt).toContain("FOLLOW-UP ON AN EXISTING BOARD");
+    expect(prompt).toContain('{"keep":true}');
+    expect(prompt).toContain('"append":true');
+    expect(prompt).toMatch(/1 to 3 new steps/);
+  });
+
+  it("routes checkpoint help and continued lessons to their own board moves", () => {
+    const board = parseBoardLesson(validBoard);
+    const base = {
+      board,
+      mode: "live" as const,
+      revealedCount: 3,
+      answers: {},
+      checkpointState: {},
+    };
+    const checkpoint = buildWhiteboardSystemPrompt({
+      mode: "live",
+      context: { ...base, intent: "checkpoint_help" },
+    });
+    expect(checkpoint).toContain("CHECKPOINT HELP");
+    expect(checkpoint).toContain("add ONE short step");
+    expect(checkpoint).toContain("raise the difficulty");
+
+    const next = buildWhiteboardSystemPrompt({
+      mode: "live",
+      context: { ...base, intent: "continue" },
+    });
+    expect(next).toContain("CONTINUE LESSON");
+    expect(next).toContain("fresh full board");
+    expect(next).toContain('Board on screen: "Projectile motion"');
+  });
+
+  it("summarises the focused step, selected answer and circled text", () => {
+    const board = parseBoardLesson(validBoard);
+    const live = parseBoardLesson(`<board>{"title":"Projectiles","steps":[
+      {"kind":"concept","label":"Idea","body":"Horizontal and vertical motion are independent."},
+      {"kind":"step","label":"Step 1","body":"Resolve the vertical motion first."}
+    ],"questions":[
+      {"afterStep":2,"prompt":"Which velocity stays constant?","options":["Vertical","Horizontal"],"correctIndex":1,"explanation":"Gravity is vertical."}
+    ]}</board>`);
+    expect(board).not.toBeNull();
+    const question = live!.questions![0];
+    const block = buildWhiteboardContextBlock({
+      board: live,
+      mode: "live",
+      revealedCount: 2,
+      focusStepIndex: 1,
+      answers: { [question.id]: 0 },
+      checkpointState: { [question.id]: "incorrect" },
+      selectionText: "Resolve the vertical motion first.",
+      checkpointFocus: { questionId: question.id, correct: false },
+      intent: "checkpoint_help",
+    });
+    expect(block).toContain("Student focus: step 2 (Step 1).");
+    expect(block).toContain('student chose "Vertical" (incorrect)');
+    expect(block).toContain('correct: Horizontal');
+    expect(block).toContain('Circled on the board by the student: "Resolve the vertical motion first."');
+    expect(block).toContain("checkpoint 1 (they answered it incorrectly)");
   });
 });
 
@@ -491,6 +575,145 @@ describe("live checkpoints", () => {
     expect(draft?.steps).toHaveLength(1);
     expect(draft?.steps[0].body).toBe("One complete.");
     expect(extractBoardDraft("nothing yet")).toBeNull();
+  });
+});
+
+describe("grounded follow-up boards", () => {
+  const baseBoard = parseBoardLesson(`<board>{"title":"Projectiles","steps":[
+    {"kind":"concept","label":"Idea","body":"Horizontal and vertical motion are independent."},
+    {"kind":"step","label":"Step 1","body":"Resolve the vertical motion first."},
+    {"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}
+  ],"questions":[
+    {"afterStep":2,"prompt":"Which velocity stays constant?","options":["Vertical","Horizontal"],"correctIndex":1,"explanation":"Gravity only changes vertical velocity."}
+  ]}</board>`)!;
+
+  it("keeps the existing board untouched for a clarification", () => {
+    const resolved = resolveBoardTurn(
+      `<board>{"keep":true}</board><lesson>Because gravity acts only vertically.</lesson>`,
+      "Physics",
+      baseBoard,
+    );
+    expect(resolved.op).toBe("keep");
+    expect(resolved.board).toBe(baseBoard);
+    expect(resolved.preservedSteps).toBe(true);
+    expect(resolved.addedSteps).toBe(0);
+    expect(extractBoardDraft(`<board>{"keep":true}</board>`, baseBoard)).toBeNull();
+  });
+
+  it("appends new steps and checkpoints after the existing board", () => {
+    const raw = `<board>{"append":true,"steps":[
+      {"kind":"tip","label":"Fix","body":"Only gravity changes vertical speed."}
+    ],"questions":[
+      {"afterStep":1,"prompt":"Does gravity change horizontal speed?","options":["Yes","No"],"correctIndex":1,"explanation":"There is no horizontal force."}
+    ]}</board><lesson>One correction.</lesson>`;
+    const resolved = resolveBoardTurn(raw, "Physics", baseBoard);
+    expect(resolved.op).toBe("append");
+    expect(resolved.preservedSteps).toBe(true);
+    expect(resolved.addedSteps).toBe(1);
+    expect(resolved.board?.steps).toHaveLength(4);
+    expect(resolved.board?.steps[0]).toBe(baseBoard.steps[0]);
+    expect(resolved.board?.steps[3].body).toBe("Only gravity changes vertical speed.");
+    expect(isBoardPrefix(baseBoard, resolved.board)).toBe(true);
+    const questions = resolved.board?.questions ?? [];
+    expect(questions).toHaveLength(2);
+    expect(questions[0].id).toBe("q-0");
+    expect(questions[1].afterStep).toBe(4);
+    expect(questions[1].id).not.toBe("q-0");
+  });
+
+  it("caps appended steps and respects the board ceiling", () => {
+    const steps = Array.from({ length: MAX_APPEND_STEPS + 2 }, (_, index) => ({
+      kind: "tip",
+      label: `Tip ${index + 1}`,
+      body: `Extra note ${index + 1}.`,
+    }));
+    const resolved = resolveBoardTurn(
+      `<board>${JSON.stringify({ append: true, steps })}</board>`,
+      "Physics",
+      baseBoard,
+    );
+    expect(resolved.board?.steps).toHaveLength(baseBoard.steps.length + MAX_APPEND_STEPS);
+
+    // Full boards are capped at MAX_STEPS, but repeated appends can grow a
+    // lesson up to MAX_BOARD_STEPS; past that ceiling nothing more is added.
+    let grown = baseBoard;
+    for (let round = 0; round < 4; round += 1) {
+      grown =
+        resolveBoardTurn(
+          `<board>${JSON.stringify({ append: true, steps: steps.slice(0, MAX_APPEND_STEPS) })}</board>`,
+          "Physics",
+          grown,
+        ).board ?? grown;
+    }
+    expect(grown.steps).toHaveLength(MAX_BOARD_STEPS);
+    const capped = resolveBoardTurn(
+      `<board>${JSON.stringify({ append: true, steps: steps.slice(0, 1) })}</board>`,
+      "Physics",
+      grown,
+    );
+    expect(capped.board?.steps).toHaveLength(MAX_BOARD_STEPS);
+    expect(capped.addedSteps).toBe(0);
+  });
+
+  it("keeps the board when a follow-up ignores the contract", () => {
+    const lessonOnly = resolveBoardTurn(
+      `${LESSON_TAG_OPEN}Just an explanation with no board tags.${LESSON_TAG_CLOSE}`,
+      "Physics",
+      baseBoard,
+    );
+    expect(lessonOnly.op).toBe("keep");
+    expect(lessonOnly.board).toBe(baseBoard);
+
+    const broken = resolveBoardTurn(
+      `<board>{"title":"Broken"}</board>${LESSON_TAG_OPEN}Oops.${LESSON_TAG_CLOSE}`,
+      "Physics",
+      baseBoard,
+    );
+    expect(broken.op).toBe("keep");
+    expect(broken.board).toBe(baseBoard);
+  });
+
+  it("treats a full rewrite as a replacement but notices a prefix extension", () => {
+    const nextTopic = resolveBoardTurn(
+      `<board>{"title":"Energy","steps":[
+        {"kind":"concept","label":"Idea","body":"Energy is conserved."},
+        {"kind":"answer","label":"Answer","body":"The kinetic energy is 4 J."}
+      ]}</board>`,
+      "Physics",
+      baseBoard,
+    );
+    expect(nextTopic.op).toBe("replace");
+    expect(nextTopic.preservedSteps).toBe(false);
+    expect(nextTopic.addedSteps).toBe(2);
+    expect(nextTopic.board?.title).toBe("Energy");
+
+    const extended = resolveBoardTurn(
+      `<board>${JSON.stringify({
+        title: "Projectiles",
+        steps: [
+          ...baseBoard.steps.map((step) => ({
+            kind: step.kind,
+            label: step.label,
+            body: step.body,
+            ...(step.latex ? { latex: step.latex } : {}),
+          })),
+          { kind: "tip", label: "Trap", body: "Never mix the two times." },
+        ],
+      })}</board>`,
+      "Physics",
+      baseBoard,
+    );
+    expect(extended.op).toBe("replace");
+    expect(extended.preservedSteps).toBe(true);
+    expect(extended.addedSteps).toBe(1);
+  });
+
+  it("streams appended steps onto the existing board as they complete", () => {
+    const raw = `<board>{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Only gravity changes vertical speed."},{"kind":"step","label":"Next","body":"Still typ`;
+    const draft = extractBoardDraft(raw, baseBoard);
+    expect(draft?.title).toBe("Projectiles");
+    expect(draft?.steps).toHaveLength(baseBoard.steps.length + 1);
+    expect(draft?.steps[3].body).toBe("Only gravity changes vertical speed.");
   });
 });
 

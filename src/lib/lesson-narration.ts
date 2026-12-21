@@ -59,23 +59,26 @@ function cleanNarrationText(raw: string): string {
 }
 
 /**
- * Turns one board step into spoken text. Direction tags keep the delivery
- * energetic for ideas and answers without shouting through every line.
+ * Turns a board step into spoken text. Direction tags keep the delivery
+ * energetic for ideas and answers without shouting through every line. A
+ * model-written `speak` line is preferred because it carries the reasoning
+ * the board text leaves out.
  */
 export function buildStepNarration(
   step: Pick<BoardStep, "kind" | "label" | "body" | "speak" | "latex" | "visual">,
   index: number,
   total: number,
 ): string {
+  const hasCustomSpeak = Boolean(step.speak?.trim());
   const opener = index === 0
     ? "Let's begin. "
-    : index === total - 1 && total > 1
+    : index === total - 1 && total > 1 && !hasCustomSpeak
       ? "And that's the lesson. "
       : "";
   const tag = step.kind === "concept" || step.kind === "answer" ? "[excited] " : "";
   const label = step.label?.trim() || `Step ${index + 1}`;
-  const spoken = step.speak?.trim()
-    ? narrationTextFromLesson(step.speak)
+  const spoken = hasCustomSpeak
+    ? narrationTextFromLesson(step.speak!.trim())
     : narrationTextFromLesson(step.body?.trim() || step.latex?.trim() || "");
   const visual = step.visual
     ? step.visual.kind === "graph"
@@ -86,10 +89,50 @@ export function buildStepNarration(
           ? " The diagram is on the board. "
           : " The board shows the figure. "
     : "";
+  if (hasCustomSpeak) {
+    return cleanNarrationText(`${opener}${tag}${label}.${visual} ${spoken}`);
+  }
   return cleanNarrationText(`${opener}${tag}${label}. ${spoken}${visual}`);
 }
 
-/** Removes markdown noise so the spoken narration sounds natural. */
+/** Converts common LaTeX commands into words a speech engine can read. */
+export function speakableMath(raw: string): string {
+  let text = raw;
+  // Resolve fractions, roots and text wrappers first; loop for nesting.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = text
+      .replace(/\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, " $1 over $2 ")
+      .replace(/\\sqrt\s*\{([^{}]+)\}/g, " square root of $1 ")
+      .replace(/\\text\s*\{([^{}]+)\}/g, " $1 ");
+    if (next === text) break;
+    text = next;
+  }
+  return text
+    .replace(/\^\{?2\}?/g, " squared ")
+    .replace(/\^\{?3\}?/g, " cubed ")
+    .replace(/\^\{?([^{}\s]+)\}?/g, " to the power of $1 ")
+    .replace(/_\{?([^{}\s]+)\}?/g, " sub $1 ")
+    .replace(/\\times|\\cdot/g, " times ")
+    .replace(/\\div/g, " divided by ")
+    .replace(/\\pm/g, " plus or minus ")
+    .replace(/\\leq?|≤/g, " less than or equal to ")
+    .replace(/\\geq?|≥/g, " greater than or equal to ")
+    .replace(/\\neq?|≠/g, " not equal to ")
+    .replace(/\\approx/g, " approximately ")
+    .replace(/\\(?:rightarrow|to|Rightarrow)/g, " gives ")
+    .replace(/\\Delta/g, " delta ")
+    .replace(/\\theta/g, " theta ")
+    .replace(/\\alpha/g, " alpha ")
+    .replace(/\\beta/g, " beta ")
+    .replace(/\\lambda/g, " lambda ")
+    .replace(/\\mu/g, " mu ")
+    .replace(/\\pi/g, " pi ")
+    .replace(/\\degree|\\circ/g, " degrees ")
+    .replace(/\\[a-zA-Z]+/g, " ")
+    .replace(/[{}]/g, " ");
+}
+
+/** Removes markdown and maths notation so the narration sounds natural. */
 export function narrationTextFromLesson(raw: string): string {
   const withoutBlocks = raw
     .replace(/```[\s\S]*?```/g, " ")
@@ -103,7 +146,7 @@ export function narrationTextFromLesson(raw: string): string {
     .replace(/\$([^$\n]+)\$/g, "$1")
     .replace(/\\\[([\s\S]*?)\\\]/g, "$1")
     .replace(/\\\((.+?)\\\)/g, "$1");
-  return cleanNarrationText(withoutBlocks);
+  return cleanNarrationText(speakableMath(withoutBlocks));
 }
 
 /**

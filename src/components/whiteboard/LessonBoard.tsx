@@ -95,7 +95,7 @@ const STEP_STYLES: Record<
   },
 };
 
-export type BoardNarrationStatus = "idle" | "loading" | "playing" | "paused" | "error";
+export type BoardNarrationStatus = "idle" | "loading" | "playing" | "paused" | "blocked" | "error";
 
 function accentColor(step: BoardStep): string {
   const heading = headingColorFor(step);
@@ -245,6 +245,7 @@ function CheckpointPanel({
   onClose,
   onNext,
   showNext,
+  onAskCheckpoint,
   variant = "overlay",
 }: {
   question: BoardQuestion;
@@ -260,6 +261,8 @@ function CheckpointPanel({
   onClose?: () => void;
   onNext?: () => void;
   showNext?: boolean;
+  /** Adaptive follow-up: explain the mistake or raise the challenge. */
+  onAskCheckpoint?: (question: BoardQuestion, correct: boolean) => void;
   /** Inline checkpoints stay in the board flow so they never cover the note. */
   variant?: "inline" | "overlay";
 }) {
@@ -453,6 +456,23 @@ function CheckpointPanel({
           </div>
         )}
 
+        {answered && onAskCheckpoint && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onAskCheckpoint(question, correct)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-primary/30 bg-primary/[0.07] px-2.5 text-[10.5px] font-semibold text-primary transition-colors hover:bg-primary/15"
+            >
+              {correct ? (
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <HelpCircle className="h-3 w-3" aria-hidden="true" />
+              )}
+              {correct ? "Give me a harder one" : "Ask why I got it wrong"}
+            </button>
+          </div>
+        )}
+
         <div className="mt-2.5 flex items-center justify-end gap-1.5">
           {onContinue && !answered && (
             <button
@@ -542,6 +562,8 @@ interface LessonBoardProps {
   playbackPaused?: boolean;
   /** Changes whenever a new live turn starts, resetting the reveal. */
   playKey?: string;
+  /** Step count to start revealing from (appended steps resume at the first new one). */
+  startRevealed?: number;
   /** Topic drawer jump for live lessons. */
   focusStep?: { index: number; nonce: number } | null;
   onStepRevealed?: (stepCount: number) => void;
@@ -560,6 +582,10 @@ interface LessonBoardProps {
   /** Voice state shown on the live board so narration can be muted. */
   voiceMuted?: boolean;
   onToggleVoiceMuted?: () => void;
+  /** Browser refused to start audio without a gesture. */
+  narrationBlocked?: boolean;
+  onResumeNarration?: () => void;
+  onSkipBlockedVoice?: () => void;
   /** Playback progress for the step currently being spoken. */
   narrationProgress?: number | null;
   /** Absolute step index the voice is reading. */
@@ -571,6 +597,10 @@ interface LessonBoardProps {
   onNarrationSpeed?: () => void;
   onToggleNarrationPause?: () => void;
   onStopNarration?: () => void;
+  /** Adaptive checkpoint follow-up: explain the mistake or raise the challenge. */
+  onAskCheckpoint?: (question: BoardQuestion, correct: boolean) => void;
+  /** Continue to the next idea after the board is complete. */
+  onContinueLesson?: () => void;
   /** Opens the printable lesson. */
   onExport?: () => void;
   /** Opens lesson settings (voice, language, tutor style). */
@@ -608,6 +638,7 @@ export function LessonBoard({
   autoPlay = false,
   playbackPaused = false,
   playKey = "",
+  startRevealed = 1,
   focusStep = null,
   followNonce = 0,
   onStepRevealed,
@@ -616,6 +647,9 @@ export function LessonBoard({
   onStepSpoken,
   voiceMuted = false,
   onToggleVoiceMuted,
+  narrationBlocked = false,
+  onResumeNarration,
+  onSkipBlockedVoice,
   narrationProgress = null,
   narrationStepIndex = null,
   narrationStatus = "idle",
@@ -625,6 +659,8 @@ export function LessonBoard({
   onNarrationSpeed,
   onToggleNarrationPause,
   onStopNarration,
+  onAskCheckpoint,
+  onContinueLesson,
   onExport,
   onOpenSettings,
   compact: forcedCompact,
@@ -648,6 +684,8 @@ export function LessonBoard({
   const [continuedIds, setContinuedIds] = useState<string[]>([]);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const [selection, setSelection] = useState<string | null>(null);
+  /** Checkpoint id whose step has finished being taught, so the panel can dock. */
+  const [armedGateId, setArmedGateId] = useState<string | null>(null);
 
   const toolLabels = useMemo(() => toolLoadingLabels(), []);
 
@@ -687,8 +725,18 @@ export function LessonBoard({
     setContinuedIds([]);
     setReviewIndex(null);
     setSelection(null);
-    setRevealed(allSteps.length ? (autoPlay ? 1 : allSteps.length) : 0);
-  }, [autoPlay, live, playKey, allSteps.length]);
+    setRevealed(
+      allSteps.length
+        ? autoPlay
+          ? Math.min(allSteps.length, Math.max(1, startRevealed))
+          : allSteps.length
+        : 0,
+    );
+  }, [autoPlay, live, playKey, allSteps.length, startRevealed]);
+
+  useEffect(() => {
+    setArmedGateId(null);
+  }, [playKey, revealed]);
 
   // Jumping to a topic writes through that step and never re-gates the
   // checkpoints the student has already passed.
@@ -705,12 +753,14 @@ export function LessonBoard({
     });
   }, [focusStep, live, allSteps.length, questions]);
 
-  const gateQuestion =
+  const pendingGateQuestion =
     live && autoPlay
       ? questions.find(
           (question) => question.afterStep === revealed && !continuedIds.includes(question.id),
         ) ?? null
       : null;
+  const gateQuestion =
+    pendingGateQuestion && armedGateId === pendingGateQuestion.id ? pendingGateQuestion : null;
   const gateActive = Boolean(gateQuestion);
 
   useEffect(() => {
@@ -725,17 +775,64 @@ export function LessonBoard({
   // freezes the clock; the page keeps the audio alive so resume continues the
   // voice from the same word instead of restarting the step.
   useEffect(() => {
-    if (!live || !autoPlay || revealed >= allSteps.length) return;
+    if (!live || !autoPlay || revealed <= 0) return;
     if (playbackPaused) return;
 
     const step = allSteps[revealed - 1];
-    const gated = Boolean(gateQuestion && !continuedIds.includes(gateQuestion.id));
-    const spoken = step && onStepSpoken && !voiceMuted
+    if (!step) return;
+    const isLast = revealed >= allSteps.length;
+    const pendingGate = questions.find(
+      (question) => question.afterStep === revealed && !continuedIds.includes(question.id),
+    );
+    const writingMs = step
+      ? step.revealMs ??
+        writingDurationMs(
+          `${blocksPlainText(parseBoardMarkdown(step.body))} ${step.latex ?? ""}`.trim(),
+        )
+      : 0;
+    const spoken = onStepSpoken && !voiceMuted
       ? onStepSpoken(step, revealed - 1, allSteps.length)
       : null;
     const advance = () => setRevealed((value) => Math.min(allSteps.length, value + 1));
-    if (gated) return; // spoken above; wait for the student's answer
-    const timer = window.setTimeout(advance, spoken ? 9_000 : reduceMotion ? 220 : 1_500);
+
+    if (pendingGate) {
+      // The checkpoint docks only after the tutor finishes speaking (or, when
+      // muted, after the note finishes writing), so the question never covers a
+      // step the student has not heard yet. A blocked voice holds here until
+      // the student turns sound on or skips it.
+      let settled = false;
+      if (spoken) {
+        void spoken
+          .catch(() => undefined)
+          .finally(() => {
+            if (settled) return;
+            settled = true;
+            setArmedGateId(pendingGate.id);
+          });
+        return () => {
+          settled = true;
+        };
+      }
+      const delay = reduceMotion ? 220 : writingMs + 400;
+      const timer = window.setTimeout(() => {
+        setArmedGateId(pendingGate.id);
+      }, delay);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (isLast) {
+      // The last step still gets taught aloud; there is simply nothing to
+      // advance to afterwards.
+      if (spoken) void spoken.catch(() => undefined);
+      return;
+    }
+
+    // Muted lessons pace themselves by the writing time instead of jumping
+    // ahead after a fixed 1.5s while the note is still being written.
+    const timer = window.setTimeout(
+      advance,
+      spoken ? 9_000 : reduceMotion ? 220 : Math.min(9_000, writingMs + 900),
+    );
     let settled = false;
     if (spoken) {
       void spoken
@@ -756,10 +853,10 @@ export function LessonBoard({
     allSteps.length,
     autoPlay,
     continuedIds,
-    gateQuestion,
     live,
     onStepSpoken,
     playbackPaused,
+    questions,
     reduceMotion,
     revealed,
     voiceMuted,
@@ -850,6 +947,13 @@ export function LessonBoard({
   const gateId = gateQuestion?.id ?? "";
   const narrationVisible = narrationStatus !== "idle" && !voiceMuted;
   const spokenStepIndex = narrationStepIndex ?? (live && autoPlay ? revealed - 1 : null);
+  const showContinue = Boolean(
+    onContinueLesson &&
+      !busy &&
+      allSteps.length > 0 &&
+      revealed >= allSteps.length &&
+      (!autoPlay || narrationStatus === "idle"),
+  );
 
   // Reveal the question by scrolling to it instead of covering the note.
   useEffect(() => {
@@ -1112,6 +1216,18 @@ export function LessonBoard({
                     Writing the next step
                   </p>
                 )}
+                {showContinue && onContinueLesson && (
+                  <div className="mt-1 flex justify-center pb-1">
+                    <button
+                      type="button"
+                      onClick={onContinueLesson}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[11.5px] font-semibold text-primary-foreground shadow-sm transition-transform active:scale-[0.98]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      Keep teaching
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <AnimatePresence mode="wait" initial={false}>
@@ -1199,57 +1315,89 @@ export function LessonBoard({
             className="pointer-events-auto absolute inset-x-2 bottom-1.5 z-40"
           >
             <div className="mx-auto flex max-w-lg items-center gap-2 rounded-2xl border border-primary/25 bg-card/95 px-2.5 py-1.5 shadow-[0_18px_38px_-22px_hsl(var(--foreground)/0.55)] backdrop-blur-xl">
-              <button
-                type="button"
-                onClick={onToggleNarrationPause}
-                disabled={narrationStatus === "loading"}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
-                aria-label={narrationPaused ? "Resume the narration" : "Pause the narration"}
-                title={narrationPaused ? "Resume voice" : "Pause voice"}
-              >
-                {narrationStatus === "loading" ? (
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-                ) : narrationPaused ? (
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                ) : (
-                  <Pause className="h-3.5 w-3.5 fill-current" />
-                )}
-              </button>
-              <div className="min-w-0 flex-1" aria-live="polite">
-                <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {narrationStatus === "loading"
-                    ? "Preparing the voice"
-                    : narrationStatus === "paused"
-                      ? "Voice paused"
-                      : narrationStatus === "error"
-                        ? "Voice unavailable"
-                        : "Tutor speaking"}
-                </p>
-                <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
-                  {narrationCaption?.trim() || "The tutor is explaining this step."}
-                </p>
-              </div>
-              {onNarrationSpeed && (
-                <button
-                  type="button"
-                  onClick={onNarrationSpeed}
-                  className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full border border-border/60 px-1.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  aria-label={`Change narration speed, currently ${narrationSpeed} times`}
-                  title="Change speed"
-                >
-                  <Gauge className="h-3 w-3" />
-                  {narrationSpeed}x
-                </button>
+              {narrationBlocked ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onResumeNarration}
+                    className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-[10.5px] font-semibold text-primary-foreground transition-transform active:scale-[0.98]"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Turn on sound
+                  </button>
+                  <div className="min-w-0 flex-1" aria-live="polite">
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      Sound is off
+                    </p>
+                    <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
+                      {narrationCaption?.trim() || "Tap to hear this step."}
+                    </p>
+                  </div>
+                  {onSkipBlockedVoice && (
+                    <button
+                      type="button"
+                      onClick={onSkipBlockedVoice}
+                      className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-border/60 px-2 text-[9.5px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    >
+                      Skip voice
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onToggleNarrationPause}
+                    disabled={narrationStatus === "loading"}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                    aria-label={narrationPaused ? "Resume the narration" : "Pause the narration"}
+                    title={narrationPaused ? "Resume voice" : "Pause voice"}
+                  >
+                    {narrationStatus === "loading" ? (
+                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                    ) : narrationPaused ? (
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                    ) : (
+                      <Pause className="h-3.5 w-3.5 fill-current" />
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1" aria-live="polite">
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      {narrationStatus === "loading"
+                        ? "Preparing the voice"
+                        : narrationStatus === "paused"
+                          ? "Voice paused"
+                          : narrationStatus === "error"
+                            ? "Voice unavailable"
+                            : "Tutor speaking"}
+                    </p>
+                    <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
+                      {narrationCaption?.trim() || "The tutor is explaining this step."}
+                    </p>
+                  </div>
+                  {onNarrationSpeed && (
+                    <button
+                      type="button"
+                      onClick={onNarrationSpeed}
+                      className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full border border-border/60 px-1.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      aria-label={`Change narration speed, currently ${narrationSpeed} times`}
+                      title="Change speed"
+                    >
+                      <Gauge className="h-3 w-3" />
+                      {narrationSpeed}x
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onStopNarration}
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    aria-label="Stop the narration"
+                    title="Stop voice"
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                  </button>
+                </>
               )}
-              <button
-                type="button"
-                onClick={onStopNarration}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                aria-label="Stop the narration"
-                title="Stop voice"
-              >
-                <Square className="h-3 w-3 fill-current" />
-              </button>
             </div>
           </motion.div>
         )}
@@ -1316,6 +1464,7 @@ export function LessonBoard({
             onStatus={(status) => onCheckpointStatus?.(activeQuestion.id, status)}
             onContinue={gateQuestion && activeQuestion.id === gateQuestion.id ? continueGate : undefined}
             continueLabel={revealed >= allSteps.length ? "Finish checkpoints" : "Continue"}
+            onAskCheckpoint={onAskCheckpoint}
             variant="inline"
             onClose={reviewQuestion ? () => setReviewIndex(null) : undefined}
             onNext={

@@ -355,6 +355,46 @@ describe("WhiteboardTutorPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("draws each board step while the reply is still streaming", async () => {
+    let release: () => void = () => {};
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        callbacks: { onDelta: (text: string) => void; onDone: () => void },
+      ) => {
+        callbacks.onDelta(
+          '<plan>{"title":"Projectiles","steps":["Split the motion","Resolve the vertical part"]}</plan>' +
+            '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"The idea","body":"Horizontal and vertical motion are independent."},{"kind":"step","label":"Work","body":"',
+        );
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        callbacks.onDelta(
+          'Resolve the vertical part first."},{"kind":"answer","label":"Answer","body":"Time of flight is 2.0 s."}]}</board>' +
+            "<lesson>Gravity only acts downwards.</lesson>",
+        );
+        callbacks.onDone();
+      },
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    // The first finished step lands on the paper before the stream closes, and
+    // the planning screen hands over as soon as the board starts filling.
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Before we start writing")).toBeNull();
+    expect(screen.queryByText("Resolve the vertical part first.")).toBeNull();
+
+    release();
+    expect(await screen.findByText(/Gravity only acts downwards/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    expect(await screen.findByText("Resolve the vertical part first.")).toBeInTheDocument();
+  });
+
   it("writes a live lesson and pauses at its checkpoint", async () => {
     emitReply([LIVE_REPLY]);
     render(<WhiteboardTutorPage />);

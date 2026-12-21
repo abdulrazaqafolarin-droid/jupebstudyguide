@@ -28,6 +28,7 @@ import {
   trimSessions,
   type InkColorKey,
   type InkStroke,
+  type BoardLesson,
   type BoardStep,
   type LessonPlan,
   type SourceMaterial,
@@ -196,6 +197,9 @@ export default function WhiteboardTutorPage() {
   const runSeq = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const rawRef = useRef("");
+  const draftSignatureRef = useRef("");
+  const planSignatureRef = useRef("");
+  const lastLessonTextRef = useRef("");
   const drawingTimer = useRef<number | null>(null);
   const attachmentCache = useRef<Map<string, TurnAttachments>>(new Map());
   /** Prepared PDFs stay in memory for the whole lesson, including follow-ups. */
@@ -529,6 +533,25 @@ export default function WhiteboardTutorPage() {
     [setActive],
   );
 
+  /**
+   * Fill the paper from the live stream: every step object the model finishes
+   * is drawn immediately instead of waiting for the closing </board> tag and
+   * the whole lesson text. The final parse in finish() stays authoritative.
+   */
+  const applyBoardDraft = useCallback(
+    (sessionId: string, draft: BoardLesson) => {
+      setActive((previous) => {
+        if (!previous || previous.id !== sessionId) return previous;
+        return {
+          ...previous,
+          board: draft,
+          title: previous.board ? previous.title : (draft.title || previous.title),
+        };
+      });
+    },
+    [setActive],
+  );
+
   const handleStepSpoken = useCallback(
     (step: BoardStep, index: number, total: number) => {
       if (narrationMuted || sharedView) return Promise.resolve();
@@ -676,6 +699,9 @@ export default function WhiteboardTutorPage() {
     ) => {
       const runId = runSeq.current + 1;
       runSeq.current = runId;
+      const turnStartedAt = Date.now();
+      let firstDeltaAt = 0;
+      let firstBoardAt = 0;
       stopDrawingTimer();
       stopNarration();
       clearPrefetch();
@@ -684,6 +710,9 @@ export default function WhiteboardTutorPage() {
       const controller = new AbortController();
       abortRef.current = controller;
       rawRef.current = "";
+      draftSignatureRef.current = "";
+      planSignatureRef.current = "";
+      lastLessonTextRef.current = "";
       setStreamError(null);
       setSharedView(false);
       setPhase("thinking");
@@ -778,14 +807,17 @@ export default function WhiteboardTutorPage() {
 
         setActive((previous) => {
           if (!previous || previous.id !== seed.id) return previous;
-          const boardChanged = Boolean(board && !closeEnoughBoard(previous.board, board));
+          // Compare with the board at the start of the turn: the live draft
+          // already replaced previous.board while streaming, but ink, answers
+          // and stats must reset only when the finished board really changed.
+          const boardChanged = Boolean(board && !closeEnoughBoard(base.board, board));
           const sketch = boardChanged ? {} : previous.ink;
           const counts = boardChanged ? countBoardVisuals(board) : {};
           return {
             ...previous,
             board: board ?? previous.board,
             plan: resolvedPlan ?? previous.plan,
-            title: previous.board ? previous.title : (board?.title ?? previous.title),
+            title: base.board ? previous.title : (board?.title ?? previous.title),
             ink: sketch,
             // Question ids are stable within a board only; a new board needs a
             // fresh answer sheet or an old q-0 would score the new question.
@@ -824,6 +856,13 @@ export default function WhiteboardTutorPage() {
         // Hand over from the plan to the paper the moment the reply is whole.
         setPlanPreview(null);
         setPlanBoardReady(false);
+        track("whiteboard_turn_timing", {
+          mode: base.mode,
+          followUp: Boolean(base.board),
+          firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
+          boardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
+          totalMs: Date.now() - turnStartedAt,
+        });
         if (base.mode === "live" && board) {
           setLiveAutoPlay(true);
           setPlaybackPaused(false);
@@ -848,13 +887,40 @@ export default function WhiteboardTutorPage() {
             onDelta: (delta) => {
               if (runSeq.current !== runId) return;
               rawRef.current += delta;
+              if (!firstDeltaAt) firstDeltaAt = Date.now();
               setPhase("streaming");
-              patchAssistant(seed.id, assistantMessage.id, extractLessonText(rawRef.current));
+
+              const lessonText = extractLessonText(rawRef.current);
+              if (lessonText !== lastLessonTextRef.current) {
+                lastLessonTextRef.current = lessonText;
+                patchAssistant(seed.id, assistantMessage.id, lessonText);
+              }
 
               const nextPlan = parseLessonPlan(rawRef.current);
-              if (nextPlan) setPlan(nextPlan);
-              const draft = extractBoardDraft(rawRef.current);
-              if (draft?.steps.length) setPlanBoardReady(true);
+              if (nextPlan) {
+                const planSignature = JSON.stringify(nextPlan);
+                if (planSignature !== planSignatureRef.current) {
+                  planSignatureRef.current = planSignature;
+                  setPlan(nextPlan);
+                }
+              }
+              // Steps only complete at a closing brace/bracket, so skip the
+              // draft scan on ordinary text deltas.
+              if (delta.includes("}") || delta.includes("]")) {
+                const draft = extractBoardDraft(rawRef.current);
+                if (draft?.steps.length) {
+                  setPlanBoardReady(true);
+                  const signature = JSON.stringify(draft);
+                  if (signature !== draftSignatureRef.current) {
+                    draftSignatureRef.current = signature;
+                    if (!firstBoardAt) firstBoardAt = Date.now();
+                    applyBoardDraft(seed.id, draft);
+                    // Hand the screen to the paper the moment the first steps
+                    // exist; the lesson text keeps streaming beside it.
+                    setPlanPreview(null);
+                  }
+                }
+              }
             },
             onDone: () => {
               if (runSeq.current !== runId) return;
@@ -880,7 +946,7 @@ export default function WhiteboardTutorPage() {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration],
+    [applyBoardDraft, clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration],
   );
 
   const startLesson = useCallback(

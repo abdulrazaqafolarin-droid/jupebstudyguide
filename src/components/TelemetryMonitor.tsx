@@ -3,7 +3,7 @@ import { useLocation, useNavigationType } from "react-router-dom";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { getInstalledVersion } from "@/lib/app-updater";
-import { flush, initTelemetry, screenName, track } from "@/lib/telemetry";
+import { flush, initTelemetry, sanitizeTelemetryStack, screenName, track } from "@/lib/telemetry";
 
 type MemoryInfo = {
   usedJSHeapSize: number;
@@ -228,16 +228,22 @@ export function TelemetryMonitor() {
   // Runtime errors, so a lifecycle crash is visible instead of silent.
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
+      const error = event.error as { name?: unknown; stack?: unknown } | undefined;
       track("error", {
         message: String(event.message).slice(0, 300),
         source: String(event.filename).slice(0, 200),
         line: event.lineno,
+        column: event.colno,
+        name: typeof error?.name === "string" ? error.name.slice(0, 80) : undefined,
+        stack: sanitizeTelemetryStack(error?.stack),
       });
     };
     const onRejection = (event: PromiseRejectionEvent) => {
-      const reason = event.reason as { message?: unknown } | undefined;
+      const reason = event.reason as { name?: unknown; message?: unknown; stack?: unknown } | undefined;
       track("unhandled_rejection", {
         message: String(reason?.message ?? event.reason).slice(0, 300),
+        name: typeof reason?.name === "string" ? reason.name.slice(0, 80) : undefined,
+        stack: sanitizeTelemetryStack(reason?.stack),
       });
     };
     window.addEventListener("error", onError);

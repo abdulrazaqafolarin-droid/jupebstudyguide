@@ -111,6 +111,31 @@ export function screenName(pathname: string): string {
     .slice(0, 160);
 }
 
+/**
+ * Keep just enough of a stack trace to locate a runtime failure without
+ * retaining query strings, share tokens or unbounded error payloads.
+ */
+export function sanitizeTelemetryStack(raw: unknown, maxChars = 2400): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const lines = trimmed
+    .split(/\r?\n/)
+    .slice(0, 24)
+    .map((line) =>
+      line
+        .replace(/(https?:\/\/[^\s)?#]+)[?#]([^\s)]*)/g, (_match, base: string, tail: string) => {
+          const location = tail.match(/(:\d+:\d+)$/);
+          return base + (location ? location[1] : "");
+        })
+        .replace(/[0-9a-f]{64}/gi, ":token")
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id")
+        .trim()
+        .slice(0, 320),
+    );
+  return lines.join("\n").slice(0, maxChars);
+}
+
 export function initTelemetry(version: string | null): void {
   if (started) return;
   started = true;

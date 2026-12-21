@@ -30,6 +30,8 @@ import {
   normalizeGroupInviteToken,
 } from "@/lib/group-invite";
 import { detectWebPlatform, isInAppBrowser, type WebPlatform } from "@/lib/browser-environment";
+import { writeClipboardText } from "@/lib/clipboard";
+import { toast } from "sonner";
 
 // The public download page always points at the successor release channel.
 // Native builds receive the same values through Vite env at build time.
@@ -42,7 +44,8 @@ const DOWNLOAD_APK_FILE_NAME =
 const APP_URL = (
   import.meta.env.VITE_APP_URL || `https://${GROUP_INVITE_PUBLIC_HOST}`
 ).replace(/\/+$/, "");
-const APK_INFO = "Latest build • ~10 MB • Android 8.0+";
+// Matches android/variables.gradle minSdkVersion = 24 (Android 7.0).
+const APK_INFO = "Latest build • ~10 MB • Android 7.0+";
 const RELEASE_REFRESH_MS = 5 * 60 * 1000;
 
 function SafetyReassurance({ cardRef }: { cardRef: RefObject<HTMLDivElement> }) {
@@ -229,6 +232,16 @@ export default function DownloadApp() {
     window.setTimeout(() => setDownloading(false), 3000);
   };
 
+  const copyDirectApkLink = async () => {
+    if (!latestRelease) return;
+    const copied = await writeClipboardText(latestRelease.url);
+    if (copied) {
+      toast.success("Direct APK link copied — paste it into Chrome to download");
+    } else {
+      toast.error("Could not copy the link. Open this page in Chrome and tap Download APK.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/30 px-4 py-8 sm:p-6">
       <div className="mx-auto w-full max-w-4xl space-y-6">
@@ -328,6 +341,8 @@ export default function DownloadApp() {
                 </p>
               </div>
 
+              {inAppBrowser && <InAppBrowserNotice className="text-left" />}
+
               {requiresReinstall && (
                 <div
                   role="alert"
@@ -382,6 +397,16 @@ export default function DownloadApp() {
                 >
                   {downloadError}
                 </p>
+              )}
+
+              {latestRelease && (
+                <button
+                  type="button"
+                  onClick={copyDirectApkLink}
+                  className="mx-auto block text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  Download not starting? Copy the direct APK link
+                </button>
               )}
 
               {showSafetyNote && <SafetyReassurance cardRef={safetyRef} />}

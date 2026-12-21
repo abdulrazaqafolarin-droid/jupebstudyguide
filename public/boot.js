@@ -66,8 +66,13 @@
         window.setTimeout(showBootFallback, 100);
       }
     }, true);
+    // 25s: slow 3G and older Android devices can need well over 10s to
+    // download and parse the entry chunks. Firing while the app is still
+    // loading makes it look broken and sends users to Repair & reload, which
+    // only makes the next load slower. Real script load errors still show
+    // this screen immediately via the error listener above.
     window.setTimeout(function () {
       if (!window.__RUTEX_BOOTED__) showBootFallback();
-    }, 10000);
+    }, 25000);
   })();
 })();

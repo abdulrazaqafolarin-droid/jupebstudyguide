@@ -67,8 +67,11 @@ export function InAppBrowserNotice({
         Open this link in {browserName} to continue
       </p>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        You are using another app&apos;s built-in browser. Google sign-in and “Add to Home Screen”
-        do not work here. Tap the browser menu (••• or Share) and choose{" "}
+        You are using another app&apos;s built-in browser.
+        {platform === "android"
+          ? " APK downloads and Google sign-in do not start here."
+          : " Google sign-in and “Add to Home Screen” do not work here."}{" "}
+        Tap the browser menu (••• or Share) and choose{" "}
         <span className="font-medium text-foreground">Open in {browserName}</span>.
       </p>
       <Button

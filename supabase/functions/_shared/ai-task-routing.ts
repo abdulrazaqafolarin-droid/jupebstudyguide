@@ -151,8 +151,8 @@ export const MODEL_CAPABILITY_REGISTRY: readonly ModelCapability[] = [
     supportsJson: true,
     supportsVision: false,
     supportsAttachments: false,
-    maxOutputTokens: 4096,
-    notes: "Reasoning model for whiteboard lessons; needs long header/idle timeouts.",
+    maxOutputTokens: 8192,
+    notes: "Reasoning model for whiteboard lessons; low reasoning effort and 8k output budget avoid truncation.",
   },
   {
     id: DEFAULT_NVIDIA_VISION_MODEL,
@@ -197,6 +197,8 @@ export interface TaskRoutePolicy {
   /** Dedicated task models are not displaced by NVIDIA_CHAT_MODEL. */
   dedicatedNvidiaModel?: boolean;
   maxTokens: number;
+  /** Optional provider reasoning effort (currently sent to Inkling only). */
+  reasoningEffort?: "minimal" | "low" | "medium" | "high";
   electionDeadlineMs?: number;
   headersTimeoutMs?: number;
   idleTimeoutMs?: number;
@@ -255,7 +257,8 @@ export const TASK_ROUTES: Readonly<Record<AiTask, TaskRoutePolicy>> = {
     nvidiaModel: DEFAULT_WHITEBOARD_NVIDIA_MODEL,
     nvidiaModelEnv: "NVIDIA_WHITEBOARD_MODEL",
     dedicatedNvidiaModel: true,
-    maxTokens: 4096,
+    maxTokens: 8192,
+    reasoningEffort: "low",
     electionDeadlineMs: 100_000,
     headersTimeoutMs: 100_000,
     idleTimeoutMs: 120_000,

@@ -644,7 +644,7 @@ export function BoardLauncher({
 
       <p className="wb-home-foot">
         <PenLine className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-        <span>Once the lesson starts, you can write on the board with your finger.</span>
+        <span>Once the lesson starts, circle any step you want to ask about.</span>
       </p>
     </motion.div>
   );

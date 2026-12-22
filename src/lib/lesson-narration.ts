@@ -87,7 +87,15 @@ export function buildStepNarration(
         ? " Look at the solid on the board. "
         : step.visual.kind === "diagram"
           ? " The diagram is on the board. "
-          : " The board shows the figure. "
+          : step.visual.kind === "interactive"
+            ? " Try the simulation on the board. "
+            : step.visual.kind === "table"
+              ? " The table on the board compares them. "
+              : step.visual.kind === "chemistry"
+                ? " The balanced equation is on the board. "
+                : step.visual.kind === "timeline"
+                  ? " Follow the stages on the board. "
+                  : " The board shows the figure. "
     : "";
   if (hasCustomSpeak) {
     return cleanNarrationText(`${opener}${tag}${label}.${visual} ${spoken}`);
@@ -103,11 +111,16 @@ export function speakableMath(raw: string): string {
     const next = text
       .replace(/\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, " $1 over $2 ")
       .replace(/\\sqrt\s*\{([^{}]+)\}/g, " square root of $1 ")
-      .replace(/\\text\s*\{([^{}]+)\}/g, " $1 ");
+      .replace(/\\(?:text|mathrm|operatorname|mathbf|mathit)\s*\{([^{}]+)\}/g, " $1 ")
+      .replace(/\\vec\s*\{([^{}]+)\}/g, " vector $1 ")
+      .replace(/\\hat\s*\{([^{}]+)\}/g, " $1 hat ")
+      .replace(/\\(?:overline|bar)\s*\{([^{}]+)\}/g, " $1 bar ");
     if (next === text) break;
     text = next;
   }
   return text
+    .replace(/\\[,;:!]/g, " ")
+    .replace(/\\(?:quad|qquad)\b/g, " ")
     .replace(/\^\{?2\}?/g, " squared ")
     .replace(/\^\{?3\}?/g, " cubed ")
     .replace(/\^\{?([^{}\s]+)\}?/g, " to the power of $1 ")
@@ -127,7 +140,21 @@ export function speakableMath(raw: string): string {
     .replace(/\\lambda/g, " lambda ")
     .replace(/\\mu/g, " mu ")
     .replace(/\\pi/g, " pi ")
+    .replace(/\\infty/g, " infinity ")
+    .replace(/\\propto/g, " proportional to ")
+    .replace(/\\therefore/g, " therefore ")
+    .replace(/\\because/g, " because ")
+    .replace(/\\angle/g, " angle ")
+    .replace(/\\perp/g, " perpendicular to ")
+    .replace(/\\parallel/g, " parallel to ")
+    .replace(/\\sin\b/g, " sine ")
+    .replace(/\\cos\b/g, " cosine ")
+    .replace(/\\tan\b/g, " tangent ")
+    .replace(/\\ln\b/g, " natural log ")
+    .replace(/\\log\b/g, " log ")
+    .replace(/\\exp\b/g, " exponential ")
     .replace(/\\degree|\\circ/g, " degrees ")
+    .replace(/\\%/g, " percent ")
     .replace(/\\[a-zA-Z]+/g, " ")
     .replace(/[{}]/g, " ");
 }
@@ -197,8 +224,18 @@ export async function synthesizeNarrationAudio({
       throw new NarrationHttpError(response.status, narrationErrorMessage(detail, response.status));
     }
 
-    const audio = await response.blob();
-    if (!audio.size) throw new Error("Narration audio was empty.");
+    let audio: Blob;
+    try {
+      audio = await response.blob();
+    } catch {
+      // The server succeeded but this device could not read the body (for
+      // example, blob storage is out of memory). Retrying would burn another
+      // synthesis request for the same failure; let the board move on muted.
+      throw new NarrationHttpError(422, "Narration audio could not be read on this device.");
+    }
+    if (!audio.size) {
+      throw new NarrationHttpError(422, "Narration audio was empty.");
+    }
     return audio;
   } catch (error) {
     if (timedOut && !signal?.aborted) {

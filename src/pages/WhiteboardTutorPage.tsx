@@ -18,7 +18,9 @@ import {
   buildWhiteboardSystemPrompt,
   createSession,
   extractBoardDraft,
+  extractCompleteLessonText,
   extractLessonText,
+  isWhiteboardReplyComplete,
   newMessageId,
   normalizeSession,
   parseLessonPlan,
@@ -28,7 +30,6 @@ import {
   trimSessions,
   type BoardLesson,
   type BoardQuestion,
-  type BoardUpdateOp,
   type BoardStep,
   type InkColorKey,
   type InkStroke,
@@ -176,6 +177,14 @@ export default function WhiteboardTutorPage() {
   const reduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { programId, isJambWorkspace } = useExamProgram();
+  const studentName = useMemo(() => {
+    const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+    const candidate = [meta.display_name, meta.full_name, meta.name].find(
+      (value): value is string => typeof value === "string" && value.trim().length > 0,
+    );
+    if (!candidate) return null;
+    return candidate.replace(/\s+/g, " ").trim().slice(0, 40);
+  }, [user]);
 
   const storageKey = `whiteboard-tutor-sessions-v1:${programId}`;
   const [sessions, setSessions, { isReady }] = useUserStorage<WhiteboardSession[]>(storageKey, []);
@@ -223,6 +232,8 @@ export default function WhiteboardTutorPage() {
   const [livePlayKey, setLivePlayKey] = useState(0);
   const [liveStartRevealed, setLiveStartRevealed] = useState(1);
   const [revealedTopic, setRevealedTopic] = useState(0);
+  const [revealedCount, setRevealedCount] = useState(0);
+  const [checkpointActive, setCheckpointActive] = useState(false);
   const [focusStep, setFocusStep] = useState<{ index: number; nonce: number } | null>(null);
 
   const [narrationMuted, setNarrationMuted] = useState(false);
@@ -272,9 +283,14 @@ export default function WhiteboardTutorPage() {
   // (continue past a checkpoint, focus a topic) never repeats the tutor.
   const narrationCompletedRef = useRef<Set<string>>(new Set());
   const prefetchInFlightRef = useRef<Map<string, { promise: Promise<Blob>; controller: AbortController }>>(new Map());
+  // A beat that already failed for this turn is not requested again when the
+  // board advances: otherwise a device that cannot decode or store the audio
+  // would re-fetch every earlier step and burn the student's AI quota.
+  const narrationFailedRef = useRef<Set<string>>(new Set());
   const clearPrefetch = useCallback(() => {
     for (const entry of prefetchInFlightRef.current.values()) entry.controller.abort();
     prefetchInFlightRef.current.clear();
+    narrationFailedRef.current.clear();
   }, []);
 
   const busy = phase === "thinking" || phase === "streaming";
@@ -313,6 +329,8 @@ export default function WhiteboardTutorPage() {
     setPageIndex(0);
     pageIndexRef.current = 0;
     revealedCountRef.current = 0;
+    setRevealedCount(0);
+    setCheckpointActive(false);
     setHistoryOpen(false);
     toast("Shared lesson", { description: `${shared.title} · read only` });
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
@@ -399,6 +417,43 @@ export default function WhiteboardTutorPage() {
   }, []);
 
   /**
+   * One single-flight synthesis per beat. Prefetch and playback share this map
+   * so a beat is never requested twice when the board starts speaking before
+   * the pre-buffer effect has run.
+   */
+  const startNarrationFetch = useCallback(
+    (cacheKey: string, text: string) => {
+      const existing = prefetchInFlightRef.current.get(cacheKey);
+      if (existing) return existing;
+      const controller = new AbortController();
+      const promise = synthesizeNarrationWithRetry({
+        text,
+        examProgramId: programId,
+        voiceId: activeRef.current?.settings?.voiceId ?? null,
+        signal: controller.signal,
+      })
+        .then((blob) => {
+          storeNarration(cacheKey, blob);
+          return blob;
+        })
+        .catch((error) => {
+          if (!controller.signal.aborted) narrationFailedRef.current.add(cacheKey);
+          throw error;
+        })
+        .finally(() => {
+          if (prefetchInFlightRef.current.get(cacheKey)?.controller === controller) {
+            prefetchInFlightRef.current.delete(cacheKey);
+          }
+        });
+      const entry = { promise, controller };
+      prefetchInFlightRef.current.set(cacheKey, entry);
+      void promise.catch(() => undefined);
+      return entry;
+    },
+    [programId, storeNarration],
+  );
+
+  /**
    * The voice for one beat. The audio element is kept across pauses (so resume
    * continues mid-word) and the next beat is usually already cached, which is
    * what removes the silence between steps.
@@ -408,6 +463,7 @@ export default function WhiteboardTutorPage() {
       if (narrationMuted) return;
       const spoken = narrationTextFromLesson(text);
       if (!spoken) return;
+      if (narrationFailedRef.current.has(cacheKey)) return;
 
       // Resuming the beat that is already loaded (pause/resume or unlock path):
       // continue the element exactly where it stopped, and hand the board the
@@ -465,25 +521,23 @@ export default function WhiteboardTutorPage() {
         if (!url) {
           // Single-flight with pre-buffering: if a prefetch for this exact beat
           // is already in flight, wait for it instead of synthesizing twice.
-          const inFlight = prefetchInFlightRef.current.get(cacheKey);
-          let blob: Blob | null = null;
-          if (inFlight) {
-            try {
-              blob = await inFlight.promise;
-            } catch {
-              blob = null;
-            }
-            if (controller.signal.aborted) return;
+          const entry = startNarrationFetch(cacheKey, spoken);
+          const abortEntry = () => entry.controller.abort();
+          if (controller.signal.aborted) {
+            abortEntry();
+            return;
           }
-          if (!blob) {
-            blob = await synthesizeNarrationWithRetry({
-              text: spoken,
-              examProgramId: programId,
-              voiceId: activeRef.current?.settings?.voiceId ?? null,
-              signal: controller.signal,
-            });
+          controller.signal.addEventListener("abort", abortEntry, { once: true });
+          let blob: Blob | null = null;
+          try {
+            blob = await entry.promise;
+          } catch {
+            blob = null;
+          } finally {
+            controller.signal.removeEventListener("abort", abortEntry);
           }
           if (controller.signal.aborted) return;
+          if (!blob) throw new Error("Narration synthesis failed.");
           url = narrationCacheRef.current.get(cacheKey)?.url ?? storeNarration(cacheKey, blob);
         }
         if (controller.signal.aborted) return;
@@ -622,6 +676,7 @@ export default function WhiteboardTutorPage() {
       narrationMuted,
       narrationSpeed,
       programId,
+      startNarrationFetch,
       stopNarration,
       storeNarration,
     ],
@@ -864,27 +919,16 @@ export default function WhiteboardTutorPage() {
       if (narrationMuted || sharedView) return;
       const text = buildStepNarration(step, index, total);
       const key = narrationCacheKey([activeRef.current?.id ?? "", turnKey, index, text]);
-      if (narrationCacheRef.current.has(key) || prefetchInFlightRef.current.has(key)) return;
-      const controller = new AbortController();
-      const promise = synthesizeNarrationWithRetry({
-        text,
-        examProgramId: programId,
-        voiceId: activeRef.current?.settings?.voiceId ?? null,
-        signal: controller.signal,
-      })
-        .then((blob) => {
-          storeNarration(key, blob);
-          return blob;
-        })
-        .finally(() => {
-          if (prefetchInFlightRef.current.get(key)?.controller === controller) {
-            prefetchInFlightRef.current.delete(key);
-          }
-        });
-      prefetchInFlightRef.current.set(key, { promise, controller });
-      void promise.catch(() => undefined);
+      if (
+        narrationCacheRef.current.has(key) ||
+        prefetchInFlightRef.current.has(key) ||
+        narrationFailedRef.current.has(key)
+      ) {
+        return;
+      }
+      startNarrationFetch(key, narrationTextFromLesson(text));
     },
-    [narrationMuted, programId, sharedView, storeNarration],
+    [narrationMuted, sharedView, startNarrationFetch],
   );
 
   useEffect(() => {
@@ -959,6 +1003,8 @@ export default function WhiteboardTutorPage() {
       setPlaybackPaused(false);
       setRevealedTopic(0);
       revealedCountRef.current = 0;
+      setRevealedCount(0);
+      setCheckpointActive(false);
       setLiveStartRevealed(1);
       // The first answer gets a planning pause so the student sees the route
       // before the paper fills in. Follow-ups keep the board in view.
@@ -1047,22 +1093,70 @@ export default function WhiteboardTutorPage() {
         goal: base.settings?.goal ?? "basics",
         density: base.settings?.density ?? "comfortable",
         context: turnContext,
+        studentName,
       });
       const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
+      const failTurn = (message: string) => {
+        stopDrawingTimer();
+        stopNarration();
+        clearPrefetch();
+        setLiveAutoPlay(false);
+        setPlaybackPaused(false);
+        setPlanPreview(null);
+        setPlanBoardReady(false);
+        setStreamError(message);
+        setPhase("error");
+        setActive((previous) => {
+          if (!previous || previous.id !== seed.id) return previous;
+          return {
+            ...previous,
+            board: base.board ?? null,
+            plan: base.plan ?? null,
+            title: base.title,
+            ink: base.ink,
+            answers: base.answers,
+            answerText: base.answerText,
+            checkpointState: base.checkpointState,
+            stats: base.stats,
+            boardVersion: base.boardVersion,
+            endedAt: base.endedAt,
+            updatedAt: Date.now(),
+            messages: [...base.messages, userMessage],
+          };
+        });
+      };
+
       const finish = (raw: string) => {
         if (runSeq.current !== runId) return;
-        const resolved = raw.trim()
-          ? resolveBoardTurn(raw, titleHint, base.board)
-          : {
-              board: null,
-              op: "replace" as BoardUpdateOp,
-              addedSteps: 0,
-              preservedSteps: false,
-            };
+        // A reply that never closed its <lesson> block was cut off (or ran out
+        // of output budget). Never draw a partial board, narrate it or offer
+        // "Keep teaching" on top of a broken turn; restore the board we had.
+        if (!isWhiteboardReplyComplete(raw)) {
+          track("whiteboard_turn_timing", {
+            mode: base.mode,
+            followUp: Boolean(base.board),
+            intent: turnIntent,
+            boardOp: "keep",
+            addedSteps: 0,
+            preservedBoard: Boolean(base.board),
+            boardReused: Boolean(base.board),
+            incomplete: true,
+            firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
+            boardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
+            totalMs: Date.now() - turnStartedAt,
+          });
+          failTurn(
+            raw.trim()
+              ? "The tutor's reply was cut off before the explanation finished, so I didn't put a half-drawn board on screen. Tap Retry and I'll try again."
+              : "The tutor came back empty that time. Tap Retry and I'll try the lesson again.",
+          );
+          return;
+        }
+        const resolved = resolveBoardTurn(raw, titleHint, base.board);
         const board = resolved.board;
-        const visible = raw.trim() ? extractLessonText(raw).trim() : "";
-        const resolvedPlan = raw.trim() ? resolveLessonPlan(raw, board, titleHint) : null;
+        const visible = extractCompleteLessonText(raw).trim();
+        const resolvedPlan = resolveLessonPlan(raw, board, titleHint);
         const boardChanged = Boolean(board && !closeEnoughBoard(base.board, board));
         const preserved = Boolean(board && base.board && resolved.preservedSteps);
         const nextStepCount = board?.steps.length ?? 0;
@@ -1247,8 +1341,9 @@ export default function WhiteboardTutorPage() {
             onError: (message) => {
               if (runSeq.current !== runId) return;
               if (abortRef.current === controller) abortRef.current = null;
-              setStreamError(message);
-              setPhase("error");
+              failTurn(
+                message || "The tutor could not finish that reply. Tap Retry and I'll try again.",
+              );
             },
           },
           undefined,
@@ -1263,7 +1358,7 @@ export default function WhiteboardTutorPage() {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [applyBoardDraft, clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration],
+    [applyBoardDraft, clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration, studentName],
   );
 
   const startLesson = useCallback(
@@ -1328,6 +1423,8 @@ export default function WhiteboardTutorPage() {
     setRevealedTopic(0);
     setFocusStep(null);
     revealedCountRef.current = 0;
+    setRevealedCount(0);
+    setCheckpointActive(false);
     pageIndexRef.current = 0;
     answerNarrationIdsRef.current.clear();
     clearAttachment();
@@ -1364,6 +1461,8 @@ export default function WhiteboardTutorPage() {
       setRevealedTopic(0);
       setFocusStep(null);
       revealedCountRef.current = 0;
+      setRevealedCount(0);
+      setCheckpointActive(false);
       pageIndexRef.current = 0;
       answerNarrationIdsRef.current.clear();
     },
@@ -1888,8 +1987,10 @@ export default function WhiteboardTutorPage() {
   );
 
   const handleStepRevealed = useCallback((count: number) => {
-    revealedCountRef.current = Math.max(0, count);
-    setRevealedTopic(Math.max(0, count - 1));
+    const nextCount = Math.max(0, count);
+    revealedCountRef.current = nextCount;
+    setRevealedCount(nextCount);
+    setRevealedTopic(Math.max(0, nextCount - 1));
     setActive((previous) =>
       previous
         ? {
@@ -1905,6 +2006,7 @@ export default function WhiteboardTutorPage() {
   }, [setActive]);
 
   const handleCheckpointActive = useCallback((active: boolean) => {
+    setCheckpointActive(active);
     if (active) setTool("hand");
   }, []);
 
@@ -2049,6 +2151,15 @@ export default function WhiteboardTutorPage() {
   };
 
   const currentBoard = active?.board ?? null;
+  const canContinueLesson = Boolean(
+    active &&
+      currentBoard?.steps.length &&
+      !busy &&
+      !checkpointActive &&
+      (active.mode !== "live" ||
+        !liveAutoPlay ||
+        (revealedCount >= currentBoard.steps.length && narrationStatus === "idle")),
+  );
   const starters = useMemo(() => WHITEBOARD_STARTERS, []);
   const headerSubject = active?.subject ?? null;
 
@@ -2405,7 +2516,7 @@ export default function WhiteboardTutorPage() {
             hasBoard={Boolean(currentBoard)}
             narrationActive={narrationActive}
             onStopNarration={stopNarrationFromUi}
-            onContinueLesson={sharedView ? undefined : continueLesson}
+            onContinueLesson={sharedView || !canContinueLesson ? undefined : continueLesson}
             fillHeight={Boolean(active && !collapsed)}
           />
         )}

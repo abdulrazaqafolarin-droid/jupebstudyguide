@@ -132,10 +132,23 @@ describe("whiteboard narration flow", () => {
       await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
     ).toBeInTheDocument();
 
-    // The tutor's voice for the first beat is already playing.
+    // The tutor's voice for the first beat is already playing, and the opening
+    // beat is synthesised once even though the prefetch effect runs too.
     await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
     const firstBeat = FakeAudio.instances[0];
     expect(firstBeat.paused).toBe(false);
+    // "Keep teaching" is a post-lesson action; it must not let the student
+    // skip ahead while the board is still being taught.
+    expect(screen.queryByRole("button", { name: /Keep teaching/i })).not.toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(
+          synthesisTexts().filter((text) =>
+            text.includes("Vertical motion decides the flight."),
+          ),
+        ).toHaveLength(1),
+      { timeout: 8000 },
+    );
 
     // While the tutor speaks, the following beats are synthesised ahead of
     // time so the voice can flow into them without a silence.
@@ -172,5 +185,33 @@ describe("whiteboard narration flow", () => {
     expect(
       synthesisTexts().filter((text) => text.includes("Split the motion into two parts.")),
     ).toHaveLength(1);
+  }, 30_000);
+
+  it("rejects a cut-off reply without drawing a board, narrating or offering Keep teaching", async () => {
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        callbacks: { onDelta: (text: string) => void; onDone: () => void },
+      ) => {
+        callbacks.onDelta(
+          '<plan>{"title":"Projectiles","steps":["Idea"]}</plan>' +
+            '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Note 1","body":"Half a thought."},{"kind":"step","label":"Next","body":"Cut off',
+        );
+        callbacks.onDone();
+      },
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(await screen.findByText(/reply was cut off/i)).toBeInTheDocument();
+    expect(await screen.findByText("The board could not be drawn")).toBeInTheDocument();
+    expect(screen.queryByText("Note 1")).not.toBeInTheDocument();
+    expect(screen.queryByText("Keep teaching")).not.toBeInTheDocument();
+    expect(mocks.synthesize).not.toHaveBeenCalled();
+    expect(FakeAudio.instances).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: /try again|retry/i }).length).toBeGreaterThan(0);
   }, 30_000);
 });

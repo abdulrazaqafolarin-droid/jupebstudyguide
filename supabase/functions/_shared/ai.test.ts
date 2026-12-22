@@ -241,6 +241,7 @@ Deno.test("NVIDIA fallback uses Qwen4 35B A3B by default and omits unsupported J
       assert(result.provider === "NVIDIA", "NVIDIA key must be attributed to NVIDIA");
       assert(captured.body?.model === "qwen/qwen4-35b-a3b", "request must use the working NVIDIA default model");
       assert(!captured.body || !("response_format" in captured.body), "NVIDIA request must omit unsupported response_format");
+      assert(!captured.body || !("reasoning_effort" in captured.body), "Qwen request must omit reasoning_effort");
 
       const override = await routerText(
         "Return JSON",
@@ -259,6 +260,63 @@ Deno.test("NVIDIA fallback uses Qwen4 35B A3B by default and omits unsupported J
         String(captured.body?.model ?? "") === "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "explicit nvidiaModel must override the default",
       );
+      assert(!captured.body || !("reasoning_effort" in captured.body), "non-Inkling override must omit reasoning_effort");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+Deno.test("whiteboard route sends Inkling 8k budget with low reasoning effort", async () => {
+  await withEnv({
+    GEMINI_API_KEY: undefined,
+    GROQ_API_KEY: undefined,
+    NVIDIA_API_KEY: "test-nvidia-key",
+    GEMINI_API_KEYS: undefined,
+    GROQ_API_KEYS: undefined,
+    NVIDIA_API_KEYS: undefined,
+    NVIDIA_MODEL: undefined,
+    NVIDIA_JSON_MODEL: undefined,
+    NVIDIA_CHAT_MODEL: undefined,
+    NVIDIA_WHITEBOARD_MODEL: undefined,
+  }, async () => {
+    const originalFetch = globalThis.fetch;
+    const captured: { body?: Record<string, unknown> } = {};
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("integrate.api.nvidia.com")) {
+        captured.body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        return jsonResponse({
+          choices: [{ message: { content: "Lesson ready" }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
+        });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    }) as typeof fetch;
+    try {
+      const ctx = { supabaseUrl: undefined, supabaseKey: undefined, encryptionSecret: undefined };
+      const result = await routerText(
+        "Teach with a whiteboard",
+        [{ role: "user", content: `whiteboard-${crypto.randomUUID()}` }],
+        { task: "whiteboard", cache: false, electionDeadlineMs: 5_000 },
+        ctx,
+      );
+      assert(result.provider === "NVIDIA", "whiteboard must use NVIDIA Inkling");
+      assert(
+        captured.body?.model === "thinkingmachines/inkling-2-mini",
+        "whiteboard must use the dedicated Inkling model",
+      );
+      assert(captured.body?.max_tokens === 8192, "whiteboard must request the 8k output budget");
+      assert(captured.body?.reasoning_effort === "low", "Inkling must receive low reasoning effort");
+
+      const explicit = await routerText(
+        "Teach with a whiteboard",
+        [{ role: "user", content: `whiteboard-explicit-${crypto.randomUUID()}` }],
+        { task: "whiteboard", cache: false, electionDeadlineMs: 5_000, reasoningEffort: "minimal" },
+        ctx,
+      );
+      assert(explicit.provider === "NVIDIA", "explicit effort call still uses NVIDIA");
+      assert(String(captured.body?.reasoning_effort) === "minimal", "explicit reasoning effort must win");
     } finally {
       globalThis.fetch = originalFetch;
     }

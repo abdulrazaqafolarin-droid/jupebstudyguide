@@ -92,6 +92,8 @@ export interface RouterOpts {
   nvidiaModel?: string;
   temperature?: number;
   maxTokens?: number;
+  /** Optional reasoning effort; only sent to NVIDIA models that support it (Inkling). */
+  reasoningEffort?: "minimal" | "low" | "medium" | "high";
   json?: boolean;
   /**
    * Deliberate same-request retry — used by the chat-proxy non-streaming
@@ -182,6 +184,7 @@ export function withTaskDefaults(opts: RouterOpts): RouterOpts {
     task: route.task,
     feature: opts.feature ?? route.feature,
     maxTokens: opts.maxTokens ?? route.maxTokens,
+    reasoningEffort: opts.reasoningEffort ?? route.reasoningEffort,
     electionDeadlineMs: opts.electionDeadlineMs ?? route.electionDeadlineMs,
     headersTimeoutMs: opts.headersTimeoutMs ?? route.headersTimeoutMs,
     idleTimeoutMs: opts.idleTimeoutMs ?? route.idleTimeoutMs,
@@ -638,6 +641,8 @@ interface OpenAIBody {
   /** Groq emits a final usage chunk when asked; keeps stream token counts accurate. */
   stream_options?: { include_usage: boolean };
   response_format?: { type: string };
+  /** NVIDIA reasoning models accept this; ordinary chat models may reject it. */
+  reasoning_effort?: string;
 }
 
 function buildOpenAIBody(provider: VaultProvider, systemPrompt: string, messages: RouterMessage[], opts: RouterOpts, stream: boolean): OpenAIBody {
@@ -651,6 +656,11 @@ function buildOpenAIBody(provider: VaultProvider, systemPrompt: string, messages
   if (stream && provider === "groq") body.stream_options = { include_usage: true };
   // NVIDIA endpoints reject unknown request fields (additionalProperties: false).
   if (opts.json && provider !== "nvidia") body.response_format = { type: "json_object" };
+  // Inkling always reasons and counts reasoning tokens against max_tokens;
+  // lower effort keeps the whiteboard from starving its visible answer.
+  if (provider === "nvidia" && opts.reasoningEffort && /inkling/i.test(body.model)) {
+    body.reasoning_effort = opts.reasoningEffort;
+  }
   return body;
 }
 
@@ -1094,6 +1104,7 @@ async function responseCacheKey(
     nvidiaModel: modelFor("nvidia", opts),
     temperature: opts.temperature ?? 0.7,
     maxTokens: opts.maxTokens ?? 2048,
+    reasoningEffort: opts.reasoningEffort ?? null,
     json: Boolean(opts.json),
     systemPrompt,
     messages: messages.map((m) => ({

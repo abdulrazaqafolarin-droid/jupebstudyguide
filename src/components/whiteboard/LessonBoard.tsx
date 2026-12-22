@@ -681,6 +681,8 @@ export function LessonBoard({
   const [loadingIndex, setLoadingIndex] = useState(0);
 
   const [revealed, setRevealed] = useState(0);
+  /** The play cycle whose initial reveal has actually been applied. */
+  const [syncedPlayCycle, setSyncedPlayCycle] = useState("");
   const [continuedIds, setContinuedIds] = useState<string[]>([]);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
   const [selection, setSelection] = useState<string | null>(null);
@@ -720,6 +722,8 @@ export function LessonBoard({
     setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 });
   }, [playKey, lesson?.title]);
 
+  const playCycleKey = `${playKey ?? ""}:${autoPlay ? "play" : "hold"}:${startRevealed ?? 1}`;
+
   useEffect(() => {
     if (!live) return;
     setContinuedIds([]);
@@ -732,7 +736,8 @@ export function LessonBoard({
           : allSteps.length
         : 0,
     );
-  }, [autoPlay, live, playKey, allSteps.length, startRevealed]);
+    setSyncedPlayCycle(playCycleKey);
+  }, [allSteps.length, autoPlay, live, playCycleKey, startRevealed]);
 
   useEffect(() => {
     setArmedGateId(null);
@@ -777,6 +782,10 @@ export function LessonBoard({
   useEffect(() => {
     if (!live || !autoPlay || revealed <= 0) return;
     if (playbackPaused) return;
+    // The reset effect applies the new play cycle's starting step on the next
+    // render. Skip the stale reveal count in this commit so the final step is
+    // never spoken first when a lesson starts or resumes.
+    if (syncedPlayCycle !== playCycleKey) return;
 
     const step = allSteps[revealed - 1];
     if (!step) return;
@@ -828,11 +837,13 @@ export function LessonBoard({
     }
 
     // Muted lessons pace themselves by the writing time instead of jumping
-    // ahead after a fixed 1.5s while the note is still being written.
-    const timer = window.setTimeout(
-      advance,
-      spoken ? 9_000 : reduceMotion ? 220 : Math.min(9_000, writingMs + 900),
-    );
+    // ahead after a fixed 1.5s while the note is still being written. When the
+    // tutor is speaking, the voice owns the beat; a long watchdog only guards
+    // against a hung synthesis promise, never cutting off a slow TTS reply or
+    // a long sentence mid-speech.
+    const timer = spoken
+      ? window.setTimeout(advance, 120_000)
+      : window.setTimeout(advance, reduceMotion ? 220 : Math.min(9_000, writingMs + 900));
     let settled = false;
     if (spoken) {
       void spoken
@@ -855,10 +866,12 @@ export function LessonBoard({
     continuedIds,
     live,
     onStepSpoken,
+    playCycleKey,
     playbackPaused,
     questions,
     reduceMotion,
     revealed,
+    syncedPlayCycle,
     voiceMuted,
   ]);
 
@@ -950,6 +963,7 @@ export function LessonBoard({
   const showContinue = Boolean(
     onContinueLesson &&
       !busy &&
+      !gateQuestion &&
       allSteps.length > 0 &&
       revealed >= allSteps.length &&
       (!autoPlay || narrationStatus === "idle"),

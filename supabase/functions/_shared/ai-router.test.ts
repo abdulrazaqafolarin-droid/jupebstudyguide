@@ -190,7 +190,8 @@ Deno.test("unknown task hints fall back to general chat", () => {
 Deno.test("whiteboard task selects Inkling with long timeouts and no RAG", () => {
   const route = resolveTaskRoute("whiteboard");
   assertEquals(route.feature, "whiteboard", "whiteboard feature label");
-  assertEquals(route.maxTokens, 4096, "whiteboard token cap");
+  assertEquals(route.maxTokens, 8192, "whiteboard token cap leaves room for reasoning");
+  assertEquals(route.reasoningEffort, "low", "whiteboard uses low reasoning effort");
   assertEquals(route.skipRag, true, "whiteboard skips server RAG");
   assertEquals(route.electionDeadlineMs, 100_000, "whiteboard election deadline");
   assertEquals(route.headersTimeoutMs, 100_000, "whiteboard header timeout");
@@ -201,6 +202,11 @@ Deno.test("whiteboard task selects Inkling with long timeouts and no RAG", () =>
     "gemini,groq,nvidia",
     "whiteboard keeps provider failover",
   );
+  const routed = withTaskDefaults({ task: "whiteboard" });
+  assertEquals(routed.maxTokens, 8192, "task defaults propagate whiteboard token budget");
+  assertEquals(routed.reasoningEffort, "low", "task defaults propagate reasoning effort");
+  const override = withTaskDefaults({ task: "whiteboard", reasoningEffort: "minimal" });
+  assertEquals(override.reasoningEffort, "minimal", "explicit reasoning effort wins");
 });
 
 Deno.test("document parsing is a priority structured task that skips RAG", () => {

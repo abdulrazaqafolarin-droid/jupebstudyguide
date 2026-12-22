@@ -60,6 +60,11 @@ describe("lesson narration helpers", () => {
     expect(spoken).toContain("1 over 2");
     expect(spoken).toContain("squared");
     expect(spoken).not.toContain("\\frac");
+    expect(speakableMath("\\vec{v} = \\hat{i} + 2\\hat{j}")).toContain("vector v");
+    expect(speakableMath("\\vec{v} = \\hat{i} + 2\\hat{j}")).toContain("hat");
+    expect(speakableMath("F \\propto m \\quad \\therefore a = F/m")).toContain("proportional to");
+    expect(speakableMath("F \\propto m \\quad \\therefore a = F/m")).toContain("therefore");
+    expect(speakableMath("\\sin^2\\theta + \\cos^2\\theta = 1")).toContain("sine");
   });
 
   it("prefers the model-written speak line and skips the generic closer", () => {
@@ -95,6 +100,35 @@ describe("lesson narration helpers", () => {
     expect(text.indexOf("The graph is on the board.")).toBeLessThan(
       text.indexOf("Look how the velocity climbs steadily."),
     );
+
+    const interactive = buildStepNarration(
+      {
+        kind: "step",
+        label: "Try it",
+        body: "Change the voltage.",
+        speak: "Watch the current respond.",
+        visual: { kind: "interactive", controls: [], readouts: [] },
+      },
+      1,
+      3,
+    );
+    expect(interactive).toContain("Try the simulation on the board.");
+    expect(interactive.indexOf("Try the simulation on the board.")).toBeLessThan(
+      interactive.indexOf("Watch the current respond."),
+    );
+
+    const table = buildStepNarration(
+      {
+        kind: "step",
+        label: "Compare",
+        body: "Series and parallel.",
+        speak: "Notice the difference.",
+        visual: { kind: "table", headers: ["Case"], rows: [] },
+      },
+      1,
+      3,
+    );
+    expect(table).toContain("The table on the board compares them.");
   });
 });
 
@@ -115,6 +149,24 @@ describe("synthesizeNarration", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(synthesizeNarrationWithRetry({ text: "Hello" })).rejects.toThrow("Session expired");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry when the device cannot read the audio body", async () => {
+    mocks.getSession.mockResolvedValue({
+      data: { session: { access_token: "token" } },
+    });
+    const unreadable = {
+      ok: true,
+      status: 200,
+      blob: vi.fn().mockRejectedValue(new Error("blob out of memory")),
+    } as unknown as Response;
+    const fetchMock = vi.fn().mockResolvedValue(unreadable);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(synthesizeNarrationWithRetry({ text: "Hello" })).rejects.toThrow(
+      "could not be read",
+    );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

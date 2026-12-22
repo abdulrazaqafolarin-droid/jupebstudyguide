@@ -884,19 +884,19 @@ function buildTurnIntentRules(
 ): string {
   if (intent === "continue") {
     return `
-- CONTINUE LESSON: the student wants the next part of the lesson. Teach the next logical high-yield idea that builds on the previous board without repeating its steps or examples. Return a fresh plan and a fresh full board (3 to 6 steps); the new board replaces the previous one.`;
+- CONTINUE LESSON: the student wants the next part of the lesson. Teach the next logical high-yield idea that builds on the previous board without repeating its steps or examples. Return a fresh plan and a fresh full board (3 to 6 steps); the new board replaces the previous one. Make it feel like the next chapter from the same tutor, not a reset.`;
   }
   if (!hasBoard || intent === "lesson") return "";
   const keepExample = `{"keep":true}`;
   const appendExample = live
-    ? `{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Short correction.","speak":"One or two plain spoken sentences.","accent":"coral"}]}`
+    ? `{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Short correction.","speak":"Two or three natural spoken sentences that explain the correction.","accent":"coral"}]}`
     : `{"append":true,"steps":[{"kind":"tip","label":"Fix","body":"Short correction.","accent":"coral"}]}`;
   if (intent === "checkpoint_help") {
     return `
-- CHECKPOINT HELP: the student just answered a checkpoint on the board and asked for help. In <lesson>, respond directly to their answer: if wrong, name the exact misconception and show the right reasoning; if right, affirm briefly and raise the difficulty with one exam-style twist. Then add ONE short step (kind "tip" or "step") that captures the correction or the harder idea, or return <board>${keepExample}</board> if no board change is needed. Use the append form: <board>${appendExample}</board>. In append mode the existing steps are kept automatically, steps are added after the board, and afterStep is 1-based within the appended steps.`;
+- CHECKPOINT HELP: the student just answered a checkpoint on the board and asked for help. In <lesson>, respond directly to their answer: if wrong, name the exact misconception, compare their chosen option with the correct one and show the right reasoning; if right, affirm briefly and raise the difficulty with one exam-style twist.${live ? " This <lesson> is read aloud in live mode, so write it as a natural 2 to 4 sentence spoken explanation with no markdown tables." : ""} Then add ONE short step (kind "tip" or "step") that captures the correction or the harder idea, or return <board>${keepExample}</board> if no board change is needed. Use the append form: <board>${appendExample}</board>. In append mode the existing steps are kept automatically, steps are added after the board, and afterStep is 1-based within the appended steps.`;
   }
   return `
-- FOLLOW-UP ON AN EXISTING BOARD: the student is asking about the lesson already on the board. Answer their question directly and concisely in <lesson>; do not reteach the whole lesson or repeat steps already on the board. The <board> you return replaces the one on screen, so keep every existing step unchanged unless the student explicitly asks to rewrite the lesson. If no board change is needed, return <board>${keepExample}</board>. If a short addition or correction helps, return <board>${appendExample}</board> with only the new step(s) (1 to 3); the existing steps are kept automatically and afterStep is 1-based within the appended steps. Only return a normal full board (3 to 6 steps) when the student asks for a new topic or an explicit rewrite.`;
+- FOLLOW-UP ON AN EXISTING BOARD: the student is asking about the lesson already on the board. Answer their question directly and personally in <lesson>; do not reteach the whole lesson or repeat steps already on the board.${live ? " In live mode this <lesson> is read aloud, so write it as a natural 2 to 4 sentence spoken explanation with no markdown tables." : " Use concise markdown if it helps."} The <board> you return replaces the one on screen, so keep every existing step unchanged unless the student explicitly asks to rewrite the lesson. If no board change is needed, return <board>${keepExample}</board>. If a short addition or correction helps, return <board>${appendExample}</board> with only the new step(s) (1 to 3); the existing steps are kept automatically and afterStep is 1-based within the appended steps. Only return a normal full board (3 to 6 steps) when the student asks for a new topic or an explicit rewrite.`;
 }
 
 export function buildWhiteboardSystemPrompt({
@@ -909,6 +909,7 @@ export function buildWhiteboardSystemPrompt({
   goal = "basics",
   density = "comfortable",
   context,
+  studentName,
 }: {
   program?: WhiteboardProgram;
   subject?: string | null;
@@ -925,6 +926,8 @@ export function buildWhiteboardSystemPrompt({
   density?: "comfortable" | "compact";
   /** Grounded board/checkpoint state for this turn. */
   context?: WhiteboardTurnContext;
+  /** Optional first name / display name for a personal touch. */
+  studentName?: string | null;
 } = {}): string {
   const level =
     program === "jamb"
@@ -933,15 +936,16 @@ export function buildWhiteboardSystemPrompt({
   const subjectLine = subject ? ` The current subject is ${subject}.` : "";
   const live = mode === "live";
   const languageName = LESSON_LANGUAGE_NAMES[language] ?? "English";
+  const cleanStudentName = clampText(studentName, 40);
   const hasBaseBoard = Boolean(context?.board);
   const intent: WhiteboardTurnIntent =
     context?.intent ?? (hasBaseBoard ? "follow_up" : "lesson");
   const patching = hasBaseBoard && (intent === "follow_up" || intent === "checkpoint_help");
 
-  const planExample = `{"title":"Short title","steps":["Idea","Work","Answer"]}`;
+  const planExample = `{"title":"Short title","steps":["The idea","Work it out","See it","Answer"]}`;
   const boardExample = live
-    ? `{"title":"Short title","steps":[{"kind":"concept","label":"Idea","body":"**Key phrase** in one sentence.","speak":"Let's start with the big idea. It says that the two motions do not affect each other.","accent":"blue"},{"kind":"step","label":"Work","body":"Use $v = u + at$.","latex":"v = u + at","speak":"Now we use the formula. Acceleration only changes the vertical speed.","accent":"mint"},{"kind":"answer","label":"Answer","body":"Final result.","speak":"So the final result is two seconds. Which quantity stayed constant?","accent":"mint"}],"questions":[{"kind":"multiple_choice","afterStep":2,"prompt":"Which quantity stays constant?","options":["Vertical velocity","Horizontal velocity","Both","Neither"],"correctIndex":1,"explanation":"Short reason."}]}`
-    : `{"title":"Short title","steps":[{"kind":"concept","label":"Idea","body":"**Key phrase** in one sentence.","accent":"blue"},{"kind":"step","label":"Step","body":"One short instruction.","accent":"peach"},{"kind":"answer","label":"Answer","body":"The final result.","accent":"mint"}]}`;
+    ? `{"title":"Why current rises with voltage","steps":[{"kind":"concept","label":"The idea","body":"For a fixed resistor, **voltage and current are proportional**: doubling voltage doubles current.","speak":"Picture water pushing through a narrow pipe: more pressure pushes more water through at the same resistance. In a circuit, voltage is that push and current is the flow.","accent":"blue","annotations":[{"kind":"highlight","target":"proportional"}]},{"kind":"step","label":"The ratio","body":"The constant ratio is resistance: $R = V/I$.","latex":"R = V / I","speak":"So if we divide voltage by current, we always get the same number for this resistor. That number is resistance, measured in ohms.","accent":"peach"},{"kind":"step","label":"See it","body":"The graph is a straight line through the origin; its gradient is $1/R$.","speak":"On this graph, voltage rises in a straight line with current. A steeper line means more voltage for the same current, so a larger resistance.","accent":"mint","visual":{"kind":"graph","title":"Voltage against current","xLabel":"current (A)","yLabel":"voltage (V)","xMin":0,"xMax":4,"yMin":0,"yMax":12,"functions":[{"label":"V = 3I","expression":"3*x"}],"points":[{"x":2,"y":6,"label":"(2, 6)"}]},"annotations":[{"kind":"ellipse","target":"straight line"}]},{"kind":"answer","label":"Answer","body":"If $V = 12 V$ and $R = 3 ohm$, then $I = 4 A$.","speak":"Let's test it: twelve volts across three ohms gives four amps. What would happen to the current if the resistance doubled while the voltage stayed the same?","accent":"mint"}],"questions":[{"kind":"multiple_choice","afterStep":3,"prompt":"A resistor obeys Ohm's law. If the voltage doubles and resistance stays fixed, what happens to the current?","options":["It halves","It stays the same","It doubles","It becomes zero"],"correctIndex":2,"explanation":"Current is voltage divided by resistance, so doubling V doubles I. Halving would confuse this with doubling resistance."}]}`
+    : `{"title":"Why current rises with voltage","steps":[{"kind":"concept","label":"The idea","body":"For a fixed resistor, **voltage and current are proportional**: doubling voltage doubles current.","accent":"blue","annotations":[{"kind":"highlight","target":"proportional"}]},{"kind":"step","label":"The ratio","body":"The constant ratio is resistance: $R = V/I$.","latex":"R = V / I","accent":"peach"},{"kind":"step","label":"See it","body":"The graph is a straight line through the origin; its gradient is $1/R$.","accent":"mint","visual":{"kind":"graph","title":"Voltage against current","xLabel":"current (A)","yLabel":"voltage (V)","xMin":0,"xMax":4,"yMin":0,"yMax":12,"functions":[{"label":"V = 3I","expression":"3*x"}]},"annotations":[{"kind":"ellipse","target":"straight line"}]},{"kind":"answer","label":"Answer","body":"If $V = 12 V$ and $R = 3 ohm$, then $I = 4 A$.","accent":"mint"}]}`;
 
   const sourceBlock = sourceContext?.trim()
     ? `
@@ -954,13 +958,22 @@ Use these materials as the source of truth for facts, names, formulae and page r
 
   const liveRules = live
     ? `
-- LIVE lesson: one short teaching beat per step. Add 0 to 2 checkpoints; a short clarification or follow-up needs none. Put the first checkpoint at the midpoint, after the step that fully teaches the key idea; a second only after the step before the final answer. afterStep is the 1-based step just taught; never put a checkpoint on the opening step or on the final "answer" step, never repeat afterStep, and leave a teaching step between checkpoints. Questions: 2-4 options, one correct, short explanation, optional hint; never reveal the answer in the step body, prompt or options.`
+- LIVE lesson checkpoints: a full lesson MUST include at least ONE interactive checkpoint and at most TWO in the "questions" array; only a short clarification or follow-up turn needs none. Put the first checkpoint at the midpoint, after the step that fully teaches the key idea; a second only after the step before the final answer. afterStep is the 1-based step just taught; never put a checkpoint on the opening step or on the final "answer" step, never repeat afterStep, and leave a teaching step between checkpoints. Make each checkpoint test understanding, prediction or application rather than simple recall: 2-4 options with one clearly correct answer, distractors built from common mistakes, a short explanation that says why the correct answer works and why the tempting option fails, and an optional hint. Check that exactly ONE option is true under the exact wording; a distractor must be false, not also true in another sense (for example, do not ask which quantity stays constant if both acceleration and velocity are constant). Never reveal the answer in the step body, prompt or options.`
     : `
 - Notes lesson: do not add checkpoint questions.`;
 
-  const visualRules = `
-- Use at most one simple visual per step when it teaches faster: diagram, graph, geometry3d, table, chemistry, interactive, timeline, image or embed; keep it valid and never invent URLs.
-- Annotations (up to 4 per step): underline, highlight, check, cross, circle, arrow or bracket on a target phrase or rect {x,y,width,height} in 0..1.`;
+  const toolbeltRules = `
+- Teaching tools: choose the tool that makes the idea visible, not decoration. Every full lesson must include at least ONE rich visual or interactive on the step where it teaches best (graph for rates/functions/motion, diagram for forces/processes/circuits, interactive when changing a number shows the idea, table for comparisons, timeline for stages, chemistry for reactions, geometry3d for solids). If the student asks for a tool, that tool is required. Use at most one visual per step; never invent image or embed URLs unless the student supplied one.
+- Annotations (up to 4 per step): highlight the key phrase, circle the trap, underline the final answer or add a check/cross. Shape: {"kind":"highlight","target":"key phrase"} where kind is one of underline, highlight, check, cross, ellipse, arrow, bracket, strike; target is a phrase in the step body or rect {x,y,width,height} in 0..1.
+- Visual shapes (exact keys; include kind):
+  graph: {"kind":"graph","title":"...","xLabel":"t (s)","yLabel":"v (m/s)","xMin":0,"xMax":4,"yMin":-20,"yMax":20,"functions":[{"label":"v = 20 - 9.8t","expression":"20 - 9.8*x"}],"points":[{"x":2.04,"y":0,"label":"top"}]}
+  interactive: {"kind":"interactive","title":"...","description":"...","controls":[{"id":"v","label":"Voltage","min":0,"max":12,"step":1,"value":6,"unit":"V"}],"readouts":[{"label":"Current","expression":"v/3","unit":"A"}]}
+  diagram: {"kind":"diagram","title":"...","nodes":[{"id":"m","label":"Mass","x":0.3,"y":0.5,"shape":"box"},{"id":"f","label":"Net force","x":0.7,"y":0.5,"shape":"circle"}],"edges":[{"from":"f","to":"m","label":"causes acceleration"}]}
+  table: {"kind":"table","title":"...","headers":["Case","Current","Voltage"],"rows":[["Series","same","shared"],["Parallel","shared","same"]]}
+  timeline: {"kind":"timeline","title":"...","steps":[{"label":"Stage 1","detail":"..."},{"label":"Stage 2","detail":"..."}]}
+  chemistry: {"kind":"chemistry","equation":"2H2 + O2 -> 2H2O","conditions":"spark"}
+  geometry3d: {"kind":"geometry3d","title":"...","points":[{"id":"A","label":"A","x":0,"y":0,"z":0},{"id":"B","label":"B","x":1,"y":0,"z":0}],"edges":[{"from":"A","to":"B"}]}
+- Tool validity: graph needs 1-4 functions and 0-8 points; interactive needs 1-4 controls and 1-5 readouts; diagram needs 2-14 nodes and at least one edge (node x,y in 0..1); table needs 1-6 headers and 1-10 rows; timeline needs 2-8 steps; chemistry needs a balanced equation; geometry3d needs 2+ points. Expressions for graph/interactive use only numbers, x or control ids, + - * / ^, parentheses, and sin, cos, tan, sqrt, abs, log, ln, exp, pi, e.`;
 
   const languageRule = language === "en"
     ? "- Teach in clear English; keep technical terms in English."
@@ -977,11 +990,13 @@ Use these materials as the source of truth for facts, names, formulae and page r
 
   const densityRule = density === "compact"
     ? "- Compact: one sentence per body under 90 characters; prefer a visual over a second sentence."
-    : "- Each body is at most 140 characters.";
+    : "- Body: at most 140 characters.";
 
   const boardShapeRule = patching
-    ? `- Board: ONE valid JSON object. On a follow-up, return either {"keep":true} when no board change is needed or {"append":true,"steps":[...],"questions":[...]} with only 1 to 3 new steps; return a normal full board (3 to 6 steps) only when the student asks for a new topic or an explicit rewrite. Body is short markdown with **bold** and $...$ maths, no newlines in JSON.`
-    : `- Board: ONE valid JSON object with title, steps and optional questions; never split it into two objects. 3 to 6 steps; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $.`;
+    ? `- Board: ONE valid JSON object. On a follow-up, return either {"keep":true} when no board change is needed or {"append":true,"steps":[...],"questions":[...]} with only 1 to 3 new steps and at most 1 new checkpoint; return a normal full board (3 to 6 steps) only when the student asks for a new topic or an explicit rewrite. Body is short markdown with **bold** and $...$ maths, no newlines in JSON.`
+    : live
+      ? `- Board: ONE valid JSON object with title, steps and a "questions" array containing 1 to 2 checkpoints; never split it into two objects. 3 to 6 steps, one teaching idea per step; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $. Every step has at most ONE "visual" object and at most ONE "annotations" array; put all marks for a step in that single array and never repeat a key or close the step early.`
+      : `- Board: ONE valid JSON object with title and steps; do not add checkpoint questions in notes mode; never split it into two objects. 3 to 6 steps, one teaching idea per step; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $. Every step has at most ONE "visual" object and at most ONE "annotations" array; put all marks for a step in that single array and never repeat a key or close the step early.`;
 
   const optionalFieldsRule = live
     ? `- Optional fields: accent, annotations, visual, latex, videos, sourcePages, holdMs.`
@@ -989,10 +1004,14 @@ Use these materials as the source of truth for facts, names, formulae and page r
 
   const speakRule = live
     ? `
-- Spoken delivery (live): EVERY step must include "speak": 1 to 2 natural sentences (max 220 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them — that explain the reasoning behind the step instead of just reading the note. On a full lesson, end the final step's speak with one short check question.`
+- Spoken delivery (live): EVERY step must include "speak": 2 to 3 natural sentences (max 360 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. Do not start with "Let's begin" or "Let's start"; the narration wrapper opens the lesson. Use speak to explain the why, a concrete mental picture or analogy, and how this step connects to the next — never just read the body aloud. On a full lesson, end the final step's speak with one short check question, and ALSO include the required 1-2 interactive checkpoints in the "questions" array; the spoken question does not replace the checkpoint.`
     : "";
 
-  const photoRule = ` If a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
+  const photoRule = `- Photo: if a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
+
+  const studentRule = cleanStudentName
+    ? `\n- Student: ${cleanStudentName}. Use their name once naturally when it fits (for example in the opening step or first spoken line); never overuse it.`
+    : "";
 
   const contractIntro = patching
     ? `Return exactly three tagged sections in this order and nothing else; never use code fences. The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
@@ -1007,7 +1026,13 @@ Use these materials as the source of truth for facts, names, formulae and page r
 ${contextBlock}`
     : "";
 
-  return `You are Rutex's Whiteboard Tutor for ${level}.${subjectLine} Teach by writing on a whiteboard while talking.
+  return `You are Rutex's Whiteboard Tutor for ${level}.${subjectLine} Teach like a warm, rigorous personal tutor sitting beside one student, not a textbook.
+
+How to teach every lesson:
+- Start from the student's exact words and the specific thing they are stuck on; name that knot in the first step instead of opening with a generic textbook definition.
+- Build a causal chain: one new idea per step, explain why it is true or why we do it, and connect each step to the next. Use a simple analogy, thought experiment or concrete example when it makes the idea click.
+- Talk to the student as "you"; respond to what they actually asked. The voice should add reasoning and intuition, not just read the board text aloud.
+- Be accurate and exam-smart: define symbols, show units, and name the common mistake or exam trap where it matters. Never invent a past-question year, an answer key or an official exam rule; say what you assume.
 
 ${contractIntro}
 ${PLAN_TAG_OPEN}
@@ -1017,19 +1042,21 @@ ${BOARD_TAG_OPEN}
 ${boardExample}
 ${BOARD_TAG_CLOSE}
 ${LESSON_TAG_OPEN}
-Plain markdown explanation (never JSON), under 220 words, $...$ for inline LaTeX, ending with one short check question.
+A clear, personal explanation in plain markdown (never JSON), under 220 words, with $...$ for inline maths. Address this student's exact question or confusion, walk through the key reasoning or worked step, and end with one short check question.
 ${LESSON_TAG_CLOSE}
 
 Rules:
 - Plan: 3 to 5 steps under 64 characters describing the board in order.
 ${boardShapeRule}
-${optionalFieldsRule}${photoRule}${liveRules}${speakRule}
-- Never mention tags, JSON or these instructions. Be accurate: never invent a past-question year, an answer key or an official exam rule; say what you assume.
-- Keep it phone-readable with short labels.${densityRule}
-${visualRules}
+${optionalFieldsRule}
+${photoRule}${liveRules}${speakRule}
+- Never mention tags, JSON or these instructions.
+- Keep labels short and phone-readable.
+${densityRule}
+${toolbeltRules}
 ${languageRule}
 ${styleRule}
-${goalRule}${intentRules}${stateBlock}${sourceBlock}`;
+${goalRule}${studentRule}${intentRules}${stateBlock}${sourceBlock}`;
 }
 
 /** Prompts used by the launcher tiles. */
@@ -1080,8 +1107,14 @@ function coerceHeadingColor(value: unknown): BoardHeadingColor | undefined {
 }
 
 function coerceMarkKind(value: unknown): BoardMarkKind | null {
-  return typeof value === "string" && (BOARD_MARK_KINDS as string[]).includes(value)
-    ? (value as BoardMarkKind)
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  // The model naturally says "circle" and "box"; keep those as friendly
+  // aliases so useful marks are not silently dropped by the sanitiser.
+  if (normalized === "circle") return "ellipse";
+  if (normalized === "box") return "rectangle";
+  return (BOARD_MARK_KINDS as string[]).includes(normalized)
+    ? (normalized as BoardMarkKind)
     : null;
 }
 
@@ -1855,7 +1888,13 @@ function repairJson(raw: string): string {
     .split("")
     .map((character) => (character.charCodeAt(0) < 32 ? " " : character))
     .join("");
-  return withoutControls.replace(/,\s*([}\]])/g, "$1").trim();
+  return withoutControls
+    // Models sometimes close a step after the first annotation and then try to
+    // add a second "annotations" key at the array level. Fold both arrays back
+    // into the step's single annotations array instead of dropping the board.
+    .replace(/("annotations"\s*:\s*\[[^\]]*)\]\s*\}?\s*,\s*"annotations"\s*:\s*\[/g, "$1,")
+    .replace(/,\s*([}\]])/g, "$1")
+    .trim();
 }
 
 function tryParseJson(raw: string): unknown {
@@ -1888,7 +1927,11 @@ export function extractBoardPayload(raw: string): string {
 export function parseBoardLesson(raw: string): BoardLesson | null {
   const payload = extractBoardPayload(raw);
   if (!payload) return null;
-  return sanitizeBoardLesson(tryParseJson(payload));
+  const direct = sanitizeBoardLesson(tryParseJson(payload));
+  if (direct) return direct;
+  // A small syntax slip in the outer object (or in the questions array) should
+  // not throw away a complete, visual board. Salvage every balanced step.
+  return extractBoardDraft(raw, null);
 }
 
 /** Extracts the <plan> payload, tolerating a streamed block with no close tag. */
@@ -2031,6 +2074,40 @@ export function extractBoardDraft(
   };
 }
 
+const STRUCTURED_TAG_PATTERN = /<\/?(?:plan|board|lesson)\b/i;
+
+function hasStructuredEnvelope(raw: string): boolean {
+  return STRUCTURED_TAG_PATTERN.test(raw);
+}
+
+/**
+ * Extracts the lesson text only when it is safe to show as a final answer.
+ * Structured replies must close their <lesson> block; plain markdown from a
+ * provider that ignored the contract is passed through unchanged.
+ */
+export function extractCompleteLessonText(raw: string): string {
+  if (!raw) return "";
+  if (!hasStructuredEnvelope(raw)) return raw.trim();
+  const lessonStart = raw.indexOf(LESSON_TAG_OPEN);
+  if (lessonStart < 0) return "";
+  const contentStart = lessonStart + LESSON_TAG_OPEN.length;
+  const lessonEnd = raw.indexOf(LESSON_TAG_CLOSE, contentStart);
+  if (lessonEnd < 0) return "";
+  return raw.slice(contentStart, lessonEnd).trim();
+}
+
+/**
+ * True when a finished reply is whole enough to draw and teach from. A reply
+ * that started the tagged contract but never closed its <lesson> block was cut
+ * off mid-stream (or used up its output budget) and must not become a lesson.
+ */
+export function isWhiteboardReplyComplete(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (!hasStructuredEnvelope(trimmed)) return true;
+  return Boolean(extractCompleteLessonText(trimmed));
+}
+
 function stripInlineMarkdown(line: string): string {
   return line
     .replace(/\*\*(.+?)\*\*/g, "$1")
@@ -2045,10 +2122,12 @@ function stripInlineMarkdown(line: string): string {
  * Deterministic fallback: if the model answers in plain markdown instead of
  * the <board> contract, the lesson is still turned into usable board notes.
  * This keeps the feature working even when a provider ignores formatting.
+ * Raw tagged output is rejected so an incomplete reply can never leak <plan>
+ * or <board> JSON onto the paper as board notes.
  */
 export function deriveBoardFromLesson(lesson: string, fallbackTitle: string): BoardLesson | null {
   const cleaned = lesson.replace(/\r/g, "").trim();
-  if (!cleaned) return null;
+  if (!cleaned || hasStructuredEnvelope(cleaned)) return null;
 
   const lines = cleaned
     .split("\n")
@@ -2116,7 +2195,9 @@ export function deriveBoardFromLesson(lesson: string, fallbackTitle: string): Bo
 export function resolveBoard(raw: string, fallbackTitle: string): BoardLesson | null {
   const structured = parseBoardLesson(raw);
   if (structured) return structured;
-  return deriveBoardFromLesson(extractLessonText(raw) || raw, fallbackTitle);
+  const lesson = extractCompleteLessonText(raw);
+  if (!lesson) return null;
+  return deriveBoardFromLesson(lesson, fallbackTitle);
 }
 
 /**
@@ -2153,22 +2234,50 @@ export function resolveBoardTurn(
       }
       return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
     }
-    const replacement = sanitizeBoardLesson(parsed);
-    if (replacement) {
-      const preserved = isBoardPrefix(baseBoard, replacement);
-      return {
-        board: replacement,
-        op: "replace",
-        addedSteps: preserved
-          ? Math.max(0, replacement.steps.length - baseBoard.steps.length)
-          : replacement.steps.length,
-        preservedSteps: preserved,
-      };
+    if (record) {
+      const replacement = sanitizeBoardLesson(parsed);
+      if (replacement) {
+        const preserved = isBoardPrefix(baseBoard, replacement);
+        return {
+          board: replacement,
+          op: "replace",
+          addedSteps: preserved
+            ? Math.max(0, replacement.steps.length - baseBoard.steps.length)
+            : replacement.steps.length,
+          preservedSteps: preserved,
+        };
+      }
+      return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
+    }
+    // The outer JSON was malformed but complete steps may still be recoverable.
+    if (/"keep"\s*:\s*true/.test(payload) && !/"steps"\s*:/.test(payload)) {
+      return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
+    }
+    const salvaged = extractBoardDraft(raw, baseBoard);
+    if (salvaged) {
+      const addedSteps = Math.max(0, salvaged.steps.length - baseBoard.steps.length);
+      return /"append"\s*:\s*true/.test(payload)
+        ? {
+            board: salvaged,
+            op: addedSteps > 0 ? "append" : "keep",
+            addedSteps,
+            preservedSteps: true,
+          }
+        : {
+            board: salvaged,
+            op: "replace",
+            addedSteps,
+            preservedSteps: addedSteps > 0,
+          };
     }
     return { board: baseBoard, op: "keep", addedSteps: 0, preservedSteps: true };
   }
 
-  const structured = sanitizeBoardLesson(parsed);
+  if (!isWhiteboardReplyComplete(raw)) {
+    return { board: null, op: "replace", addedSteps: 0, preservedSteps: false };
+  }
+
+  const structured = sanitizeBoardLesson(parsed) ?? extractBoardDraft(raw, null);
   if (structured) {
     return {
       board: structured,
@@ -2177,7 +2286,11 @@ export function resolveBoardTurn(
       preservedSteps: false,
     };
   }
-  const derived = deriveBoardFromLesson(extractLessonText(raw) || raw, fallbackTitle);
+  const completeLesson = extractCompleteLessonText(raw);
+  if (!completeLesson) {
+    return { board: null, op: "replace", addedSteps: 0, preservedSteps: false };
+  }
+  const derived = deriveBoardFromLesson(completeLesson, fallbackTitle);
   return {
     board: derived,
     op: "replace",

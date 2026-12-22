@@ -73,6 +73,50 @@ describe("LessonBoard pacing and voice", () => {
     expect(onStepSpoken).toHaveBeenCalledTimes(1);
   });
 
+  it("does not advance the board while the tutor is still speaking", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish: () => void = () => undefined;
+      const onStepSpoken = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const onStepRevealed = vi.fn();
+      renderBoard({
+        lesson: { ...board, questions: undefined },
+        onStepSpoken,
+        onStepRevealed,
+        narrationStepIndex: 0,
+        narrationProgress: 1,
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+      expect(onStepSpoken).toHaveBeenCalledTimes(1);
+      expect(onStepRevealed).not.toHaveBeenCalledWith(2);
+
+      // A slow TTS reply or a long sentence used to let a 9s timer jump ahead.
+      await act(async () => {
+        vi.advanceTimersByTime(15_000);
+        await Promise.resolve();
+      });
+      expect(onStepRevealed).not.toHaveBeenCalledWith(2);
+      expect(onStepSpoken).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        finish();
+        for (let i = 0; i < 5; i += 1) await Promise.resolve();
+      });
+      expect(onStepRevealed).toHaveBeenCalledWith(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("offers a sound unlock and a skip when autoplay is blocked", () => {
     const onResumeNarration = vi.fn();
     const onSkipBlockedVoice = vi.fn();

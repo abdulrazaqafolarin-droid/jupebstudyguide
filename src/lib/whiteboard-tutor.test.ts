@@ -18,11 +18,13 @@ import {
   entryStarters,
   estimateSessionsChars,
   extractBoardDraft,
+  extractCompleteLessonText,
   extractLessonText,
   findSubjectGuide,
   formatSessionDate,
   guidedLessonPrompt,
   isBoardPrefix,
+  isWhiteboardReplyComplete,
   lassoHitsRect,
   launcherPrompt,
   normalizeSession,
@@ -93,12 +95,35 @@ describe("whiteboard tutor prompt", () => {
 
   it("teaches when a live checkpoint belongs on the board", () => {
     const prompt = buildWhiteboardSystemPrompt({ program: "jupeb", mode: "live" });
-    expect(prompt).toMatch(/0 to 2 checkpoints/i);
+    expect(prompt).toMatch(/full lesson MUST include at least ONE interactive checkpoint/i);
     expect(prompt).toMatch(/first checkpoint at the midpoint/i);
     expect(prompt).toMatch(/final "answer" step/i);
     expect(prompt).toMatch(/afterStep/i);
-    expect(prompt).toMatch(/short clarification or follow-up needs none/i);
+    expect(prompt).toMatch(/short clarification or follow-up turn needs none/i);
     expect(prompt).toMatch(/EVERY step must include "speak"/);
+  });
+
+  it("teaches like a personal tutor with explicit tool schemas and richer speech", () => {
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      studentName: "Ada",
+    });
+    expect(prompt).toContain("Ada");
+    expect(prompt).toMatch(/use their name once naturally/i);
+    expect(prompt).toMatch(/common mistake or exam trap/i);
+    expect(prompt).toContain('"kind":"graph"');
+    expect(prompt).toContain('"kind":"interactive"');
+    expect(prompt).toContain('"kind":"diagram"');
+    expect(prompt).toContain('"kind":"table"');
+    expect(prompt).toContain('"kind":"chemistry"');
+    expect(prompt).toContain('"kind":"geometry3d"');
+    expect(prompt).toMatch(/at least ONE rich visual or interactive/i);
+    expect(prompt).toMatch(/2 to 3 natural sentences/i);
+    expect(prompt).toMatch(/max 360 characters/i);
+    expect(prompt).toMatch(/Do not start with "Let's begin"/);
+    expect(prompt).toMatch(/test understanding, prediction or application/i);
   });
 
   it("grounds follow-ups in the board and teaches keep/append instead of rewriting", () => {
@@ -264,6 +289,17 @@ describe("board parsing", () => {
 line two"}]}
 ${BOARD_TAG_CLOSE}`;
     expect(parseBoardLesson(raw)?.steps[0].body).toBe("Line one line two");
+  });
+
+  it("salvages complete steps when the outer board JSON is malformed", () => {
+    const raw = `${BOARD_TAG_OPEN}{"title":"Projectiles","steps":[
+      {"kind":"step","label":"Vertical","body":"Height against distance.","visual":{"kind":"graph","functions":[{"label":"parabola","expression":"10*x - 2*x^2"}]},"annotations":[{"kind":"circle","target":"height"}]}
+    ],"questions":[{broken}]}${BOARD_TAG_CLOSE}`;
+    const board = parseBoardLesson(raw);
+    expect(board?.title).toBe("Projectiles");
+    expect(board?.steps).toHaveLength(1);
+    expect(board?.steps[0].visual?.kind).toBe("graph");
+    expect(board?.steps[0].annotations?.map((annotation) => annotation.kind)).toEqual(["ellipse"]);
   });
 
   it("rejects unknown or empty payloads", () => {
@@ -714,6 +750,77 @@ describe("grounded follow-up boards", () => {
     expect(draft?.title).toBe("Projectiles");
     expect(draft?.steps).toHaveLength(baseBoard.steps.length + 1);
     expect(draft?.steps[3].body).toBe("Only gravity changes vertical speed.");
+  });
+});
+
+describe("incomplete whiteboard replies", () => {
+  it("rejects empty and truncated structured replies", () => {
+    expect(isWhiteboardReplyComplete("")).toBe(false);
+    expect(isWhiteboardReplyComplete("   ")).toBe(false);
+    expect(isWhiteboardReplyComplete(`<plan>{"title":"Projectiles","steps":["Idea"]}`)).toBe(false);
+    expect(
+      isWhiteboardReplyComplete(
+        `<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}]}</board>`,
+      ),
+    ).toBe(false);
+    expect(
+      isWhiteboardReplyComplete(
+        `<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}]}</board><lesson>Cut off mid`,
+      ),
+    ).toBe(false);
+    expect(
+      isWhiteboardReplyComplete(
+        `<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}]}</board><lesson>Complete answer.</lesson>`,
+      ),
+    ).toBe(true);
+    expect(isWhiteboardReplyComplete("Plain markdown answer from a provider.")).toBe(true);
+  });
+
+  it("extracts only a closed lesson block from structured replies", () => {
+    const raw = `<plan>{"title":"T"}</plan><board>{"title":"T"}</board><lesson>Finished lesson.</lesson>`;
+    expect(extractCompleteLessonText(raw)).toBe("Finished lesson.");
+    expect(extractCompleteLessonText(`<plan>{"title":"T"}</plan><board>{"title":"T"}`)).toBe("");
+    expect(extractCompleteLessonText("Plain markdown answer.")).toBe("Plain markdown answer.");
+  });
+
+  it("never derives board notes from raw plan or board JSON", () => {
+    const truncatedPlan = `<plan>{"title":"Projectiles","steps":["The split","Two columns"]}`;
+    expect(deriveBoardFromLesson(truncatedPlan, "Physics")).toBeNull();
+    expect(resolveBoard(truncatedPlan, "Physics")).toBeNull();
+    expect(resolveBoardTurn(truncatedPlan, "Physics").board).toBeNull();
+
+    const truncatedBoard =
+      `<plan>{"title":"Projectiles","steps":["The split"]}</plan><board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}`;
+    expect(resolveBoardTurn(truncatedBoard, "Physics").board).toBeNull();
+  });
+
+  it("falls back to a complete lesson when the board JSON was truncated", () => {
+    const raw =
+      `<plan>{"title":"Projectiles","steps":["The split"]}</plan>` +
+      `<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}</board>` +
+      `<lesson>Horizontal speed stays constant while gravity changes vertical speed.</lesson>`;
+    const resolved = resolveBoardTurn(raw, "Physics");
+    expect(resolved.board).not.toBeNull();
+    expect(resolved.board?.steps.length).toBeGreaterThan(0);
+    expect(resolved.board?.steps.every((step) => !step.body.includes("<plan>"))).toBe(true);
+    expect(resolved.board?.steps.every((step) => !step.body.includes("<board>"))).toBe(true);
+  });
+
+  it("repairs a duplicate annotations array after an early step close", () => {
+    const raw =
+      `<board>{"title":"Projectiles","steps":[` +
+      `{"kind":"step","label":"Vertical","body":"Height against distance.","visual":{"kind":"graph","functions":[{"label":"parabola","expression":"10*x - 2*x^2"}]},"annotations":[{"kind":"circle","target":"height"}]},` +
+      `"annotations":[{"kind":"underline","target":"gravity"}]},` +
+      `{"kind":"answer","label":"Answer","body":"Done."}]}</board>` +
+      `<lesson>The two motions are independent.</lesson>`;
+    const resolved = resolveBoardTurn(raw, "Physics");
+    expect(resolved.board?.title).toBe("Projectiles");
+    expect(resolved.board?.steps).toHaveLength(2);
+    expect(resolved.board?.steps[0].visual?.kind).toBe("graph");
+    expect(resolved.board?.steps[0].annotations?.map((annotation) => annotation.kind)).toEqual([
+      "ellipse",
+      "underline",
+    ]);
   });
 });
 

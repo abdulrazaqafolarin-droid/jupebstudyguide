@@ -191,7 +191,7 @@ export function TutorComposer({
   ];
 
   return (
-    <div className="shrink-0 space-y-2">
+    <div className="shrink-0 space-y-2" data-avatar-composer="">
       {showStarters && starters.length > 0 && (
         <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {starters.map((starter) => (

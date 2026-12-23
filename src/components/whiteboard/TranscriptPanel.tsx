@@ -110,6 +110,7 @@ export function TranscriptPanel({
 
   return (
     <section
+      data-avatar-transcript=""
       className={cn(
         "glass-card flex min-h-0 flex-col overflow-hidden rounded-2xl border-border/60",
         fillHeight ? "min-h-0 flex-1 basis-0" : "shrink-0",
@@ -164,6 +165,7 @@ export function TranscriptPanel({
       {!collapsed && (
         <div
           ref={scrollRef}
+          data-avatar-transcript-scroll=""
           className={cn(
             "mx-auto min-h-[46px] w-full max-w-2xl space-y-2.5 overflow-y-auto overscroll-contain px-3 pb-2.5 pt-0.5",
             fillHeight ? "min-h-0 flex-1" : "max-h-[23dvh]",
@@ -178,7 +180,13 @@ export function TranscriptPanel({
           {messages.map((message, index) => {
             if (message.role === "user") {
               return (
-                <div key={message.id} className="flex justify-end">
+                <div
+                key={message.id}
+                data-avatar-message=""
+                data-avatar-message-index={index}
+                data-avatar-message-role="user"
+                className="flex justify-end"
+              >
                   <div className="max-w-[86%] rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-[13px] leading-snug text-primary-foreground shadow-sm">
                     {message.content}
                     {message.attachmentName && (
@@ -197,7 +205,13 @@ export function TranscriptPanel({
             if (!visible && !(isLast && busy)) return null;
 
             return (
-              <div key={message.id} className="pr-2">
+              <div
+                key={message.id}
+                data-avatar-message=""
+                data-avatar-message-index={index}
+                data-avatar-message-role="assistant"
+                className="pr-2"
+              >
                 {visible ? (
                   <MathRenderer
                     content={visible}
@@ -211,7 +225,10 @@ export function TranscriptPanel({
           })}
 
           {error && (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2">
+            <div
+              data-avatar-transcript-error=""
+              className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2"
+            >
               <p className="text-xs leading-relaxed text-destructive">{error}</p>
               <button
                 type="button"

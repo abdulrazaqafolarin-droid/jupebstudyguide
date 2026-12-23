@@ -857,3 +857,51 @@ describe("lasso and older sessions", () => {
     expect(normalized.sources).toEqual([]);
   });
 });
+
+describe("avatar stage directions", () => {
+  it("teaches the model the optional avatar contract", () => {
+    const prompt = buildWhiteboardSystemPrompt({ program: "jupeb", mode: "live" });
+    expect(prompt).toContain("Avatar stage directions (optional)");
+    expect(prompt).toContain('"target":"exact short phrase');
+    expect(prompt).toContain('"layout":"split"|"board"|"transcript"');
+    expect(prompt).toMatch(/never interrupt a checkpoint/i);
+  });
+
+  it("parses and sanitises avatar cues on board steps", () => {
+    const raw =
+      `<board>{"title":"Projectiles","steps":[` +
+      `{"kind":"concept","label":"Idea","body":"Horizontal speed stays constant.","avatar":{"focus":"transcript","gesture":"pointing","target":"  gravity only changes vertical speed  ","split":1.4,"scroll":"notes","layout":"focus-transcript"}},` +
+      `{"kind":"step","label":"Step","body":"Resolve vertical first.","avatar":{"focus":"nonsense","gesture":"unknown","target":"   ","split":"bad"}}` +
+      `]}</board><lesson>Gravity changes only vertical speed.</lesson>`;
+    const board = parseBoardLesson(raw);
+    expect(board?.steps[0].avatar).toEqual({
+      focus: "transcript",
+      gesture: "point",
+      target: "gravity only changes vertical speed",
+      split: 0.78,
+      scroll: "transcript",
+      layout: "transcript",
+    });
+    expect(board?.steps[1].avatar).toBeUndefined();
+  });
+
+  it("keeps valid avatar cues through sanitizeBoardLesson", () => {
+    const board = sanitizeBoardLesson({
+      title: "Visual",
+      steps: [
+        {
+          kind: "step",
+          label: "Graph",
+          body: "Look at the peak.",
+          avatar: { focus: "handle", gesture: "write", split: 0.2, layout: "board" },
+        },
+      ],
+    });
+    expect(board?.steps[0].avatar).toEqual({
+      focus: "handle",
+      gesture: "write",
+      split: 0.3,
+      layout: "board",
+    });
+  });
+});

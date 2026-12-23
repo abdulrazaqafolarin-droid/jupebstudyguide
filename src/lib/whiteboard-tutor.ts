@@ -255,6 +255,35 @@ export type BoardObject =
   | { kind: "visual"; visual: BoardVisual }
   | { kind: "divider" };
 
+export type BoardAvatarFocus = "board" | "transcript" | "checkpoint" | "both" | "handle";
+export type BoardAvatarGesture =
+  | "point"
+  | "explain"
+  | "think"
+  | "celebrate"
+  | "wave"
+  | "write"
+  | "shrug";
+export type BoardAvatarScroll = "board" | "transcript";
+export type BoardAvatarLayout = "split" | "board" | "transcript";
+
+/**
+ * Optional stage direction authored by the tutor model for the on-screen 3D
+ * avatar. The director treats these as intent, not commands: it only executes
+ * moves that are safe for the current layout and student state.
+ */
+export interface BoardAvatarCue {
+  focus?: BoardAvatarFocus;
+  gesture?: BoardAvatarGesture;
+  /** Exact short phrase the tutor should point at. */
+  target?: string;
+  /** Desired board share of the split, 0.30..0.78. */
+  split?: number;
+  scroll?: BoardAvatarScroll;
+  /** Optional panel layout intent: tuck the transcript away or open it up. */
+  layout?: BoardAvatarLayout;
+}
+
 export interface BoardStep {
   kind: BoardStepKind;
   label: string;
@@ -276,6 +305,8 @@ export interface BoardStep {
   objects?: BoardObject[];
   /** Optional spoken version when the board text is too terse or symbolic. */
   speak?: string;
+  /** Optional stage direction for the on-screen tutor avatar. */
+  avatar?: BoardAvatarCue;
   /** How long the finished step stays on screen before the next beat. */
   holdMs?: number;
   /** Override the writing duration. */
@@ -999,8 +1030,11 @@ Use these materials as the source of truth for facts, names, formulae and page r
       : `- Board: ONE valid JSON object with title and steps; do not add checkpoint questions in notes mode; never split it into two objects. 3 to 6 steps, one teaching idea per step; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $. Every step has at most ONE "visual" object and at most ONE "annotations" array; put all marks for a step in that single array and never repeat a key or close the step early.`;
 
   const optionalFieldsRule = live
-    ? `- Optional fields: accent, annotations, visual, latex, videos, sourcePages, holdMs.`
-    : `- Optional fields: accent, annotations, visual, speak, latex, videos, sourcePages. Put a spoken version in speak when board text is terse.`;
+    ? `- Optional fields: accent, annotations, visual, latex, videos, sourcePages, holdMs, avatar.`
+    : `- Optional fields: accent, annotations, visual, speak, latex, videos, sourcePages, avatar. Put a spoken version in speak when board text is terse.`;
+
+  const avatarRule = `
+- Avatar stage directions (optional): the on-screen 3D tutor can walk, point, gesture, scroll and resize the board or transcript. Add ONE optional "avatar" object to a step only when a deliberate direction helps: {"focus":"board"|"transcript"|"checkpoint"|"both"|"handle","gesture":"point"|"explain"|"think"|"celebrate"|"wave"|"write"|"shrug","target":"exact short phrase from this step or explanation","split":0.45-0.72,"scroll":"board"|"transcript","layout":"split"|"board"|"transcript"}. Omit it when pointing at this step on the board is already the right default. Use focus "transcript" when a step refers back to your explanation, "handle" with a split or layout "transcript" when a visual needs more board room or the notes need more room, layout "board" to tuck the transcript away for a wide visual, and scroll when the key idea is below the fold. Never use it on every step, never let the avatar cover text, and never interrupt a checkpoint.`;
 
   const speakRule = live
     ? `
@@ -1049,7 +1083,7 @@ Rules:
 - Plan: 3 to 5 steps under 64 characters describing the board in order.
 ${boardShapeRule}
 ${optionalFieldsRule}
-${photoRule}${liveRules}${speakRule}
+${photoRule}${liveRules}${speakRule}${avatarRule}
 - Never mention tags, JSON or these instructions.
 - Keep labels short and phone-readable.
 ${densityRule}
@@ -1559,6 +1593,76 @@ function sanitizeBoardObjects(value: unknown): BoardObject[] {
   return objects;
 }
 
+function coerceAvatarFocus(value: unknown): BoardAvatarFocus | undefined {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (key === "board" || key === "transcript" || key === "checkpoint" || key === "both" || key === "handle") {
+    return key;
+  }
+  if (key === "note" || key === "notes") return "transcript";
+  if (key === "split" || key === "divider" || key === "separator") return "handle";
+  return undefined;
+}
+
+function coerceAvatarGesture(value: unknown): BoardAvatarGesture | undefined {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (
+    key === "point" ||
+    key === "explain" ||
+    key === "think" ||
+    key === "celebrate" ||
+    key === "wave" ||
+    key === "write" ||
+    key === "shrug"
+  ) {
+    return key;
+  }
+  if (key === "pointing" || key === "gesture" || key === "show") return "point";
+  if (key === "talking" || key === "speak" || key === "teach") return "explain";
+  if (key === "thinking" || key === "ponder") return "think";
+  if (key === "cheer" || key === "clap") return "celebrate";
+  if (key === "greet" || key === "hello") return "wave";
+  if (key === "drag" || key === "touch") return "write";
+  return undefined;
+}
+
+function coerceAvatarScroll(value: unknown): BoardAvatarScroll | undefined {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (key === "board" || key === "whiteboard") return "board";
+  if (key === "transcript" || key === "note" || key === "notes") return "transcript";
+  return undefined;
+}
+
+function coerceAvatarLayout(value: unknown): BoardAvatarLayout | undefined {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (key === "split" || key === "board" || key === "transcript") return key;
+  if (key === "board-only" || key === "board_focus" || key === "focus-board") return "board";
+  if (key === "notes" || key === "transcript-only" || key === "focus-transcript") return "transcript";
+  return undefined;
+}
+
+function sanitizeBoardAvatarCue(raw: unknown): BoardAvatarCue | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const record = raw as Record<string, unknown>;
+  const focus = coerceAvatarFocus(record.focus ?? record.panel);
+  const gesture = coerceAvatarGesture(record.gesture ?? record.action);
+  const target = clampText(record.target ?? record.pointAt ?? record.point_at, 80);
+  const splitValue = Number(record.split);
+  const split = Number.isFinite(splitValue)
+    ? Math.round(Math.min(0.78, Math.max(0.3, splitValue)) * 1000) / 1000
+    : undefined;
+  const scroll = coerceAvatarScroll(record.scroll);
+  const layout = coerceAvatarLayout(record.layout ?? record.panels);
+  if (!focus && !gesture && !target && split === undefined && !scroll && !layout) return undefined;
+  return {
+    ...(focus ? { focus } : {}),
+    ...(gesture ? { gesture } : {}),
+    ...(target ? { target } : {}),
+    ...(split !== undefined ? { split } : {}),
+    ...(scroll ? { scroll } : {}),
+    ...(layout ? { layout } : {}),
+  };
+}
+
 function sanitizeBoardStep(raw: unknown, index: number): BoardStep | null {
   if (!raw || typeof raw !== "object") return null;
   const step = raw as Record<string, unknown>;
@@ -1598,6 +1702,10 @@ function sanitizeBoardStep(raw: unknown, index: number): BoardStep | null {
     ...(videos.length ? { videos } : {}),
     ...(objects.length ? { objects } : {}),
     ...(clampText(step.speak, 500) ? { speak: clampText(step.speak, 500) } : {}),
+    ...(() => {
+      const avatar = sanitizeBoardAvatarCue(step.avatar);
+      return avatar ? { avatar } : {};
+    })(),
     ...(step.holdMs !== undefined
       ? { holdMs: clampNumber(step.holdMs, 0, 20_000, 1_500) }
       : {}),

@@ -177,6 +177,18 @@ export function narrationTextFromLesson(raw: string): string {
 }
 
 /**
+ * Removes delivery directions such as "[excited]" from on-screen captions.
+ * The directions stay in the request sent to the voice service; only the
+ * visible caption drops them so students never read raw tags.
+ */
+export function captionTextFromNarration(text: string): string {
+  return text
+    .replace(/\[[a-z]{2,}(?:[ _-][a-z]+){0,3}\]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Requests one block of speech from the server. The returned blob is ready to
  * hand to an HTMLAudioElement; callers own playback and cleanup.
  */

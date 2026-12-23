@@ -120,6 +120,7 @@ function HandUnderline({ color }: { color: string }) {
 function StepNote({
   step,
   index,
+  stepIndex,
   writing = false,
   noteRef,
   compact = false,
@@ -128,6 +129,8 @@ function StepNote({
 }: {
   step: BoardStep;
   index: number;
+  /** Absolute step index used by the avatar director to point at this note. */
+  stepIndex?: number;
   /** The step is being written now, so the text types in like chalk. */
   writing?: boolean;
   noteRef?: RefCallback<HTMLDivElement>;
@@ -162,6 +165,8 @@ function StepNote({
   return (
     <motion.div
       ref={noteRef}
+      data-avatar-step=""
+      data-avatar-step-index={stepIndex ?? index}
       initial={
         writing && !reduceMotion
           ? { opacity: 0.45, y: 6 }
@@ -294,6 +299,7 @@ function CheckpointPanel({
       exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       data-board-checkpoint=""
+      data-avatar-checkpoint=""
       className={cn(
         "pointer-events-auto",
         variant === "inline"
@@ -1096,7 +1102,7 @@ export function LessonBoard({
   ) : null;
 
   return (
-    <div ref={rootRef} className="board-paper flex min-h-[250px] flex-1 flex-col">
+    <div ref={rootRef} data-avatar-board="" className="board-paper flex min-h-[250px] flex-1 flex-col">
       <div className="pointer-events-none relative z-30 flex items-start justify-between gap-2 pl-10 pr-3 pt-3">
         <div className="min-w-0">
           <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
@@ -1197,6 +1203,7 @@ export function LessonBoard({
         >
         <div
           ref={bodyRef}
+          data-avatar-board-scroll=""
           className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-16 pt-2 sm:px-6"
         >
           {lesson && noteSteps.length > 0 ? (
@@ -1210,6 +1217,7 @@ export function LessonBoard({
                     <StepNote
                       step={step}
                       index={index}
+                      stepIndex={index}
                       writing={autoPlay && index === noteSteps.length - 1}
                       compact={compact}
                       speechProgress={
@@ -1261,6 +1269,7 @@ export function LessonBoard({
                       key={step.id ?? `${step.label}-${index}`}
                       step={step}
                       index={index}
+                      stepIndex={noteOffset + index}
                       compact={compact}
                       noteRef={registerNote(noteOffset + index)}
                     />

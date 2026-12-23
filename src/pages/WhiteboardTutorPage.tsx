@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, BookOpen, Flag, History, Plus, Share2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Flag, History, PersonStanding, Plus, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -55,6 +55,7 @@ import {
 } from "@/lib/lesson-materials";
 import {
   buildStepNarration,
+  captionTextFromNarration,
   narrationCacheKey,
   narrationTextFromLesson,
   synthesizeNarrationWithRetry,
@@ -73,6 +74,7 @@ import { LessonPlanPreview } from "@/components/whiteboard/LessonPlanPreview";
 import { LessonSettingsSheet } from "@/components/whiteboard/LessonSettingsSheet";
 import { ShareLessonDialog } from "@/components/whiteboard/ShareLessonDialog";
 import { TranscriptPanel } from "@/components/whiteboard/TranscriptPanel";
+import { TutorAvatarOverlay } from "@/components/whiteboard/TutorAvatarOverlay";
 import { TutorComposer } from "@/components/whiteboard/TutorComposer";
 import { TutorDock } from "@/components/whiteboard/TutorDock";
 import type { InkTool } from "@/components/whiteboard/InkLayer";
@@ -210,6 +212,14 @@ export default function WhiteboardTutorPage() {
   const [tool, setTool] = useState<InkTool>("hand");
   const [color] = useState<InkColorKey>("ink");
   const [collapsed, setCollapsed] = useState(false);
+  const [avatarVisible, setAvatarVisible] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem("whiteboard:avatar") !== "0";
+    } catch {
+      return true;
+    }
+  });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [followNonce, setFollowNonce] = useState(0);
 
@@ -502,7 +512,7 @@ export default function WhiteboardTutorPage() {
       if (narrationCompletedRef.current.has(cacheKey)) return;
 
       stopNarration();
-      const chunks = splitCaptionChunks(spoken);
+      const chunks = splitCaptionChunks(captionTextFromNarration(spoken));
       applyNarrationStatus("loading");
       setNarrationProgress(0);
       setNarrationStepIndex(stepIndex);
@@ -2118,6 +2128,28 @@ export default function WhiteboardTutorPage() {
     }
   }, [splitFraction]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("whiteboard:avatar", avatarVisible ? "1" : "0");
+    } catch {
+      // The avatar preference is best-effort; it still works for this session.
+    }
+  }, [avatarVisible]);
+
+  const handleAvatarSplitChange = useCallback((value: number) => {
+    setSplitFraction((previous) => {
+      const next = Math.min(0.78, Math.max(0.3, Math.round(value * 1000) / 1000));
+      return Math.abs(next - previous) < 0.0005 ? previous : next;
+    });
+  }, []);
+
+  const handleAvatarCollapsedChange = useCallback((value: boolean) => {
+    setCollapsed(value);
+  }, []);
+
+  const hideAvatar = useCallback(() => setAvatarVisible(false), []);
+  const showAvatar = useCallback(() => setAvatarVisible(true), []);
+
   const handleSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     splitDragRef.current = {
       pointerId: event.pointerId,
@@ -2266,6 +2298,18 @@ export default function WhiteboardTutorPage() {
             title="Share lesson"
           >
             <Share2 className="h-[18px] w-[18px]" />
+          </button>
+        )}
+
+        {active && !sharedView && !avatarVisible && (
+          <button
+            type="button"
+            onClick={showAvatar}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-foreground/80 transition-colors hover:bg-secondary/70"
+            aria-label="Show the 3D tutor"
+            title="Show the 3D tutor"
+          >
+            <PersonStanding className="h-[18px] w-[18px]" />
           </button>
         )}
 
@@ -2458,6 +2502,7 @@ export default function WhiteboardTutorPage() {
         {active && !collapsed && (
           <div
             role="separator"
+            data-avatar-split-handle=""
             aria-orientation="horizontal"
             aria-label="Drag to resize the board and the transcript"
             aria-valuenow={Math.round(splitFraction * 100)}
@@ -2491,6 +2536,7 @@ export default function WhiteboardTutorPage() {
               aria-hidden="true"
             />
             <span
+              data-avatar-split-knob=""
               className={cn(
                 "relative h-1.5 w-16 rounded-full border border-border/70 bg-card shadow-sm transition-colors",
                 splitDragging
@@ -2564,6 +2610,36 @@ export default function WhiteboardTutorPage() {
           />
         )}
       </main>
+
+      {active && !sharedView && avatarVisible && (
+        <TutorAvatarOverlay
+          active={Boolean(active)}
+          visible={avatarVisible}
+          sessionId={active.id}
+          mode={active.mode}
+          phase={phase}
+          board={currentBoard}
+          messages={active.messages}
+          busy={busy}
+          error={streamError}
+          collapsed={collapsed}
+          narrationActive={narrationActive}
+          narrationStatus={narrationStatus}
+          narrationProgress={narrationProgress}
+          narrationStepIndex={narrationStepIndex}
+          narrationCaption={narrationCaption}
+          checkpointActive={checkpointActive}
+          revealedCount={revealedCount}
+          pageIndex={pageIndex}
+          splitFraction={splitFraction}
+          splitDragging={splitDragging}
+          mainRef={mainRef}
+          reduceMotion={Boolean(reduceMotion)}
+          onSplitChange={handleAvatarSplitChange}
+          onSetCollapsed={handleAvatarCollapsedChange}
+          onHide={hideAvatar}
+        />
+      )}
 
       <HistoryDrawer
         open={historyOpen}

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildStepNarration,
+  captionTextFromNarration,
   narrationTextFromLesson,
   speakableMath,
   synthesizeNarrationAudio,
@@ -40,6 +41,16 @@ describe("lesson narration helpers", () => {
       3,
     );
     expect(text.startsWith("And that's the lesson.")).toBe(true);
+  });
+
+  it("strips delivery directions from visible captions only", () => {
+    expect(captionTextFromNarration("Let's begin. [excited] The idea.")).toBe(
+      "Let's begin. The idea.",
+    );
+    expect(captionTextFromNarration("[slow whisper] Watch closely.")).toBe(
+      "Watch closely.",
+    );
+    expect(captionTextFromNarration("Solve for [x] here.")).toBe("Solve for [x] here.");
   });
 
   it("strips markdown so the tutor does not read formatting", () => {

@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildBoardTranscript,
   buildStepNarration,
   captionTextFromNarration,
   narrationTextFromLesson,
+  narrationWordIndex,
+  narrationWordTokens,
   speakableMath,
+  spokenTranscriptFromLesson,
+  stepTranscriptText,
   synthesizeNarrationAudio,
   synthesizeNarrationWithRetry,
 } from "./lesson-narration";
@@ -41,6 +46,47 @@ describe("lesson narration helpers", () => {
       3,
     );
     expect(text.startsWith("And that's the lesson.")).toBe(true);
+  });
+
+  it("builds the live transcript word-for-word from the spoken step script", () => {
+    const steps = [
+      { kind: "concept" as const, label: "Idea", body: "Horizontal speed stays fixed." },
+      {
+        kind: "answer" as const,
+        label: "Answer",
+        body: "Range is 20 m.",
+        speak: "Range depends on horizontal speed. Can you say why?",
+      },
+    ];
+    const first = stepTranscriptText(steps[0], 0, 2);
+    const second = stepTranscriptText(steps[1], 1, 2);
+    expect(first).toBe("Let's begin. Idea. Horizontal speed stays fixed.");
+    expect(first).not.toContain("[excited]");
+    expect(second).toContain("Answer. Range depends on horizontal speed. Can you say why?");
+    expect(second).not.toContain("And that's the lesson.");
+    expect(buildBoardTranscript(steps, 0, 2)).toBe(`${first}\n\n${second}`);
+    // Appended live steps only write the new step into the transcript.
+    expect(buildBoardTranscript(steps, 1, 2)).toBe(second);
+    expect(spokenTranscriptFromLesson("**Bold** and $\\frac{1}{2}at^2$.")).toContain(
+      "Bold and 1 over 2",
+    );
+  });
+
+  it("maps playback progress to a word with punctuation and long words taking longer", () => {
+    const words = narrationWordTokens("Quick check: gravity pulls down.");
+    expect(words.map((word) => word.text)).toEqual(["Quick", "check:", "gravity", "pulls", "down."]);
+    expect(words[0].start).toBe(0);
+    expect(words[words.length - 1].end).toBe(1);
+    for (let index = 1; index < words.length; index += 1) {
+      expect(words[index].start).toBeCloseTo(words[index - 1].end, 6);
+    }
+    // "down." gets a sentence pause bonus so it lasts longer than "pulls".
+    expect(words[4].end - words[4].start).toBeGreaterThan(words[3].end - words[3].start);
+    expect(narrationWordIndex(words, 0)).toBe(0);
+    expect(narrationWordIndex(words, 1)).toBe(4);
+    expect(narrationWordIndex(words, 0.5)).toBeGreaterThan(0);
+    expect(narrationWordIndex(words, 0.5)).toBeLessThan(4);
+    expect(narrationWordIndex([], 0.5)).toBe(-1);
   });
 
   it("strips delivery directions from visible captions only", () => {

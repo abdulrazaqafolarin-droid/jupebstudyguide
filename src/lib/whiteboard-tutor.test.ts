@@ -120,8 +120,13 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toContain('"kind":"chemistry"');
     expect(prompt).toContain('"kind":"geometry3d"');
     expect(prompt).toMatch(/at least ONE rich visual or interactive/i);
-    expect(prompt).toMatch(/2 to 3 natural sentences/i);
-    expect(prompt).toMatch(/max 360 characters/i);
+    expect(prompt).toMatch(/3 to 5 natural, explanatory sentences/i);
+    expect(prompt).toMatch(/max 650 characters/i);
+    expect(prompt).toMatch(/word-for-word in the transcript/i);
+    expect(prompt).toContain("Your Core Teaching Methods");
+    expect(prompt).toMatch(/FEYNMAN TECHNIQUE/i);
+    expect(prompt).toMatch(/ACTIVE RECALL TRIGGERS/i);
+    expect(prompt).toMatch(/SPACED REPETITION HINTS/i);
     expect(prompt).toMatch(/Do not start with "Let's begin"/);
     expect(prompt).toMatch(/test understanding, prediction or application/i);
   });

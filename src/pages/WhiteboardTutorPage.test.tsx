@@ -583,7 +583,17 @@ describe("WhiteboardTutorPage", () => {
     expect(history[history.length - 1].content).toContain("I got this checkpoint wrong");
     expect(history[history.length - 1].content).toContain("Gravity only changes the vertical velocity");
 
-    expect(await screen.findByText(/You picked vertical/)).toBeInTheDocument();
+    // The live transcript follows what the tutor actually says for the new step.
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("[data-spoken-transcript]")).some((node) =>
+          node.textContent?.includes(
+            "Gravity is vertical, so it never touches horizontal speed.",
+          ),
+        ),
+      ).toBe(true),
+    );
+    expect(screen.queryByText(/You picked vertical/)).not.toBeInTheDocument();
     expect(
       await screen.findByText("Only gravity changes vertical speed.", undefined, { timeout: 8000 }),
     ).toBeInTheDocument();

@@ -2,12 +2,160 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, ImageIcon, RotateCcw, Sparkles, Square } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
+import { narrationWordIndex, narrationWordTokens } from "@/lib/lesson-narration";
 import {
   extractLessonText,
   type TutorPhase,
   type WhiteboardMessage,
 } from "@/lib/whiteboard-tutor";
+import type { BoardNarrationStatus } from "./LessonBoard";
+import { SpokenTranscript } from "./SpokenTranscript";
 import { TutorOrb, type TutorOrbState } from "./TutorOrb";
+
+const RICH_HIGHLIGHT_NAME = "tutor-word";
+let activeRichHighlight: unknown = null;
+
+interface HighlightApi {
+  registry: {
+    set: (name: string, highlight: unknown) => void;
+    delete: (name: string) => void;
+  };
+  HighlightCtor: new (...ranges: Range[]) => unknown;
+}
+
+function getHighlightApi(): HighlightApi | null {
+  if (typeof CSS === "undefined") return null;
+  const registry = (CSS as unknown as { highlights?: HighlightApi["registry"] }).highlights;
+  const HighlightCtor = (globalThis as unknown as { Highlight?: HighlightApi["HighlightCtor"] })
+    .Highlight;
+  return registry && HighlightCtor ? { registry, HighlightCtor } : null;
+}
+
+function paintRichHighlight(range: Range | null): unknown | null {
+  const api = getHighlightApi();
+  if (!api) return null;
+  if (!range) {
+    api.registry.delete(RICH_HIGHLIGHT_NAME);
+    activeRichHighlight = null;
+    return null;
+  }
+  const highlight = new api.HighlightCtor(range);
+  api.registry.set(RICH_HIGHLIGHT_NAME, highlight);
+  activeRichHighlight = highlight;
+  return highlight;
+}
+
+function clearRichHighlight(owned: unknown) {
+  if (activeRichHighlight !== owned) return;
+  getHighlightApi()?.registry.delete(RICH_HIGHLIGHT_NAME);
+  activeRichHighlight = null;
+}
+
+/**
+ * A rich markdown/LaTeX reply still gets word-by-word narration highlighting
+ * in supporting browsers via the CSS Custom Highlight API. This covers notes
+ * lessons and saved rich transcripts without splitting KaTeX markup.
+ */
+function RichTranscriptMessage({
+  content,
+  active,
+  progress,
+}: {
+  content: string;
+  active: boolean;
+  progress: number | null;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const rangesRef = useRef<Range[]>([]);
+  const ownedHighlightRef = useRef<unknown>(null);
+  const lastWordRef = useRef(-1);
+  const hasProgress = progress != null;
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const ranges: Range[] = [];
+    lastWordRef.current = -1;
+    if (active && hasProgress && container && getHighlightApi()) {
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode() as Text | null;
+      while (node) {
+        const parent = node.parentElement;
+        if (parent && !parent.closest(".katex-mathml")) {
+          const style = typeof window.getComputedStyle === "function"
+            ? window.getComputedStyle(parent)
+            : null;
+          const visible = !style || (style.display !== "none" && style.visibility !== "hidden");
+          if (visible) {
+            const pattern = /\S+/g;
+            let match: RegExpExecArray | null;
+            while ((match = pattern.exec(node.data)) !== null) {
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              ranges.push(range);
+            }
+          }
+        }
+        node = walker.nextNode() as Text | null;
+      }
+    }
+    rangesRef.current = ranges;
+    return () => {
+      rangesRef.current = [];
+      lastWordRef.current = -1;
+      clearRichHighlight(ownedHighlightRef.current);
+      ownedHighlightRef.current = null;
+    };
+  }, [active, content, hasProgress]);
+
+  useEffect(() => {
+    if (!active || progress == null) return;
+    const ranges = rangesRef.current;
+    if (!ranges.length) return;
+    const tokens = narrationWordTokens(ranges.map((range) => range.toString()).join(" "));
+    const index = narrationWordIndex(tokens, progress);
+    if (index === lastWordRef.current) return;
+    clearRichHighlight(ownedHighlightRef.current);
+    ownedHighlightRef.current = paintRichHighlight(index >= 0 ? ranges[index] : null);
+    lastWordRef.current = index;
+
+    // Follow the spoken word when a long notes transcript overflows its card.
+    const range = index >= 0 ? ranges[index] : null;
+    if (!range) return;
+    const follow = () => {
+      const scroller = containerRef.current?.closest(
+        "[data-avatar-transcript-scroll]",
+      ) as HTMLElement | null;
+      if (!scroller || typeof scroller.getBoundingClientRect !== "function") return;
+      const box = scroller.getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
+      if (box.height <= 0 || rect.height <= 0) return;
+      const margin = 10;
+      if (rect.top >= box.top + margin && rect.bottom <= box.bottom - margin) return;
+      if (typeof scroller.scrollTo !== "function") return;
+      scroller.scrollTo({
+        top: Math.max(0, scroller.scrollTop + (rect.top - box.top) - box.height * 0.38),
+        behavior: "auto",
+      });
+    };
+    // The transcript pins itself to the bottom when a message lands. Defer one
+    // frame so this first highlighted word is not scrolled away underneath it.
+    if (typeof window.requestAnimationFrame === "function") {
+      const frame = window.requestAnimationFrame(follow);
+      return () => window.cancelAnimationFrame(frame);
+    }
+    follow();
+  }, [active, content, progress]);
+
+  return (
+    <div ref={containerRef} data-rich-transcript="">
+      <MathRenderer
+        content={content}
+        className="text-[13px] leading-relaxed text-foreground/90"
+      />
+    </div>
+  );
+}
 
 const ORB_BY_PHASE: Record<TutorPhase, TutorOrbState> = {
   idle: "idle",
@@ -55,6 +203,9 @@ interface TranscriptPanelProps {
   hasBoard?: boolean;
   /** Narration is playing, so the stop control should also stop the voice. */
   narrationActive?: boolean;
+  narrationStatus?: BoardNarrationStatus;
+  narrationProgress?: number | null;
+  narrationStepIndex?: number | null;
   onStopNarration?: () => void;
   /** Student-paced continuation: next idea after the lesson lands. */
   onContinueLesson?: () => void;
@@ -78,6 +229,9 @@ export function TranscriptPanel({
   hidden = false,
   hasBoard = true,
   narrationActive = false,
+  narrationStatus = "idle",
+  narrationProgress = null,
+  narrationStepIndex = null,
   onStopNarration,
   onContinueLesson,
   fillHeight = false,
@@ -89,6 +243,27 @@ export function TranscriptPanel({
     (last, message, index) => (message.role === "assistant" ? index : last),
     -1,
   );
+  const narrationHighlightOn =
+    narrationActive &&
+    narrationStatus !== "loading" &&
+    narrationStatus !== "blocked" &&
+    narrationStatus !== "error" &&
+    narrationProgress != null;
+  const narrationMessageIndex = !narrationHighlightOn
+    ? -1
+    : narrationStepIndex != null
+      ? messages.reduce(
+          (found, message, index) =>
+            index <= lastAssistantIndex &&
+            message.role === "assistant" &&
+            message.spokenTranscript &&
+            typeof message.narrationStartStep === "number" &&
+            narrationStepIndex >= message.narrationStartStep
+              ? index
+              : found,
+          -1,
+        )
+      : lastAssistantIndex;
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -101,10 +276,10 @@ export function TranscriptPanel({
   }, []);
 
   useEffect(() => {
-    if (!atBottom || collapsed) return;
+    if (!atBottom || collapsed || narrationActive) return;
     const node = scrollRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messages, atBottom, collapsed, phase]);
+  }, [messages, atBottom, collapsed, phase, narrationActive]);
 
   if (hidden) return null;
 
@@ -203,6 +378,13 @@ export function TranscriptPanel({
             const visible = extractLessonText(message.content).trim();
             const isLast = index === lastAssistantIndex;
             if (!visible && !(isLast && busy)) return null;
+            const narrating = index === narrationMessageIndex && narrationHighlightOn;
+            const activeParagraph =
+              narrating &&
+              narrationStepIndex != null &&
+              typeof message.narrationStartStep === "number"
+                ? narrationStepIndex - message.narrationStartStep
+                : null;
 
             return (
               <div
@@ -213,10 +395,20 @@ export function TranscriptPanel({
                 className="pr-2"
               >
                 {visible ? (
-                  <MathRenderer
-                    content={visible}
-                    className="text-[13px] leading-relaxed text-foreground/90"
-                  />
+                  message.spokenTranscript ? (
+                    <SpokenTranscript
+                      text={visible}
+                      activeParagraph={activeParagraph}
+                      active={narrating}
+                      progress={narrating ? narrationProgress : null}
+                    />
+                  ) : (
+                    <RichTranscriptMessage
+                      content={visible}
+                      active={narrating}
+                      progress={narrating ? narrationProgress : null}
+                    />
+                  )
                 ) : (
                   <TypingDots />
                 )}

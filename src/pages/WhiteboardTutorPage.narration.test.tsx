@@ -73,6 +73,11 @@ class FakeAudio {
     this.paused = true;
   }
 
+  /** Fire an audio event (e.g. timeupdate) after changing currentTime. */
+  emit(type: string) {
+    for (const listener of [...(this.listeners.get(type) ?? [])]) listener();
+  }
+
   /** Simulate the voice reaching the end of the beat. */
   end() {
     this.currentTime = this.duration;
@@ -185,6 +190,56 @@ describe("whiteboard narration flow", () => {
     expect(
       synthesisTexts().filter((text) => text.includes("Split the motion into two parts.")),
     ).toHaveLength(1);
+  }, 30_000);
+
+  it("writes the exact spoken script into the transcript and highlights each word as the voice moves", async () => {
+    FakeReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText(/Vertical motion decides the flight/, undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    const transcript = document.querySelector("[data-spoken-transcript]");
+    expect(transcript).toBeTruthy();
+    expect(transcript?.textContent).toContain(
+      "Let's begin. The idea. Vertical motion decides the flight.",
+    );
+    // The separate <lesson> summary is no longer shown in live mode unless it
+    // is what the voice actually speaks.
+    expect(screen.queryByText(/Gravity only acts downwards/)).not.toBeInTheDocument();
+    expect(transcript?.querySelectorAll("p").length).toBeGreaterThanOrEqual(3);
+
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
+    const firstBeat = FakeAudio.instances[0];
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-narration-active="true"]')?.textContent,
+      ).toBe("Let's"),
+    );
+    const firstWord = document.querySelector('[data-narration-active="true"]')?.textContent;
+
+    firstBeat.currentTime = firstBeat.duration * 0.62;
+    firstBeat.emit("timeupdate");
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-narration-active="true"]')?.textContent,
+      ).not.toBe(firstWord),
+    );
+
+    // Finishing the beat moves the highlight into the next step's paragraph.
+    firstBeat.end();
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(2));
+    const secondBeat = FakeAudio.instances[1];
+    secondBeat.currentTime = secondBeat.duration * 0.5;
+    secondBeat.emit("timeupdate");
+    await waitFor(() => {
+      const paragraphs = document.querySelectorAll("[data-spoken-transcript] p");
+      expect(paragraphs[1]?.querySelector('[data-narration-active="true"]')).toBeTruthy();
+      expect(paragraphs[0]?.querySelector('[data-narration-active="true"]')).toBeNull();
+    });
   }, 30_000);
 
   it("rejects a cut-off reply without drawing a board, narrating or offering Keep teaching", async () => {

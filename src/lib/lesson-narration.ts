@@ -189,6 +189,85 @@ export function captionTextFromNarration(text: string): string {
 }
 
 /**
+ * The exact words a board step contributes to the transcript. This is the
+ * same cleaned text sent to the speech service minus delivery directions, so
+ * the transcript and the voice can never drift apart in a live lesson.
+ */
+export function stepTranscriptText(
+  step: Pick<BoardStep, "kind" | "label" | "body" | "speak" | "latex" | "visual">,
+  index: number,
+  total: number,
+): string {
+  return captionTextFromNarration(narrationTextFromLesson(buildStepNarration(step, index, total)));
+}
+
+/** Builds the spoken transcript paragraphs for a board turn. */
+export function buildBoardTranscript(
+  steps: ReadonlyArray<BoardStep>,
+  startIndex = 0,
+  total = steps.length,
+): string {
+  const from = Math.min(steps.length, Math.max(0, Math.floor(startIndex)));
+  return steps
+    .slice(from)
+    .map((step, offset) => stepTranscriptText(step, from + offset, total))
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** The spoken version of a <lesson> reply, used for single-answer narration. */
+export function spokenTranscriptFromLesson(rawLesson: string): string {
+  return captionTextFromNarration(narrationTextFromLesson(rawLesson));
+}
+
+export interface NarrationWordToken {
+  text: string;
+  /** Normalised start of this word inside its beat, 0..1. */
+  start: number;
+  /** Normalised end of this word inside its beat, 0..1. */
+  end: number;
+}
+
+function narrationWordWeight(text: string): number {
+  const letters = text.replace(/[^A-Za-z0-9]/g, "").length;
+  let weight = 1.8 + Math.max(1, letters) * 0.62;
+  if (/[.!?]["')\]]?$/.test(text)) weight += 3.2;
+  else if (/[,;:]["')\]]?$/.test(text)) weight += 1.4;
+  else if (/[—–-]$/.test(text)) weight += 0.8;
+  return weight;
+}
+
+/**
+ * Splits spoken text into words with estimated relative speaking time. Speech
+ * audio from the service has no word timestamps, so timing is weighted by
+ * word length and punctuation; that keeps the highlight moving at a natural
+ * reading pace and makes word-by-word progress deterministic and testable.
+ */
+export function narrationWordTokens(text: string): NarrationWordToken[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const weights = tokens.map(narrationWordWeight);
+  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  let cursor = 0;
+  return tokens.map((token, index) => {
+    const start = cursor / total;
+    cursor += weights[index];
+    return { text: token, start, end: cursor / total };
+  });
+}
+
+/** Returns the 0-based active word for a beat's playback progress. */
+export function narrationWordIndex(tokens: ReadonlyArray<NarrationWordToken>, progress: number): number {
+  if (!tokens.length) return -1;
+  if (!Number.isFinite(progress) || progress <= 0) return 0;
+  if (progress >= 1) return tokens.length - 1;
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (progress < tokens[index].end) return index;
+  }
+  return tokens.length - 1;
+}
+
+/**
  * Requests one block of speech from the server. The returned blob is ready to
  * hand to an HTMLAudioElement; callers own playback and cleanup.
  */

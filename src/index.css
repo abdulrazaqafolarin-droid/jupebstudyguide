@@ -3187,6 +3187,16 @@ html.native-android #root .min-h-screen {
   50% { opacity: 1; }
 }
 
+/* Word-by-word narration highlight for rich markdown/LaTeX transcripts. */
+::highlight(tutor-word) {
+  background-color: hsl(var(--primary) / 0.28);
+  color: hsl(var(--foreground));
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--primary));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cbt-cta { transition: none; }
   .cbt-seg--current { animation: none; }

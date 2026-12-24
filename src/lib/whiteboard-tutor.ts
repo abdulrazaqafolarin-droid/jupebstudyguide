@@ -1,11 +1,15 @@
+import { CORE_TEACHING_TECHNIQUES } from "./prompts";
+
 /**
  * Whiteboard Tutor — model contract, board parsing, ink geometry and session
  * storage rules.
  *
  * The tutor answers in two tagged sections: a compact <board> JSON block that
  * is drawn as pinned notes on the whiteboard, and a <lesson> explanation that
- * is spoken in the transcript. Everything here is pure so it can be tested
- * without a browser, a network or Supabase.
+ * is spoken in the transcript. In live lessons the spoken teaching script for
+ * each board step is the transcript the student reads while following along.
+ * Everything here is pure so it can be tested without a browser, a network or
+ * Supabase.
  */
 
 export type WhiteboardProgram = "jupeb" | "jamb";
@@ -408,6 +412,10 @@ export interface WhiteboardMessage {
   /** Name of a parsed source attached to this turn. */
   sourceName?: string;
   createdAt: number;
+  /** True when content is the exact spoken script rendered word-by-word. */
+  spokenTranscript?: boolean;
+  /** For live step transcripts: 0-based board step of the first paragraph. */
+  narrationStartStep?: number;
 }
 
 export interface WhiteboardSession {
@@ -1038,8 +1046,13 @@ Use these materials as the source of truth for facts, names, formulae and page r
 
   const speakRule = live
     ? `
-- Spoken delivery (live): EVERY step must include "speak": 2 to 3 natural sentences (max 360 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. Do not start with "Let's begin" or "Let's start"; the narration wrapper opens the lesson. Use speak to explain the why, a concrete mental picture or analogy, and how this step connects to the next — never just read the body aloud. On a full lesson, end the final step's speak with one short check question, and ALSO include the required 1-2 interactive checkpoints in the "questions" array; the spoken question does not replace the checkpoint.`
+- Spoken delivery (live): EVERY step must include "speak": 3 to 5 natural, explanatory sentences (max 650 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. This "speak" line is both what the student hears and what appears word-for-word in the transcript, so write it as clear, complete teaching prose, not a terse caption. Do not start with "Let's begin" or "Let's start"; the narration wrapper opens the lesson. Use speak to explain the why, give a concrete everyday analogy or mental picture, walk through the reasoning, name the common trap or a memory anchor where it helps, and connect this step to the next — never just read the body aloud. Apply the core teaching methods above inside the explanation (Feynman simplicity, scaffolding, active-recall checks, warm encouragement, exam focus); keep it natural and never list the methods by name. On a full lesson, end the final step's speak with one short check question, and ALSO include the required 1-2 interactive checkpoints in the "questions" array; the spoken question does not replace the checkpoint.`
     : "";
+
+  const teachingMethodRule = `
+- Shared teaching method: Rutex's tutors use the proven techniques below. Use them deliberately in the lesson and in every spoken explanation — Feynman analogies, scaffolding one step at a time, quick active-recall checks, warm encouragement, memory anchors, exam traps and spaced review where relevant. Never name a technique or turn the lesson into a checklist.
+
+${CORE_TEACHING_TECHNIQUES}`;
 
   const photoRule = `- Photo: if a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
 
@@ -1067,6 +1080,7 @@ How to teach every lesson:
 - Build a causal chain: one new idea per step, explain why it is true or why we do it, and connect each step to the next. Use a simple analogy, thought experiment or concrete example when it makes the idea click.
 - Talk to the student as "you"; respond to what they actually asked. The voice should add reasoning and intuition, not just read the board text aloud.
 - Be accurate and exam-smart: define symbols, show units, and name the common mistake or exam trap where it matters. Never invent a past-question year, an answer key or an official exam rule; say what you assume.
+${teachingMethodRule}
 
 ${contractIntro}
 ${PLAN_TAG_OPEN}
@@ -1701,7 +1715,7 @@ function sanitizeBoardStep(raw: unknown, index: number): BoardStep | null {
     ...(visual ? { visual } : {}),
     ...(videos.length ? { videos } : {}),
     ...(objects.length ? { objects } : {}),
-    ...(clampText(step.speak, 500) ? { speak: clampText(step.speak, 500) } : {}),
+    ...(clampText(step.speak, 720) ? { speak: clampText(step.speak, 720) } : {}),
     ...(() => {
       const avatar = sanitizeBoardAvatarCue(step.avatar);
       return avatar ? { avatar } : {};

@@ -440,6 +440,21 @@ describe("WhiteboardTutorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Horizontal/ }));
     expect(await screen.findByText(/Gravity only changes the vertical velocity/)).toBeInTheDocument();
 
+    // The checkpoint result becomes durable learner memory for the next lesson
+    // (and the recap can point at the weak skill).
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-learner-memory-v1:jupeb");
+      expect(raw).toBeTruthy();
+      const stored = JSON.parse(raw as string) as {
+        skills: Record<string, { label: string; correct: number; incorrect: number }>;
+        recent: Array<{ title: string }>;
+      };
+      expect(Object.values(stored.skills)).toContainEqual(
+        expect.objectContaining({ label: "Live projectiles", correct: 1, incorrect: 0 }),
+      );
+      expect(stored.recent[0].title).toBe("Live projectiles");
+    });
+
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(
       await screen.findByText("Time of flight is 2.0 s.", undefined, { timeout: 8000 }),

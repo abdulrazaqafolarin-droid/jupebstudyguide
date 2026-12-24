@@ -135,6 +135,56 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/Close by handing off to the next step/i);
   });
 
+  it("uses an adaptive tutor cycle backed by checkpoint skill evidence", () => {
+    const board = parseBoardLesson(validBoard);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+      learnerContext:
+        "Checkpoint record: Ohm's law proportionality (Physics): 1/2 correct, needs reinforcement.\nRecheck with a fresh example when relevant: Ohm's law proportionality.",
+    });
+
+    expect(prompt).toContain("Tutor cycle every turn");
+    expect(prompt).toMatch(/DIAGNOSE the likely gap/i);
+    expect(prompt).toMatch(/never answer your own question/i);
+    expect(prompt).toMatch(/smallest useful hint or one guiding question/i);
+    expect(prompt).toContain('short "skill" label');
+    expect(prompt).toContain('"skill":"Ohm\'s law proportionality"');
+    expect(prompt).toMatch(/"difficulty" \("easy"\|"medium"\|"hard"\)/);
+    expect(prompt).toMatch(/"hint" that nudges/i);
+    expect(prompt).toContain("--- LEARNER MEMORY");
+    expect(prompt).toContain("Recheck with a fresh example when relevant: Ohm's law proportionality.");
+    expect(prompt).toMatch(/Never read this block aloud/i);
+    expect(prompt).toMatch(/current request and the on-screen board come first/i);
+
+    const next = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(next).toMatch(/open the fresh board by repairing that specific misconception/i);
+
+    const noMemory = buildWhiteboardSystemPrompt({ mode: "live" });
+    expect(noMemory).not.toContain("--- LEARNER MEMORY");
+  });
+
   it("grounds follow-ups in the board and teaches keep/append instead of rewriting", () => {
     const board = parseBoardLesson(validBoard);
     const prompt = buildWhiteboardSystemPrompt({

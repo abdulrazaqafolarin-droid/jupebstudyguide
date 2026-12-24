@@ -44,6 +44,15 @@ import {
   type WhiteboardTurnIntent,
 } from "@/lib/whiteboard-tutor";
 import {
+  buildContinueLessonPrompt,
+  buildLearnerMemoryBlock,
+  emptyWhiteboardLearnerMemory,
+  normalizeWhiteboardLearnerMemory,
+  recordWhiteboardCheckpoint,
+  rememberWhiteboardLesson,
+  type WhiteboardLearnerMemory,
+} from "@/lib/whiteboard-learner-memory";
+import {
   MAX_TUTOR_PDF_BYTES,
   buildSourceExcerpt,
   createPdfSourceMaterial,
@@ -193,6 +202,15 @@ export default function WhiteboardTutorPage() {
 
   const storageKey = `whiteboard-tutor-sessions-v1:${programId}`;
   const [sessions, setSessions, { isReady }] = useUserStorage<WhiteboardSession[]>(storageKey, []);
+
+  const learnerStorageKey = `whiteboard-learner-memory-v1:${programId}`;
+  const defaultLearnerMemory = useRef(emptyWhiteboardLearnerMemory()).current;
+  const [learnerMemory, setLearnerMemory] = useUserStorage<WhiteboardLearnerMemory>(
+    learnerStorageKey,
+    defaultLearnerMemory,
+  );
+  const learnerMemoryRef = useRef(learnerMemory);
+  learnerMemoryRef.current = normalizeWhiteboardLearnerMemory(learnerMemory);
 
   const [active, setActiveState] = useState<WhiteboardSession | null>(null);
   const activeRef = useRef<WhiteboardSession | null>(null);
@@ -1160,6 +1178,7 @@ export default function WhiteboardTutorPage() {
         density: base.settings?.density ?? "comfortable",
         context: turnContext,
         studentName,
+        learnerContext: buildLearnerMemoryBlock(learnerMemoryRef.current),
       });
       const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
@@ -1946,6 +1965,9 @@ export default function WhiteboardTutorPage() {
       questionId: string,
       status: "correct" | "incorrect" | "skipped" | "revealed",
     ) => {
+      const current = activeRef.current;
+      const previousState = current?.checkpointState?.[questionId];
+      const question = current?.board?.questions?.find((entry) => entry.id === questionId);
       setActive((previous) => {
         if (!previous) return previous;
         const before = previous.checkpointState?.[questionId];
@@ -1966,9 +1988,27 @@ export default function WhiteboardTutorPage() {
           updatedAt: Date.now(),
         };
       });
+      if (
+        !sharedView &&
+        current &&
+        question &&
+        (status === "correct" || status === "incorrect") &&
+        previousState !== status
+      ) {
+        setLearnerMemory((previous) =>
+          recordWhiteboardCheckpoint(normalizeWhiteboardLearnerMemory(previous), {
+            skill: question.skill,
+            lessonTitle: current.board?.title || current.title,
+            subject: current.subject,
+            mode: current.mode,
+            correct: status === "correct",
+            at: Date.now(),
+          }),
+        );
+      }
       track("whiteboard_checkpoint_result", { status });
     },
-    [setActive],
+    [setActive, setLearnerMemory, sharedView],
   );
 
   const updateLessonSettings = useCallback(
@@ -2061,7 +2101,7 @@ export default function WhiteboardTutorPage() {
     });
     void runTurn(
       current,
-      "Keep teaching. Continue with the next high-yield idea that builds on this lesson without repeating what is already on the board. Put the next idea, a worked example and the exam trap on the board, then explain it.",
+      buildContinueLessonPrompt(current),
       null,
       undefined,
       { intent: "continue" },
@@ -2144,6 +2184,14 @@ export default function WhiteboardTutorPage() {
           }
         : previous,
     );
+    setLearnerMemory((previous) =>
+      rememberWhiteboardLesson(normalizeWhiteboardLearnerMemory(previous), {
+        title: current.board?.title || current.title,
+        subject: current.subject,
+        mode: current.mode,
+        at: Date.now(),
+      }),
+    );
     setCompleteOpen(true);
     setCollapsed(true);
     setTool("hand");
@@ -2151,7 +2199,7 @@ export default function WhiteboardTutorPage() {
       steps: current.board?.steps.length ?? 0,
       mode: current.mode,
     });
-  }, [busy, setActive, sharedView]);
+  }, [busy, setActive, setLearnerMemory, sharedView]);
 
   const openShare = useCallback(() => {
     if (!activeRef.current) return;

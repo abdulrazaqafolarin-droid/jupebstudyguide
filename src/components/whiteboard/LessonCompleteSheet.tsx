@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { WhiteboardSession } from "@/lib/whiteboard-tutor";
+import { findWeakCheckpoint } from "@/lib/whiteboard-learner-memory";
 
 interface LessonCompleteSheetProps {
   open: boolean;
@@ -47,6 +48,7 @@ export function LessonCompleteSheet({
     (question) => session.checkpointState?.[question.id] === "skipped",
   ).length;
   const topics = (session.plan?.steps ?? session.board?.steps.map((step) => step.label) ?? []).slice(0, 5);
+  const weakCheckpoint = findWeakCheckpoint(session);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -111,6 +113,25 @@ export function LessonCompleteSheet({
               </ul>
             </div>
           )}
+
+          {weakCheckpoint && (
+            <div className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] px-3 py-2.5">
+              <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-primary">
+                  Next focus
+                </p>
+                <p className="mt-0.5 truncate text-[12px] font-semibold leading-snug text-foreground">
+                  {weakCheckpoint.label}
+                </p>
+                <p className="mt-1 text-[10.5px] leading-snug text-muted-foreground">
+                  {weakCheckpoint.status === "skipped"
+                    ? "You skipped this checkpoint. The tutor will re-teach it with a fresh example before moving on."
+                    : "This checkpoint tripped you up. The tutor will repair the misconception before moving on."}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {onContinueLesson && (
@@ -120,8 +141,12 @@ export function LessonCompleteSheet({
               onClick={onContinueLesson}
               className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-transform active:scale-[0.99]"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Keep teaching next idea
+              {weakCheckpoint ? (
+                <Target className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              )}
+              {weakCheckpoint ? "Repair weak spot & continue" : "Keep teaching next idea"}
             </button>
           </div>
         )}

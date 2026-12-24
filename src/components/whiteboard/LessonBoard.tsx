@@ -126,6 +126,8 @@ function StepNote({
   compact = false,
   speechProgress = null,
   paused = false,
+  current = false,
+  dimmed = false,
 }: {
   step: BoardStep;
   index: number;
@@ -139,6 +141,10 @@ function StepNote({
   speechProgress?: number | null;
   /** Lesson paused: freeze the chalk exactly where it is. */
   paused?: boolean;
+  /** This is the one step the tutor is teaching right now. */
+  current?: boolean;
+  /** An already-taught step, softened so the current idea leads the eye. */
+  dimmed?: boolean;
 }) {
   const style = STEP_STYLES[step.kind];
   const Icon = style.icon;
@@ -167,22 +173,24 @@ function StepNote({
       ref={noteRef}
       data-avatar-step=""
       data-avatar-step-index={stepIndex ?? index}
+      data-board-step-state={current ? "current" : dimmed ? "past" : undefined}
       initial={
         writing && !reduceMotion
           ? { opacity: 0.45, y: 6 }
           : { opacity: 0, y: 10, rotate: -0.5 }
       }
-      animate={{ opacity: 1, y: 0, rotate: 0 }}
+      animate={{ opacity: dimmed ? 0.58 : 1, y: 0, rotate: 0 }}
       transition={
         writing
           ? { duration: reduceMotion ? 0.12 : 0.32, ease: [0.22, 1, 0.36, 1] }
           : { type: "spring", stiffness: 380, damping: 30, delay: index * 0.055 }
       }
       className={cn(
-        "relative rounded-xl border px-3 py-2.5 shadow-[0_10px_24px_-18px_hsl(var(--foreground)/0.55)]",
+        "relative rounded-xl border px-3 py-2.5 shadow-[0_10px_24px_-18px_hsl(var(--foreground)/0.55)] transition-shadow duration-300",
         style.card,
         compact ? "px-2.5 py-2" : "",
         writing && "board-step--writing",
+        current && "ring-2 ring-primary/30 ring-offset-2 ring-offset-background/40",
       )}
       style={{ borderColor: color.startsWith("hsl") ? undefined : `${color}55` }}
     >
@@ -975,6 +983,54 @@ export function LessonBoard({
       (!autoPlay || narrationStatus === "idle"),
   );
 
+  // Guided delivery: one current board step, a slim orientation rail above the
+  // paper, and past steps softened so the eye always knows where the tutor is.
+  const currentBoardStepIndex =
+    live && autoPlay && allSteps.length
+      ? Math.min(allSteps.length - 1, Math.max(0, (revealed || 1) - 1))
+      : null;
+  const guideStepIndex = gateQuestion
+    ? Math.min(allSteps.length - 1, Math.max(0, gateQuestion.afterStep - 1))
+    : currentBoardStepIndex;
+  const guideStep = guideStepIndex != null ? allSteps[guideStepIndex] : null;
+  const lessonComplete = Boolean(
+    live &&
+      autoPlay &&
+      allSteps.length > 0 &&
+      !gateQuestion &&
+      revealed >= allSteps.length &&
+      !busy &&
+      (!narrationVisible || narrationStatus === "idle"),
+  );
+  const showGuide =
+    live && Boolean(lesson) && allSteps.length > 1 && (autoPlay || Boolean(gateQuestion));
+  const guideMode = gateQuestion
+    ? "checkpoint"
+    : lessonComplete
+      ? "complete"
+      : playbackPaused || narrationPaused
+        ? "paused"
+        : narrationStatus === "loading"
+          ? "loading"
+          : "teaching";
+  const guideNumber = guideStepIndex != null ? guideStepIndex + 1 : 0;
+  const guideKicker =
+    guideMode === "checkpoint"
+      ? `Your turn · Checkpoint after step ${guideNumber}`
+      : guideMode === "complete"
+        ? "Lesson complete"
+        : guideMode === "paused"
+          ? `Step ${guideNumber} of ${allSteps.length} · Paused`
+          : guideMode === "loading"
+            ? `Step ${guideNumber} of ${allSteps.length} · Starting the voice`
+            : `Step ${guideNumber} of ${allSteps.length} · Now teaching`;
+  const guideTitle =
+    guideMode === "checkpoint"
+      ? "Your turn — show what you know"
+      : guideMode === "complete"
+        ? "All steps are on the board — review or keep going"
+        : guideStep?.label?.trim() || "Guided lesson";
+
   // Reveal the question by scrolling to it instead of covering the note.
   useEffect(() => {
     if (!gateId) return;
@@ -1195,6 +1251,72 @@ export function LessonBoard({
         </div>
       </div>
 
+      {showGuide && (
+        <div
+          data-board-guide=""
+          data-board-guide-mode={guideMode}
+          data-board-guide-step={guideStepIndex ?? undefined}
+          className="relative z-20 px-4 pt-1 sm:px-6"
+        >
+          <div className="mx-auto flex max-w-2xl items-center gap-2.5 rounded-2xl border border-primary/20 bg-card/85 px-2.5 py-2 shadow-[0_16px_34px_-28px_hsl(var(--primary)/0.65)] backdrop-blur">
+            <span
+              className={cn(
+                "grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums",
+                guideMode === "checkpoint"
+                  ? "bg-primary/12 text-primary"
+                  : guideMode === "complete"
+                    ? "bg-accent/15 text-accent"
+                    : "bg-primary/10 text-primary",
+              )}
+              aria-hidden="true"
+            >
+              {guideMode === "complete" ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : guideMode === "checkpoint" ? (
+                <HelpCircle className="h-4 w-4" />
+              ) : (
+                guideNumber
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[8.5px] font-bold uppercase tracking-[0.15em] text-primary/80">
+                {guideKicker}
+              </p>
+              <p
+                className="truncate text-[12px] font-semibold leading-tight text-foreground"
+                aria-live="polite"
+              >
+                {guideTitle}
+              </p>
+            </div>
+            <div className="hidden shrink-0 items-center gap-1 xs:flex" aria-hidden="true">
+              {allSteps.map((step, index) => {
+                const done =
+                  lessonComplete ||
+                  (guideStepIndex != null &&
+                    (index < guideStepIndex ||
+                      (guideMode === "checkpoint" && index <= guideStepIndex)));
+                const active = index === guideStepIndex && guideMode !== "complete";
+                return (
+                  <span
+                    key={`guide-${step.id ?? index}`}
+                    title={step.label}
+                    className={cn(
+                      "h-1.5 rounded-full transition-all duration-500",
+                      active
+                        ? "w-5 bg-primary"
+                        : done
+                          ? "w-2.5 bg-primary/55"
+                          : "w-2.5 bg-border",
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="relative flex min-h-0 flex-1 flex-col">
         <BoardCameraViewport
           state={camera}
@@ -1204,7 +1326,10 @@ export function LessonBoard({
         <div
           ref={bodyRef}
           data-avatar-board-scroll=""
-          className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-16 pt-2 sm:px-6"
+          className={cn(
+            "relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-2 sm:px-6",
+            narrationVisible ? "pb-32" : "pb-16",
+          )}
         >
           {lesson && noteSteps.length > 0 ? (
             live ? (
@@ -1212,32 +1337,34 @@ export function LessonBoard({
                 {lesson.objects && lesson.objects.length > 0 && (
                   <BoardObjects objects={lesson.objects} compact={compact} />
                 )}
-                {noteSteps.map((step, index) => (
-                  <Fragment key={step.id ?? `${step.label}-${index}`}>
-                    <StepNote
-                      step={step}
-                      index={index}
-                      stepIndex={index}
-                      writing={autoPlay && index === noteSteps.length - 1}
-                      compact={compact}
-                      speechProgress={
-                        spokenStepIndex === index ? narrationProgress : null
-                      }
-                      paused={playbackPaused}
-                      noteRef={registerNote(index)}
-                    />
-                  </Fragment>
-                ))}
-                {autoPlay && revealed < allSteps.length && !gateQuestion && (
-                  <p className="mt-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground/80">
-                    <span className="inline-flex gap-0.5" aria-hidden="true">
-                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.2s]" />
-                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.1s]" />
-                      <span className="h-1 w-1 animate-bounce rounded-full bg-primary/60" />
-                    </span>
-                    Writing the next step
-                  </p>
-                )}
+                {noteSteps.map((step, index) => {
+                  const isCurrentStep =
+                    autoPlay &&
+                    currentBoardStepIndex != null &&
+                    index === currentBoardStepIndex;
+                  const isPastStep =
+                    autoPlay &&
+                    currentBoardStepIndex != null &&
+                    index < currentBoardStepIndex;
+                  return (
+                    <Fragment key={step.id ?? `${step.label}-${index}`}>
+                      <StepNote
+                        step={step}
+                        index={index}
+                        stepIndex={index}
+                        writing={autoPlay && isCurrentStep}
+                        compact={compact}
+                        speechProgress={
+                          spokenStepIndex === index ? narrationProgress : null
+                        }
+                        paused={playbackPaused}
+                        current={isCurrentStep}
+                        dimmed={isPastStep}
+                        noteRef={registerNote(index)}
+                      />
+                    </Fragment>
+                  );
+                })}
                 {showContinue && onContinueLesson && (
                   <div className="mt-1 flex justify-center pb-1">
                     <button
@@ -1331,13 +1458,16 @@ export function LessonBoard({
       <AnimatePresence>
         {narrationVisible && (
           <motion.div
+            data-board-narration=""
+            data-narration-state={narrationBlocked ? "blocked" : narrationStatus}
             initial={reduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-auto absolute inset-x-2 bottom-1.5 z-40"
+            className="pointer-events-auto absolute inset-x-2 bottom-[4.4rem] z-40"
           >
-            <div className="mx-auto flex max-w-lg items-center gap-2 rounded-2xl border border-primary/25 bg-card/95 px-2.5 py-1.5 shadow-[0_18px_38px_-22px_hsl(var(--foreground)/0.55)] backdrop-blur-xl">
+            <div className="mx-auto max-w-xl rounded-2xl border border-primary/25 bg-card/95 px-2.5 py-2 shadow-[0_18px_38px_-22px_hsl(var(--foreground)/0.55)] backdrop-blur-xl">
+              <div className="flex items-center gap-2">
               {narrationBlocked ? (
                 <>
                   <button
@@ -1349,10 +1479,17 @@ export function LessonBoard({
                     Turn on sound
                   </button>
                   <div className="min-w-0 flex-1" aria-live="polite">
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                      Sound is off
-                    </p>
-                    <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-[8.5px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
+                        Sound is off
+                      </p>
+                      {spokenStepIndex != null && allSteps.length > 0 && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-primary">
+                          Step {Math.min(allSteps.length, spokenStepIndex + 1)} of {allSteps.length}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
                       {narrationCaption?.trim() || "Tap to hear this step."}
                     </p>
                   </div>
@@ -1385,18 +1522,47 @@ export function LessonBoard({
                     )}
                   </button>
                   <div className="min-w-0 flex-1" aria-live="polite">
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                      {narrationStatus === "loading"
-                        ? "Preparing the voice"
-                        : narrationStatus === "paused"
-                          ? "Voice paused"
-                          : narrationStatus === "error"
-                            ? "Voice unavailable"
-                            : "Tutor speaking"}
-                    </p>
-                    <p className="line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-[8.5px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
+                        {narrationStatus === "loading"
+                          ? "Starting the voice"
+                          : narrationStatus === "paused"
+                            ? "Voice paused"
+                            : narrationStatus === "error"
+                              ? "Voice unavailable"
+                              : "Tutor speaking"}
+                      </p>
+                      {spokenStepIndex != null && allSteps.length > 0 && (
+                        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.1em] text-primary">
+                          Step {Math.min(allSteps.length, spokenStepIndex + 1)} of {allSteps.length}
+                        </span>
+                      )}
+                      {spokenStepIndex != null && allSteps[spokenStepIndex]?.label && (
+                        <span className="min-w-0 truncate text-[8.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80">
+                          · {allSteps[spokenStepIndex].label}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-foreground/85">
                       {narrationCaption?.trim() || "The tutor is explaining this step."}
                     </p>
+                    {narrationStatus !== "loading" && narrationStatus !== "error" && (
+                      <div
+                        className="mt-1.5 h-1 overflow-hidden rounded-full bg-secondary"
+                        role="progressbar"
+                        aria-label="Narration progress"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round((narrationProgress ?? 0) * 100)}
+                      >
+                        <div
+                          className="h-full rounded-full bg-primary transition-[width] duration-150 ease-linear"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, (narrationProgress ?? 0) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                   {onNarrationSpeed && (
                     <button
@@ -1421,6 +1587,7 @@ export function LessonBoard({
                   </button>
                 </>
               )}
+              </div>
             </div>
           </motion.div>
         )}
@@ -1433,7 +1600,10 @@ export function LessonBoard({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
-            className="pointer-events-auto absolute inset-x-3 bottom-16 z-40"
+            className={cn(
+              "pointer-events-auto absolute inset-x-3 z-40",
+              narrationVisible ? "bottom-[8.8rem]" : "bottom-16",
+            )}
           >
             <div className="mx-auto flex max-w-md items-start gap-2 rounded-2xl border border-primary/30 bg-card/95 p-2.5 shadow-[0_24px_50px_-24px_hsl(var(--foreground)/0.5)] backdrop-blur-xl">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary">

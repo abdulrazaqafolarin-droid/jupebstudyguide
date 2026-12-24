@@ -206,6 +206,12 @@ interface TranscriptPanelProps {
   narrationStatus?: BoardNarrationStatus;
   narrationProgress?: number | null;
   narrationStepIndex?: number | null;
+  /**
+   * Live board steps revealed so far. When set, the latest spoken transcript
+   * unfolds in step with the board even while the voice is muted or between
+   * beats, so future steps never spoil the lesson.
+   */
+  revealedStepCount?: number | null;
   onStopNarration?: () => void;
   /** Student-paced continuation: next idea after the lesson lands. */
   onContinueLesson?: () => void;
@@ -232,6 +238,7 @@ export function TranscriptPanel({
   narrationStatus = "idle",
   narrationProgress = null,
   narrationStepIndex = null,
+  revealedStepCount = null,
   onStopNarration,
   onContinueLesson,
   fillHeight = false,
@@ -249,7 +256,10 @@ export function TranscriptPanel({
     narrationStatus !== "blocked" &&
     narrationStatus !== "error" &&
     narrationProgress != null;
-  const narrationMessageIndex = !narrationHighlightOn
+  // Keep the guided transcript message selected even while the voice is still
+  // loading, paused or blocked: the board is already on that step, so the
+  // transcript should be too.
+  const narrationMessageIndex = !narrationActive
     ? -1
     : narrationStepIndex != null
       ? messages.reduce(
@@ -263,7 +273,39 @@ export function TranscriptPanel({
               : found,
           -1,
         )
-      : lastAssistantIndex;
+      : narrationHighlightOn
+        ? lastAssistantIndex
+        : -1;
+  const narrationGuideMessage =
+    narrationMessageIndex >= 0 ? messages[narrationMessageIndex] : null;
+  const narrationGuideStart =
+    typeof narrationGuideMessage?.narrationStartStep === "number"
+      ? narrationGuideMessage.narrationStartStep
+      : null;
+  const narrationLocalStep =
+    narrationStepIndex != null && narrationGuideStart != null
+      ? Math.max(0, narrationStepIndex - narrationGuideStart)
+      : null;
+  const narrationGuideLabels = narrationGuideMessage?.narrationStepLabels;
+  const narrationSubtitle = (() => {
+    if (!narrationActive || busy) {
+      if (phase === "error") return STATUS_BY_PHASE[phase];
+      if (phase === "ready" && !hasBoard) return "No board this time";
+      return STATUS_BY_PHASE[phase];
+    }
+    if (narrationStatus === "loading") return "Getting the voice ready";
+    if (narrationStatus === "blocked") return "Sound is off — tap to hear";
+    if (narrationStatus === "paused") return "Paused — pick up here";
+    if (narrationStatus === "error") return "Voice unavailable — reading on";
+    if (narrationLocalStep != null && narrationGuideLabels?.length) {
+      const stepNumber = Math.min(narrationGuideLabels.length - 1, narrationLocalStep);
+      const label = narrationGuideLabels[stepNumber]?.trim();
+      return label
+        ? `Step ${stepNumber + 1} of ${narrationGuideLabels.length} · ${label}`
+        : `Step ${stepNumber + 1} of ${narrationGuideLabels.length}`;
+    }
+    return "Explaining";
+  })();
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -306,11 +348,7 @@ export function TranscriptPanel({
             )}
             aria-live="polite"
           >
-            {narrationActive && !busy
-              ? "Explaining"
-              : phase === "ready" && !hasBoard
-                ? "No board this time"
-                : STATUS_BY_PHASE[phase]}
+            {narrationSubtitle}
           </p>
         </div>
 
@@ -378,13 +416,30 @@ export function TranscriptPanel({
             const visible = extractLessonText(message.content).trim();
             const isLast = index === lastAssistantIndex;
             if (!visible && !(isLast && busy)) return null;
-            const narrating = index === narrationMessageIndex && narrationHighlightOn;
-            const activeParagraph =
-              narrating &&
+            const ownsNarration = index === narrationMessageIndex;
+            const narrating = ownsNarration && narrationHighlightOn;
+            const voiceParagraph =
+              ownsNarration &&
               narrationStepIndex != null &&
               typeof message.narrationStartStep === "number"
-                ? narrationStepIndex - message.narrationStartStep
+                ? Math.max(0, narrationStepIndex - message.narrationStartStep)
                 : null;
+            // Only the latest live turn unfolds with the board; earlier turns
+            // are history and stay fully readable.
+            const boardParagraph =
+              message.spokenTranscript &&
+              isLast &&
+              revealedStepCount != null &&
+              typeof message.narrationStartStep === "number"
+                ? Math.max(0, revealedStepCount - 1 - message.narrationStartStep)
+                : null;
+            const revealThroughParagraph = message.spokenTranscript
+              ? boardParagraph != null
+                ? voiceParagraph != null
+                  ? Math.max(boardParagraph, voiceParagraph)
+                  : boardParagraph
+                : voiceParagraph
+              : null;
 
             return (
               <div
@@ -398,9 +453,11 @@ export function TranscriptPanel({
                   message.spokenTranscript ? (
                     <SpokenTranscript
                       text={visible}
-                      activeParagraph={activeParagraph}
+                      activeParagraph={voiceParagraph}
                       active={narrating}
                       progress={narrating ? narrationProgress : null}
+                      revealThroughParagraph={revealThroughParagraph}
+                      stepLabels={message.narrationStepLabels}
                     />
                   ) : (
                     <RichTranscriptMessage

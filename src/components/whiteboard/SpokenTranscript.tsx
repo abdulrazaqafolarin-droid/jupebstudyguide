@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Check } from "lucide-react";
 import { narrationWordIndex, narrationWordTokens } from "@/lib/lesson-narration";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,14 @@ interface SpokenTranscriptProps {
   active: boolean;
   /** Audio progress 0..1 for the active beat. */
   progress: number | null;
+  /**
+   * During a guided live lesson, hide paragraphs the tutor has not reached yet
+   * so the transcript unfolds with the board and the voice instead of
+   * spoiling every later step at once. `null` shows the whole script.
+   */
+  revealThroughParagraph?: number | null;
+  /** Board labels for the guided paragraphs, matching their step order. */
+  stepLabels?: ReadonlyArray<string>;
   className?: string;
 }
 
@@ -27,14 +36,17 @@ function splitParagraphs(text: string): string[] {
 /**
  * The tutor's spoken script, rendered word by word. The active word follows
  * the audio element's clock so a student can read along in the transcript
- * while listening to the voice. The text is plain by design: it is exactly
- * what the tutor says, not a separate summary.
+ * while listening to the voice. In guided live lessons it also reveals one
+ * step at a time, matching the board and the voice so attention stays on the
+ * idea being taught right now.
  */
 export function SpokenTranscript({
   text,
   activeParagraph,
   active,
   progress,
+  revealThroughParagraph = null,
+  stepLabels,
   className,
 }: SpokenTranscriptProps) {
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
@@ -66,6 +78,19 @@ export function SpokenTranscript({
     }
   }
 
+  const visibleThrough =
+    revealThroughParagraph == null
+      ? paragraphs.length - 1
+      : Math.min(paragraphs.length - 1, Math.max(0, Math.floor(revealThroughParagraph)));
+  const currentParagraph =
+    activeParagraph != null
+      ? activeParagraph
+      : revealThroughParagraph != null
+        ? visibleThrough
+        : null;
+  const upcomingCount = Math.max(0, paragraphs.length - 1 - visibleThrough);
+  const hasStepHeaders = paragraphs.length > 1 && (stepLabels?.length ?? 0) > 0;
+
   useEffect(() => {
     if (!active || activeWord < 0) return;
     const follow = () => {
@@ -92,54 +117,128 @@ export function SpokenTranscript({
       return () => window.cancelAnimationFrame(frame);
     }
     follow();
-  }, [active, activeWord, text]);
+  }, [active, activeWord, revealThroughParagraph, text]);
 
   if (!paragraphs.length) return null;
 
   return (
     <div
       data-spoken-transcript=""
+      data-spoken-reveal={
+        revealThroughParagraph != null ? String(visibleThrough) : undefined
+      }
       className={cn("space-y-2 text-[13px] leading-relaxed text-foreground/90", className)}
     >
       {paragraphs.map((paragraph, paragraphIndex) => {
+        if (paragraphIndex > visibleThrough) return null;
         const words = wordsByParagraph[paragraphIndex] ?? [];
         const base = paragraphOffsets[paragraphIndex] ?? 0;
         const paragraphTarget =
           active &&
           activeWord >= 0 &&
           (activeParagraph == null || activeParagraph === paragraphIndex);
+        const isCurrent = currentParagraph === paragraphIndex;
+        const isPast = currentParagraph != null && paragraphIndex < currentParagraph;
+        const label = stepLabels?.[paragraphIndex]?.trim();
         return (
-          <p key={`${paragraphIndex}-${paragraph.slice(0, 18)}`}>
-            {words.map((word, wordIndex) => {
-              const globalIndex = base + wordIndex;
-              const isActive = Boolean(paragraphTarget && globalIndex === activeWord);
-              const isSpoken = Boolean(paragraphTarget && globalIndex < activeWord);
-              return (
-                <Fragment key={`${wordIndex}-${word.text}`}>
-                  <span
-                    ref={isActive ? activeWordRef : undefined}
-                    data-narration-word=""
-                    data-narration-active={isActive ? "true" : undefined}
-                    className={cn(
-                      "transition-none",
-                      isActive
-                        ? "rounded-[3px] bg-primary/25 text-foreground underline decoration-primary decoration-2 underline-offset-2"
-                        : paragraphTarget
-                          ? isSpoken
-                            ? "text-foreground/80"
-                            : "text-foreground/55"
-                          : "text-foreground/90",
-                    )}
-                  >
-                    {word.text}
+          <section
+            key={`${paragraphIndex}-${paragraph.slice(0, 18)}`}
+            data-narration-paragraph=""
+            data-narration-paragraph-state={
+              isCurrent ? "current" : isPast ? "past" : "upcoming"
+            }
+            className={cn(
+              "rounded-xl transition-colors duration-300",
+              hasStepHeaders && "border px-2.5 py-2",
+              hasStepHeaders && isCurrent
+                ? "border-primary/25 bg-primary/[0.045] shadow-[0_12px_28px_-24px_hsl(var(--primary)/0.65)]"
+                : hasStepHeaders
+                  ? "border-transparent"
+                  : "",
+              isPast && "opacity-65",
+            )}
+          >
+            {hasStepHeaders && (
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "grid h-4 w-4 shrink-0 place-items-center rounded-full text-[8.5px] font-bold tabular-nums",
+                    isCurrent
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-muted-foreground",
+                  )}
+                  aria-hidden="true"
+                >
+                  {isPast ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : paragraphIndex + 1}
+                </span>
+                <span className="min-w-0 truncate text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  Step {paragraphIndex + 1} of {paragraphs.length}
+                  {label ? ` · ${label}` : ""}
+                </span>
+                {isCurrent && (
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-primary">
+                    <span
+                      className={cn(
+                        "h-1 w-1 rounded-full bg-primary",
+                        active && activeParagraph === paragraphIndex && "animate-pulse",
+                      )}
+                      aria-hidden="true"
+                    />
+                    {active && activeParagraph === paragraphIndex ? "Speaking" : "Current"}
                   </span>
-                  {wordIndex < words.length - 1 ? " " : null}
-                </Fragment>
-              );
-            })}
-          </p>
+                )}
+              </div>
+            )}
+            <p>
+              {words.map((word, wordIndex) => {
+                const globalIndex = base + wordIndex;
+                const isActive = Boolean(paragraphTarget && globalIndex === activeWord);
+                const isSpoken = Boolean(paragraphTarget && globalIndex < activeWord);
+                return (
+                  <Fragment key={`${wordIndex}-${word.text}`}>
+                    <span
+                      ref={isActive ? activeWordRef : undefined}
+                      data-narration-word=""
+                      data-narration-active={isActive ? "true" : undefined}
+                      className={cn(
+                        "transition-none",
+                        isActive
+                          ? "rounded-[3px] bg-primary/25 text-foreground underline decoration-primary decoration-2 underline-offset-2"
+                          : paragraphTarget
+                            ? isSpoken
+                              ? "text-foreground/80"
+                              : "text-foreground/55"
+                            : "text-foreground/90",
+                      )}
+                    >
+                      {word.text}
+                    </span>
+                    {wordIndex < words.length - 1 ? " " : null}
+                  </Fragment>
+                );
+              })}
+            </p>
+          </section>
         );
       })}
+
+      {upcomingCount > 0 && (
+        <div
+          data-narration-upcoming=""
+          className="flex items-center gap-2 rounded-xl border border-dashed border-border/70 bg-secondary/25 px-2.5 py-2 text-[10.5px] leading-snug text-muted-foreground"
+        >
+          <span className="inline-flex shrink-0 gap-0.5" aria-hidden="true">
+            <span className="h-1 w-1 rounded-full bg-primary/55" />
+            <span className="h-1 w-1 rounded-full bg-primary/40" />
+            <span className="h-1 w-1 rounded-full bg-primary/25" />
+          </span>
+          <span>
+            {upcomingCount === 1
+              ? "1 more step will appear here when the tutor reaches it."
+              : `${upcomingCount} more steps will appear here as the tutor reaches them.`}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

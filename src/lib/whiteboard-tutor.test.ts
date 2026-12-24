@@ -129,6 +129,10 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/SPACED REPETITION HINTS/i);
     expect(prompt).toMatch(/Do not start with "Let's begin"/);
     expect(prompt).toMatch(/test understanding, prediction or application/i);
+    expect(prompt).toMatch(/Lead the student's attention/i);
+    expect(prompt).toMatch(/direct them to the exact place on the board/i);
+    expect(prompt).toMatch(/board and the voice never teach different things/i);
+    expect(prompt).toMatch(/Close by handing off to the next step/i);
   });
 
   it("grounds follow-ups in the board and teaches keep/append instead of rewriting", () => {

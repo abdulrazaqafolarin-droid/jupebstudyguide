@@ -1263,10 +1263,21 @@ export default function WhiteboardTutorPage() {
         const finalMessageSpoken =
           Boolean(finalMessageContent) &&
           (Boolean(liveBoardTranscript) || Boolean(liveKeptBoard && liveAnswerTranscript));
+        const liveStepLabels =
+          liveBoardTranscript && board
+            ? board.steps
+                .slice(liveTranscriptStart)
+                .map((step, index) => step.label?.trim() || `Step ${liveTranscriptStart + index + 1}`)
+            : [];
         const finalMessageMeta = finalMessageSpoken
           ? {
               spokenTranscript: true as const,
-              ...(liveBoardTranscript ? { narrationStartStep: liveTranscriptStart } : {}),
+              ...(liveBoardTranscript
+                ? {
+                    narrationStartStep: liveTranscriptStart,
+                    ...(liveStepLabels.length ? { narrationStepLabels: liveStepLabels } : {}),
+                  }
+                : {}),
             }
           : {};
 
@@ -2664,6 +2675,7 @@ export default function WhiteboardTutorPage() {
             narrationStatus={narrationStatus}
             narrationProgress={narrationProgress}
             narrationStepIndex={narrationStepIndex}
+            revealedStepCount={active.mode === "live" && liveAutoPlay ? revealedCount : null}
             onStopNarration={stopNarrationFromUi}
             onContinueLesson={sharedView || !canContinueLesson ? undefined : continueLesson}
             fillHeight={Boolean(active && !collapsed)}

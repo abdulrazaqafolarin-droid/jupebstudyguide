@@ -210,7 +210,12 @@ describe("whiteboard narration flow", () => {
     // The separate <lesson> summary is no longer shown in live mode unless it
     // is what the voice actually speaks.
     expect(screen.queryByText(/Gravity only acts downwards/)).not.toBeInTheDocument();
-    expect(transcript?.querySelectorAll("p").length).toBeGreaterThanOrEqual(3);
+    // Guided live lessons do not spoil later steps: only the step being taught
+    // is readable, with a clear hint that more will unfold with the board.
+    expect(transcript?.querySelectorAll("p")).toHaveLength(1);
+    expect(transcript?.textContent).toContain("Step 1 of 3 · The idea");
+    expect(transcript?.textContent).not.toContain("Split the motion into two parts.");
+    expect(transcript?.textContent).toContain("2 more steps will appear here");
 
     await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
     const firstBeat = FakeAudio.instances[0];
@@ -236,9 +241,15 @@ describe("whiteboard narration flow", () => {
     secondBeat.currentTime = secondBeat.duration * 0.5;
     secondBeat.emit("timeupdate");
     await waitFor(() => {
-      const paragraphs = document.querySelectorAll("[data-spoken-transcript] p");
+      const guided = document.querySelector("[data-spoken-transcript]");
+      const paragraphs = guided?.querySelectorAll("p") ?? [];
+      expect(paragraphs).toHaveLength(2);
       expect(paragraphs[1]?.querySelector('[data-narration-active="true"]')).toBeTruthy();
       expect(paragraphs[0]?.querySelector('[data-narration-active="true"]')).toBeNull();
+      expect(guided?.textContent).toContain("Step 2 of 3 · Next");
+      expect(guided?.textContent).not.toContain("The flight time is two seconds.");
+      expect(guided?.textContent).toContain("two parts.");
+      expect(guided?.textContent).toContain("1 more step will appear here");
     });
   }, 30_000);
 

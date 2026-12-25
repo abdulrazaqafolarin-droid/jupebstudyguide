@@ -502,11 +502,15 @@ export function highlightStepNarration(
     segment.source === "board" && wordIndex >= 0
       ? segment.boardTokens?.[wordIndex] ?? null
       : null;
+  const matchedBoardWord = boardTokenIndex != null && boardTokenIndex >= 0;
   return {
-    source: segment.source,
+    // A [board] beat that paraphrased or invented words has no lit board unit.
+    // Let those words highlight in the transcript instead of leaving the
+    // avatar claiming a board match that does not exist.
+    source: segment.source === "board" && !matchedBoardWord ? "transcript" : segment.source,
     segmentIndex,
     wordIndex,
-    boardTokenIndex: boardTokenIndex != null && boardTokenIndex >= 0 ? boardTokenIndex : null,
+    boardTokenIndex: matchedBoardWord ? boardTokenIndex : null,
   };
 }
 

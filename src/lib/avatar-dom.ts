@@ -77,6 +77,131 @@ export function findPhraseRect(root: Element, phrase: string): RectLike | null {
   return null;
 }
 
+export interface AvatarDomTarget {
+  element: HTMLElement;
+  rect: RectLike;
+  /** Exact visible words the tutor is pointing at, when they exist. */
+  phrase: string | null;
+}
+
+const VISIBLE_TEXT_SKIP_SELECTOR =
+  '[aria-hidden="true"], [data-avatar-board-label], .sr-only, .katex-mathml, script, style, noscript';
+
+/** Read an element's rendered words without MathML duplicates or hidden UI. */
+export function visibleTextOf(element: Element | null | undefined): string {
+  if (!element || typeof document === "undefined") return "";
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
+      if (!parent || !node.nodeValue?.trim()) return NodeFilter.FILTER_REJECT;
+      if (parent.closest(VISIBLE_TEXT_SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const parts: string[] = [];
+  let current: Node | null;
+  while ((current = walker.nextNode())) {
+    const text = current.nodeValue?.replace(/\s+/g, " ").trim();
+    if (text) parts.push(text);
+  }
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+
+function domTargetFromElement(
+  element: HTMLElement,
+  includePhrase = true,
+): AvatarDomTarget | null {
+  const rect = elementRect(element);
+  if (!rect) return null;
+  const phrase = includePhrase ? visibleTextOf(element) : "";
+  return {
+    element,
+    rect,
+    phrase: phrase || null,
+  };
+}
+
+/**
+ * The exact board word (or rendered formula) the voice is reading right now.
+ * LessonBoard only marks this while the active narration beat is a board
+ * phrase, so the avatar can point at the same word the student sees lit up.
+ */
+export function activeBoardNarrationTarget(
+  root: ParentNode = document,
+): AvatarDomTarget | null {
+  const active = root.querySelector<HTMLElement>('[data-board-narration-active="true"]');
+  return active ? domTargetFromElement(active) : null;
+}
+
+/** The exact transcript word the voice is reading during explanation beats. */
+export function activeTranscriptNarrationTarget(
+  root: ParentNode = document,
+): AvatarDomTarget | null {
+  const active = root.querySelector<HTMLElement>('[data-narration-active="true"]');
+  return active ? domTargetFromElement(active) : null;
+}
+
+/**
+ * Content regions inside a step, in teaching-priority order: the written body,
+ * the formula, then any visual. The step's header label is deliberately not a
+ * target so a cue can never prefer the chip at the top of the card over the
+ * idea being explained.
+ */
+function boardTargetRoots(stepEl: HTMLElement): HTMLElement[] {
+  const selectors = [
+    "[data-avatar-board-content]",
+    "[data-avatar-board-formula]",
+    "[data-avatar-board-visual]",
+  ];
+  const regions: HTMLElement[] = [];
+  const seen = new Set<HTMLElement>();
+  for (const selector of selectors) {
+    for (const element of Array.from(stepEl.querySelectorAll<HTMLElement>(selector))) {
+      if (seen.has(element)) continue;
+      seen.add(element);
+      regions.push(element);
+    }
+  }
+  return regions.length ? regions : [stepEl];
+}
+
+/**
+ * Find a cue phrase only inside the active step's teaching content. A phrase
+ * belonging to an earlier step must never win just because it is visible at
+ * the top of the board.
+ */
+export function boardPhraseTarget(
+  stepEl: HTMLElement,
+  phrase: string,
+): AvatarDomTarget | null {
+  const query = phrase.replace(/\s+/g, " ").trim();
+  if (!query) return null;
+  for (const root of boardTargetRoots(stepEl)) {
+    const rect = findPhraseRect(root, query);
+    if (rect) {
+      return {
+        element: root,
+        rect,
+        phrase: query,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * A stable region to point at when the step is being explained rather than
+ * read verbatim: the body first, then formula or visual. Uses the region's
+ * own rect so the pointer lands in the explanation instead of the step chip.
+ */
+export function boardContentAnchor(stepEl: HTMLElement): AvatarDomTarget | null {
+  for (const root of boardTargetRoots(stepEl)) {
+    const target = domTargetFromElement(root, false);
+    if (target) return target;
+  }
+  return null;
+}
+
 /** Pick the phrase rect if found, otherwise the element's own rect. */
 export function targetRectForPhrase(
   element: Element | null | undefined,

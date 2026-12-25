@@ -2947,6 +2947,7 @@ export default function WhiteboardTutorPage() {
           narrationProgress={narrationProgress}
           narrationStepIndex={narrationStepIndex}
           narrationCaption={narrationCaption}
+          narrationSource={narrationSource}
           checkpointActive={checkpointActive}
           revealedCount={revealedCount}
           pageIndex={pageIndex}

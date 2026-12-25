@@ -134,6 +134,8 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/Lead the student's attention/i);
     expect(prompt).toMatch(/reading a key word, phrase, value or formula on the board/i);
     expect(prompt).toMatch(/highlighted word-for-word on the board/i);
+    expect(prompt).toMatch(/check that its phrase still appears verbatim in THIS step's body or latex/i);
+    expect(prompt).toMatch(/never use \[board\] to introduce a different fact/i);
     expect(prompt).toMatch(/Close by handing off to the next step/i);
   });
 
@@ -925,6 +927,13 @@ describe("avatar stage directions", () => {
     expect(prompt).toContain("Avatar stage directions (optional)");
     expect(prompt).toContain('"target":"exact short phrase');
     expect(prompt).toContain('"layout":"split"|"board"|"transcript"');
+    expect(prompt).toMatch(/include one on every live teaching step/i);
+    expect(prompt).toMatch(/automatically switches to each exact highlighted board word/i);
+    expect(prompt).toMatch(/never target the step's header\/label chip alone/i);
+    expect(prompt).toMatch(/never borrow a phrase from an earlier or later step/i);
+    expect(prompt).toContain(
+      '"avatar":{"focus":"board","gesture":"point","target":"voltage and current are proportional"}',
+    );
     expect(prompt).toMatch(/never interrupt a checkpoint/i);
   });
 

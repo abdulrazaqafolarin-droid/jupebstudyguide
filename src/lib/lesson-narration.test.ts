@@ -212,6 +212,35 @@ describe("lesson narration helpers", () => {
     );
   });
 
+  it("demotes invented [board] words to the transcript instead of claiming a board match", () => {
+    const step = {
+      kind: "concept" as const,
+      label: "Push",
+      body: "Voltage is push.",
+      speak:
+        "First explain the idea. [board]Voltage is electric pressure[/board] then connect it back.",
+    };
+    const plan = buildStepNarrationPlan(step, 0, 1);
+    const boardSegment = plan.segments.find((segment) => segment.source === "board");
+    expect(boardSegment?.text).toBe("Voltage is electric pressure");
+    expect(boardSegment?.boardTokens).toEqual([0, 1, -1, -1]);
+    if (!boardSegment) throw new Error("missing board segment");
+    const words = narrationWordTokens(boardSegment.text);
+    const progressAt = (wordIndex: number) => {
+      const word = words[wordIndex];
+      const local = (word.start + word.end) / 2;
+      return boardSegment.start + (boardSegment.end - boardSegment.start) * local;
+    };
+
+    const matched = highlightStepNarration(plan, progressAt(0));
+    expect(matched?.source).toBe("board");
+    expect(matched?.boardTokenIndex).toBe(0);
+
+    const invented = highlightStepNarration(plan, progressAt(3));
+    expect(invented?.source).toBe("transcript");
+    expect(invented?.boardTokenIndex).toBeNull();
+  });
+
   it("maps board narration units across markdown, maths, code, lists and tables", () => {
     const body = [
       "## **Speed** and $v_0$",

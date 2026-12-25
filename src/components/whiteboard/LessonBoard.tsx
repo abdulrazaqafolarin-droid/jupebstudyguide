@@ -224,7 +224,11 @@ function StepNote({
       )}
       style={{ borderColor: color.startsWith("hsl") ? undefined : `${color}55` }}
     >
-      <div className={cn("relative flex items-center gap-1.5", style.chip)} style={{ color }}>
+      <div
+        data-avatar-board-label=""
+        className={cn("relative flex items-center gap-1.5", style.chip)}
+        style={{ color }}
+      >
         <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
         <span className="relative min-w-0 text-[10px] font-semibold uppercase tracking-[0.15em]">
           {label}
@@ -244,7 +248,10 @@ function StepNote({
       </div>
 
       {step.latex && (
-        <div className="mt-1.5 overflow-x-auto text-center [&_.katex]:text-[0.98rem] sm:[&_.katex]:text-[1.05rem]">
+        <div
+          data-avatar-board-formula=""
+          className="mt-1.5 overflow-x-auto text-center [&_.katex]:text-[0.98rem] sm:[&_.katex]:text-[1.05rem]"
+        >
           <MathRenderer content={`$$${step.latex}$$`} />
         </div>
       )}
@@ -261,13 +268,18 @@ function StepNote({
         />
       )}
 
-      {showVisual && step.visual && <BoardVisual visual={step.visual} compact={compact} />}
-      {showVisual && step.objects && step.objects.length > 0 && (
-        <BoardObjects objects={step.objects} compact={compact} />
-      )}
-      {showVisual && step.videos && step.videos.length > 0 && (
-        <BoardVideos videos={step.videos} compact={compact} />
-      )}
+      {showVisual &&
+        (step.visual || (step.objects && step.objects.length > 0) || (step.videos && step.videos.length > 0)) && (
+          <div data-avatar-board-visual="">
+            {step.visual && <BoardVisual visual={step.visual} compact={compact} />}
+            {step.objects && step.objects.length > 0 && (
+              <BoardObjects objects={step.objects} compact={compact} />
+            )}
+            {step.videos && step.videos.length > 0 && (
+              <BoardVideos videos={step.videos} compact={compact} />
+            )}
+          </div>
+        )}
       {showAnnotations && step.annotations && step.annotations.length > 0 && (
         <BoardAnnotations annotations={step.annotations} color={color} visual={Boolean(step.visual)} />
       )}

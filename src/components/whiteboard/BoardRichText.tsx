@@ -595,6 +595,7 @@ export function BoardRichText({
 
   return (
     <div
+      data-avatar-board-content=""
       className={cn(
         "math-content max-w-full min-w-0 break-words text-card-foreground [overflow-wrap:anywhere]",
         compact ? "text-[11.5px] leading-snug" : "text-[12.5px] leading-snug",

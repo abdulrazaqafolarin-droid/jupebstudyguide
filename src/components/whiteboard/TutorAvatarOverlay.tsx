@@ -7,6 +7,7 @@ import type {
   TutorPhase,
   WhiteboardMessage,
 } from "@/lib/whiteboard-tutor";
+import type { StepNarrationSource } from "@/lib/lesson-narration";
 import {
   avatarStatusText,
   chooseAvatarAnchor,
@@ -22,10 +23,13 @@ import {
   type RectLike,
 } from "@/lib/avatar-director";
 import {
+  activeBoardNarrationTarget,
   activeNarrationRects,
+  activeTranscriptNarrationTarget,
+  boardContentAnchor,
+  boardPhraseTarget,
   elementRect,
   findPhraseRect,
-  targetRectForPhrase,
   visibleElementsWithin,
 } from "@/lib/avatar-dom";
 import { TutorAvatar3D } from "./TutorAvatar3D";
@@ -48,6 +52,8 @@ interface TutorAvatarOverlayProps {
   narrationProgress: number | null;
   narrationStepIndex: number | null;
   narrationCaption: string | null;
+  /** Which surface the active voice beat belongs to: exact board read or explanation. */
+  narrationSource: StepNarrationSource | null;
   checkpointActive: boolean;
   revealedCount: number;
   pageIndex: number;
@@ -306,19 +312,19 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
       }
 
       const steps = st.board?.steps ?? [];
+      const narrationStepIndex =
+        st.narrationStepIndex != null && steps.length > 0
+          ? Math.min(steps.length - 1, Math.max(0, Math.trunc(st.narrationStepIndex)))
+          : null;
+      const stepNarrationActive = st.narrationActive && narrationStepIndex != null;
+      const answerNarrationActive = st.narrationActive && narrationStepIndex == null;
+      const liveDrawing = st.mode === "live" && st.phase === "drawing";
       let activeStepIndex: number | null = null;
-      if (steps.length > 0) {
-        if (st.mode === "live") {
-          if (st.narrationStepIndex != null) {
-            activeStepIndex = Math.min(steps.length - 1, Math.max(0, st.narrationStepIndex));
-          } else if (st.revealedCount > 0) {
-            activeStepIndex = Math.min(steps.length - 1, st.revealedCount - 1);
-          }
-        } else if (st.narrationActive && st.narrationProgress != null) {
-          activeStepIndex = Math.min(
-            steps.length - 1,
-            Math.max(0, Math.floor(st.narrationProgress * steps.length)),
-          );
+      if (steps.length > 0 && st.mode === "live") {
+        if (narrationStepIndex != null) {
+          activeStepIndex = narrationStepIndex;
+        } else if (st.revealedCount > 0 && (!st.narrationActive || liveDrawing)) {
+          activeStepIndex = Math.min(steps.length - 1, st.revealedCount - 1);
         }
       }
       const activeStep = activeStepIndex != null ? steps[activeStepIndex] : undefined;
@@ -328,10 +334,10 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
       const isError = Boolean(st.error) || st.phase === "error";
       const phaseThinking = st.phase === "thinking";
       const phaseStreaming = st.phase === "streaming";
-      const teachingActive =
-        st.narrationActive || (st.mode === "live" && st.phase === "drawing");
+      const teachingActive = st.narrationActive || liveDrawing;
       const allowCue =
         Boolean(cue) &&
+        activeStepIndex != null &&
         !st.checkpointActive &&
         !isError &&
         !phaseThinking &&
@@ -400,67 +406,127 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         stepIndex: number | null,
         phrase?: string,
       ): ResolvedTarget | null => {
-        if (!boardRoot) return null;
-        const stepEls = Array.from(
-          boardRoot.querySelectorAll<HTMLElement>("[data-avatar-step]"),
-        );
-        let stepEl =
+        const stepEl =
           stepIndex != null
-            ? boardRoot.querySelector<HTMLElement>(`[data-avatar-step-index="${stepIndex}"]`)
-            : null;
-        if (phrase) {
-          let matchedEl: HTMLElement | null = null;
-          if (stepEl && findPhraseRect(stepEl, phrase)) matchedEl = stepEl;
-          if (!matchedEl) {
-            const ordered = [
-              ...visibleElementsWithin(boardScroll, "[data-avatar-step]"),
-              ...stepEls,
-            ];
-            for (const candidate of ordered) {
-              if (findPhraseRect(candidate, phrase)) {
-                matchedEl = candidate;
-                break;
-              }
+            ? boardRoot?.querySelector<HTMLElement>(`[data-avatar-step-index="${stepIndex}"]`) ?? null
+            : visibleElementsWithin(boardScroll, "[data-avatar-step]")[0] ??
+              boardRoot?.querySelector<HTMLElement>("[data-avatar-step]") ??
+              null;
+        if (stepEl) {
+          const stepKey = stepEl.dataset.avatarStepIndex ?? "?";
+          if (phrase) {
+            const matchedPhrase = boardPhraseTarget(stepEl, phrase);
+            if (matchedPhrase) {
+              return {
+                target: {
+                  x: matchedPhrase.rect.left + matchedPhrase.rect.width / 2,
+                  y: matchedPhrase.rect.top + matchedPhrase.rect.height / 2,
+                  width: matchedPhrase.rect.width,
+                  height: matchedPhrase.rect.height,
+                  panel: "board",
+                  ...(matchedPhrase.phrase ? { phrase: matchedPhrase.phrase } : {}),
+                },
+                element: matchedPhrase.element,
+                highlight: matchedPhrase.rect,
+                key: `board:step:${stepKey}:phrase:${matchedPhrase.phrase ?? phrase.trim()}`,
+              };
             }
           }
-          if (matchedEl) stepEl = matchedEl;
-        }
-        if (!stepEl) {
-          const visible = visibleElementsWithin(boardScroll, "[data-avatar-step]");
-          stepEl = visible[0] ?? stepEls[0] ?? null;
-        }
-        if (stepEl) {
-          const { rect, matchedPhrase } = targetRectForPhrase(stepEl, phrase);
-          const finalRect = rect ?? elementRect(stepEl);
-          if (finalRect) {
+          // Never search older steps for a missing phrase: pointing at an
+          // earlier card at the top of the board is worse than pointing at
+          // this step's own writing. Without an exact phrase, anchor on the
+          // body/formula/visual instead of the header chip or whole card.
+          const anchor = boardContentAnchor(stepEl);
+          if (anchor) {
             return {
               target: {
-                x: finalRect.left + finalRect.width / 2,
-                y: finalRect.top + finalRect.height / 2,
-                width: finalRect.width,
-                height: finalRect.height,
+                x: anchor.rect.left + anchor.rect.width / 2,
+                y: anchor.rect.top + anchor.rect.height / 2,
+                width: anchor.rect.width,
+                height: anchor.rect.height,
                 panel: "board",
-                ...(matchedPhrase ? { phrase: matchedPhrase } : {}),
+              },
+              element: anchor.element,
+              highlight: null,
+              key: `board:step:${stepKey}:anchor`,
+            };
+          }
+          const stepRect = elementRect(stepEl);
+          if (stepRect) {
+            return {
+              target: {
+                x: stepRect.left + stepRect.width / 2,
+                y: stepRect.top + stepRect.height / 2,
+                width: stepRect.width,
+                height: stepRect.height,
+                panel: "board",
               },
               element: stepEl,
-              highlight: finalRect,
-              key: `board:step:${stepEl.dataset.avatarStepIndex ?? "?"}:${matchedPhrase ?? ""}`,
+              highlight: null,
+              key: `board:step:${stepKey}:card`,
             };
           }
         }
-        const fallbackRect = elementRect(boardScroll) ?? boardRect;
+        const fallbackRect = elementRect(boardScroll) ?? boardRect ?? mainRect;
         if (!fallbackRect) return null;
         return {
           target: {
             x: fallbackRect.left + fallbackRect.width / 2,
-            y: fallbackRect.top + fallbackRect.height * 0.38,
+            y: fallbackRect.top + fallbackRect.height * 0.42,
             width: fallbackRect.width,
             height: fallbackRect.height,
             panel: "board",
           },
-          element: null,
+          element: boardScroll ?? boardRoot ?? null,
           highlight: null,
-          key: "board:root",
+          key: stepIndex != null ? `board:pending:${stepIndex}` : "board:root",
+        };
+      };
+
+      const resolveActiveBoardBeatTarget = (
+        stepIndex: number | null,
+      ): ResolvedTarget | null => {
+        if (st.narrationSource !== "board") return null;
+        const scope =
+          stepIndex != null
+            ? boardRoot?.querySelector<HTMLElement>(`[data-avatar-step-index="${stepIndex}"]`) ?? null
+            : boardRoot;
+        if (!scope) return null;
+        const beat = activeBoardNarrationTarget(scope);
+        if (!beat) return null;
+        return {
+          target: {
+            x: beat.rect.left + beat.rect.width / 2,
+            y: beat.rect.top + beat.rect.height / 2,
+            width: beat.rect.width,
+            height: beat.rect.height,
+            panel: "board",
+            ...(beat.phrase ? { phrase: beat.phrase } : {}),
+          },
+          element: beat.element,
+          highlight: beat.rect,
+          key: `board:beat:${stepIndex ?? "?"}:${
+            beat.element.getAttribute("data-board-narration-unit") ?? beat.phrase ?? ""
+          }`,
+        };
+      };
+
+      const resolveActiveTranscriptBeatTarget = (): ResolvedTarget | null => {
+        if (!transcriptRoot) return null;
+        const beat = activeTranscriptNarrationTarget(transcriptRoot);
+        if (!beat) return null;
+        return {
+          target: {
+            x: beat.rect.left + beat.rect.width / 2,
+            y: beat.rect.top + beat.rect.height / 2,
+            width: beat.rect.width,
+            height: beat.rect.height,
+            panel: "transcript",
+            ...(beat.phrase ? { phrase: beat.phrase } : {}),
+          },
+          element: beat.element,
+          highlight: beat.rect,
+          key: `transcript:beat:${beat.phrase ?? ""}`,
         };
       };
 
@@ -525,24 +591,38 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         const messageEls = Array.from(
           transcriptRoot.querySelectorAll<HTMLElement>("[data-avatar-message]"),
         );
-        let messageEl: HTMLElement | null = null;
+        const assistants = messageEls.filter(
+          (element) => element.dataset.avatarMessageRole === "assistant",
+        );
+        // A cue phrase belongs to the current explanation. Search only the
+        // latest tutor answer so an earlier message higher in the transcript
+        // cannot steal the point.
+        const latestAssistant = assistants[assistants.length - 1] ?? null;
+        const latestMessage = messageEls[messageEls.length - 1] ?? null;
         if (phrase) {
-          for (const candidate of [...messageEls].reverse()) {
-            if (findPhraseRect(candidate, phrase)) {
-              messageEl = candidate;
-              break;
+          const searchRoot = latestAssistant ?? latestMessage;
+          if (searchRoot) {
+            const matchedRect = findPhraseRect(searchRoot, phrase);
+            if (matchedRect) {
+              return {
+                target: {
+                  x: matchedRect.left + matchedRect.width / 2,
+                  y: matchedRect.top + matchedRect.height / 2,
+                  width: matchedRect.width,
+                  height: matchedRect.height,
+                  panel: "transcript",
+                  phrase: phrase.trim(),
+                },
+                element: searchRoot,
+                highlight: matchedRect,
+                key: `transcript:msg:${searchRoot.dataset.avatarMessageIndex ?? "?"}:${phrase.trim()}`,
+              };
             }
           }
         }
-        if (!messageEl) {
-          const assistants = messageEls.filter(
-            (element) => element.dataset.avatarMessageRole === "assistant",
-          );
-          messageEl = assistants[assistants.length - 1] ?? messageEls[messageEls.length - 1] ?? null;
-        }
+        const messageEl = latestAssistant ?? latestMessage;
         if (messageEl) {
-          const { rect, matchedPhrase } = targetRectForPhrase(messageEl, phrase);
-          const finalRect = rect ?? elementRect(messageEl);
+          const finalRect = elementRect(messageEl);
           if (finalRect) {
             return {
               target: {
@@ -551,11 +631,10 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
                 width: finalRect.width,
                 height: finalRect.height,
                 panel: "transcript",
-                ...(matchedPhrase ? { phrase: matchedPhrase } : {}),
               },
               element: messageEl,
               highlight: finalRect,
-              key: `transcript:msg:${messageEl.dataset.avatarMessageIndex ?? "?"}:${matchedPhrase ?? ""}`,
+              key: `transcript:msg:${messageEl.dataset.avatarMessageIndex ?? "?"}`,
             };
           }
         }
@@ -719,54 +798,83 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         desiredHighlight = null;
         desiredSpeaking = 0;
       } else if (allowCue && cue) {
-        desiredFocus = cue.focus === "both" ? "both" : cue.focus ?? "board";
-        desiredGesture =
-          cue.gesture ??
-          (desiredFocus === "transcript"
-            ? cue.target
-              ? "point"
-              : "explain"
-            : desiredFocus === "handle"
-              ? "write"
-              : "point");
-        if (desiredFocus === "transcript") {
-          desiredTarget = resolveTranscriptTarget(cue.target);
-        } else if (desiredFocus === "handle") {
-          desiredTarget = resolveHandleTarget();
-        } else if (desiredFocus === "checkpoint") {
-          desiredTarget = resolveCheckpointTarget() ?? resolveBoardTarget(activeStepIndex, cue.target);
+        const boardBeat = resolveActiveBoardBeatTarget(activeStepIndex);
+        if (boardBeat) {
+          // The voice is reading a lit board phrase RIGHT NOW. That word is
+          // the one thing the tutor must point at, regardless of the static
+          // step cue or an earlier target phrase that no longer applies.
+          desiredFocus = "board";
+          desiredGesture = "point";
+          desiredBehavior = "pointing";
+          desiredTarget = boardBeat;
+          desiredHighlight = boardBeat.highlight;
+          desiredSpeaking = narrationEnergy;
+          scrollPanel = "board";
+          scrollTarget = boardBeat;
         } else {
-          desiredTarget = resolveBoardTarget(activeStepIndex, cue.target);
+          desiredFocus = cue.focus === "both" ? "both" : cue.focus ?? "board";
+          desiredGesture =
+            cue.gesture ??
+            (desiredFocus === "transcript"
+              ? cue.target
+                ? "point"
+                : "explain"
+              : desiredFocus === "handle"
+                ? "write"
+                : "point");
+          if (desiredFocus === "transcript") {
+            desiredTarget = resolveTranscriptTarget(cue.target);
+          } else if (desiredFocus === "handle") {
+            desiredTarget = resolveHandleTarget();
+          } else if (desiredFocus === "checkpoint") {
+            desiredTarget =
+              resolveCheckpointTarget() ?? resolveBoardTarget(activeStepIndex, cue.target);
+          } else {
+            desiredTarget = resolveBoardTarget(activeStepIndex, cue.target);
+          }
+          desiredBehavior = behaviorForGesture(desiredGesture, Boolean(desiredTarget?.target));
+          desiredHighlight = desiredTarget?.highlight ?? null;
+          desiredSpeaking = narrationEnergy;
+
+          if (cue.scroll) {
+            explicitScroll = true;
+            scrollPanel = cue.scroll;
+            scrollTarget =
+              cue.scroll === "transcript"
+                ? resolveTranscriptTarget(desiredFocus === "transcript" ? cue.target : undefined)
+                : resolveBoardTarget(
+                    activeStepIndex,
+                    desiredFocus === "board" || desiredFocus === "both"
+                      ? cue.target
+                      : undefined,
+                  );
+          } else if (desiredFocus === "transcript") {
+            scrollPanel = "transcript";
+            scrollTarget = desiredTarget;
+          } else if (desiredFocus === "board" || desiredFocus === "both") {
+            scrollPanel = "board";
+            scrollTarget = desiredTarget;
+          }
         }
+      } else if (stepNarrationActive || liveDrawing) {
+        const boardBeat = resolveActiveBoardBeatTarget(activeStepIndex);
+        desiredFocus = "board";
+        desiredGesture = "point";
+        desiredTarget = boardBeat ?? resolveBoardTarget(activeStepIndex);
+        desiredBehavior = behaviorForGesture("point", Boolean(desiredTarget?.target));
+        desiredHighlight = boardBeat?.highlight ?? null;
+        desiredSpeaking = narrationEnergy;
+        scrollPanel = "board";
+        scrollTarget = desiredTarget;
+      } else if (answerNarrationActive) {
+        const activeTranscript = resolveActiveTranscriptBeatTarget();
+        desiredFocus = "transcript";
+        desiredGesture = activeTranscript?.target.phrase ? "point" : "explain";
+        desiredTarget = activeTranscript ?? resolveTranscriptTarget();
         desiredBehavior = behaviorForGesture(desiredGesture, Boolean(desiredTarget?.target));
         desiredHighlight = desiredTarget?.highlight ?? null;
         desiredSpeaking = narrationEnergy;
-
-        if (cue.scroll) {
-          explicitScroll = true;
-          scrollPanel = cue.scroll;
-          scrollTarget =
-            cue.scroll === "transcript"
-              ? resolveTranscriptTarget(desiredFocus === "transcript" ? cue.target : undefined)
-              : resolveBoardTarget(
-                  activeStepIndex,
-                  desiredFocus === "board" || desiredFocus === "both" ? cue.target : undefined,
-                );
-        } else if (desiredFocus === "transcript") {
-          scrollPanel = "transcript";
-          scrollTarget = desiredTarget;
-        } else if (desiredFocus === "board" || desiredFocus === "both") {
-          scrollPanel = "board";
-          scrollTarget = desiredTarget;
-        }
-      } else if (st.narrationActive || (st.mode === "live" && st.phase === "drawing")) {
-        desiredFocus = "board";
-        desiredGesture = "point";
-        desiredBehavior = "pointing";
-        desiredTarget = resolveBoardTarget(activeStepIndex);
-        desiredHighlight = desiredTarget?.highlight ?? null;
-        desiredSpeaking = narrationEnergy;
-        scrollPanel = "board";
+        scrollPanel = "transcript";
         scrollTarget = desiredTarget;
       } else if (st.board) {
         desiredFocus = "board";

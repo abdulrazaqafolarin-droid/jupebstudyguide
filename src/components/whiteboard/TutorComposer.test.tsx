@@ -377,6 +377,25 @@ describe("TutorComposer", () => {
     expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
   });
 
+  it("lets the student finish a recorded call-mode turn without ending the call", async () => {
+    enableRecorderFallback();
+    const transcribe = vi.fn().mockResolvedValue("server voice turn");
+    const onVoiceSend = vi.fn();
+    const onVoiceStart = vi.fn();
+    const onVoiceEnd = vi.fn();
+    setup({ onVoiceSend, onVoiceStart, onVoiceEnd, transcribe });
+
+    fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
+    await triggerNetworkFallbackOntoRecorder();
+    fireEvent.click(screen.getByRole("button", { name: "Finish speaking and send now" }));
+
+    await waitFor(() => expect(transcribe).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onVoiceSend).toHaveBeenCalledWith("server voice turn"));
+    await waitFor(() => expect(onVoiceEnd).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start voice call" })).not.toBeInTheDocument();
+  });
+
   it("reconnects with backoff after a transient transcription failure without ending the call", async () => {
     enableRecorderFallback();
     const transcribe = vi

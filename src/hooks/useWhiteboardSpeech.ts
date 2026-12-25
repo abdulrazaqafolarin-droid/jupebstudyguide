@@ -48,6 +48,8 @@ const SILENCE_POLL_MS = 100;
 const SILENCE_RMS_THRESHOLD = 0.035;
 /** Give up on a silent call-mode recording instead of sending dead air. */
 const SILENCE_EMPTY_TIMEOUT_MS = 10_000;
+/** Without WebAudio the recorder cannot hear a pause; bound the call turn instead. */
+const NO_AUDIO_MONITOR_CALL_MAX_MS = 12_000;
 
 /**
  * Whiteboard voice input: browser streaming recognition when available,
@@ -148,21 +150,22 @@ export function useWhiteboardSpeech({
    * WebAudio we simply fall back to tap-to-finish.
    */
   const startSilenceMonitor = useCallback(
-    (stream: MediaStream, recorder: MediaRecorder, session: number) => {
+    (stream: MediaStream, recorder: MediaRecorder, session: number): boolean => {
       stopSilenceMonitor();
-      if (typeof window === "undefined") return;
+      if (typeof window === "undefined") return false;
       const AudioCtor =
         window.AudioContext ??
         (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) return;
+      if (!AudioCtor) return false;
       let context: AudioContext;
       try {
         context = new AudioCtor();
       } catch {
-        return;
+        return false;
       }
       let source: MediaStreamAudioSourceNode | null = null;
       let analyser: AnalyserNode | null = null;
+      let silentGain: GainNode | null = null;
       let timer: number | null = null;
       let cleaned = false;
       const cleanup = () => {
@@ -171,6 +174,16 @@ export function useWhiteboardSpeech({
         if (timer != null) window.clearInterval(timer);
         try {
           source?.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+        try {
+          analyser?.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+        try {
+          silentGain?.disconnect();
         } catch {
           // Already disconnected.
         }
@@ -184,13 +197,19 @@ export function useWhiteboardSpeech({
         source = context.createMediaStreamSource(stream);
         analyser = context.createAnalyser();
         analyser.fftSize = 512;
+        // A silent sink keeps the analyser graph pulled by the audio engine
+        // without routing the student's microphone back into the speakers.
+        silentGain = context.createGain();
+        silentGain.gain.value = 0;
         source.connect(analyser);
+        analyser.connect(silentGain);
+        silentGain.connect(context.destination);
         if (context.state === "suspended") {
           void context.resume().catch(() => undefined);
         }
       } catch {
         cleanup();
-        return;
+        return false;
       }
       const samples = new Uint8Array(analyser.fftSize);
       const startedAt = performance.now();
@@ -214,10 +233,24 @@ export function useWhiteboardSpeech({
           lastSpeechAt = now;
         }
         if (!heardSpeech && now - startedAt >= SILENCE_EMPTY_TIMEOUT_MS) {
-          // Nothing was said: cancel the clip without sending silence to the
-          // transcription service. Call mode will arm listening again.
+          const monitorLive = context.state === "running";
           cleanup();
           if (silenceCleanupRef.current === cleanup) silenceCleanupRef.current = null;
+          if (!monitorLive) {
+            // The meter could not observe the microphone (blocked/suspended).
+            // Let the real recording finish and transcribe instead of looping
+            // forever on discarded "silent" clips.
+            if (recorder.state !== "inactive") {
+              try {
+                recorder.stop();
+              } catch {
+                // Recorder already stopped; onstop will clean up.
+              }
+            }
+            return;
+          }
+          // Nothing was said: cancel the clip without sending silence to the
+          // transcription service. Call mode will arm listening again.
           discardSessionsRef.current.add(session);
           if (recorder.state !== "inactive") {
             try {
@@ -241,6 +274,7 @@ export function useWhiteboardSpeech({
         }
       }, SILENCE_POLL_MS);
       silenceCleanupRef.current = cleanup;
+      return true;
     },
     [stopSilenceMonitor],
   );
@@ -443,6 +477,13 @@ export function useWhiteboardSpeech({
         }
         return;
       }
+      const callModeRecorder = Boolean(onSubmitRef.current);
+      const monitorStarted =
+        callModeRecorder && startSilenceMonitor(stream, recorder, session);
+      // Fallback when WebAudio cannot meter the mic: end the call turn after a
+      // bounded window so recorded speech is still sent for transcription.
+      const recordingLimit =
+        callModeRecorder && !monitorStarted ? NO_AUDIO_MONITOR_CALL_MAX_MS : MAX_RECORDING_MS;
       recorderWatchdogRef.current = window.setTimeout(() => {
         if (recorderRef.current === recorder && recorder.state !== "inactive") {
           try {
@@ -451,10 +492,7 @@ export function useWhiteboardSpeech({
             // Recorder already stopped.
           }
         }
-      }, MAX_RECORDING_MS);
-      if (onSubmitRef.current) {
-        startSilenceMonitor(stream, recorder, session);
-      }
+      }, recordingLimit);
     },
     [
       clearRecorderWatchdog,

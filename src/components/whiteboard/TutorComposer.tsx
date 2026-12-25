@@ -503,6 +503,18 @@ export function TutorComposer({
                   {callStatusDetail}
                 </span>
               </span>
+              {speech.listening && (
+                <button
+                  type="button"
+                  onClick={() => toggleSpeech()}
+                  aria-label="Finish speaking and send now"
+                  title="Finish speaking and send this turn now"
+                  className="mt-0.5 inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-primary/30 bg-background/75 px-2 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/10 active:scale-95"
+                >
+                  <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                  Send now
+                </button>
+              )}
             </div>
           )}
           {showCallAlert && (

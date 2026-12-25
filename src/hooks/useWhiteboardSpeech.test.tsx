@@ -43,6 +43,8 @@ class FakeSpeechRecognition implements FakeRecognition {
 class FakeAnalyserNode {
   static loud = true;
   fftSize = 512;
+  connect = vi.fn();
+  disconnect = vi.fn();
 
   getByteTimeDomainData(samples: Uint8Array) {
     samples.fill(FakeAnalyserNode.loud ? 180 : 128);
@@ -51,11 +53,17 @@ class FakeAnalyserNode {
 
 class FakeAudioContext {
   state = "running";
+  destination = {};
   createMediaStreamSource = vi.fn(() => ({
     connect: vi.fn(),
     disconnect: vi.fn(),
   }));
   createAnalyser = vi.fn(() => new FakeAnalyserNode());
+  createGain = vi.fn(() => ({
+    gain: { value: 1 },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }));
   resume = vi.fn().mockResolvedValue(undefined);
   close = vi.fn().mockResolvedValue(undefined);
 }
@@ -305,6 +313,75 @@ describe("useWhiteboardSpeech", () => {
     expect(speech.result.current.status).toBe("idle");
     expect(speech.result.current.error).toBeNull();
     expect(speech.result.current.notice).toBeNull();
+  });
+
+  it("transcribes a call-mode recording when the audio meter is suspended instead of discarding forever", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("SpeechRecognition", undefined);
+    class SuspendedAudioContext extends FakeAudioContext {
+      state = "suspended";
+    }
+    vi.stubGlobal("AudioContext", SuspendedAudioContext);
+    FakeAnalyserNode.loud = false;
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit });
+
+    await act(async () => {
+      speech.result.current.toggle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      now = 10_000;
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
+    expect(speech.result.current.error).toBeNull();
+  });
+
+  it("bounds and transcribes a call-mode recording when WebAudio is unavailable", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", undefined);
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit });
+
+    await act(async () => {
+      speech.result.current.toggle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      now = 12_000;
+      vi.advanceTimersByTime(12_000);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
   });
 
   it("does not use the recorder-only fallback when no browser speech service exists", async () => {

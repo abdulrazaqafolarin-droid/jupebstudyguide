@@ -70,7 +70,9 @@ import {
 import {
   buildBoardTranscript,
   buildStepNarration,
+  buildStepNarrationPlan,
   captionTextFromNarration,
+  highlightStepNarration,
   narrationCacheKey,
   narrationTextFromLesson,
   spokenTranscriptFromLesson,
@@ -312,6 +314,7 @@ export default function WhiteboardTutorPage() {
   const narrationFrameRef = useRef<number | null>(null);
   const narrationBlockedRef = useRef(false);
   const playbackPausedRef = useRef(false);
+  const voiceHoldRef = useRef(false);
   const revealedCountRef = useRef(0);
   const pageIndexRef = useRef(0);
   /** Assistant messages whose <lesson> text should be spoken as a single answer. */
@@ -872,6 +875,30 @@ export default function WhiteboardTutorPage() {
     // teaching at writing pace instead of the next step starting to speak.
     if (wasLive) setNarrationMuted(true);
   }, [stopNarration]);
+
+  // Starting a call-style voice turn is a barge-in: pause the tutor's current
+  // beat (and live reveal) immediately so the mic never records the tutor.
+  // Cancelling resumes exactly where it paused; sending starts a fresh turn
+  // through runTurn, which clears the pause itself.
+  const holdLessonForVoice = useCallback(() => {
+    if (voiceHoldRef.current || playbackPausedRef.current) return;
+    const status = narrationStatusRef.current;
+    const livePlaying = activeRef.current?.mode === "live" && liveAutoPlay;
+    if (status !== "loading" && status !== "playing" && !livePlaying) return;
+    voiceHoldRef.current = true;
+    playbackPausedRef.current = true;
+    setPlaybackPaused(true);
+    const audio = narrationAudioRef.current;
+    if (audio && !audio.paused) audio.pause();
+    if (status === "playing") applyNarrationStatus("paused");
+  }, [applyNarrationStatus, liveAutoPlay]);
+
+  const releaseLessonVoiceHold = useCallback(() => {
+    if (!voiceHoldRef.current) return;
+    voiceHoldRef.current = false;
+    playbackPausedRef.current = false;
+    setPlaybackPaused(false);
+  }, []);
 
   const changeNarrationSpeed = useCallback(
     (speed: number) => {
@@ -1732,10 +1759,13 @@ export default function WhiteboardTutorPage() {
     ? { base64: attachment.base64, mimeType: attachment.mimeType, name: attachment.name }
     : null), [attachment]);
 
-  const send = useCallback(
-    (subjectOverride: string | null = null) => {
+  const submitPrompt = useCallback(
+    (
+      rawText: string,
+      options: { clearDraft?: boolean; subjectOverride?: string | null } = {},
+    ) => {
       if (busy || isProcessing || sharedView) return;
-      const text = input.trim();
+      const text = rawText.trim();
       const payload = pendingPayload();
       const current = activeRef.current;
       const sources = current?.sources ?? pendingSources;
@@ -1743,15 +1773,14 @@ export default function WhiteboardTutorPage() {
       if (!text && !payload && !hasDirectFile) return;
       const directPdf = payload?.mimeType === "application/pdf" || (!payload && hasDirectFile);
       const prompt = text || (directPdf ? MATERIAL_LESSON_PROMPT : PHOTO_LESSON_PROMPT);
-      setInput("");
+      if (options.clearDraft !== false) setInput("");
       clearAttachment();
       if (current) void runTurn(current, prompt, payload);
-      else startLesson(subjectOverride, prompt, payload);
+      else startLesson(options.subjectOverride ?? null, prompt, payload);
     },
     [
       busy,
       clearAttachment,
-      input,
       isProcessing,
       pendingPayload,
       pendingSources,
@@ -1759,6 +1788,22 @@ export default function WhiteboardTutorPage() {
       sharedView,
       startLesson,
     ],
+  );
+
+  const send = useCallback(
+    (subjectOverride: string | null = null) => {
+      submitPrompt(input, { clearDraft: true, subjectOverride });
+    },
+    [input, submitPrompt],
+  );
+
+  const sendVoice = useCallback(
+    (utterance: string) => {
+      // Voice starts a turn directly like a phone call, but any typed draft is
+      // left alone because the student did not send it.
+      submitPrompt(utterance, { clearDraft: false, subjectOverride: null });
+    },
+    [submitPrompt],
   );
 
   const patchSource = useCallback(
@@ -2435,6 +2480,16 @@ export default function WhiteboardTutorPage() {
   };
 
   const currentBoard = active?.board ?? null;
+  const currentNarrationPlan = useMemo(() => {
+    if (!currentBoard || narrationStepIndex == null) return null;
+    const step = currentBoard.steps[narrationStepIndex];
+    if (!step) return null;
+    return buildStepNarrationPlan(step, narrationStepIndex, currentBoard.steps.length);
+  }, [currentBoard, narrationStepIndex]);
+  const narrationSource =
+    narrationActive && narrationProgress != null && currentNarrationPlan
+      ? highlightStepNarration(currentNarrationPlan, narrationProgress)?.source ?? null
+      : null;
   const canContinueLesson = Boolean(
     active &&
       currentBoard?.steps.length &&
@@ -2815,6 +2870,7 @@ export default function WhiteboardTutorPage() {
             narrationStatus={narrationStatus}
             narrationProgress={narrationProgress}
             narrationStepIndex={narrationStepIndex}
+            narrationSource={narrationSource}
             narrationSpeed={narrationSpeed}
             onNarrationSpeed={sharedView ? undefined : cycleNarrationSpeed}
             onResumeNarration={sharedView ? undefined : resumeBlockedNarration}
@@ -2851,6 +2907,9 @@ export default function WhiteboardTutorPage() {
             value={input}
             onChange={setInput}
             onSend={send}
+            onVoiceSend={sendVoice}
+            onVoiceStart={holdLessonForVoice}
+            onVoiceEnd={releaseLessonVoiceHold}
             attachment={attachment}
             processing={isProcessing}
             onPickFile={handlePickFile}

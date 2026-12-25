@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Gauge, ImageIcon, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
-import { narrationWordIndex, narrationWordTokens } from "@/lib/lesson-narration";
+import { narrationWordIndex, narrationWordTokens, type StepNarrationSource } from "@/lib/lesson-narration";
 import {
   extractLessonText,
   type TutorPhase,
@@ -206,6 +206,8 @@ interface TranscriptPanelProps {
   narrationStatus?: BoardNarrationStatus;
   narrationProgress?: number | null;
   narrationStepIndex?: number | null;
+  /** Which surface the current spoken beat is highlighting. */
+  narrationSource?: StepNarrationSource | null;
   narrationSpeed?: number;
   onNarrationSpeed?: () => void;
   onResumeNarration?: () => void;
@@ -241,6 +243,7 @@ export function TranscriptPanel({
   narrationStatus = "idle",
   narrationProgress = null,
   narrationStepIndex = null,
+  narrationSource = null,
   narrationSpeed = 1,
   onNarrationSpeed,
   onResumeNarration,
@@ -487,6 +490,7 @@ export function TranscriptPanel({
                       activeParagraph={voiceParagraph}
                       active={narrating}
                       progress={narrating ? narrationProgress : null}
+                      suppressHighlight={narrationSource === "board"}
                       revealThroughParagraph={revealThroughParagraph}
                       stepLabels={message.narrationStepLabels}
                     />

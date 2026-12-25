@@ -13,6 +13,7 @@ import {
   planSplitAdjustment,
   rectLike,
   scrollDeltaToReveal,
+  type AvatarAnchor,
   type AvatarBehavior,
   type AvatarCommand,
   type AvatarFocus,
@@ -21,6 +22,7 @@ import {
   type RectLike,
 } from "@/lib/avatar-director";
 import {
+  activeNarrationRects,
   elementRect,
   findPhraseRect,
   targetRectForPhrase,
@@ -178,6 +180,7 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
   const lastUserSplitAtRef = useRef(0);
   const lastSplitRef = useRef(props.splitFraction);
   const lastAnchorSideRef = useRef<"left" | "right">("right");
+  const lastAnchorRef = useRef<AvatarAnchor | null>(null);
   const greetSessionRef = useRef("");
   const greetStartedAtRef = useRef(0);
   const lastUserScrollAtRef = useRef<{ board: number; transcript: number }>({
@@ -197,6 +200,7 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
       lastSplitRef.current = stateRef.current.splitFraction;
       lastUserSplitAtRef.current = 0;
       lastUserScrollAtRef.current = { board: 0, transcript: 0 };
+      lastAnchorRef.current = null;
     };
 
     const resetGreeting = (sessionId: string, now: number) => {
@@ -871,6 +875,7 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         }
       }
 
+      const avoidRects = activeNarrationRects();
       const anchor = chooseAvatarAnchor({
         viewport,
         main: mainRect,
@@ -882,8 +887,11 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         collapsed: st.collapsed,
         currentSide: lastAnchorSideRef.current,
         sideHysteresis: 520,
+        avoid: avoidRects,
+        previous: lastAnchorRef.current,
       });
       lastAnchorSideRef.current = anchor.side;
+      lastAnchorRef.current = anchor;
 
       const nextCommand: AvatarCommand = {
         behavior: finalBehavior,

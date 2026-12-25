@@ -105,9 +105,221 @@ export function clampSplitValue(value: number, min = 0.3, max = 0.78): number {
 }
 
 /**
+ * Approximate the screen rectangles the tutor occupies: body plus the status
+ * pill above its head. Used only for collision avoidance with highlighted
+ * words, so a slightly generous box is better than covering the next word.
+ */
+export function avatarFootprintRects(anchor: AvatarAnchor): RectLike[] {
+  const halfWidth = Math.max(24, Math.round(anchor.height * 0.34));
+  return [
+    rectLike({
+      left: anchor.x - halfWidth,
+      right: anchor.x + halfWidth,
+      top: anchor.y - anchor.height,
+      bottom: anchor.y,
+    }),
+    rectLike({
+      left: anchor.x - 104,
+      right: anchor.x + 104,
+      top: anchor.y - anchor.height - 38,
+      bottom: anchor.y - anchor.height - 10,
+    }),
+  ];
+}
+
+export function avatarOverlapsRects(
+  anchor: AvatarAnchor,
+  avoid: ReadonlyArray<RectLike>,
+  gap = 8,
+): boolean {
+  if (!avoid.length) return false;
+  const footprints = avatarFootprintRects(anchor);
+  return avoid.some((rect) =>
+    footprints.some(
+      (footprint) =>
+        footprint.left < rect.right + gap &&
+        footprint.right > rect.left - gap &&
+        footprint.top < rect.bottom + gap &&
+        footprint.bottom > rect.top - gap,
+    ),
+  );
+}
+
+function avatarAvoidOverlapArea(
+  anchor: AvatarAnchor,
+  avoid: ReadonlyArray<RectLike>,
+  gap: number,
+): number {
+  const footprints = avatarFootprintRects(anchor);
+  let total = 0;
+  for (const rect of avoid) {
+    for (const footprint of footprints) {
+      const width =
+        Math.min(footprint.right + gap, rect.right) -
+        Math.max(footprint.left - gap, rect.left);
+      const height =
+        Math.min(footprint.bottom + gap, rect.bottom) -
+        Math.max(footprint.top - gap, rect.top);
+      if (width > 0 && height > 0) total += width * height;
+    }
+  }
+  return total;
+}
+
+function chooseAvoidingAnchor({
+  base,
+  avoid,
+  previous,
+  main,
+  viewport,
+  composer,
+  collapsed,
+  hasMargin,
+}: {
+  base: AvatarAnchor;
+  avoid: ReadonlyArray<RectLike>;
+  previous?: AvatarAnchor | null;
+  main: RectLike;
+  viewport: { width: number; height: number };
+  composer?: RectLike | null;
+  collapsed?: boolean;
+  hasMargin: boolean;
+}): AvatarAnchor {
+  const leftMargin = main.left;
+  const rightMargin = viewport.width - main.right;
+  const leftX = Math.max(70, main.left - Math.min(116, Math.max(84, leftMargin * 0.58)));
+  const rightX = Math.min(
+    viewport.width - 70,
+    main.right + Math.min(116, Math.max(84, rightMargin * 0.58)),
+  );
+  const otherSide: "left" | "right" = base.side === "left" ? "right" : "left";
+
+  let best: AvatarAnchor | null = null;
+  let bestOverlap = Number.POSITIVE_INFINITY;
+  let bestCost = Number.POSITIVE_INFINITY;
+
+  const consider = (candidate: AvatarAnchor) => {
+    const overlap = avatarAvoidOverlapArea(candidate, avoid, 8);
+    const matchesPrevious =
+      previous != null &&
+      previous.layout === candidate.layout &&
+      previous.side === candidate.side &&
+      Math.abs(previous.y - candidate.y) <= 8;
+    const stay =
+      previous != null
+        ? Math.abs(candidate.y - previous.y) * 0.42 +
+          (candidate.side === previous.side ? 0 : 34) +
+          (candidate.layout === previous.layout ? 0 : 70) -
+          (matchesPrevious ? 72 : 0)
+        : 0;
+    // Crossing the board is a bigger move than sliding vertically, so side
+    // switches pay for the horizontal distance they travel as well.
+    const sideSwitch =
+      candidate.side === base.side ? 0 : 58 + Math.abs(candidate.x - base.x) * 0.35;
+    const cost =
+      Math.abs(candidate.y - base.y) +
+      sideSwitch +
+      (candidate.layout === base.layout ? 0 : 150) +
+      (candidate.layout === base.layout && candidate.side === base.side
+        ? Math.abs(candidate.x - base.x) * 0.15
+        : 0) +
+      stay;
+    const better =
+      overlap < bestOverlap || (overlap === bestOverlap && cost < bestCost);
+    if (better) {
+      best = candidate;
+      bestOverlap = overlap;
+      bestCost = cost;
+    }
+  };
+
+  const yCandidatesFor = (
+    height: number,
+    minY: number,
+    maxY: number,
+    layout: AvatarAnchor["layout"],
+  ): number[] => {
+    const clampY = (value: number) => Math.round(Math.max(minY, Math.min(maxY, value)));
+    const yCandidates = new Set<number>([
+      clampY(base.y),
+      clampY(minY),
+      clampY(maxY),
+    ]);
+    if (previous?.layout === layout) yCandidates.add(clampY(previous.y));
+    for (const rect of avoid) {
+      // Feet baseline: body extends upward by height, with the status pill ~38px
+      // above the head. Moving the feet just above or well below the active
+      // word clears both rectangles.
+      yCandidates.add(clampY(rect.top - 10));
+      yCandidates.add(clampY(rect.bottom + 10 + height));
+      yCandidates.add(clampY(rect.bottom + 10 + height + 38));
+    }
+    return Array.from(yCandidates);
+  };
+
+  const considerMargin = () => {
+    if (!hasMargin) return;
+    const height = clampAvatarHeight(viewport.height, viewport.width, false);
+    const maxY = Math.min(viewport.height - 16, main.bottom - 16);
+    const minY = Math.min(maxY, height + 48);
+    const yCandidates = yCandidatesFor(height, minY, maxY, "margin");
+    const sides: Array<"left" | "right"> = [base.side, otherSide].filter(
+      (side) => (side === "left" ? leftMargin >= 132 : rightMargin >= 132) || side === base.side,
+    );
+    for (const side of sides) {
+      const x = side === "left" ? leftX : rightX;
+      const roundedX = Math.round(
+        Math.min(viewport.width - 70, Math.max(70, x)),
+      );
+      for (const y of yCandidates) {
+        consider({ x: roundedX, y, height, layout: "margin", side });
+      }
+    }
+  };
+
+  const considerInside = () => {
+    const height = clampAvatarHeight(viewport.height, viewport.width, true);
+    const halfWidth = Math.round(height * 0.34);
+    const edge = halfWidth + 8;
+    const inset = Math.min(54, Math.max(36, main.width * 0.1));
+    const composerTop = composer?.top ?? main.bottom - (collapsed ? 56 : 76);
+    const bottomLimit = Math.max(
+      height + 8,
+      Math.min(viewport.height - 10, main.bottom - 8, composerTop - 4),
+    );
+    const topLimit = Math.max(
+      Math.min(bottomLimit, height * 0.55 + 8),
+      Math.min(bottomLimit, main.top + height * 0.72),
+    );
+    const yCandidates = yCandidatesFor(height, topLimit, bottomLimit, "inside");
+    const xForSide = (side: "left" | "right") => {
+      const rawX = side === "left" ? main.left + inset : main.right - inset;
+      return Math.round(Math.min(viewport.width - edge, Math.max(edge, rawX)));
+    };
+    for (const side of [base.side, otherSide]) {
+      const x = xForSide(side);
+      for (const y of yCandidates) {
+        consider({ x, y, height, layout: "inside", side });
+      }
+    }
+  };
+
+  if (base.layout === "margin") {
+    considerMargin();
+    considerInside();
+  } else {
+    considerInside();
+  }
+
+  return best ?? base;
+}
+
+/**
  * Pick where the tutor stands for a target. On desktop with real side margins
  * it stays in the margin so it never covers the lesson. On phones it steps into
  * the nearest lower corner, small and transparent, so the lesson stays legible.
+ * While narration highlights words, the inside anchor shifts up/down or to the
+ * other side so the tutor never sits over the word being spoken next.
  */
 export function chooseAvatarAnchor({
   viewport,
@@ -120,6 +332,8 @@ export function chooseAvatarAnchor({
   collapsed,
   currentSide,
   sideHysteresis = 0,
+  avoid,
+  previous,
 }: {
   viewport: { width: number; height: number };
   main: RectLike;
@@ -131,6 +345,10 @@ export function chooseAvatarAnchor({
   collapsed?: boolean;
   currentSide?: "left" | "right";
   sideHysteresis?: number;
+  /** Highlighted current/upcoming word rects the tutor must not cover. */
+  avoid?: ReadonlyArray<RectLike>;
+  /** Last anchor, for a small hysteresis preference while avoiding words. */
+  previous?: AvatarAnchor | null;
 }): AvatarAnchor {
   const centerX = main.left + main.width / 2;
   const targetX = target?.x ?? centerX + main.width * 0.2;
@@ -185,13 +403,24 @@ export function chooseAvatarAnchor({
       ? Math.max(70, main.left - Math.min(116, Math.max(84, leftMargin * 0.58)))
       : Math.min(viewport.width - 70, main.right + Math.min(116, Math.max(84, rightMargin * 0.58)));
     const y = Math.min(viewport.height - 16, main.bottom - 16);
-    return {
+    const baseAnchor: AvatarAnchor = {
       x: Math.round(x),
       y: Math.round(y),
       height,
       layout: "margin",
       side: preferLeft ? "left" : "right",
     };
+    if (!avoid?.length) return baseAnchor;
+    return chooseAvoidingAnchor({
+      base: baseAnchor,
+      avoid,
+      previous,
+      main,
+      viewport,
+      composer,
+      collapsed,
+      hasMargin: true,
+    });
   }
 
   const height = clampAvatarHeight(viewport.height, viewport.width, true);
@@ -205,13 +434,24 @@ export function chooseAvatarAnchor({
     main.top + height * 0.72,
     Math.min(viewport.height - 10, main.bottom - 8, composerTop - 4),
   );
-  return {
+  const baseAnchor: AvatarAnchor = {
     x: Math.round(Math.min(viewport.width - edge, Math.max(edge, x))),
     y: Math.round(y),
     height,
     layout: "inside",
     side,
   };
+  if (!avoid?.length) return baseAnchor;
+  return chooseAvoidingAnchor({
+    base: baseAnchor,
+    avoid,
+    previous,
+    main,
+    viewport,
+    composer,
+    collapsed,
+    hasMargin: false,
+  });
 }
 
 export function pickAvatarArm(anchor: AvatarAnchor, target: AvatarPoint | null): "left" | "right" {
@@ -332,7 +572,6 @@ export function avatarStatusText({
   if (behavior === "listening") return "Listening — ask me anything";
   if (behavior === "idle") return "Ready — ask me anything";
   if (focus === "transcript") {
-    if (behavior === "listening") return "Listening on the note side";
     if (behavior === "pointing" && targetPhrase) {
       return `Pointing at “${truncateStatus(targetPhrase, 26)}” in the notes`;
     }

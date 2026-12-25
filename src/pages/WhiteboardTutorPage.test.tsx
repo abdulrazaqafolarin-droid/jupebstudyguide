@@ -74,6 +74,16 @@ async function makePdfFile(name = "worksheet.pdf"): Promise<File> {
   return new File([bytes as BlobPart], name, { type: "application/pdf" });
 }
 
+async function openBoardTools() {
+  const expand = screen.queryByRole("button", { name: "Expand board tools" });
+  if (expand) fireEvent.click(expand);
+}
+
+async function clickNextBoardPage() {
+  await openBoardTools();
+  fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+}
+
 describe("WhiteboardTutorPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -101,9 +111,9 @@ describe("WhiteboardTutorPage", () => {
 
     // jsdom reports a zero-height board, so the adaptive paginator shows one
     // note per page and the remaining notes are reachable with the pager.
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(await screen.findByText("Vertical displacement")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(await screen.findByText("Time of flight is 2.0 s.")).toBeInTheDocument();
 
     // The lesson is spoken in the transcript; the board JSON never leaks into it.
@@ -392,7 +402,7 @@ describe("WhiteboardTutorPage", () => {
 
     release();
     expect(await screen.findByText(/Gravity only acts downwards/)).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(await screen.findByText("Resolve the vertical part first.")).toBeInTheDocument();
   });
 
@@ -538,11 +548,11 @@ describe("WhiteboardTutorPage", () => {
     expect(
       screen.getByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(await screen.findByText("Vertical displacement")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(await screen.findByText("Time of flight is 2.0 s.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
+    await clickNextBoardPage();
     expect(
       await screen.findByText("Never mix horizontal and vertical time."),
     ).toBeInTheDocument();
@@ -667,6 +677,7 @@ describe("WhiteboardTutorPage", () => {
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
 
+    await openBoardTools();
     fireEvent.click(screen.getByRole("button", { name: "Lesson settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Lesson settings" });
     fireEvent.click(within(dialog).getByRole("button", { name: "A bit shaky" }));

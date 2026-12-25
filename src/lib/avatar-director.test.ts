@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  avatarOverlapsRects,
   avatarStatusText,
   chooseAvatarAnchor,
   clampSplitValue,
@@ -33,6 +34,86 @@ describe("avatar layout director", () => {
     expect(anchor.height).toBeGreaterThanOrEqual(176);
     expect(anchor.height).toBeLessThanOrEqual(280);
     expect(anchor.y).toBeLessThanOrEqual(860);
+  });
+
+  it("moves smoothly in the desktop margin when a highlighted word sits under the avatar", () => {
+    const viewport = { width: 1440, height: 900 };
+    const main = rectLike({ left: 336, top: 70, right: 1104, bottom: 860 });
+    const base = chooseAvatarAnchor({
+      viewport,
+      main,
+      target: { x: 420, y: 300 },
+      focus: "board",
+      behavior: "pointing",
+    });
+    expect(base.layout).toBe("margin");
+    expect(base.side).toBe("left");
+
+    // A word highlighted at the left edge of the board overlaps the avatar's
+    // margin footprint, so the tutor must slide vertically to clear it.
+    const word = rectLike({ left: 200, top: 620, right: 280, bottom: 646 });
+    const moved = chooseAvatarAnchor({
+      viewport,
+      main,
+      target: { x: 420, y: 300 },
+      focus: "board",
+      behavior: "pointing",
+      avoid: [word],
+      previous: base,
+    });
+    expect(moved.layout).toBe("margin");
+    expect(moved.side).toBe("left");
+    expect(avatarOverlapsRects(moved, [word])).toBe(false);
+    expect(Math.abs(moved.y - base.y)).toBeGreaterThan(8);
+  });
+
+  it("steps boardward inside when a tall highlight blocks the only margin lane", () => {
+    const viewport = { width: 960, height: 900 };
+    const main = rectLike({ left: 200, top: 70, right: 860, bottom: 860 });
+    const blocking = rectLike({ left: 0, top: 80, right: 170, bottom: 870 });
+    const moved = chooseAvatarAnchor({
+      viewport,
+      main,
+      target: { x: 300, y: 300 },
+      focus: "board",
+      behavior: "pointing",
+      avoid: [blocking],
+    });
+    expect(moved.layout).toBe("inside");
+    expect(avatarOverlapsRects(moved, [blocking])).toBe(false);
+  });
+
+  it("switches sides or shifts vertically when a phone highlight covers the avatar", () => {
+    const viewport = { width: 390, height: 844 };
+    const main = rectLike({ left: 12, top: 60, right: 378, bottom: 820 });
+    const common = {
+      viewport,
+      main,
+      target: { x: 330, y: 200 },
+      focus: "board" as const,
+      behavior: "explaining" as const,
+    };
+    const base = chooseAvatarAnchor(common);
+    expect(base.layout).toBe("inside");
+    expect(base.side).toBe("right");
+
+    const lowerWord = rectLike({ left: 286, top: 630, right: 354, bottom: 660 });
+    const moved = chooseAvatarAnchor({ ...common, avoid: [lowerWord], previous: base });
+    expect(avatarOverlapsRects(moved, [lowerWord])).toBe(false);
+
+    const shiftedWord = rectLike({ left: 286, top: 650, right: 354, bottom: 680 });
+    const held = chooseAvatarAnchor({
+      ...common,
+      avoid: [shiftedWord],
+      previous: moved,
+    });
+    expect(avatarOverlapsRects(held, [shiftedWord])).toBe(false);
+    expect(held).toEqual(moved);
+
+    const wall = rectLike({ left: 280, top: 100, right: 370, bottom: 800 });
+    const switched = chooseAvatarAnchor({ ...common, avoid: [wall] });
+    expect(switched.side).toBe("left");
+    expect(avatarOverlapsRects(switched, [wall])).toBe(false);
   });
 
   it("does not cross the lesson for a small target-side change", () => {

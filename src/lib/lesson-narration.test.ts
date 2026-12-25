@@ -1,17 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  boardNarrationUnitForToken,
+  boardNarrationUnits,
+  boardNarrationUnitsForBody,
   buildBoardTranscript,
   buildStepNarration,
+  buildStepNarrationPlan,
   captionTextFromNarration,
+  flattenBoardNarrationUnits,
+  highlightStepNarration,
   narrationTextFromLesson,
   narrationWordIndex,
   narrationWordTokens,
   speakableMath,
   spokenTranscriptFromLesson,
   stepTranscriptText,
+  stripBoardNarrationMarkers,
   synthesizeNarrationAudio,
   synthesizeNarrationWithRetry,
 } from "./lesson-narration";
+import { parseBoardMarkdown } from "./board-markdown";
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -62,7 +70,13 @@ describe("lesson narration helpers", () => {
     const second = stepTranscriptText(steps[1], 1, 2);
     expect(first).toBe("Let's begin. Idea. Horizontal speed stays fixed.");
     expect(first).not.toContain("[excited]");
-    expect(second).toContain("Answer. Range depends on horizontal speed. Can you say why?");
+    expect(second).toContain(
+      "Answer. Range depends on horizontal speed. Range is 20 m. Can you say why?",
+    );
+    expect(second.indexOf("Range depends on horizontal speed.")).toBeLessThan(
+      second.indexOf("Range is 20 m."),
+    );
+    expect(second.indexOf("Range is 20 m.")).toBeLessThan(second.indexOf("Can you say why?"));
     expect(second).not.toContain("And that's the lesson.");
     expect(buildBoardTranscript(steps, 0, 2)).toBe(`${first}\n\n${second}`);
     // Appended live steps only write the new step into the transcript.
@@ -139,6 +153,163 @@ describe("lesson narration helpers", () => {
     expect(text).toContain("[excited] Answer.");
     expect(text).toContain("So the time of flight is two seconds.");
     expect(text).toContain("What if the speed doubled?");
+  });
+
+
+  it("interleaves marked board beats with explanation and maps active board words", () => {
+    const step = {
+      kind: "concept" as const,
+      label: "Slope",
+      body: "Acceleration is constant.\n\n$a = 5\\,m/s$",
+      speak:
+        "Watch how velocity changes. [board]Acceleration is constant[/board] because the gradient stays the same. The rule is [board]a = 5\\,m/s[/board] on this graph.",
+    };
+    const plan = buildStepNarrationPlan(step, 0, 2);
+    expect(plan.text).not.toMatch(/\[\/?board\]/i);
+    expect(plan.caption).not.toMatch(/\[\/?board\]/i);
+    expect(plan.segments.map((segment) => segment.source)).toEqual([
+      "transcript",
+      "transcript",
+      "board",
+      "transcript",
+      "board",
+      "transcript",
+    ]);
+    expect(plan.segments[0].text).toBe("Let's begin. Slope.");
+    const firstBoard = plan.segments[2];
+    expect(firstBoard.text).toBe("Acceleration is constant");
+    expect(firstBoard.boardTokens).toEqual([0, 1, 2]);
+
+    const prefixHighlight = highlightStepNarration(
+      plan,
+      (plan.segments[0].start + plan.segments[0].end) / 2,
+    );
+    expect(prefixHighlight?.source).toBe("transcript");
+    expect(prefixHighlight?.boardTokenIndex).toBeNull();
+
+    const boardHighlight = highlightStepNarration(
+      plan,
+      (firstBoard.start + firstBoard.end) / 2,
+    );
+    expect(boardHighlight?.source).toBe("board");
+    expect(boardHighlight?.boardTokenIndex).not.toBeNull();
+    expect(boardHighlight?.boardTokenIndex).toBeGreaterThanOrEqual(0);
+
+    const secondBoard = plan.segments[4];
+    const secondHighlight = highlightStepNarration(
+      plan,
+      (secondBoard.start + secondBoard.end) / 2,
+    );
+    expect(secondHighlight?.source).toBe("board");
+    expect(secondHighlight?.boardTokenIndex).not.toBeNull();
+    expect(secondHighlight?.boardTokenIndex).toBeGreaterThanOrEqual(3);
+
+    const closingHighlight = highlightStepNarration(plan, 1);
+    expect(closingHighlight?.source).toBe("transcript");
+    expect(closingHighlight?.boardTokenIndex).toBeNull();
+    expect(narrationTextFromLesson("Use [board]voltage[/board] here.")).toBe(
+      "Use voltage here.",
+    );
+  });
+
+  it("maps board narration units across markdown, maths, code, lists and tables", () => {
+    const body = [
+      "## **Speed** and $v_0$",
+      "",
+      "- Read `v = d/t` carefully",
+      "",
+      "```",
+      "x = 2 + y",
+      "```",
+      "",
+      "$$a = \\frac{v}{t}$$",
+      "",
+      "| Name | Value |",
+      "| --- | --- |",
+      "| *force* | $F = ma$ |",
+      "",
+      "---",
+    ].join("\n");
+    const blocks = parseBoardMarkdown(body);
+    const units = boardNarrationUnits(blocks);
+    expect(units.map((unit) => unit.tokens)).toEqual([
+      ["Speed"],
+      ["and"],
+      ["v", "sub", "0"],
+      ["Read"],
+      ["v"],
+      ["="],
+      ["d/t"],
+      ["carefully"],
+      ["x", "=", "2", "+", "y"],
+      ["a", "=", "v", "over", "t"],
+      ["Name"],
+      ["Value"],
+      ["force"],
+      ["F", "=", "ma"],
+    ]);
+    expect(boardNarrationUnitsForBody(body)).toEqual(units);
+    const flattened = flattenBoardNarrationUnits(units);
+    expect(flattened).toHaveLength(26);
+    expect(boardNarrationUnitForToken(units, 0)).toBe(0);
+    expect(boardNarrationUnitForToken(units, 2)).toBe(2);
+    expect(boardNarrationUnitForToken(units, 4)).toBe(2);
+    expect(boardNarrationUnitForToken(units, 5)).toBe(3);
+    expect(boardNarrationUnitForToken(units, 15)).toBe(9);
+    expect(boardNarrationUnitForToken(units, 24)).toBe(13);
+    expect(boardNarrationUnitForToken(units, 26)).toBeNull();
+    expect(boardNarrationUnitForToken(units, -1)).toBeNull();
+    expect(boardNarrationUnitForToken(units, null)).toBeNull();
+  });
+
+  it("strips stray board markers from board units and visible narration", () => {
+    expect(stripBoardNarrationMarkers("Alpha [board]beta[/board] gamma")).toBe(
+      "Alpha beta gamma",
+    );
+    expect(stripBoardNarrationMarkers("Alpha [BOARD]beta[/BOARD] [board gamma").trim()).toBe(
+      "Alpha beta gamma",
+    );
+    expect(boardNarrationUnitsForBody("[board]Alpha[/board] beta [board")).toEqual([
+      { tokens: ["Alpha"] },
+      { tokens: ["beta"] },
+    ]);
+    expect(narrationTextFromLesson("Use [board]voltage[/board] here [board")).toBe(
+      "Use voltage here",
+    );
+  });
+
+  it("keeps captions, timed segments and board highlights inside the speech cap", () => {
+    const longSpeak =
+      "First sentence explains. [board]Board phrase one[/board] " +
+      "reason ".repeat(260) +
+      "[board]Board phrase two[/board] Ending.";
+    const step = {
+      kind: "step" as const,
+      label: "Label [board] [board",
+      body: "Board phrase one [board]\n\nBoard phrase two",
+      speak: longSpeak,
+    };
+    const plan = buildStepNarrationPlan(step, 0, 2);
+    expect(plan.text.length).toBeLessThanOrEqual(1200);
+    expect(plan.caption).toBe(captionTextFromNarration(plan.text));
+    expect(plan.caption).not.toMatch(/\[\/?board/i);
+    expect(plan.caption).not.toContain("[board");
+    expect(plan.segments.map((segment) => segment.text).join(" ")).toBe(plan.caption);
+    expect(plan.segments.length).toBeGreaterThan(1);
+    expect(stepTranscriptText(step, 0, 2)).toBe(plan.caption);
+    expect(plan.caption.startsWith("Let's begin. Label.")).toBe(true);
+    expect(highlightStepNarration(plan, 1)).not.toBeNull();
+
+    const legacyPlan = buildStepNarrationPlan(
+      { kind: "concept", label: "Long", body: "word ".repeat(400) },
+      0,
+      2,
+    );
+    expect(legacyPlan.text.length).toBeLessThanOrEqual(1200);
+    expect(legacyPlan.caption).toBe(captionTextFromNarration(legacyPlan.text));
+    expect(legacyPlan.segments.map((segment) => segment.text).join(" ")).toBe(
+      legacyPlan.caption,
+    );
   });
 
   it("puts the visual cue before the spoken reasoning", () => {

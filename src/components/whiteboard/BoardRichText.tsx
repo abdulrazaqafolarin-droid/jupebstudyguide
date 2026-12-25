@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import type { ReactNode } from "react";
 import katex from "katex";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,11 @@ import {
   type BoardInline,
 } from "@/lib/board-markdown";
 import { splitGraphemes } from "@/lib/board-writing";
+import {
+  boardNarrationUnitForToken,
+  boardNarrationUnits,
+  stripBoardNarrationMarkers,
+} from "@/lib/lesson-narration";
 import { BOARD_HEADING_COLORS, type BoardHeadingColor } from "@/lib/whiteboard-tutor";
 
 interface BoardRichTextProps {
@@ -20,6 +25,15 @@ interface BoardRichTextProps {
   compact?: boolean;
   /** Explicit heading colour for a whole note. */
   headingColor?: BoardHeadingColor | null;
+  /** Flattened spoken board token highlighted while narration reads it. */
+  activeBoardTokenIndex?: number | null;
+}
+
+const ACTIVE_WORD_CLASS =
+  "rounded-[3px] bg-primary/25 text-foreground underline decoration-primary decoration-2 underline-offset-2";
+
+interface BoardUnitAllocator {
+  cursor: number;
 }
 
 function colorForHeading(text: string, explicit?: BoardHeadingColor | null): string | null {
@@ -78,47 +92,145 @@ function renderInline(
   tokens: BoardInline[],
   budget: { remaining: number },
   keyPrefix: string,
+  alloc: BoardUnitAllocator,
+  activeUnitId: number | null,
 ): ReactNode[] {
   const output: ReactNode[] = [];
   tokens.forEach((token, index) => {
     const key = `${keyPrefix}-${index}`;
-    if (budget.remaining <= 0) return;
 
     switch (token.type) {
       case "text": {
-        const graphemes = splitGraphemes(token.text);
-        const take = Math.max(0, Math.min(graphemes.length, budget.remaining));
-        const visible = graphemes.slice(0, take).join("");
-        budget.remaining -= take;
-        if (visible) output.push(<span key={key}>{visible}</span>);
+        const parts = token.text.split(/(\s+)/).filter((part) => part.length > 0);
+        if (activeUnitId == null) {
+          let remaining = budget.remaining;
+          let visibleText = "";
+          for (const part of parts) {
+            const graphemes = splitGraphemes(part);
+            const take = Math.max(0, Math.min(graphemes.length, remaining));
+            visibleText += graphemes.slice(0, take).join("");
+            remaining = Math.max(0, remaining - graphemes.length);
+            if (!/^\s+$/.test(part)) alloc.cursor += 1;
+          }
+          budget.remaining = remaining;
+          if (visibleText) output.push(<Fragment key={key}>{visibleText}</Fragment>);
+          break;
+        }
+        const nodes: ReactNode[] = [];
+        let remaining = budget.remaining;
+        parts.forEach((part, partIndex) => {
+          const graphemes = splitGraphemes(part);
+          const take = Math.max(0, Math.min(graphemes.length, remaining));
+          const visible = graphemes.slice(0, take).join("");
+          remaining = Math.max(0, remaining - graphemes.length);
+          if (/^\s+$/.test(part)) {
+            if (visible) nodes.push(visible);
+            return;
+          }
+          const unitId = alloc.cursor++;
+          if (!visible) return;
+          const active = unitId === activeUnitId;
+          nodes.push(
+            <span
+              key={`${key}-w${partIndex}`}
+              data-board-narration-unit={unitId}
+              data-board-narration-active={active ? "true" : undefined}
+              className={active ? ACTIVE_WORD_CLASS : undefined}
+            >
+              {visible}
+            </span>,
+          );
+        });
+        budget.remaining = remaining;
+        if (nodes.length) output.push(<Fragment key={key}>{nodes}</Fragment>);
         break;
       }
       case "break":
-        budget.remaining -= 1;
-        output.push(<br key={key} />);
+        if (budget.remaining > 0) {
+          budget.remaining -= 1;
+          output.push(<br key={key} />);
+        } else {
+          budget.remaining = 0;
+        }
         break;
       case "code": {
-        const graphemes = splitGraphemes(token.text);
-        const visible = graphemes.slice(0, budget.remaining).join("");
-        budget.remaining -= graphemes.length;
-        output.push(
-          <code
-            key={key}
-            className="rounded bg-secondary/70 px-1 py-0.5 font-mono text-[0.86em] text-primary"
-          >
-            {visible}
-          </code>,
-        );
+        const parts = token.text.split(/(\s+)/).filter((part) => part.length > 0);
+        if (activeUnitId == null) {
+          let remaining = budget.remaining;
+          let visibleText = "";
+          for (const part of parts) {
+            const graphemes = splitGraphemes(part);
+            const take = Math.max(0, Math.min(graphemes.length, remaining));
+            visibleText += graphemes.slice(0, take).join("");
+            remaining = Math.max(0, remaining - graphemes.length);
+            if (!/^\s+$/.test(part)) alloc.cursor += 1;
+          }
+          budget.remaining = remaining;
+          if (visibleText) {
+            output.push(
+              <code
+                key={key}
+                className="rounded bg-secondary/70 px-1 py-0.5 font-mono text-[0.86em] text-primary"
+              >
+                {visibleText}
+              </code>,
+            );
+          }
+          break;
+        }
+        const nodes: ReactNode[] = [];
+        let remaining = budget.remaining;
+        parts.forEach((part, partIndex) => {
+          const graphemes = splitGraphemes(part);
+          const take = Math.max(0, Math.min(graphemes.length, remaining));
+          const visible = graphemes.slice(0, take).join("");
+          remaining = Math.max(0, remaining - graphemes.length);
+          if (/^\s+$/.test(part)) {
+            if (visible) nodes.push(visible);
+            return;
+          }
+          const unitId = alloc.cursor++;
+          if (!visible) return;
+          const active = unitId === activeUnitId;
+          nodes.push(
+            <span
+              key={`${key}-c${partIndex}`}
+              data-board-narration-unit={unitId}
+              data-board-narration-active={active ? "true" : undefined}
+              className={active ? ACTIVE_WORD_CLASS : undefined}
+            >
+              {visible}
+            </span>,
+          );
+        });
+        budget.remaining = remaining;
+        if (nodes.length) {
+          output.push(
+            <code
+              key={key}
+              className="rounded bg-secondary/70 px-1 py-0.5 font-mono text-[0.86em] text-primary"
+            >
+              {nodes}
+            </code>,
+          );
+        }
         break;
       }
       case "math": {
+        const unitId = alloc.cursor++;
+        const active = activeUnitId != null && unitId === activeUnitId;
         const graphemes = splitGraphemes(token.latex);
         if (budget.remaining >= graphemes.length) {
           budget.remaining -= graphemes.length;
           output.push(
             <span
               key={key}
-              className="inline-block max-w-full overflow-x-auto align-middle"
+              data-board-narration-unit={activeUnitId != null ? unitId : undefined}
+              data-board-narration-active={active ? "true" : undefined}
+              className={cn(
+                "inline-block max-w-full overflow-x-auto rounded-[3px] align-middle",
+                active && "bg-primary/25 text-foreground shadow-[inset_0_-2px_0_hsl(var(--primary))]",
+              )}
               dangerouslySetInnerHTML={{
                 __html: katex.renderToString(token.latex, {
                   throwOnError: false,
@@ -129,19 +241,30 @@ function renderInline(
               }}
             />,
           );
-        } else {
+        } else if (budget.remaining > 0) {
           const visible = graphemes.slice(0, budget.remaining).join("");
           budget.remaining = 0;
           output.push(
-            <code key={key} className="font-mono text-[0.86em] text-muted-foreground">
+            <code
+              key={key}
+              data-board-narration-unit={activeUnitId != null ? unitId : undefined}
+              data-board-narration-active={active ? "true" : undefined}
+              className={cn(
+                "rounded-[3px] font-mono text-[0.86em] text-muted-foreground",
+                active && ACTIVE_WORD_CLASS,
+              )}
+            >
               {visible}
             </code>,
           );
+        } else {
+          budget.remaining = 0;
         }
         break;
       }
       default: {
-        const children = renderInline(token.children, budget, key);
+        const children = renderInline(token.children, budget, key, alloc, activeUnitId);
+        if (!children.length) return;
         switch (token.type) {
           case "strong":
             output.push(
@@ -251,10 +374,14 @@ function renderHeading(
   block: Extract<BoardBlock, { type: "heading" }>,
   budget: { remaining: number },
   key: string,
+  alloc: BoardUnitAllocator,
+  activeUnitId: number | null,
   headingColor?: BoardHeadingColor | null,
 ) {
   const text = block.children.map((token) => ("text" in token ? token.text : "")).join("");
   const color = colorForHeading(text, headingColor);
+  const children = renderInline(block.children, budget, key, alloc, activeUnitId);
+  if (!children.length) return null;
   const size =
     block.level === 1
       ? "text-[17px]"
@@ -269,7 +396,7 @@ function renderHeading(
       className={cn("mt-1 font-bold leading-tight tracking-[-0.01em]", size)}
       style={color ? { color } : undefined}
     >
-      {renderInline(block.children, budget, key)}
+      {children}
     </p>
   );
 }
@@ -281,8 +408,16 @@ export function BoardRichText({
   typing = false,
   compact = false,
   headingColor,
+  activeBoardTokenIndex = null,
 }: BoardRichTextProps) {
-  const blocks = useMemo(() => parseBoardMarkdown(content), [content]);
+  const sanitizedContent = useMemo(() => stripBoardNarrationMarkers(content), [content]);
+  const blocks = useMemo(() => parseBoardMarkdown(sanitizedContent), [sanitizedContent]);
+  const units = useMemo(() => boardNarrationUnits(blocks), [blocks]);
+  const activeUnitId = useMemo(
+    () => boardNarrationUnitForToken(units, activeBoardTokenIndex),
+    [units, activeBoardTokenIndex],
+  );
+  const alloc: BoardUnitAllocator = { cursor: 0 };
   const budget = { remaining: typeof reveal === "number" ? Math.max(0, reveal) : Number.MAX_SAFE_INTEGER };
   const total = useMemo(() => blocks.reduce((sum, block) => sum + blockChars(block), 0), [blocks]);
   const finished = typeof reveal !== "number" || reveal >= total;
@@ -290,38 +425,53 @@ export function BoardRichText({
   const nodes: ReactNode[] = [];
   blocks.forEach((block, index) => {
     const key = `block-${index}`;
-    if (budget.remaining <= 0 && block.type !== "divider") return;
 
     switch (block.type) {
-      case "heading":
-        nodes.push(renderHeading(block, budget, key, headingColor));
+      case "heading": {
+        const node = renderHeading(block, budget, key, alloc, activeUnitId, headingColor);
+        if (node) nodes.push(node);
         break;
-      case "paragraph":
-        nodes.push(
-          <p key={key} className={cn("mt-0.5", compact ? "text-[11.5px]" : "text-[12.5px]")}>
-            {renderInline(block.children, budget, key)}
-          </p>,
-        );
+      }
+      case "paragraph": {
+        const children = renderInline(block.children, budget, key, alloc, activeUnitId);
+        if (children.length) {
+          nodes.push(
+            <p key={key} className={cn("mt-0.5", compact ? "text-[11.5px]" : "text-[12.5px]")}>
+              {children}
+            </p>,
+          );
+        }
         break;
-      case "quote":
-        nodes.push(
-          <blockquote
-            key={key}
-            className="mt-1 border-l-2 border-primary/45 pl-2 text-muted-foreground"
-          >
-            {renderInline(block.children, budget, key)}
-          </blockquote>,
-        );
+      }
+      case "quote": {
+        const children = renderInline(block.children, budget, key, alloc, activeUnitId);
+        if (children.length) {
+          nodes.push(
+            <blockquote
+              key={key}
+              className="mt-1 border-l-2 border-primary/45 pl-2 text-muted-foreground"
+            >
+              {children}
+            </blockquote>,
+          );
+        }
         break;
+      }
       case "list": {
-        const items = block.items.map((item, itemIndex) => (
-          <li key={`${key}-item-${itemIndex}`} className="flex items-start gap-1.5">
-            <span className="mt-[0.15em] shrink-0 text-primary/80" aria-hidden="true">
-              {block.ordered ? `${itemIndex + 1}.` : "•"}
-            </span>
-            <span className="min-w-0 flex-1">{renderInline(item, budget, `${key}-i${itemIndex}`)}</span>
-          </li>
-        ));
+        const items: ReactNode[] = [];
+        block.items.forEach((item, itemIndex) => {
+          const children = renderInline(item, budget, `${key}-i${itemIndex}`, alloc, activeUnitId);
+          if (!children.length) return;
+          items.push(
+            <li key={`${key}-item-${itemIndex}`} className="flex items-start gap-1.5">
+              <span className="mt-[0.15em] shrink-0 text-primary/80" aria-hidden="true">
+                {block.ordered ? `${itemIndex + 1}.` : "•"}
+              </span>
+              <span className="min-w-0 flex-1">{children}</span>
+            </li>,
+          );
+        });
+        if (!items.length) break;
         nodes.push(
           block.ordered ? (
             <ol key={key} className="mt-1 space-y-0.5 pl-0.5">
@@ -335,22 +485,41 @@ export function BoardRichText({
         );
         break;
       }
-      case "code":
+      case "code": {
+        const unitId = alloc.cursor++;
+        const active = activeUnitId != null && unitId === activeUnitId;
+        const visibleCode = block.code.slice(0, Math.max(0, budget.remaining));
+        budget.remaining = Math.max(0, budget.remaining - block.code.length);
+        if (!visibleCode) break;
         nodes.push(
           <pre
             key={key}
             className="mt-1 overflow-x-auto rounded-lg border border-border/60 bg-secondary/55 px-2 py-1.5 font-mono text-[10.5px] leading-relaxed"
           >
-            <code>{block.code.slice(0, Math.max(0, budget.remaining))}</code>
+            <code
+              data-board-narration-unit={activeUnitId != null ? unitId : undefined}
+              data-board-narration-active={active ? "true" : undefined}
+              className={active ? "rounded-[3px] bg-primary/25 text-foreground" : undefined}
+            >
+              {visibleCode}
+            </code>
           </pre>,
         );
-        budget.remaining -= block.code.length;
         break;
-      case "math":
+      }
+      case "math": {
+        const unitId = alloc.cursor++;
+        const active = activeUnitId != null && unitId === activeUnitId;
         if (budget.remaining >= block.latex.length || finished) {
           nodes.push(
             <div key={key} className="mt-1 overflow-x-auto text-center">
               <span
+                data-board-narration-unit={activeUnitId != null ? unitId : undefined}
+                data-board-narration-active={active ? "true" : undefined}
+                className={cn(
+                  "inline-block rounded-[3px]",
+                  active && "bg-primary/25 text-foreground shadow-[inset_0_-2px_0_hsl(var(--primary))]",
+                )}
                 dangerouslySetInnerHTML={{
                   __html: katex.renderToString(block.latex, {
                     throwOnError: false,
@@ -362,45 +531,62 @@ export function BoardRichText({
               />
             </div>,
           );
-          budget.remaining -= block.latex.length;
+          budget.remaining = Math.max(0, budget.remaining - block.latex.length);
         } else {
           budget.remaining = 0;
         }
         break;
-      case "table":
-        nodes.push(
-          <div key={key} className="mt-1.5 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[11px]">
-              <thead>
-                <tr>
-                  {block.headers.map((header, headerIndex) => (
-                    <th
-                      key={`${key}-h-${headerIndex}`}
-                      className="border-b border-border/70 px-1.5 py-1 font-semibold text-muted-foreground"
-                    >
-                      {renderInline(header, budget, `${key}-h${headerIndex}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row, rowIndex) => (
-                  <tr key={`${key}-r-${rowIndex}`}>
-                    {row.map((cell, cellIndex) => (
-                      <td
-                        key={`${key}-c-${rowIndex}-${cellIndex}`}
-                        className="border-b border-border/40 px-1.5 py-1 align-top"
-                      >
-                        {renderInline(cell, budget, `${key}-c${rowIndex}-${cellIndex}`)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>,
-        );
+      }
+      case "table": {
+        let hasVisibleCell = false;
+        const headerCells = block.headers.map((header, headerIndex) => {
+          const children = renderInline(header, budget, `${key}-h${headerIndex}`, alloc, activeUnitId);
+          if (children.length) hasVisibleCell = true;
+          return (
+            <th
+              key={`${key}-h-${headerIndex}`}
+              className="border-b border-border/70 px-1.5 py-1 font-semibold text-muted-foreground"
+            >
+              {children}
+            </th>
+          );
+        });
+        const bodyRows = block.rows.map((row, rowIndex) => (
+          <tr key={`${key}-r-${rowIndex}`}>
+            {row.map((cell, cellIndex) => {
+              const children = renderInline(
+                cell,
+                budget,
+                `${key}-c${rowIndex}-${cellIndex}`,
+                alloc,
+                activeUnitId,
+              );
+              if (children.length) hasVisibleCell = true;
+              return (
+                <td
+                  key={`${key}-c-${rowIndex}-${cellIndex}`}
+                  className="border-b border-border/40 px-1.5 py-1 align-top"
+                >
+                  {children}
+                </td>
+              );
+            })}
+          </tr>
+        ));
+        if (hasVisibleCell) {
+          nodes.push(
+            <div key={key} className="mt-1.5 overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[11px]">
+                <thead>
+                  <tr>{headerCells}</tr>
+                </thead>
+                <tbody>{bodyRows}</tbody>
+              </table>
+            </div>,
+          );
+        }
         break;
+      }
       case "divider":
         nodes.push(<hr key={key} className="my-1.5 border-border/60" />);
         break;

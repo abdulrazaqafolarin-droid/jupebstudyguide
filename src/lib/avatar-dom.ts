@@ -101,3 +101,68 @@ export function visibleElementsWithin(container: Element | null, selector: strin
     return rect.bottom > viewport.top + 4 && rect.top < viewport.bottom - 4;
   });
 }
+
+/**
+ * Rectangles of the word being spoken now plus the next few words on whichever
+ * surface (transcript or whiteboard) owns the voice. The avatar uses these to
+ * step out of the way before a highlight lands under it.
+ */
+export function activeNarrationRects(root: ParentNode = document): RectLike[] {
+  const output: RectLike[] = [];
+  const seen = new Set<Element>();
+  const add = (element: Element | null | undefined) => {
+    if (!element || seen.has(element)) return;
+    seen.add(element);
+    const rect = elementRect(element);
+    if (!rect) return;
+    if (typeof window !== "undefined") {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      // Words scrolled off screen or clipped beyond the viewport cannot collide
+      // with the avatar, so exclude them before planning a move.
+      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= width || rect.top >= height) {
+        return;
+      }
+    }
+    output.push(rect);
+  };
+
+  const activeTranscriptWords = Array.from(
+    root.querySelectorAll<HTMLElement>('[data-narration-active="true"]'),
+  );
+  for (const activeWord of activeTranscriptWords) {
+    const paragraph = activeWord.closest("[data-narration-paragraph]") ?? activeWord.parentElement;
+    if (!paragraph) {
+      add(activeWord);
+      continue;
+    }
+    const words = Array.from(paragraph.querySelectorAll<HTMLElement>("[data-narration-word]"));
+    const activeIndex = words.indexOf(activeWord);
+    const start = activeIndex >= 0 ? activeIndex : 0;
+    for (let offset = 0; offset < 4; offset += 1) add(words[start + offset]);
+  }
+
+  const activeBoardUnits = Array.from(
+    root.querySelectorAll<HTMLElement>('[data-board-narration-active="true"]'),
+  );
+  for (const activeUnit of activeBoardUnits) {
+    const stepRoot = activeUnit.closest("[data-board-step-state], [data-avatar-step]") ?? root;
+    const byUnit = new Map<number, HTMLElement>();
+    for (const element of Array.from(
+      stepRoot.querySelectorAll<HTMLElement>("[data-board-narration-unit]"),
+    )) {
+      const raw = element.getAttribute("data-board-narration-unit");
+      const unit = Number(raw);
+      if (raw !== null && Number.isFinite(unit) && !byUnit.has(unit)) byUnit.set(unit, element);
+    }
+    const ordered = Array.from(byUnit.entries()).sort((a, b) => a[0] - b[0]);
+    const activeUnitNumber = Number(activeUnit.getAttribute("data-board-narration-unit"));
+    const activeIndex = ordered.findIndex(([unit]) => unit === activeUnitNumber);
+    if (activeIndex < 0) {
+      add(activeUnit);
+      continue;
+    }
+    for (let offset = 0; offset < 4; offset += 1) add(ordered[activeIndex + offset]?.[1]);
+  }
+  return output;
+}

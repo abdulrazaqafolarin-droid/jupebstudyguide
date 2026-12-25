@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDashed,
@@ -19,6 +20,7 @@ import {
   Settings2,
   Sigma,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -55,6 +57,11 @@ import { paginateStepsByHeight } from "@/lib/board-layout";
 import { blocksPlainText, parseBoardMarkdown } from "@/lib/board-markdown";
 import { revealedGraphemeCount, writingDurationMs } from "@/lib/board-writing";
 import { toolLoadingLabels } from "@/lib/board-tools";
+import {
+  buildStepNarrationPlan,
+  highlightStepNarration,
+  stripBoardNarrationMarkers,
+} from "@/lib/lesson-narration";
 import { useWritingProgress } from "@/hooks/useWritingProgress";
 import { InkLayer, type InkTool } from "./InkLayer";
 import { BoardAnnotations } from "./BoardAnnotations";
@@ -128,6 +135,7 @@ function StepNote({
   paused = false,
   current = false,
   dimmed = false,
+  totalSteps = index + 1,
 }: {
   step: BoardStep;
   index: number;
@@ -145,15 +153,37 @@ function StepNote({
   current?: boolean;
   /** An already-taught step, softened so the current idea leads the eye. */
   dimmed?: boolean;
+  /** Total steps in the guided lesson, used for the narration plan. */
+  totalSteps?: number;
 }) {
   const style = STEP_STYLES[step.kind];
   const Icon = style.icon;
   const reduceMotion = useReducedMotion();
   const color = accentColor(step);
-  const plain = useMemo(
-    () => `${blocksPlainText(parseBoardMarkdown(step.body))} ${step.latex ?? ""}`.trim(),
-    [step.body, step.latex],
+  const label = useMemo(
+    () => stripBoardNarrationMarkers(step.label ?? "").trim() || `Step ${index + 1}`,
+    [step.label, index],
   );
+  const sanitizedBody = useMemo(
+    () => stripBoardNarrationMarkers(step.body ?? ""),
+    [step.body],
+  );
+  const boardBlocks = useMemo(() => parseBoardMarkdown(sanitizedBody), [sanitizedBody]);
+  const plainBoards = useMemo(() => blocksPlainText(boardBlocks), [boardBlocks]);
+  const plain = useMemo(
+    () => `${plainBoards} ${step.latex ?? ""}`.trim(),
+    [plainBoards, step.latex],
+  );
+  const narrationPlan = useMemo(
+    () => buildStepNarrationPlan(step, stepIndex ?? index, totalSteps),
+    [step, stepIndex, index, totalSteps],
+  );
+  const narrationHighlight = useMemo(
+    () => (speechProgress == null ? null : highlightStepNarration(narrationPlan, speechProgress)),
+    [narrationPlan, speechProgress],
+  );
+  const activeBoardTokenIndex =
+    narrationHighlight?.source === "board" ? narrationHighlight.boardTokenIndex : null;
   const duration = step.revealMs ?? writingDurationMs(plain);
   const { progress, finished } = useWritingProgress(
     writing,
@@ -163,7 +193,7 @@ function StepNote({
     paused,
   );
   const revealed = writing
-    ? revealedGraphemeCount(blocksPlainText(parseBoardMarkdown(step.body)), progress)
+    ? revealedGraphemeCount(plainBoards, progress)
     : undefined;
   const showVisual = !writing || progress >= 0.42;
   const showAnnotations = !writing || progress >= 0.55;
@@ -197,7 +227,7 @@ function StepNote({
       <div className={cn("relative flex items-center gap-1.5", style.chip)} style={{ color }}>
         <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
         <span className="relative min-w-0 text-[10px] font-semibold uppercase tracking-[0.15em]">
-          {step.label}
+          {label}
           {!compact && <HandUnderline color={color} />}
         </span>
         {step.visual && (
@@ -219,13 +249,14 @@ function StepNote({
         </div>
       )}
 
-      {step.body && (
+      {sanitizedBody && (
         <BoardRichText
-          content={step.body}
+          content={sanitizedBody}
           reveal={revealed}
           typing={writing && !finished}
           compact={compact}
           headingColor={step.headingColor ?? null}
+          activeBoardTokenIndex={activeBoardTokenIndex}
           className={cn(step.latex && "mt-0.5 text-muted-foreground")}
         />
       )}
@@ -773,6 +804,9 @@ export function LessonBoard({
   const [syncedPlayCycle, setSyncedPlayCycle] = useState("");
   const [continuedIds, setContinuedIds] = useState<string[]>([]);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const toolsButtonRef = useRef<HTMLButtonElement | null>(null);
   const [selection, setSelection] = useState<string | null>(null);
   /** Checkpoint id whose step has finished being taught, so the panel can dock. */
   const [armedGateId, setArmedGateId] = useState<string | null>(null);
@@ -803,6 +837,27 @@ export function LessonBoard({
     }, 1_800);
     return () => window.clearInterval(timer);
   }, [busy, toolLabels.length]);
+
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const closeOnOutsidePointer = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && toolsRef.current && !toolsRef.current.contains(target)) {
+        setToolsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setToolsOpen(false);
+      toolsButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [toolsOpen]);
 
   // A new turn starts the live reveal again from the first step and a new
   // camera; the paper should not stay zoomed into the previous answer.
@@ -1125,11 +1180,11 @@ export function LessonBoard({
 
   const zoomLabel = `${Math.round(camera.zoom * 100)}%`;
   const boardControls = lesson ? (
-    <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full border border-border/50 bg-card/80 px-1 py-0.5 shadow-sm backdrop-blur">
+    <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-secondary/45 px-1 py-0.5">
       <button
         type="button"
         onClick={() => setCamera((state) => cameraZoomOut(state))}
-        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
         aria-label="Zoom out"
         title="Zoom out"
       >
@@ -1147,7 +1202,7 @@ export function LessonBoard({
       <button
         type="button"
         onClick={() => setCamera((state) => cameraZoomIn(state))}
-        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
         aria-label="Zoom in"
         title="Zoom in"
       >
@@ -1157,7 +1212,7 @@ export function LessonBoard({
         <button
           type="button"
           onClick={() => setCamera({ zoom: CAMERA_DEFAULT_ZOOM, x: 0, y: 0 })}
-          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           aria-label="Fit the board"
           title="Fit the board"
         >
@@ -1168,7 +1223,7 @@ export function LessonBoard({
         <button
           type="button"
           onClick={onExport}
-          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           aria-label="Export lesson as PDF"
           title="Export as PDF"
         >
@@ -1179,7 +1234,7 @@ export function LessonBoard({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           aria-label="Lesson settings"
           title="Lesson settings"
         >
@@ -1201,86 +1256,121 @@ export function LessonBoard({
           </h2>
         </div>
 
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1">
-          {boardControls}
+        {lesson && (
+          <div
+            ref={toolsRef}
+            className="pointer-events-auto relative flex shrink-0 items-start justify-end"
+          >
+            <button
+              ref={toolsButtonRef}
+              type="button"
+              onClick={() => setToolsOpen((open) => !open)}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-border/60 bg-card/85 px-2.5 text-[10px] font-semibold text-muted-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/35 hover:bg-secondary hover:text-foreground"
+              aria-expanded={toolsOpen}
+              aria-controls={toolsOpen ? "board-toolbar-panel" : undefined}
+              aria-label={toolsOpen ? "Minimize board tools" : "Expand board tools"}
+              title={toolsOpen ? "Minimize board tools" : "Board tools"}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {live && (
+                <span className="tabular-nums">
+                  {revealed}/{allSteps.length}
+                </span>
+              )}
+              <ChevronDown
+                className={cn("h-3 w-3 transition-transform duration-200", toolsOpen && "rotate-180")}
+              />
+            </button>
 
-          {live && lesson && (
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-border/50 bg-card/80 px-2 py-1 shadow-sm backdrop-blur">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-              </span>
-              <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-secondary xs:block sm:w-12">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-500"
-                  style={{ width: `${allSteps.length ? (revealed / allSteps.length) * 100 : 0}%` }}
-                />
+            {toolsOpen && (
+              <div
+                id="board-toolbar-panel"
+                role="group"
+                aria-label="Board tools"
+                className="absolute right-0 top-full z-50 mt-1.5 flex w-max max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-end gap-1 rounded-2xl border border-border/60 bg-card/95 p-1.5 shadow-xl backdrop-blur-xl"
+              >
+                {boardControls}
+
+                {live && lesson && (
+                  <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-secondary/45 px-1.5 py-0.5">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary/60" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+                    </span>
+                    <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-card/80 xs:block sm:w-12">
+                      <div
+                        className="h-full rounded-full bg-primary transition-[width] duration-500"
+                        style={{ width: `${allSteps.length ? (revealed / allSteps.length) * 100 : 0}%` }}
+                      />
+                    </div>
+                    <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
+                      {revealed}/{allSteps.length}
+                    </span>
+                    {onToggleVoiceMuted && onStepSpoken && (
+                      <button
+                        type="button"
+                        onClick={onToggleVoiceMuted}
+                        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                        aria-label={voiceMuted ? "Turn the tutor's voice on" : "Mute the tutor's voice"}
+                        aria-pressed={!voiceMuted}
+                        title={voiceMuted ? "Turn voice on" : "Mute voice"}
+                      >
+                        {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+                    {autoPlay && revealed < allSteps.length && (
+                      <button
+                        type="button"
+                        onClick={revealAll}
+                        className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                        aria-label="Show the whole board"
+                        title="Show the whole board"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {!autoPlay && questions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setReviewIndex(0)}
+                        className="rounded-full bg-card/80 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+                        aria-label={`Review checkpoints, ${answeredCount} of ${questions.length} answered`}
+                      >
+                        {answeredCount}/{questions.length}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {canPage && (
+                  <div className="flex shrink-0 items-center gap-0.5 rounded-full bg-secondary/45 px-0.5 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onPageChange(safePage - 1)}
+                      disabled={safePage <= 0}
+                      className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card disabled:opacity-30"
+                      aria-label="Previous board page"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <span className="px-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                      {safePage + 1}/{total}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onPageChange(safePage + 1)}
+                      disabled={safePage >= total - 1}
+                      className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-card disabled:opacity-30"
+                      aria-label="Next board page"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
               </div>
-              <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
-                {revealed}/{allSteps.length}
-              </span>
-              {onToggleVoiceMuted && onStepSpoken && (
-                <button
-                  type="button"
-                  onClick={onToggleVoiceMuted}
-                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  aria-label={voiceMuted ? "Turn the tutor's voice on" : "Mute the tutor's voice"}
-                  aria-pressed={!voiceMuted}
-                  title={voiceMuted ? "Turn voice on" : "Mute voice"}
-                >
-                  {voiceMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-                </button>
-              )}
-              {autoPlay && revealed < allSteps.length && (
-                <button
-                  type="button"
-                  onClick={revealAll}
-                  className="ml-0.5 grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  aria-label="Show the whole board"
-                  title="Show the whole board"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                </button>
-              )}
-              {!autoPlay && questions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setReviewIndex(0)}
-                  className="ml-0.5 rounded-full bg-secondary/80 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={`Review checkpoints, ${answeredCount} of ${questions.length} answered`}
-                >
-                  {answeredCount}/{questions.length}
-                </button>
-              )}
-            </div>
-          )}
-
-          {canPage && (
-            <div className="flex items-center gap-1 rounded-full border border-border/50 bg-card/80 px-1 py-1 shadow-sm backdrop-blur">
-              <button
-                type="button"
-                onClick={() => onPageChange(safePage - 1)}
-                disabled={safePage <= 0}
-                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
-                aria-label="Previous board page"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="px-1 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                {safePage + 1}/{total}
-              </span>
-              <button
-                type="button"
-                onClick={() => onPageChange(safePage + 1)}
-                disabled={safePage >= total - 1}
-                className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary disabled:opacity-30"
-                aria-label="Next board page"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1323,6 +1413,7 @@ export function LessonBoard({
                         paused={playbackPaused}
                         current={isCurrentStep}
                         dimmed={isPastStep}
+                        totalSteps={allSteps.length}
                         noteRef={registerNote(index)}
                       />
                     </Fragment>
@@ -1361,6 +1452,7 @@ export function LessonBoard({
                       index={index}
                       stepIndex={noteOffset + index}
                       compact={compact}
+                      totalSteps={allSteps.length}
                       noteRef={registerNote(noteOffset + index)}
                     />
                   ))}

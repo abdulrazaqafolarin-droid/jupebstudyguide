@@ -33,10 +33,18 @@ export interface UseWhiteboardSpeechOptions {
   disabled?: boolean;
   /** Injectable for tests; production uses authenticated server transcription. */
   transcribe?: WhiteboardTranscriber;
+  /**
+   * Call mode: finalized speech becomes a complete voice turn directly instead
+   * of being appended to the composer's text value.
+   */
+  onSubmit?: (utterance: string) => void;
 }
 
 const MAX_RECORDING_MS = 60_000;
 const RECOGNITION_STOP_FALLBACK_MS = 1_600;
+const SILENCE_STOP_MS = 1_400;
+const SILENCE_POLL_MS = 100;
+const SILENCE_RMS_THRESHOLD = 0.035;
 
 /**
  * Whiteboard voice input: browser streaming recognition when available,
@@ -52,6 +60,7 @@ export function useWhiteboardSpeech({
   examProgramId = "jupeb",
   disabled = false,
   transcribe,
+  onSubmit,
 }: UseWhiteboardSpeechOptions) {
   const [supported, setSupported] = useState(false);
   const [status, setStatus] = useState<WhiteboardSpeechStatus>("idle");
@@ -72,17 +81,20 @@ export function useWhiteboardSpeech({
   const chunksRef = useRef<Blob[]>([]);
   const mimeRef = useRef("audio/webm");
   const transcribeAbortRef = useRef<AbortController | null>(null);
+  const silenceCleanupRef = useRef<(() => void) | null>(null);
   const finalRef = useRef("");
   const interimRef = useRef("");
 
   const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
+  const onSubmitRef = useRef(onSubmit);
   const languageRef = useRef(language);
   const examProgramIdRef = useRef(examProgramId);
   const transcribeRef = useRef<WhiteboardTranscriber>(transcribe ?? transcribeSpeechAudio);
   const disabledRef = useRef(disabled);
   valueRef.current = value;
   onChangeRef.current = onChange;
+  onSubmitRef.current = onSubmit;
   languageRef.current = language;
   examProgramIdRef.current = examProgramId;
   transcribeRef.current = transcribe ?? transcribeSpeechAudio;
@@ -119,9 +131,113 @@ export function useWhiteboardSpeech({
     });
   }, []);
 
+  const stopSilenceMonitor = useCallback(() => {
+    const cleanup = silenceCleanupRef.current;
+    silenceCleanupRef.current = null;
+    cleanup?.();
+  }, []);
+
+  /**
+   * Call-mode recorders need an endpoint when the browser has no streaming
+   * recognition (notably Android WebView). Watch the microphone level and end
+   * the turn after the speaker has said something and then paused. Without
+   * WebAudio we simply fall back to tap-to-finish.
+   */
+  const startSilenceMonitor = useCallback(
+    (stream: MediaStream, recorder: MediaRecorder, session: number) => {
+      stopSilenceMonitor();
+      if (typeof window === "undefined") return;
+      const AudioCtor =
+        window.AudioContext ??
+        (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return;
+      let context: AudioContext;
+      try {
+        context = new AudioCtor();
+      } catch {
+        return;
+      }
+      let source: MediaStreamAudioSourceNode | null = null;
+      let analyser: AnalyserNode | null = null;
+      let timer: number | null = null;
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (timer != null) window.clearInterval(timer);
+        try {
+          source?.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+        try {
+          void context.close().catch(() => undefined);
+        } catch {
+          // Already closed.
+        }
+      };
+      try {
+        source = context.createMediaStreamSource(stream);
+        analyser = context.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        if (context.state === "suspended") {
+          void context.resume().catch(() => undefined);
+        }
+      } catch {
+        cleanup();
+        return;
+      }
+      const samples = new Uint8Array(analyser.fftSize);
+      let heardSpeech = false;
+      let lastSpeechAt = performance.now();
+      timer = window.setInterval(() => {
+        if (
+          session !== sessionRef.current ||
+          recorderRef.current !== recorder ||
+          modeRef.current !== "recorder"
+        ) {
+          cleanup();
+          if (silenceCleanupRef.current === cleanup) silenceCleanupRef.current = null;
+          return;
+        }
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (let index = 0; index < samples.length; index += 1) {
+          const sample = (samples[index] - 128) / 128;
+          sum += sample * sample;
+        }
+        const rms = Math.sqrt(sum / samples.length);
+        const now = performance.now();
+        if (rms >= SILENCE_RMS_THRESHOLD) {
+          heardSpeech = true;
+          lastSpeechAt = now;
+        }
+        if (heardSpeech && now - lastSpeechAt >= SILENCE_STOP_MS) {
+          cleanup();
+          if (silenceCleanupRef.current === cleanup) silenceCleanupRef.current = null;
+          if (recorder.state !== "inactive") {
+            try {
+              recorder.stop();
+            } catch {
+              // Recorder already stopped; onstop still finishes the turn.
+            }
+          }
+        }
+      }, SILENCE_POLL_MS);
+      silenceCleanupRef.current = cleanup;
+    },
+    [stopSilenceMonitor],
+  );
+
   const commitText = useCallback((raw: string): boolean => {
     const clean = cleanTranscriptText(raw, 2000);
     if (!clean) return false;
+    const submit = onSubmitRef.current;
+    if (submit) {
+      submit(clean);
+      return true;
+    }
     const current = valueRef.current;
     const next = `${current}${current.trim() ? " " : ""}${clean}`;
     valueRef.current = next;
@@ -132,6 +248,7 @@ export function useWhiteboardSpeech({
   const transcribeBlob = useCallback(
     async (blob: Blob, mimeType: string, session: number) => {
       if (session !== sessionRef.current) return;
+      stopSilenceMonitor();
       modeRef.current = null;
       updateStatus("transcribing");
       if (mountedRef.current) {
@@ -168,7 +285,7 @@ export function useWhiteboardSpeech({
         if (transcribeAbortRef.current === controller) transcribeAbortRef.current = null;
       }
     },
-    [commitText, updateStatus],
+    [commitText, stopSilenceMonitor, updateStatus],
   );
 
   const beginRecorder = useCallback(
@@ -241,6 +358,7 @@ export function useWhiteboardSpeech({
       };
       recorder.onerror = () => {
         if (session !== sessionRef.current || recorderRef.current !== recorder) return;
+        stopSilenceMonitor();
         clearRecorderWatchdog();
         sessionRef.current += 1;
         recorderRef.current = null;
@@ -256,6 +374,7 @@ export function useWhiteboardSpeech({
       };
       recorder.onstop = () => {
         if (session !== sessionRef.current || recorderRef.current !== recorder) return;
+        stopSilenceMonitor();
         clearRecorderWatchdog();
         recorderRef.current = null;
         stopStreamTracks();
@@ -286,6 +405,7 @@ export function useWhiteboardSpeech({
       try {
         recorder.start();
       } catch (caught) {
+        stopSilenceMonitor();
         clearRecorderWatchdog();
         recorderRef.current = null;
         modeRef.current = null;
@@ -307,8 +427,18 @@ export function useWhiteboardSpeech({
           }
         }
       }, MAX_RECORDING_MS);
+      if (onSubmitRef.current) {
+        startSilenceMonitor(stream, recorder, session);
+      }
     },
-    [clearRecorderWatchdog, stopStreamTracks, transcribeBlob, updateStatus],
+    [
+      clearRecorderWatchdog,
+      startSilenceMonitor,
+      stopSilenceMonitor,
+      stopStreamTracks,
+      transcribeBlob,
+      updateStatus,
+    ],
   );
 
   const startRecognition = useCallback(
@@ -458,6 +588,7 @@ export function useWhiteboardSpeech({
 
   const cancelCurrent = useCallback(() => {
     sessionRef.current += 1;
+    stopSilenceMonitor();
     clearRecognitionWatchdog();
     clearRecorderWatchdog();
     const recognition = recognitionRef.current;
@@ -496,7 +627,13 @@ export function useWhiteboardSpeech({
     interimRef.current = "";
     updateStatus("idle");
     if (mountedRef.current) setInterim("");
-  }, [clearRecognitionWatchdog, clearRecorderWatchdog, stopStreamTracks, updateStatus]);
+  }, [
+    clearRecognitionWatchdog,
+    clearRecorderWatchdog,
+    stopSilenceMonitor,
+    stopStreamTracks,
+    updateStatus,
+  ]);
 
   const toggle = useCallback(() => {
     const current = statusRef.current;

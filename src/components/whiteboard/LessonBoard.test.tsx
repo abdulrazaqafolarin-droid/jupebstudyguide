@@ -28,6 +28,22 @@ const board: BoardLesson = {
   ],
 };
 
+function findBoardText(text: string) {
+  return screen.findByText(
+    (_, element) =>
+      element?.tagName === "P" &&
+      element.textContent?.replace(/\s+/g, " ").trim() === text,
+  );
+}
+
+function getBoardText(text: string) {
+  return screen.getByText(
+    (_, element) =>
+      element?.tagName === "P" &&
+      element.textContent?.replace(/\s+/g, " ").trim() === text,
+  );
+}
+
 function renderBoard(overrides: Partial<ComponentProps<typeof LessonBoard>> = {}) {
   return render(
     <LessonBoard
@@ -58,7 +74,7 @@ describe("LessonBoard pacing and voice", () => {
     renderBoard({ onStepSpoken, narrationStepIndex: 0, narrationProgress: 1 });
 
     expect(
-      await screen.findByText("Horizontal and vertical motion are independent."),
+      await findBoardText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
     // The question must not cover a step the tutor has not finished teaching.
     expect(screen.queryByText("Which velocity stays constant?")).toBeNull();
@@ -95,7 +111,7 @@ describe("LessonBoard pacing and voice", () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(screen.getByText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+      expect(getBoardText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
       expect(onStepSpoken).toHaveBeenCalledTimes(1);
       expect(onStepRevealed).not.toHaveBeenCalledWith(2);
 
@@ -136,9 +152,9 @@ describe("LessonBoard pacing and voice", () => {
     });
 
     expect(
-      await screen.findByText("Horizontal and vertical motion are independent."),
+      await findBoardText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Only gravity changes vertical speed.")).toBeInTheDocument();
+    expect(await findBoardText("Only gravity changes vertical speed.")).toBeInTheDocument();
   });
 
   it("keeps the board stage free of the old narration bar and guide rail", async () => {
@@ -181,5 +197,69 @@ describe("LessonBoard pacing and voice", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Keep teaching" }));
     expect(onContinueLesson).toHaveBeenCalledTimes(1);
+  });
+
+  it("highlights the board word being read only during a board narration beat", () => {
+    renderBoard({
+      autoPlay: false,
+      onStepSpoken: () => Promise.resolve(),
+      narrationStatus: "playing",
+      narrationStepIndex: 0,
+      narrationProgress: 0.62,
+    });
+
+    const active = document.querySelector<HTMLElement>(
+      '[data-board-narration-active="true"]',
+    );
+    expect(active).not.toBeNull();
+    expect(active?.textContent).toBe("vertical");
+    expect(active?.getAttribute("data-board-narration-unit")).toBe("2");
+    expect(getBoardText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+  });
+
+  it("leaves board text as plain DOM when narration is not on a board beat", () => {
+    renderBoard({ autoPlay: false });
+
+    expect(getBoardText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+    expect(document.querySelector("[data-board-narration-unit]")).toBeNull();
+    expect(document.querySelector("[data-board-narration-active]")).toBeNull();
+  });
+
+  it("keeps board controls in one tray that closes on outside click and Escape", () => {
+    renderBoard({
+      autoPlay: false,
+      onExport: vi.fn(),
+      onOpenSettings: vi.fn(),
+    });
+
+    const expand = screen.getByRole("button", { name: "Expand board tools" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Board tools" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lesson settings" })).toBeNull();
+
+    fireEvent.click(expand);
+    const tray = screen.getByRole("group", { name: "Board tools" });
+    expect(tray).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export lesson as PDF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lesson settings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Minimize board tools" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("group", { name: "Board tools" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Expand board tools" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand board tools" }));
+    expect(screen.getByRole("group", { name: "Board tools" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Board tools" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Expand board tools" })).toHaveFocus();
   });
 });

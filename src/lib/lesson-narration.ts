@@ -8,6 +8,12 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { ExamProgramId } from "@/lib/exam-program";
+import {
+  blocksPlainText,
+  parseBoardMarkdown,
+  type BoardBlock,
+  type BoardInline,
+} from "@/lib/board-markdown";
 import type { BoardStep } from "@/lib/whiteboard-tutor";
 
 const NARRATION_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lesson-narration`;
@@ -58,17 +64,339 @@ function cleanNarrationText(raw: string): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, MAX_NARRATION_CHARS);
 }
 
+export type StepNarrationSource = "transcript" | "board";
+
+export interface StepNarrationSegment {
+  /** Where the student should look while this beat is spoken. */
+  source: StepNarrationSource;
+  /** Clean caption text for this beat. */
+  text: string;
+  /** Normalised start/end of this beat inside the whole step caption. */
+  start: number;
+  end: number;
+  /**
+   * Board-only: maps each spoken word in this segment to a flattened board
+   * word index. Missing or unmatched words are -1 and simply skip highlight.
+   */
+  boardTokens?: number[];
+}
+
+export interface StepNarrationPlan {
+  /** Exact text sent to the speech service (may carry delivery directions). */
+  text: string;
+  /** Exact visible transcript caption, directions removed. */
+  caption: string;
+  segments: StepNarrationSegment[];
+}
+
+export interface StepNarrationHighlight {
+  source: StepNarrationSource;
+  segmentIndex: number;
+  wordIndex: number;
+  /** Flattened board token index when the active beat is on the board. */
+  boardTokenIndex: number | null;
+}
+
+export interface BoardNarrationUnit {
+  /** Spoken words represented by one rendered board unit (usually one word). */
+  tokens: string[];
+}
+
+const BOARD_MARKER_RE = /\[board\]([\s\S]*?)\[\/board\]/gi;
+const BOARD_TAG_RE = /\[\s*\/?\s*board\b[^\]]*\]/gi;
+const BOARD_DANGLING_TAG_RE = /\[\s*\/?\s*board\b/gi;
+
 /**
- * Turns a board step into spoken text. Direction tags keep the delivery
- * energetic for ideas and answers without shouting through every line. A
- * model-written `speak` line is preferred because it carries the reasoning
- * the board text leaves out.
+ * Removes model-authored board narration markers from any text that will be
+ * shown to the student. Malformed or misplaced markers inside body/label
+ * fields are stripped too, so a stray tag can never leak onto the board.
  */
-export function buildStepNarration(
+export function stripBoardNarrationMarkers(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(BOARD_TAG_RE, " ")
+    .replace(BOARD_DANGLING_TAG_RE, " ")
+    .replace(/[ \t]{2,}/g, " ");
+}
+
+function splitSpokenSentences(text: string): string[] {
+  return (text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [text])
+    .map((sentence) => sentence.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+function wordsOf(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean);
+}
+
+function visualCue(step: Pick<BoardStep, "visual">): string {
+  if (!step.visual) return "";
+  switch (step.visual.kind) {
+    case "graph":
+      return " The graph is on the board. ";
+    case "geometry3d":
+      return " Look at the solid on the board. ";
+    case "diagram":
+      return " The diagram is on the board. ";
+    case "interactive":
+      return " Try the simulation on the board. ";
+    case "table":
+      return " The table on the board compares them. ";
+    case "chemistry":
+      return " The balanced equation is on the board. ";
+    case "timeline":
+      return " Follow the stages on the board. ";
+    default:
+      return " The board shows the figure. ";
+  }
+}
+
+function splitInlineUnits(tokens: BoardInline[], units: BoardNarrationUnit[]): void {
+  for (const token of tokens) {
+    if (token.type === "text" || token.type === "code") {
+      for (const part of stripBoardNarrationMarkers(token.text).split(/\s+/)) {
+        if (part) units.push({ tokens: [part] });
+      }
+      continue;
+    }
+    if (token.type === "math") {
+      units.push({ tokens: wordsOf(narrationTextFromLesson(token.latex)) });
+      continue;
+    }
+    if (token.type === "break") continue;
+    splitInlineUnits(token.children, units);
+  }
+}
+
+/**
+ * Mirror of the rendered board text in reading order. BoardRichText wraps each
+ * unit with the same id so a spoken board beat can light up the exact word (or
+ * formula) the student is hearing.
+ */
+export function boardNarrationUnits(blocks: BoardBlock[]): BoardNarrationUnit[] {
+  const units: BoardNarrationUnit[] = [];
+  for (const block of blocks) {
+    switch (block.type) {
+      case "heading":
+      case "paragraph":
+      case "quote":
+        splitInlineUnits(block.children, units);
+        break;
+      case "list":
+        for (const item of block.items) splitInlineUnits(item, units);
+        break;
+      case "code":
+        units.push({ tokens: wordsOf(narrationTextFromLesson(block.code)) });
+        break;
+      case "math":
+        units.push({ tokens: wordsOf(narrationTextFromLesson(block.latex)) });
+        break;
+      case "table":
+        for (const cell of block.headers) splitInlineUnits(cell, units);
+        for (const row of block.rows) {
+          for (const cell of row) splitInlineUnits(cell, units);
+        }
+        break;
+      case "divider":
+        break;
+    }
+  }
+  return units;
+}
+
+export function boardNarrationUnitsForBody(body: string): BoardNarrationUnit[] {
+  return boardNarrationUnits(parseBoardMarkdown(stripBoardNarrationMarkers(body ?? "")));
+}
+
+export function flattenBoardNarrationUnits(
+  units: ReadonlyArray<BoardNarrationUnit>,
+): Array<{ text: string; unitIndex: number }> {
+  const output: Array<{ text: string; unitIndex: number }> = [];
+  units.forEach((unit, unitIndex) => {
+    for (const token of unit.tokens) output.push({ text: token, unitIndex });
+  });
+  return output;
+}
+
+/** Which rendered unit owns a flattened spoken token, if any. */
+export function boardNarrationUnitForToken(
+  units: ReadonlyArray<BoardNarrationUnit>,
+  tokenIndex: number | null | undefined,
+): number | null {
+  if (tokenIndex == null || !Number.isFinite(tokenIndex) || tokenIndex < 0) return null;
+  let cursor = 0;
+  for (let unitIndex = 0; unitIndex < units.length; unitIndex += 1) {
+    const length = units[unitIndex].tokens.length;
+    if (tokenIndex < cursor + length) return length > 0 ? unitIndex : null;
+    cursor += length;
+  }
+  return null;
+}
+
+function boardTokenKey(token: string): string {
+  const normalized = token.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "");
+  return normalized || token.toLowerCase();
+}
+
+function matchBoardSegment(
+  segmentText: string,
+  boardTokens: ReadonlyArray<{ text: string; unitIndex: number }>,
+  cursor: number,
+): { targets: number[]; nextCursor: number } {
+  const spoken = wordsOf(segmentText);
+  if (!spoken.length || !boardTokens.length) {
+    return { targets: spoken.map(() => -1), nextCursor: cursor };
+  }
+  const spokenKeys = spoken.map(boardTokenKey);
+  const boardKeys = boardTokens.map((token) => boardTokenKey(token.text));
+  const starts = [
+    Math.min(boardTokens.length, Math.max(0, cursor)),
+    ...Array.from({ length: Math.min(boardTokens.length, Math.max(0, cursor)) }, (_, i) => i),
+  ];
+  for (const start of starts) {
+    if (start + spokenKeys.length > boardKeys.length) continue;
+    let matches = true;
+    for (let index = 0; index < spokenKeys.length; index += 1) {
+      if (boardKeys[start + index] !== spokenKeys[index]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return {
+        targets: spokenKeys.map((_, index) => start + index),
+        nextCursor: start + spokenKeys.length,
+      };
+    }
+  }
+  // The model normally quotes the board exactly. If it paraphrases or joins
+  // two phrases, keep the matching words in order and skip only the words that
+  // are not on the board.
+  const targets: number[] = [];
+  let searchFrom = Math.max(0, cursor);
+  let last = -1;
+  for (const key of spokenKeys) {
+    let found = -1;
+    for (let index = searchFrom; index < boardKeys.length; index += 1) {
+      if (boardKeys[index] === key) {
+        found = index;
+        break;
+      }
+    }
+    if (found < 0 && searchFrom > 0) {
+      for (let index = 0; index < searchFrom; index += 1) {
+        if (boardKeys[index] === key) {
+          found = index;
+          break;
+        }
+      }
+    }
+    targets.push(found);
+    if (found >= 0) {
+      last = found;
+      searchFrom = found + 1;
+    }
+  }
+  return { targets, nextCursor: last >= 0 ? last + 1 : cursor };
+}
+
+function parseMarkedSpeak(
+  raw: string,
+  step: Pick<BoardStep, "body" | "latex">,
+): Array<{ source: StepNarrationSource; text: string }> {
+  const segments: Array<{ source: StepNarrationSource; text: string }> = [];
+  const push = (source: StepNarrationSource, rawText: string) => {
+    const text = captionTextFromNarration(narrationTextFromLesson(rawText));
+    if (text) segments.push({ source, text });
+  };
+  let cursor = 0;
+  let marked = false;
+  for (const match of raw.matchAll(BOARD_MARKER_RE)) {
+    const index = match.index ?? 0;
+    if (index > cursor) push("transcript", raw.slice(cursor, index));
+    marked = true;
+    push("board", match[1] ?? "");
+    cursor = index + match[0].length;
+  }
+  if (marked) {
+    if (cursor < raw.length) push("transcript", raw.slice(cursor));
+    return segments;
+  }
+
+  // Backward-compatible fallback for lessons generated before the model was
+  // asked for [board] markers: weave the board's own words into the spoken
+  // explanation instead of leaving the board silent.
+  const spoken = captionTextFromNarration(narrationTextFromLesson(raw));
+  if (!spoken) return [];
+  const boardSource = step.body?.trim() || step.latex?.trim() || "";
+  const board = captionTextFromNarration(narrationTextFromLesson(boardSource));
+  if (!board) return [{ source: "transcript", text: spoken }];
+  const sentences = splitSpokenSentences(spoken);
+  if (sentences.length <= 1) {
+    return [
+      { source: "transcript", text: spoken },
+      { source: "board", text: board },
+    ];
+  }
+  const splitAt = Math.max(1, Math.floor(sentences.length / 2));
+  return [
+    { source: "transcript", text: sentences.slice(0, splitAt).join(" ") },
+    { source: "board", text: board },
+    { source: "transcript", text: sentences.slice(splitAt).join(" ") },
+  ];
+}
+
+/**
+ * Keep timed segments word-for-word aligned with the final (possibly
+ * truncated) caption. The speech service caps narration text; the visible
+ * caption and segment clock must stop at the same place so highlighting can
+ * never run past what was actually spoken.
+ */
+function fitTimedSegmentsToCaption(
+  segments: ReadonlyArray<{ source: StepNarrationSource; text: string }>,
+  caption: string,
+): Array<{ source: StepNarrationSource; text: string }> {
+  const output: Array<{ source: StepNarrationSource; text: string }> = [];
+  let remaining = caption;
+  for (const segment of segments) {
+    const piece = segment.text.trim();
+    if (!piece) continue;
+    const trimmed = remaining.trimStart();
+    if (!trimmed) break;
+    if (trimmed.startsWith(piece)) {
+      output.push({ source: segment.source, text: piece });
+      remaining = trimmed.slice(piece.length);
+      continue;
+    }
+    if (piece.startsWith(trimmed)) {
+      output.push({ source: segment.source, text: trimmed });
+      remaining = "";
+      break;
+    }
+    // Defensive fallback if cleaning changed token spacing at the cut point.
+    let end = 0;
+    while (end < piece.length && end < trimmed.length && piece[end] === trimmed[end]) end += 1;
+    const partial = trimmed.slice(0, end).trim();
+    if (partial) output.push({ source: segment.source, text: partial });
+    remaining = "";
+    break;
+  }
+  return output;
+}
+
+/**
+ * Turns a board step into one spoken beat plus visibility metadata. In live
+ * lessons the model can alternate transcript explanation with exact board
+ * phrases using [board]...[/board]; older lessons fall back to a deterministic
+ * explanation → board → explanation weave. Timing uses the same weighted word
+ * clock as the transcript so the transcript word and the board word light up
+ * in step with the voice.
+ */
+export function buildStepNarrationPlan(
   step: Pick<BoardStep, "kind" | "label" | "body" | "speak" | "latex" | "visual">,
   index: number,
   total: number,
-): string {
+): StepNarrationPlan {
   const hasCustomSpeak = Boolean(step.speak?.trim());
   const opener = index === 0
     ? "Let's begin. "
@@ -76,31 +404,110 @@ export function buildStepNarration(
       ? "And that's the lesson. "
       : "";
   const tag = step.kind === "concept" || step.kind === "answer" ? "[excited] " : "";
-  const label = step.label?.trim() || `Step ${index + 1}`;
-  const spoken = hasCustomSpeak
-    ? narrationTextFromLesson(step.speak!.trim())
-    : narrationTextFromLesson(step.body?.trim() || step.latex?.trim() || "");
-  const visual = step.visual
-    ? step.visual.kind === "graph"
-      ? " The graph is on the board. "
-      : step.visual.kind === "geometry3d"
-        ? " Look at the solid on the board. "
-        : step.visual.kind === "diagram"
-          ? " The diagram is on the board. "
-          : step.visual.kind === "interactive"
-            ? " Try the simulation on the board. "
-            : step.visual.kind === "table"
-              ? " The table on the board compares them. "
-              : step.visual.kind === "chemistry"
-                ? " The balanced equation is on the board. "
-                : step.visual.kind === "timeline"
-                  ? " Follow the stages on the board. "
-                  : " The board shows the figure. "
-    : "";
+  const label =
+    stripBoardNarrationMarkers(step.label ?? "")
+      .replace(/\s+/g, " ")
+      .trim() || `Step ${index + 1}`;
+  const visual = visualCue(step);
+  let prefixRaw: string;
+  let rawSegments: Array<{ source: StepNarrationSource; text: string }>;
+
   if (hasCustomSpeak) {
-    return cleanNarrationText(`${opener}${tag}${label}.${visual} ${spoken}`);
+    prefixRaw = `${opener}${tag}${label}.${visual}`;
+    rawSegments = parseMarkedSpeak(step.speak!, step);
+  } else {
+    prefixRaw = `${opener}${tag}${label}.`;
+    const bodyText = captionTextFromNarration(
+      narrationTextFromLesson(step.body?.trim() || step.latex?.trim() || ""),
+    );
+    rawSegments = bodyText ? [{ source: "board", text: bodyText }] : [];
+    const cue = captionTextFromNarration(narrationTextFromLesson(visual));
+    if (cue) rawSegments.push({ source: "transcript", text: cue });
   }
-  return cleanNarrationText(`${opener}${tag}${label}. ${spoken}${visual}`);
+
+  const prefixCaption = captionTextFromNarration(narrationTextFromLesson(prefixRaw));
+  const text = cleanNarrationText(
+    `${prefixRaw} ${rawSegments.map((segment) => segment.text).join(" ")}`,
+  );
+  // Caption is derived from the exact capped request text, so the server's
+  // 1,200-character limit and the reading transcript can never diverge.
+  const caption = captionTextFromNarration(text);
+
+  // Include the spoken opener/label as its own timed transcript segment so a
+  // board highlight never starts before the tutor has actually reached the
+  // board words. Segment bounds are exact token positions in the full caption.
+  const timedSources: Array<{ source: StepNarrationSource; text: string }> = [
+    ...(prefixCaption ? [{ source: "transcript" as const, text: prefixCaption }] : []),
+    ...rawSegments,
+  ];
+  const timedSegments = fitTimedSegmentsToCaption(timedSources, caption);
+  const allWords = narrationWordTokens(caption);
+  const boardTokens = flattenBoardNarrationUnits(
+    boardNarrationUnitsForBody(step.body ?? ""),
+  );
+  let wordCursor = 0;
+  let boardCursor = 0;
+  const segments: StepNarrationSegment[] = timedSegments.map((segment) => {
+    const words = wordsOf(segment.text);
+    const count = words.length;
+    const first = allWords[wordCursor];
+    const last = allWords[wordCursor + count - 1];
+    const start = first?.start ?? allWords[Math.max(0, wordCursor - 1)]?.end ?? 0;
+    const end = last?.end ?? start;
+    wordCursor += count;
+    let boardTargets: number[] | undefined;
+    if (segment.source === "board") {
+      const matched = matchBoardSegment(segment.text, boardTokens, boardCursor);
+      boardTargets = matched.targets;
+      boardCursor = matched.nextCursor;
+    }
+    return {
+      source: segment.source,
+      text: segment.text,
+      start,
+      end,
+      ...(boardTargets ? { boardTokens: boardTargets } : {}),
+    };
+  });
+  if (segments.length) segments[segments.length - 1].end = 1;
+
+  return { text, caption, segments };
+}
+
+export function buildStepNarration(
+  step: Pick<BoardStep, "kind" | "label" | "body" | "speak" | "latex" | "visual">,
+  index: number,
+  total: number,
+): string {
+  return buildStepNarrationPlan(step, index, total).text;
+}
+
+/** Active source and word for a step at a 0..1 audio progress value. */
+export function highlightStepNarration(
+  plan: StepNarrationPlan,
+  progress: number | null | undefined,
+): StepNarrationHighlight | null {
+  if (progress == null || !Number.isFinite(progress) || !plan.segments.length) return null;
+  const clamped = Math.min(1, Math.max(0, progress));
+  let segmentIndex = plan.segments.findIndex((segment) => clamped < segment.end);
+  if (segmentIndex < 0) segmentIndex = plan.segments.length - 1;
+  const segment = plan.segments[segmentIndex];
+  const span = segment.end - segment.start;
+  const local = span > 0
+    ? Math.min(1, Math.max(0, (clamped - segment.start) / span))
+    : 0;
+  const words = narrationWordTokens(segment.text);
+  const wordIndex = narrationWordIndex(words, local);
+  const boardTokenIndex =
+    segment.source === "board" && wordIndex >= 0
+      ? segment.boardTokens?.[wordIndex] ?? null
+      : null;
+  return {
+    source: segment.source,
+    segmentIndex,
+    wordIndex,
+    boardTokenIndex: boardTokenIndex != null && boardTokenIndex >= 0 ? boardTokenIndex : null,
+  };
 }
 
 /** Converts common LaTeX commands into words a speech engine can read. */
@@ -161,7 +568,7 @@ export function speakableMath(raw: string): string {
 
 /** Removes markdown and maths notation so the narration sounds natural. */
 export function narrationTextFromLesson(raw: string): string {
-  const withoutBlocks = raw
+  const withoutBlocks = stripBoardNarrationMarkers(raw)
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
@@ -198,7 +605,7 @@ export function stepTranscriptText(
   index: number,
   total: number,
 ): string {
-  return captionTextFromNarration(narrationTextFromLesson(buildStepNarration(step, index, total)));
+  return buildStepNarrationPlan(step, index, total).caption;
 }
 
 /** Builds the spoken transcript paragraphs for a board turn. */

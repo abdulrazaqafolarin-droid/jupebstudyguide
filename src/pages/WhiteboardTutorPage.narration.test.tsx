@@ -89,6 +89,40 @@ const LIVE_REPLY =
   '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"The idea","body":"Vertical motion decides the flight."},{"kind":"step","label":"Next","body":"Split the motion into two parts."},{"kind":"answer","label":"Answer","body":"The flight time is two seconds."}]}</board>' +
   "<lesson>Gravity only acts downwards.</lesson>";
 
+type FakePageRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  abort: ReturnType<typeof vi.fn>;
+  onresult: ((event: unknown) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+};
+
+class FakeSpeechRecognition implements FakePageRecognition {
+  static current: FakeSpeechRecognition | null = null;
+
+  continuous = false;
+  interimResults = false;
+  lang = "";
+  start = vi.fn();
+  stop = vi.fn(() => {
+    this.onend?.();
+  });
+  abort = vi.fn(() => {
+    this.onend?.();
+  });
+  onresult: ((event: unknown) => void) | null = null;
+  onerror: ((event: { error?: string }) => void) | null = null;
+  onend: (() => void) | null = null;
+
+  constructor() {
+    FakeSpeechRecognition.current = this;
+  }
+}
+
 function FakeReply() {
   mocks.streamChat.mockImplementationOnce(
     async (
@@ -111,6 +145,8 @@ describe("whiteboard narration flow", () => {
     vi.resetAllMocks();
     localStorage.clear();
     window.history.replaceState(null, "", "/");
+    FakeSpeechRecognition.current = null;
+    vi.stubGlobal("SpeechRecognition", FakeSpeechRecognition);
     mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
     mocks.toast.mockReturnValue(undefined);
     mocks.synthesize.mockResolvedValue(new Blob(["voice"], { type: "audio/mpeg" }));
@@ -233,6 +269,12 @@ describe("whiteboard narration flow", () => {
         document.querySelector('[data-narration-active="true"]')?.textContent,
       ).not.toBe(firstWord),
     );
+    // While the voice is reading the board, the board word owns the highlight
+    // and the transcript deliberately stays quiet.
+    expect(document.querySelector('[data-narration-active="true"]')).toBeNull();
+    expect(
+      document.querySelector('[data-board-narration-active="true"]')?.textContent,
+    ).toBe("motion");
 
     // Finishing the beat moves the highlight into the next step's paragraph.
     firstBeat.end();
@@ -251,6 +293,59 @@ describe("whiteboard narration flow", () => {
       expect(guided?.textContent).toContain("two parts.");
       expect(guided?.textContent).toContain("1 more step will appear here");
     });
+  }, 30_000);
+
+  it("sends a call-style voice turn directly and keeps any typed draft", async () => {
+    FakeReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
+    const firstBeat = FakeAudio.instances[0];
+    await waitFor(() => expect(firstBeat.paused).toBe(false));
+
+    const composer = screen.getByLabelText("Ask the whiteboard tutor");
+    fireEvent.change(composer, { target: { value: "typed but not sent" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask with your voice" }));
+    expect(
+      document.querySelector('[data-avatar-composer] [role="status"]'),
+    ).toHaveTextContent(
+      "Listening… speak naturally, then pause or tap the mic to send.",
+    );
+    expect(screen.queryByText(/Transcrib/i)).not.toBeInTheDocument();
+    // Talking to the tutor pauses the lesson in place; it is not muted.
+    await waitFor(() => expect(firstBeat.paused).toBe(true));
+    expect(screen.getByRole("button", { name: "Continue the lesson" })).toBeInTheDocument();
+
+    FakeSpeechRecognition.current?.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: "why does the path curve" } }],
+    });
+    expect(screen.queryByText(/why does the path curve/)).not.toBeInTheDocument();
+    expect(mocks.streamChat).toHaveBeenCalledTimes(1);
+
+    FakeReply();
+    fireEvent.click(screen.getByRole("button", { name: "Send voice message" }));
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [, messages] = mocks.streamChat.mock.calls[1];
+    const lastUser = (messages as Array<{ role: string; content?: string }>)
+      .reverse()
+      .find((message) => message.role === "user");
+    expect(lastUser?.content).toBe("why does the path curve");
+    expect(composer).toHaveValue("typed but not sent");
+    // The composer releases its hold once the speech status returns to idle;
+    // the old paused beat is not secretly resumed over the new turn.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Ask with your voice" })).toBeInTheDocument(),
+    );
+    expect(firstBeat.paused).toBe(true);
   }, 30_000);
 
   it("rejects a cut-off reply without drawing a board, narrating or offering Keep teaching", async () => {

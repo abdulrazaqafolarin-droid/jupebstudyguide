@@ -40,6 +40,14 @@ interface TutorComposerProps {
   examProgramId?: ExamProgramId;
   /** Test seam for the server transcription fallback. */
   transcribe?: WhiteboardTranscriber;
+  /**
+   * Call mode: finalized speech starts the next tutor turn directly instead of
+   * being inserted into the composer. Omit to keep dictation behavior.
+   */
+  onVoiceSend?: (utterance: string) => void;
+  /** Hold narration while a call-style voice turn is being captured. */
+  onVoiceStart?: () => void;
+  onVoiceEnd?: () => void;
 }
 
 /**
@@ -65,6 +73,9 @@ export function TutorComposer({
   language,
   examProgramId = "jupeb",
   transcribe,
+  onVoiceSend,
+  onVoiceStart,
+  onVoiceEnd,
 }: TutorComposerProps) {
   const reduceMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -72,6 +83,12 @@ export function TutorComposer({
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const callMode = Boolean(onVoiceSend);
+  const callHeldRef = useRef(false);
+  const onVoiceStartRef = useRef(onVoiceStart);
+  const onVoiceEndRef = useRef(onVoiceEnd);
+  onVoiceStartRef.current = onVoiceStart;
+  onVoiceEndRef.current = onVoiceEnd;
   const speech = useWhiteboardSpeech({
     value,
     onChange,
@@ -79,8 +96,44 @@ export function TutorComposer({
     examProgramId,
     disabled: disabled || processing,
     transcribe,
+    onSubmit: onVoiceSend,
   });
   const listening = speech.listening;
+
+  useEffect(() => {
+    if (!callMode || !callHeldRef.current) return;
+    if (speech.status === "idle") {
+      callHeldRef.current = false;
+      onVoiceEndRef.current?.();
+    }
+  }, [callMode, speech.error, speech.status]);
+
+  useEffect(() => {
+    if (callMode || !callHeldRef.current) return;
+    callHeldRef.current = false;
+    onVoiceEndRef.current?.();
+  }, [callMode]);
+
+  useEffect(
+    () => () => {
+      if (!callHeldRef.current) return;
+      callHeldRef.current = false;
+      onVoiceEndRef.current?.();
+    },
+    [],
+  );
+
+  const handleMic = () => {
+    if (!callMode) {
+      speech.toggle();
+      return;
+    }
+    if (speech.status === "idle" && !disabled && !processing) {
+      callHeldRef.current = true;
+      onVoiceStartRef.current?.();
+    }
+    speech.toggle();
+  };
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -150,17 +203,21 @@ export function TutorComposer({
       {(() => {
         const voiceMessage = speech.error
           ? speech.error
-          : speech.status === "transcribing"
-            ? "Transcribing your voice…"
-            : speech.notice
-              ? speech.notice
-              : speech.interim
-                ? `Listening: ${speech.interim}`
-                : speech.status === "listening"
-                  ? "Listening… tap the microphone to stop."
-                  : speech.status === "recording"
-                    ? "Recording your voice — tap the microphone to finish."
-                    : null;
+          : callMode
+            ? speech.listening
+              ? "Listening… speak naturally, then pause or tap the mic to send."
+              : null
+            : speech.status === "transcribing"
+              ? "Transcribing your voice…"
+              : speech.notice
+                ? speech.notice
+                : speech.interim
+                  ? `Listening: ${speech.interim}`
+                  : speech.status === "listening"
+                    ? "Listening… tap the microphone to stop."
+                    : speech.status === "recording"
+                      ? "Recording your voice — tap the microphone to finish."
+                      : null;
         if (!voiceMessage) return null;
         return (
           <div
@@ -173,7 +230,12 @@ export function TutorComposer({
                 : "border-primary/25 bg-primary/[0.05] text-foreground/85",
             )}
           >
-            {speech.transcribing ? (
+            {callMode && speech.listening ? (
+              <span className="relative mt-1 flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive/50" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
+              </span>
+            ) : speech.transcribing ? (
               <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
             ) : (
               <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -193,7 +255,12 @@ export function TutorComposer({
         );
       })()}
 
-      <div className="glass-card relative rounded-[26px] border-border/60 p-1.5">
+      <div
+        className={cn(
+          "glass-card relative rounded-[26px] border-border/60 p-1.5",
+          callMode && listening && "ring-2 ring-destructive/15",
+        )}
+      >
         {attachment && (
           <div className="mb-1 flex items-center gap-2 rounded-2xl bg-secondary/60 px-2 py-1.5">
             {attachment.preview ? (
@@ -318,7 +385,7 @@ export function TutorComposer({
             {speech.supported && (
               <button
                 type="button"
-                onClick={speech.toggle}
+                onClick={handleMic}
                 disabled={disabled || processing}
                 className={cn(
                   "grid h-9 w-9 place-items-center rounded-full transition-colors disabled:opacity-40",
@@ -329,19 +396,31 @@ export function TutorComposer({
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
                 aria-label={
-                  speech.transcribing
-                    ? "Cancel voice transcription"
-                    : listening
-                      ? "Mute the microphone"
-                      : "Unmute the microphone"
+                  callMode
+                    ? speech.transcribing
+                      ? "Cancel voice message"
+                      : listening
+                        ? "Send voice message"
+                        : "Ask with your voice"
+                    : speech.transcribing
+                      ? "Cancel voice transcription"
+                      : listening
+                        ? "Mute the microphone"
+                        : "Unmute the microphone"
                 }
                 aria-pressed={listening}
                 title={
-                  speech.transcribing
-                    ? "Transcribing… tap to cancel"
-                    : listening
-                      ? "Listening… tap to stop"
-                      : "Voice input"
+                  callMode
+                    ? speech.transcribing
+                      ? "Sending your message… tap to cancel"
+                      : listening
+                        ? "Listening… tap to send"
+                        : "Ask by voice"
+                    : speech.transcribing
+                      ? "Transcribing… tap to cancel"
+                      : listening
+                        ? "Listening… tap to stop"
+                        : "Voice input"
                 }
               >
                 {speech.transcribing ? (

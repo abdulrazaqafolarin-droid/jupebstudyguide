@@ -16,6 +16,11 @@ interface SpokenTranscriptProps {
   /** Audio progress 0..1 for the active beat. */
   progress: number | null;
   /**
+   * The tutor is reading words on the whiteboard right now, so leave the
+   * transcript unhighlighted while the board word takes the spotlight.
+   */
+  suppressHighlight?: boolean;
+  /**
    * During a guided live lesson, hide paragraphs the tutor has not reached yet
    * so the transcript unfolds with the board and the voice instead of
    * spoiling every later step at once. `null` shows the whole script.
@@ -45,6 +50,7 @@ export function SpokenTranscript({
   activeParagraph,
   active,
   progress,
+  suppressHighlight = false,
   revealThroughParagraph = null,
   stepLabels,
   className,
@@ -69,7 +75,7 @@ export function SpokenTranscript({
   );
 
   let activeWord = -1;
-  if (active && progress != null) {
+  if (active && !suppressHighlight && progress != null) {
     if (activeParagraph == null) {
       activeWord = narrationWordIndex(flatWords, progress);
     } else if (activeParagraph >= 0 && activeParagraph < wordsByParagraph.length) {

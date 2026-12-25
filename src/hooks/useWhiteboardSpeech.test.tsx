@@ -40,6 +40,26 @@ class FakeSpeechRecognition implements FakeRecognition {
   }
 }
 
+class FakeAnalyserNode {
+  static loud = true;
+  fftSize = 512;
+
+  getByteTimeDomainData(samples: Uint8Array) {
+    samples.fill(FakeAnalyserNode.loud ? 180 : 128);
+  }
+}
+
+class FakeAudioContext {
+  state = "running";
+  createMediaStreamSource = vi.fn(() => ({
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }));
+  createAnalyser = vi.fn(() => new FakeAnalyserNode());
+  resume = vi.fn().mockResolvedValue(undefined);
+  close = vi.fn().mockResolvedValue(undefined);
+}
+
 class FakeMediaRecorder {
   static isTypeSupported = vi.fn((mimeType: string) => mimeType === "audio/webm;codecs=opus");
   static instances: FakeMediaRecorder[] = [];
@@ -103,6 +123,7 @@ function emitRecognitionText(recognition: FakeRecognition, text: string, isFinal
 describe("useWhiteboardSpeech", () => {
   beforeEach(() => {
     recognitions = [];
+    FakeAnalyserNode.loud = true;
     FakeMediaRecorder.instances = [];
     getUserMedia.mockReset().mockResolvedValue({
       getTracks: () => [{ stop: vi.fn() }],
@@ -116,7 +137,10 @@ describe("useWhiteboardSpeech", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    FakeAnalyserNode.loud = true;
     Reflect.deleteProperty(window.navigator, "mediaDevices");
   });
 
@@ -175,6 +199,77 @@ describe("useWhiteboardSpeech", () => {
     await waitFor(() => expect(speech.result.current.status).toBe("idle"));
     expect(speech.onChange).toHaveBeenLastCalledWith("server transcript");
     expect(speech.result.current.error).toBeNull();
+  });
+
+  it("submits a call-mode browser utterance directly when recognition ends", async () => {
+    const onSubmit = vi.fn();
+    const speech = setup({ value: "typed draft", onSubmit });
+
+    act(() => speech.result.current.toggle());
+    act(() => emitRecognitionText(recognitions[0], "explain voltage", true));
+    act(() => recognitions[0].onend?.());
+
+    await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+    expect(onSubmit).toHaveBeenCalledWith("explain voltage");
+    expect(speech.onChange).not.toHaveBeenCalled();
+    expect(speech.getValue()).toBe("typed draft");
+  });
+
+  it("submits a call-mode recorder fallback transcript directly", async () => {
+    vi.stubGlobal("SpeechRecognition", undefined);
+    const onSubmit = vi.fn();
+    const speech = setup({ value: "typed draft", onSubmit });
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
+    expect(speech.onChange).not.toHaveBeenCalled();
+    expect(speech.getValue()).toBe("typed draft");
+  });
+
+  it("auto-sends a call-mode recorder turn after speech is followed by silence", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit });
+
+    await act(async () => {
+      speech.result.current.toggle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      now = 100;
+      vi.advanceTimersByTime(100);
+    });
+    expect(recorder.stop).not.toHaveBeenCalled();
+
+    FakeAnalyserNode.loud = false;
+    await act(async () => {
+      now = 1500;
+      vi.advanceTimersByTime(1400);
+    });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
+    expect(speech.onChange).not.toHaveBeenCalled();
   });
 
   it("does not use the recorder-only fallback when no browser speech service exists", async () => {

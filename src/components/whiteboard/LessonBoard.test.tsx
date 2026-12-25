@@ -117,28 +117,6 @@ describe("LessonBoard pacing and voice", () => {
     }
   });
 
-  it("offers a sound unlock and a skip when autoplay is blocked", () => {
-    const onResumeNarration = vi.fn();
-    const onSkipBlockedVoice = vi.fn();
-    renderBoard({
-      autoPlay: false,
-      narrationStatus: "blocked",
-      narrationBlocked: true,
-      narrationCaption: "Let's begin. The idea.",
-      onResumeNarration,
-      onSkipBlockedVoice,
-      onToggleNarrationPause: vi.fn(),
-      onStopNarration: vi.fn(),
-    });
-
-    expect(screen.getByText("Sound is off")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Turn on sound" }));
-    expect(onResumeNarration).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Skip voice" }));
-    expect(onSkipBlockedVoice).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Pause the narration" })).toBeNull();
-  });
-
   it("resumes an appended live board at the first new step", async () => {
     const appended: BoardLesson = {
       ...board,
@@ -163,8 +141,7 @@ describe("LessonBoard pacing and voice", () => {
     expect(await screen.findByText("Only gravity changes vertical speed.")).toBeInTheDocument();
   });
 
-
-  it("leads a live lesson with a now-teaching rail and a raised narration bar", async () => {
+  it("keeps the board stage free of the old narration bar and guide rail", async () => {
     let finish: () => void = () => undefined;
     const onStepSpoken = vi.fn(
       () =>
@@ -177,34 +154,24 @@ describe("LessonBoard pacing and voice", () => {
       narrationStatus: "playing",
       narrationStepIndex: 0,
       narrationProgress: 0.4,
-      narrationCaption: "Let's begin. The idea.",
     });
 
-    const guide = document.querySelector("[data-board-guide]");
-    expect(guide).toHaveAttribute("data-board-guide-mode", "teaching");
-    expect(guide?.textContent).toContain("Step 1 of 3 · Now teaching");
-    expect(guide?.textContent).toContain("The idea");
+    expect(document.querySelector("[data-board-guide]")).toBeNull();
+    expect(document.querySelector("[data-board-narration]")).toBeNull();
+    expect(screen.queryByText("Step 1 of 3 · Now teaching")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pause the narration" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop the narration" })).toBeNull();
     expect(document.querySelectorAll('[data-board-step-state="current"]')).toHaveLength(1);
     expect(screen.queryByText("Writing the next step")).toBeNull();
-
-    // The voice bar sits above the floating tutor dock and clears the board
-    // content, so controls and captions are never hidden behind the dock.
-    const narrationBar = document.querySelector("[data-board-narration]");
-    expect(narrationBar?.className).toContain("bottom-[4.4rem]");
-    expect(narrationBar?.textContent).toContain("Step 1 of 3");
-    expect(
-      narrationBar?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"),
-    ).toBe("40");
 
     await act(async () => {
       finish();
       await Promise.resolve();
     });
 
-    const checkpointGuide = document.querySelector("[data-board-guide]");
-    expect(checkpointGuide).toHaveAttribute("data-board-guide-mode", "checkpoint");
-    expect(checkpointGuide?.textContent).toContain("Your turn · Checkpoint after step 1");
-    expect(checkpointGuide?.textContent).toContain("Your turn — show what you know");
+    // Checkpoints still dock into the board flow after the step finishes.
+    expect(document.querySelector("[data-board-guide]")).toBeNull();
+    expect(document.querySelector("[data-board-narration]")).toBeNull();
     expect(screen.getAllByText("Which velocity stays constant?")).toHaveLength(1);
   });
 

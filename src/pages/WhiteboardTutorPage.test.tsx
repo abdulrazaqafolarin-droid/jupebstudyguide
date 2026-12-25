@@ -420,6 +420,21 @@ describe("WhiteboardTutorPage", () => {
     expect(checkpointDock).toBeInTheDocument();
     expect(checkpointDock?.className).not.toMatch(/\babsolute\b/);
 
+    // The old guide rail and narration bar are gone, but the narration speed
+    // control now lives in the tutor transcript header.
+    expect(document.querySelector("[data-board-guide]")).toBeNull();
+    expect(document.querySelector("[data-board-narration]")).toBeNull();
+    const transcriptPanel = screen.getByRole("region", { name: "Tutor transcript" });
+    const speedButton = within(transcriptPanel).getByRole("button", {
+      name: "Change narration speed, currently 1 times",
+    });
+    fireEvent.click(speedButton);
+    expect(
+      within(transcriptPanel).getByRole("button", {
+        name: "Change narration speed, currently 1.25 times",
+      }),
+    ).toBeInTheDocument();
+
     // The board and the transcript share the page through a draggable split.
     const split = screen.getByRole("separator", {
       name: "Drag to resize the board and the transcript",

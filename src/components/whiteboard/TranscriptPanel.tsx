@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, ImageIcon, RotateCcw, Sparkles, Square } from "lucide-react";
+import { ChevronDown, ChevronUp, Gauge, ImageIcon, RotateCcw, Sparkles, Square, Volume2 } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
 import { narrationWordIndex, narrationWordTokens } from "@/lib/lesson-narration";
@@ -206,6 +206,9 @@ interface TranscriptPanelProps {
   narrationStatus?: BoardNarrationStatus;
   narrationProgress?: number | null;
   narrationStepIndex?: number | null;
+  narrationSpeed?: number;
+  onNarrationSpeed?: () => void;
+  onResumeNarration?: () => void;
   /**
    * Live board steps revealed so far. When set, the latest spoken transcript
    * unfolds in step with the board even while the voice is muted or between
@@ -238,6 +241,9 @@ export function TranscriptPanel({
   narrationStatus = "idle",
   narrationProgress = null,
   narrationStepIndex = null,
+  narrationSpeed = 1,
+  onNarrationSpeed,
+  onResumeNarration,
   revealedStepCount = null,
   onStopNarration,
   onContinueLesson,
@@ -351,6 +357,31 @@ export function TranscriptPanel({
             {narrationSubtitle}
           </p>
         </div>
+
+        {onNarrationSpeed && (
+          <button
+            type="button"
+            onClick={onNarrationSpeed}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border/60 px-2 text-[10px] font-semibold tabular-nums text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            aria-label={`Change narration speed, currently ${narrationSpeed} times`}
+            title="Change speed"
+          >
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            {narrationSpeed}x
+          </button>
+        )}
+
+        {narrationStatus === "blocked" && onResumeNarration && (
+          <button
+            type="button"
+            onClick={onResumeNarration}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-primary transition-colors hover:bg-primary/10"
+            aria-label="Turn on sound"
+            title="Turn on sound"
+          >
+            <Volume2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
 
         {(busy || narrationActive) && (
           <button

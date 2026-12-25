@@ -291,8 +291,6 @@ export default function WhiteboardTutorPage() {
   const [narrationProgress, setNarrationProgress] = useState<number | null>(null);
   const [narrationStepIndex, setNarrationStepIndex] = useState<number | null>(null);
   const [narrationCaption, setNarrationCaption] = useState<string | null>(null);
-  const [narrationPaused, setNarrationPaused] = useState(false);
-  const [narrationBlocked, setNarrationBlocked] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const narrationActive = narrationStatus !== "idle";
 
@@ -412,7 +410,6 @@ export default function WhiteboardTutorPage() {
 
   const applyNarrationBlocked = useCallback((blocked: boolean) => {
     narrationBlockedRef.current = blocked;
-    setNarrationBlocked(blocked);
   }, []);
 
   const stopNarration = useCallback(() => {
@@ -437,7 +434,6 @@ export default function WhiteboardTutorPage() {
     setNarrationProgress(null);
     setNarrationStepIndex(null);
     setNarrationCaption(null);
-    setNarrationPaused(false);
   }, [applyNarrationBlocked, applyNarrationStatus]);
 
   useEffect(() => () => stopNarration(), [stopNarration]);
@@ -545,7 +541,6 @@ export default function WhiteboardTutorPage() {
           await beat.promise;
           return;
         }
-        setNarrationPaused(false);
         applyNarrationStatus("playing");
         if (element.paused) {
           try {
@@ -575,7 +570,6 @@ export default function WhiteboardTutorPage() {
       setNarrationProgress(0);
       setNarrationStepIndex(stepIndex);
       setNarrationCaption(chunks[0] ?? null);
-      setNarrationPaused(false);
 
       const controller = new AbortController();
       narrationAbortRef.current = controller;
@@ -690,7 +684,6 @@ export default function WhiteboardTutorPage() {
             // "Turn on sound" control resumes this exact element on a gesture.
             applyNarrationBlocked(true);
             applyNarrationStatus("blocked");
-            setNarrationPaused(false);
             track("whiteboard_voice_blocked", { stepIndex });
             return;
           }
@@ -715,7 +708,6 @@ export default function WhiteboardTutorPage() {
           // over a paused lesson.
           audio.pause();
           applyNarrationStatus("paused");
-          setNarrationPaused(true);
         } else {
           applyNarrationStatus("playing");
           track("whiteboard_narration_started", {
@@ -751,7 +743,6 @@ export default function WhiteboardTutorPage() {
           setNarrationProgress(null);
           setNarrationStepIndex(null);
           setNarrationCaption(null);
-          setNarrationPaused(false);
         }, 700);
       } catch {
         // Superseded by a newer beat: leave its caption and status alone.
@@ -775,7 +766,6 @@ export default function WhiteboardTutorPage() {
         setNarrationProgress(null);
         setNarrationStepIndex(null);
         setNarrationCaption(null);
-        setNarrationPaused(false);
         if (!controller.signal.aborted) {
           track("whiteboard_narration_failed", { stepIndex, chars: spoken.length });
         }
@@ -875,11 +865,6 @@ export default function WhiteboardTutorPage() {
     }
   }, [applyNarrationBlocked, applyNarrationStatus]);
 
-  const skipBlockedNarration = useCallback(() => {
-    setNarrationMuted(true);
-    stopNarration();
-  }, [stopNarration]);
-
   const stopNarrationFromUi = useCallback(() => {
     const wasLive = activeRef.current?.mode === "live" && narrationStatusRef.current !== "idle";
     stopNarration();
@@ -887,59 +872,6 @@ export default function WhiteboardTutorPage() {
     // teaching at writing pace instead of the next step starting to speak.
     if (wasLive) setNarrationMuted(true);
   }, [stopNarration]);
-
-  const toggleNarrationPause = useCallback(() => {
-    // During a live lesson the voice bar and the dock share one pause, so the
-    // voice, the chalk and the pacing can never drift apart. Notes lessons are
-    // already fully written, so there the control pauses just the voice.
-    if (liveAutoPlay) {
-      togglePlaybackPause();
-      return;
-    }
-    if (narrationBlockedRef.current) {
-      resumeBlockedNarration();
-      return;
-    }
-    const audio = narrationAudioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      try {
-        const promise = audio.play();
-        if (promise && typeof promise.then === "function") {
-          void promise
-            .then(() => {
-              applyNarrationBlocked(false);
-              setNarrationPaused(false);
-              applyNarrationStatus("playing");
-            })
-            .catch((error) => {
-              if (error instanceof Error && error.name === "NotAllowedError") {
-                applyNarrationBlocked(true);
-                applyNarrationStatus("blocked");
-              }
-            });
-        } else {
-          setNarrationPaused(false);
-          applyNarrationStatus("playing");
-        }
-      } catch (error) {
-        if (error instanceof Error && error.name === "NotAllowedError") {
-          applyNarrationBlocked(true);
-          applyNarrationStatus("blocked");
-        }
-      }
-    } else {
-      audio.pause();
-      setNarrationPaused(true);
-      applyNarrationStatus("paused");
-    }
-  }, [
-    applyNarrationBlocked,
-    applyNarrationStatus,
-    liveAutoPlay,
-    resumeBlockedNarration,
-    togglePlaybackPause,
-  ]);
 
   const changeNarrationSpeed = useCallback(
     (speed: number) => {
@@ -984,11 +916,9 @@ export default function WhiteboardTutorPage() {
     const audio = narrationAudioRef.current;
     if (playbackPaused) {
       if (audio && !audio.paused) audio.pause();
-      setNarrationPaused(true);
       if (narrationStatusRef.current === "playing") applyNarrationStatus("paused");
       return;
     }
-    setNarrationPaused(false);
     if (
       audio &&
       audio.paused &&
@@ -2752,15 +2682,6 @@ export default function WhiteboardTutorPage() {
                     narrationProgress={narrationProgress}
                     narrationStepIndex={narrationStepIndex}
                     narrationStatus={narrationStatus}
-                    narrationCaption={narrationCaption}
-                    narrationSpeed={narrationSpeed}
-                    narrationPaused={narrationPaused}
-                    narrationBlocked={narrationBlocked}
-                    onResumeNarration={resumeBlockedNarration}
-                    onSkipBlockedVoice={skipBlockedNarration}
-                    onNarrationSpeed={cycleNarrationSpeed}
-                    onToggleNarrationPause={toggleNarrationPause}
-                    onStopNarration={stopNarrationFromUi}
                     onAskCheckpoint={sharedView ? undefined : askAboutCheckpoint}
                     onContinueLesson={sharedView ? undefined : continueLesson}
                     onExport={handleExport}
@@ -2894,6 +2815,9 @@ export default function WhiteboardTutorPage() {
             narrationStatus={narrationStatus}
             narrationProgress={narrationProgress}
             narrationStepIndex={narrationStepIndex}
+            narrationSpeed={narrationSpeed}
+            onNarrationSpeed={sharedView ? undefined : cycleNarrationSpeed}
+            onResumeNarration={sharedView ? undefined : resumeBlockedNarration}
             revealedStepCount={active.mode === "live" && liveAutoPlay ? revealedCount : null}
             onStopNarration={stopNarrationFromUi}
             onContinueLesson={sharedView || !canContinueLesson ? undefined : continueLesson}

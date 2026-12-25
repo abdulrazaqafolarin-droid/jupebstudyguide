@@ -272,6 +272,41 @@ describe("useWhiteboardSpeech", () => {
     expect(speech.onChange).not.toHaveBeenCalled();
   });
 
+  it("discards an empty call-mode recording instead of sending silence to transcription", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    FakeAnalyserNode.loud = false;
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit });
+
+    await act(async () => {
+      speech.result.current.toggle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      now = 10_000;
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(speech.transcribe).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(speech.result.current.status).toBe("idle");
+    expect(speech.result.current.error).toBeNull();
+    expect(speech.result.current.notice).toBeNull();
+  });
+
   it("does not use the recorder-only fallback when no browser speech service exists", async () => {
     vi.stubGlobal("SpeechRecognition", undefined);
     const speech = setup();

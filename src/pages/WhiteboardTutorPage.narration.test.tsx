@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { configure as configureTestingLibrary } from "@testing-library/react";
 
 // The whiteboard streams, draws and speaks; give async queries real headroom
@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   useAuth: vi.fn(),
   synthesize: vi.fn(),
+  speechSync: {
+    prepared: [] as Blob[],
+    attached: [] as Array<{ audio: unknown; blob: unknown }>,
+    detached: [] as unknown[],
+  },
 }));
 
 vi.mock("@/lib/ai-service", () => ({ streamChat: mocks.streamChat }));
@@ -33,6 +38,24 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/lesson-narration", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/lesson-narration")>();
   return { ...actual, synthesizeNarrationWithRetry: mocks.synthesize };
+});
+vi.mock("@/lib/speech-audio-sync", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/speech-audio-sync")>();
+  return {
+    ...actual,
+    prepareSpeechEnvelope: (blob: Blob) => {
+      mocks.speechSync.prepared.push(blob);
+      return actual.prepareSpeechEnvelope(blob);
+    },
+    attachSpeechPlayback: (audio: HTMLAudioElement, source: unknown) => {
+      mocks.speechSync.attached.push({ audio, blob: source });
+      return actual.attachSpeechPlayback(audio, source as never);
+    },
+    detachSpeechPlayback: (audio: HTMLAudioElement) => {
+      mocks.speechSync.detached.push(audio);
+      return actual.detachSpeechPlayback(audio);
+    },
+  };
 });
 
 import WhiteboardTutorPage from "./WhiteboardTutorPage";
@@ -151,6 +174,9 @@ describe("whiteboard narration flow", () => {
     mocks.toast.mockReturnValue(undefined);
     mocks.synthesize.mockResolvedValue(new Blob(["voice"], { type: "audio/mpeg" }));
     FakeAudio.instances = [];
+    mocks.speechSync.prepared.length = 0;
+    mocks.speechSync.attached.length = 0;
+    mocks.speechSync.detached.length = 0;
     vi.stubGlobal("Audio", FakeAudio);
     Object.assign(URL, {
       createObjectURL: vi.fn(() => "blob:voice"),
@@ -178,6 +204,13 @@ describe("whiteboard narration flow", () => {
     await waitFor(() => expect(FakeAudio.instances.length).toBe(1));
     const firstBeat = FakeAudio.instances[0];
     expect(firstBeat.paused).toBe(false);
+    // The voice waveform is decoded for lip sync and attached to the audio
+    // element the student actually hears.
+    await waitFor(() => {
+      const attached = mocks.speechSync.attached.find((entry) => entry.audio === firstBeat);
+      expect(attached?.blob).toBeInstanceOf(Blob);
+      expect(mocks.speechSync.prepared).toContain(attached?.blob);
+    });
     // "Keep teaching" is a post-lesson action; it must not let the student
     // skip ahead while the board is still being taught.
     expect(screen.queryByRole("button", { name: /Keep teaching/i })).not.toBeInTheDocument();
@@ -223,6 +256,13 @@ describe("whiteboard narration flow", () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(FakeAudio.instances.length).toBe(2));
     expect(FakeAudio.instances[1].paused).toBe(false);
+    expect(mocks.speechSync.detached).toContain(firstBeat);
+    await waitFor(() => {
+      const secondAttached = mocks.speechSync.attached.find(
+        (entry) => entry.audio === FakeAudio.instances[1],
+      );
+      expect(secondAttached?.blob).toBeInstanceOf(Blob);
+    });
     expect(
       synthesisTexts().filter((text) => text.includes("Split the motion into two parts.")),
     ).toHaveLength(1);
@@ -295,7 +335,7 @@ describe("whiteboard narration flow", () => {
     });
   }, 30_000);
 
-  it("sends a call-style voice turn directly and keeps any typed draft", async () => {
+  it("sends continuous call-mode voice turns directly and keeps any typed draft", async () => {
     FakeReply();
     render(<WhiteboardTutorPage />);
 
@@ -312,27 +352,31 @@ describe("whiteboard narration flow", () => {
     const composer = screen.getByLabelText("Ask the whiteboard tutor");
     fireEvent.change(composer, { target: { value: "typed but not sent" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ask with your voice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
     expect(
       document.querySelector('[data-avatar-composer] [role="status"]'),
-    ).toHaveTextContent(
-      "Listening… speak naturally, then pause or tap the mic to send.",
-    );
+    ).toHaveTextContent("Voice call · Listening");
+    expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
     expect(screen.queryByText(/Transcrib/i)).not.toBeInTheDocument();
-    // Talking to the tutor pauses the lesson in place; it is not muted.
+    // Talking / the call listening holds the lesson in place; it is not muted.
     await waitFor(() => expect(firstBeat.paused).toBe(true));
     expect(screen.getByRole("button", { name: "Continue the lesson" })).toBeInTheDocument();
 
-    FakeSpeechRecognition.current?.onresult?.({
-      resultIndex: 0,
-      results: [{ isFinal: true, 0: { transcript: "why does the path curve" } }],
+    // Final recognition result stays pending until browser end-of-speech —
+    // no Send tap is needed, and nothing is submitted while still talking.
+    await act(async () => {
+      FakeSpeechRecognition.current?.onresult?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: "why does the path curve" } }],
+      });
     });
-    expect(screen.queryByText(/why does the path curve/)).not.toBeInTheDocument();
     expect(mocks.streamChat).toHaveBeenCalledTimes(1);
+    expect(composer).toHaveValue("typed but not sent");
 
     FakeReply();
-    fireEvent.click(screen.getByRole("button", { name: "Send voice message" }));
-
+    await act(async () => {
+      FakeSpeechRecognition.current?.stop();
+    });
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
     const [, messages] = mocks.streamChat.mock.calls[1];
     const lastUser = (messages as Array<{ role: string; content?: string }>)
@@ -340,12 +384,11 @@ describe("whiteboard narration flow", () => {
       .find((message) => message.role === "user");
     expect(lastUser?.content).toBe("why does the path curve");
     expect(composer).toHaveValue("typed but not sent");
-    // The composer releases its hold once the speech status returns to idle;
-    // the old paused beat is not secretly resumed over the new turn.
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Ask with your voice" })).toBeInTheDocument(),
-    );
+    // The interrupted beat is detached from the lip-sync bus and never
+    // secretly resumed over the fresh turn; the call UI stays live.
+    await waitFor(() => expect(mocks.speechSync.detached).toContain(firstBeat));
     expect(firstBeat.paused).toBe(true);
+    expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
   }, 30_000);
 
   it("rejects a cut-off reply without drawing a board, narrating or offering Keep teaching", async () => {

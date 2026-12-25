@@ -83,6 +83,8 @@ import { splitCaptionChunks, captionIndexForChunks } from "@/lib/board-writing";
 import { countBoardVisuals } from "@/lib/board-tools";
 import { printLesson } from "@/lib/board-export";
 import { track } from "@/lib/telemetry";
+import { attachSpeechPlayback, detachSpeechPlayback, prepareSpeechEnvelope } from "@/lib/speech-audio-sync";
+import type { VoiceCallState } from "@/lib/voice-call";
 import { BoardLauncher } from "@/components/whiteboard/BoardLauncher";
 import { HistoryDrawer } from "@/components/whiteboard/HistoryDrawer";
 import { LessonBoard, type BoardNarrationStatus } from "@/components/whiteboard/LessonBoard";
@@ -290,6 +292,7 @@ export default function WhiteboardTutorPage() {
 
   const [narrationMuted, setNarrationMuted] = useState(false);
   const [narrationStatus, setNarrationStatus] = useState<BoardNarrationStatus>("idle");
+  const [voiceCallState, setVoiceCallState] = useState<VoiceCallState>("idle");
   const [narrationProgress, setNarrationProgress] = useState<number | null>(null);
   const [narrationStepIndex, setNarrationStepIndex] = useState<number | null>(null);
   const [narrationCaption, setNarrationCaption] = useState<string | null>(null);
@@ -428,6 +431,7 @@ export default function WhiteboardTutorPage() {
     narrationAbortRef.current?.abort();
     narrationAbortRef.current = null;
     if (narrationAudioRef.current) {
+      detachSpeechPlayback(narrationAudioRef.current);
       narrationAudioRef.current.pause();
       narrationAudioRef.current.src = "";
       narrationAudioRef.current = null;
@@ -464,6 +468,10 @@ export default function WhiteboardTutorPage() {
     const existing = cache.get(key);
     if (existing) return existing.url;
     const url = URL.createObjectURL(blob);
+    // Decode the synthesised waveform while it is buffered so lip sync is
+    // ready before the first audible sample. Decoding failure is harmless:
+    // the avatar simply rests its mouth while the audio still plays.
+    void prepareSpeechEnvelope(blob);
     while (cache.size >= 24) {
       // Never revoke the URL currently loaded in the audio element or the
       // beat being handed to it; evict the oldest other entry instead.
@@ -618,6 +626,7 @@ export default function WhiteboardTutorPage() {
         const audio = new Audio(url);
         audio.playbackRate = narrationSpeed;
         narrationAudioRef.current = audio;
+        attachSpeechPlayback(audio, narrationCacheRef.current.get(cacheKey)?.blob ?? null);
 
         const updateCaption = () => {
           const duration = audio.duration;
@@ -667,6 +676,7 @@ export default function WhiteboardTutorPage() {
 
         const finish = () => {
           stopFrame();
+          detachSpeechPlayback(audio);
           audio.removeEventListener("ended", finish);
           audio.removeEventListener("error", finish);
           audio.removeEventListener("play", scheduleFrame);
@@ -737,6 +747,7 @@ export default function WhiteboardTutorPage() {
           if (narrationBeatRef.current?.key !== cacheKey) return;
           narrationBeatRef.current = null;
           if (narrationAudioRef.current === audio) {
+            detachSpeechPlayback(audio);
             audio.pause();
             audio.src = "";
             narrationAudioRef.current = null;
@@ -759,6 +770,7 @@ export default function WhiteboardTutorPage() {
         // Narration is best effort; the board must keep teaching. Settle the
         // bar away so the caption never sits over the same text twice.
         if (narrationAudioRef.current) {
+          detachSpeechPlayback(narrationAudioRef.current);
           narrationAudioRef.current.pause();
           narrationAudioRef.current.src = "";
           narrationAudioRef.current = null;
@@ -883,7 +895,12 @@ export default function WhiteboardTutorPage() {
   const holdLessonForVoice = useCallback(() => {
     if (voiceHoldRef.current || playbackPausedRef.current) return;
     const status = narrationStatusRef.current;
-    const livePlaying = activeRef.current?.mode === "live" && liveAutoPlay;
+    const boardSteps = activeRef.current?.board?.steps.length ?? 0;
+    const livePlaying =
+      activeRef.current?.mode === "live" &&
+      liveAutoPlay &&
+      boardSteps > 0 &&
+      revealedCountRef.current < boardSteps;
     if (status !== "loading" && status !== "playing" && !livePlaying) return;
     voiceHoldRef.current = true;
     playbackPausedRef.current = true;
@@ -2490,6 +2507,30 @@ export default function WhiteboardTutorPage() {
     narrationActive && narrationProgress != null && currentNarrationPlan
       ? highlightStepNarration(currentNarrationPlan, narrationProgress)?.source ?? null
       : null;
+  const liveRevealPending =
+    active?.mode === "live" &&
+    liveAutoPlay &&
+    Boolean(currentBoard?.steps.length) &&
+    revealedCount < (currentBoard?.steps.length ?? 0);
+  const tutorVoiceBusy = Boolean(
+    active &&
+      (busy ||
+        isProcessing ||
+        phase === "drawing" ||
+        narrationActive ||
+        liveRevealPending),
+  );
+  const tutorVoiceSpeaking = Boolean(
+    active &&
+      narrationActive &&
+      !playbackPaused &&
+      !narrationMuted &&
+      narrationStatus !== "paused" &&
+      narrationStatus !== "blocked" &&
+      narrationStatus !== "error" &&
+      narrationStatus !== "idle",
+  );
+  const tutorVoiceError = Boolean(streamError) || phase === "error";
   const canContinueLesson = Boolean(
     active &&
       currentBoard?.steps.length &&
@@ -2910,6 +2951,11 @@ export default function WhiteboardTutorPage() {
             onVoiceSend={sendVoice}
             onVoiceStart={holdLessonForVoice}
             onVoiceEnd={releaseLessonVoiceHold}
+            tutorBusy={tutorVoiceBusy}
+            tutorSpeaking={tutorVoiceSpeaking}
+            tutorCheckpoint={checkpointActive}
+            tutorError={tutorVoiceError}
+            onVoiceCallStateChange={setVoiceCallState}
             attachment={attachment}
             processing={isProcessing}
             onPickFile={handlePickFile}
@@ -2955,6 +3001,7 @@ export default function WhiteboardTutorPage() {
           splitDragging={splitDragging}
           mainRef={mainRef}
           reduceMotion={Boolean(reduceMotion)}
+          voiceCallState={voiceCallState}
           onSplitChange={handleAvatarSplitChange}
           onSetCollapsed={handleAvatarCollapsedChange}
           onHide={hideAvatar}

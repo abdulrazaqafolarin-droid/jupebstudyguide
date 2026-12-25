@@ -16,6 +16,7 @@ import {
   type SpeechRecognitionLike,
 } from "@/lib/speech-input";
 import { transcribeSpeechAudio } from "@/lib/speech-transcription";
+import { rmsFromByteTimeDomain } from "@/lib/voice-activity";
 
 export type WhiteboardSpeechStatus = "idle" | "listening" | "recording" | "transcribing";
 
@@ -45,6 +46,8 @@ const RECOGNITION_STOP_FALLBACK_MS = 1_600;
 const SILENCE_STOP_MS = 1_400;
 const SILENCE_POLL_MS = 100;
 const SILENCE_RMS_THRESHOLD = 0.035;
+/** Give up on a silent call-mode recording instead of sending dead air. */
+const SILENCE_EMPTY_TIMEOUT_MS = 10_000;
 
 /**
  * Whiteboard voice input: browser streaming recognition when available,
@@ -79,6 +82,7 @@ export function useWhiteboardSpeech({
   const recorderWatchdogRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const discardSessionsRef = useRef<Set<number>>(new Set());
   const mimeRef = useRef("audio/webm");
   const transcribeAbortRef = useRef<AbortController | null>(null);
   const silenceCleanupRef = useRef<(() => void) | null>(null);
@@ -189,8 +193,9 @@ export function useWhiteboardSpeech({
         return;
       }
       const samples = new Uint8Array(analyser.fftSize);
+      const startedAt = performance.now();
       let heardSpeech = false;
-      let lastSpeechAt = performance.now();
+      let lastSpeechAt = startedAt;
       timer = window.setInterval(() => {
         if (
           session !== sessionRef.current ||
@@ -202,16 +207,26 @@ export function useWhiteboardSpeech({
           return;
         }
         analyser.getByteTimeDomainData(samples);
-        let sum = 0;
-        for (let index = 0; index < samples.length; index += 1) {
-          const sample = (samples[index] - 128) / 128;
-          sum += sample * sample;
-        }
-        const rms = Math.sqrt(sum / samples.length);
+        const rms = rmsFromByteTimeDomain(samples);
         const now = performance.now();
         if (rms >= SILENCE_RMS_THRESHOLD) {
           heardSpeech = true;
           lastSpeechAt = now;
+        }
+        if (!heardSpeech && now - startedAt >= SILENCE_EMPTY_TIMEOUT_MS) {
+          // Nothing was said: cancel the clip without sending silence to the
+          // transcription service. Call mode will arm listening again.
+          cleanup();
+          if (silenceCleanupRef.current === cleanup) silenceCleanupRef.current = null;
+          discardSessionsRef.current.add(session);
+          if (recorder.state !== "inactive") {
+            try {
+              recorder.stop();
+            } catch {
+              // Recorder already stopped; onstop will clean up.
+            }
+          }
+          return;
         }
         if (heardSpeech && now - lastSpeechAt >= SILENCE_STOP_MS) {
           cleanup();
@@ -380,6 +395,16 @@ export function useWhiteboardSpeech({
         stopStreamTracks();
         const chunks = chunksRef.current;
         chunksRef.current = [];
+        if (discardSessionsRef.current.delete(session)) {
+          modeRef.current = null;
+          updateStatus("idle");
+          if (mountedRef.current) {
+            setInterim("");
+            setNotice(null);
+            setError(null);
+          }
+          return;
+        }
         if (!chunks.length && !recorder.mimeType) {
           modeRef.current = null;
           updateStatus("idle");
@@ -620,6 +645,7 @@ export function useWhiteboardSpeech({
       }
     }
     chunksRef.current = [];
+    discardSessionsRef.current.clear();
     stopStreamTracks();
     transcribeAbortRef.current?.abort();
     transcribeAbortRef.current = null;

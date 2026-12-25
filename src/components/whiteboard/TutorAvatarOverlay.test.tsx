@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import type { BoardLesson } from "@/lib/whiteboard-tutor";
+import type { VoiceCallState } from "@/lib/voice-call";
 import { TutorAvatarOverlay } from "./TutorAvatarOverlay";
 
 vi.mock("./TutorAvatar3D", () => ({
@@ -97,10 +98,16 @@ function renderOverlay({
   narrationSource,
   narrationStepIndex,
   main,
+  voiceCallState,
+  narrationActive = true,
+  narrationStatus = "playing",
 }: {
   narrationSource: "board" | "transcript" | null;
   narrationStepIndex: number | null;
   main: HTMLElement;
+  voiceCallState?: VoiceCallState;
+  narrationActive?: boolean;
+  narrationStatus?: "idle" | "loading" | "playing" | "paused" | "blocked" | "error";
 }) {
   const mainRef = { current: main };
   return render(
@@ -115,8 +122,8 @@ function renderOverlay({
       busy={false}
       error={null}
       collapsed={false}
-      narrationActive
-      narrationStatus="playing"
+      narrationActive={narrationActive}
+      narrationStatus={narrationStatus}
       narrationProgress={0.52}
       narrationStepIndex={narrationStepIndex}
       narrationCaption={null}
@@ -128,6 +135,7 @@ function renderOverlay({
       splitDragging={false}
       mainRef={mainRef}
       reduceMotion={false}
+      voiceCallState={voiceCallState}
       onSplitChange={() => {}}
       onSetCollapsed={() => {}}
       onHide={() => {}}
@@ -186,6 +194,25 @@ describe("3D tutor attention targeting", () => {
     expect(overlay?.getAttribute("data-avatar-behavior")).toBe("pointing");
     const ring = document.querySelector<HTMLElement>("[data-avatar-focus-ring]");
     expect(ring?.style.opacity).toBe("0");
+  });
+
+  it("faces the student with a listening expression when a call listens over paused narration", () => {
+    const main = buildScene();
+    document.getElementById("active-word")?.setAttribute("data-board-narration-active", "true");
+
+    renderOverlay({
+      narrationSource: "board",
+      narrationStepIndex: 1,
+      main,
+      narrationActive: true,
+      narrationStatus: "paused",
+      voiceCallState: "listening",
+    });
+
+    const overlay = document.querySelector<HTMLElement>("[data-tutor-avatar-overlay]");
+    expect(overlay?.getAttribute("data-avatar-behavior")).toBe("listening");
+    expect(overlay?.getAttribute("data-avatar-voice-call")).toBe("listening");
+    expect(overlay?.getAttribute("data-avatar-status")).toMatch(/listening/i);
   });
 
   it("points at the active transcript word when the voice answers without a step narration", () => {

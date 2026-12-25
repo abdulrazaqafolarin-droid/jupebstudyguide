@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   ArrowUp,
+  AudioLines,
   Camera,
   FilePlus2,
   FileText,
   ImagePlus,
   Loader2,
   Mic,
+  PhoneOff,
   Plus,
   X,
 } from "lucide-react";
@@ -18,7 +20,14 @@ import {
   useWhiteboardSpeech,
   type WhiteboardTranscriber,
 } from "@/hooks/useWhiteboardSpeech";
+import { useVoiceBargeIn } from "@/hooks/useVoiceBargeIn";
 import type { ExamProgramId } from "@/lib/exam-program";
+import {
+  VOICE_CALL_AUTO_LISTEN_DELAY_MS,
+  VOICE_CALL_RECONNECT_DELAYS_MS,
+  classifyVoiceCallError,
+  type VoiceCallState,
+} from "@/lib/voice-call";
 
 interface TutorComposerProps {
   value: string;
@@ -41,19 +50,31 @@ interface TutorComposerProps {
   /** Test seam for the server transcription fallback. */
   transcribe?: WhiteboardTranscriber;
   /**
-   * Call mode: finalized speech starts the next tutor turn directly instead of
-   * being inserted into the composer. Omit to keep dictation behavior.
+   * Call mode: starts a continuous hands-free voice call. Finalized speech
+   * becomes the next tutor turn directly, and the call automatically listens
+   * again once the tutor stops speaking. Omit to keep dictation behavior.
    */
   onVoiceSend?: (utterance: string) => void;
-  /** Hold narration while a call-style voice turn is being captured. */
+  /** Asked to hold/pause narration while a capture interrupts the tutor. */
   onVoiceStart?: () => void;
   onVoiceEnd?: () => void;
+  /** True while the tutor is generating, drawing or narrating a reply. */
+  tutorBusy?: boolean;
+  /** True while actual tutor audio/loading is active and interruptible. */
+  tutorSpeaking?: boolean;
+  /** True while a live checkpoint is waiting for the student's board answer. */
+  tutorCheckpoint?: boolean;
+  /** True after a failed/interrupted tutor reply. */
+  tutorError?: boolean;
+  /** Reports idle/listening/thinking/speaking for the avatar director. */
+  onVoiceCallStateChange?: (state: VoiceCallState) => void;
 }
 
 /**
  * One glass capsule does all the input work: type, talk, or attach. Camera,
  * photo and file live behind a single plus button that springs out a tray;
- * the microphone toggles listening (mute/unmute) right in the bar.
+ * the microphone either dictates into the composer or, when the page supplies
+ * onVoiceSend, runs a continuous hands-free call with the tutor.
  */
 export function TutorComposer({
   value,
@@ -76,6 +97,11 @@ export function TutorComposer({
   onVoiceSend,
   onVoiceStart,
   onVoiceEnd,
+  tutorBusy = false,
+  tutorSpeaking = false,
+  tutorCheckpoint = false,
+  tutorError = false,
+  onVoiceCallStateChange,
 }: TutorComposerProps) {
   const reduceMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -84,11 +110,34 @@ export function TutorComposer({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const callMode = Boolean(onVoiceSend);
+
+  const [callActive, setCallActive] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [awaitingTutor, setAwaitingTutor] = useState(false);
+
+  const callActiveRef = useRef(false);
   const callHeldRef = useRef(false);
+  const reconnectAttemptRef = useRef(0);
+
+  const onVoiceSendRef = useRef(onVoiceSend);
   const onVoiceStartRef = useRef(onVoiceStart);
   const onVoiceEndRef = useRef(onVoiceEnd);
+  const onVoiceCallStateChangeRef = useRef(onVoiceCallStateChange);
+  onVoiceSendRef.current = onVoiceSend;
   onVoiceStartRef.current = onVoiceStart;
   onVoiceEndRef.current = onVoiceEnd;
+  onVoiceCallStateChangeRef.current = onVoiceCallStateChange;
+
+  const submitVoiceTurn = (utterance: string) => {
+    if (!onVoiceSendRef.current) return;
+    reconnectAttemptRef.current = 0;
+    setReconnecting(false);
+    setAwaitingTutor(true);
+    onVoiceSendRef.current(utterance);
+  };
+  const submitVoiceTurnRef = useRef(submitVoiceTurn);
+  submitVoiceTurnRef.current = submitVoiceTurn;
+
   const speech = useWhiteboardSpeech({
     value,
     onChange,
@@ -96,43 +145,227 @@ export function TutorComposer({
     examProgramId,
     disabled: disabled || processing,
     transcribe,
-    onSubmit: onVoiceSend,
+    onSubmit: callMode ? (utterance) => submitVoiceTurnRef.current(utterance) : undefined,
   });
+  const { toggle: toggleSpeech, cancel: cancelSpeech } = speech;
   const listening = speech.listening;
 
+  const disabledOrProcessing = disabled || processing;
+  const speechStatusRef = useRef(speech.status);
+  const speechErrorRef = useRef(speech.error);
+  const disabledOrProcessingRef = useRef(disabledOrProcessing);
+  const tutorBusyRef = useRef(tutorBusy);
+  const tutorCheckpointRef = useRef(tutorCheckpoint);
+  speechStatusRef.current = speech.status;
+  speechErrorRef.current = speech.error;
+  disabledOrProcessingRef.current = disabledOrProcessing;
+  tutorBusyRef.current = tutorBusy;
+  tutorCheckpointRef.current = tutorCheckpoint;
+
+  const startCapture = useCallback(() => {
+    if (!callActiveRef.current || disabledOrProcessingRef.current) return;
+    if (speechStatusRef.current !== "idle") return;
+    callHeldRef.current = true;
+    onVoiceStartRef.current?.();
+    toggleSpeech();
+  }, [toggleSpeech]);
+
+  const endCall = useCallback(() => {
+    callActiveRef.current = false;
+    setCallActive(false);
+    setReconnecting(false);
+    setAwaitingTutor(false);
+    reconnectAttemptRef.current = 0;
+    cancelSpeech();
+    if (callHeldRef.current) {
+      callHeldRef.current = false;
+      onVoiceEndRef.current?.();
+    }
+  }, [cancelSpeech]);
+
+  // The hold lasts only for the active capture. Submission starts a fresh
+  // turn (which clears the hold itself); cancellation/error releases the old
+  // paused beat so the lesson can resume where it stopped.
   useEffect(() => {
     if (!callMode || !callHeldRef.current) return;
     if (speech.status === "idle") {
       callHeldRef.current = false;
       onVoiceEndRef.current?.();
     }
-  }, [callMode, speech.error, speech.status]);
+  }, [callMode, speech.status]);
 
   useEffect(() => {
-    if (callMode || !callHeldRef.current) return;
-    callHeldRef.current = false;
-    onVoiceEndRef.current?.();
-  }, [callMode]);
+    if (callMode || !callActiveRef.current) return;
+    endCall();
+  }, [callMode, endCall]);
 
   useEffect(
     () => () => {
-      if (!callHeldRef.current) return;
-      callHeldRef.current = false;
-      onVoiceEndRef.current?.();
+      if (!callActiveRef.current && !callHeldRef.current) return;
+      callActiveRef.current = false;
+      if (callHeldRef.current) {
+        callHeldRef.current = false;
+        onVoiceEndRef.current?.();
+      }
+    },
+    [],
+  );
+
+  // Once a voice turn is submitted the page enters thinking on its next
+  // render. Hold off re-arming until that busy cycle has been observed so a
+  // fast browser cannot start a second capture for the same utterance.
+  useEffect(() => {
+    if (!awaitingTutor) return;
+    if (tutorBusy) {
+      setAwaitingTutor(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setAwaitingTutor(false), 1_400);
+    return () => window.clearTimeout(timer);
+  }, [awaitingTutor, tutorBusy]);
+
+  useEffect(() => {
+    if (tutorBusy) reconnectAttemptRef.current = 0;
+  }, [tutorBusy]);
+
+  // Transient recognition/transcription failures reconnect with backoff.
+  // Permission/hardware failures end the call immediately so the alert stays
+  // visible and the student can fix the microphone before tapping again.
+  useEffect(() => {
+    if (!callMode || !callActive) {
+      setReconnecting(false);
+      return;
+    }
+    if (speech.status !== "idle" || !speech.error) {
+      setReconnecting(false);
+      return;
+    }
+    const action = classifyVoiceCallError(speech.error);
+    if (
+      action !== "reconnect" ||
+      reconnectAttemptRef.current >= VOICE_CALL_RECONNECT_DELAYS_MS.length
+    ) {
+      callActiveRef.current = false;
+      setCallActive(false);
+      setReconnecting(false);
+      setAwaitingTutor(false);
+      return;
+    }
+    if (disabledOrProcessing || tutorBusy || tutorCheckpoint) {
+      setReconnecting(false);
+      return;
+    }
+    setReconnecting(true);
+    const delay =
+      VOICE_CALL_RECONNECT_DELAYS_MS[reconnectAttemptRef.current] ??
+      VOICE_CALL_RECONNECT_DELAYS_MS[VOICE_CALL_RECONNECT_DELAYS_MS.length - 1];
+    const timer = window.setTimeout(() => {
+      if (!callActiveRef.current) return;
+      if (disabledOrProcessingRef.current || tutorBusyRef.current || tutorCheckpointRef.current) {
+        setReconnecting(false);
+        return;
+      }
+      reconnectAttemptRef.current += 1;
+      setReconnecting(false);
+      startCapture();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [
+    callActive,
+    callMode,
+    disabledOrProcessing,
+    speech.error,
+    speech.status,
+    startCapture,
+    tutorBusy,
+    tutorCheckpoint,
+  ]);
+
+  // Barge-in: the student can start speaking at any point while the tutor's
+  // audio is playing. The monitor only runs while recognition is idle, so the
+  // generated voice itself is never fed into transcription.
+  const handleBargeIn = () => {
+    if (!callMode || !callActiveRef.current) return;
+    if (disabledOrProcessingRef.current) return;
+    if (speechStatusRef.current !== "idle" || speechErrorRef.current) return;
+    startCapture();
+  };
+  const bargeInEnabled = Boolean(
+    callMode &&
+      callActive &&
+      tutorSpeaking &&
+      !tutorCheckpoint &&
+      !disabledOrProcessing &&
+      speech.status === "idle" &&
+      !speech.error &&
+      !reconnecting,
+  );
+  useVoiceBargeIn({ enabled: bargeInEnabled, onBargeIn: handleBargeIn });
+
+  const autoListenBlocked =
+    !callMode ||
+    !callActive ||
+    disabledOrProcessing ||
+    tutorBusy ||
+    tutorSpeaking ||
+    tutorCheckpoint ||
+    reconnecting ||
+    awaitingTutor ||
+    Boolean(speech.error) ||
+    speech.status !== "idle";
+  const autoListenBlockedRef = useRef(autoListenBlocked);
+  autoListenBlockedRef.current = autoListenBlocked;
+
+  // Hands-free turn loop: whenever the tutor is settled and no capture is in
+  // flight, arm the microphone again after a short settle. Empty/silent turns
+  // return to idle and are re-armed here too.
+  useEffect(() => {
+    if (autoListenBlocked) return;
+    const timer = window.setTimeout(() => {
+      if (autoListenBlockedRef.current) return;
+      startCapture();
+    }, VOICE_CALL_AUTO_LISTEN_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoListenBlocked, startCapture]);
+
+  let callState: VoiceCallState = "idle";
+  if (callMode && callActive) {
+    if (listening) callState = "listening";
+    else if (reconnecting) callState = "reconnecting";
+    else if (speech.transcribing) callState = "transcribing";
+    else if (tutorSpeaking) callState = "speaking";
+    else if (tutorCheckpoint) callState = "checkpoint";
+    else if (tutorBusy || awaitingTutor) callState = "thinking";
+    else callState = "listening";
+  }
+
+  useEffect(() => {
+    onVoiceCallStateChangeRef.current?.(callState);
+  }, [callState]);
+
+  useEffect(
+    () => () => {
+      onVoiceCallStateChangeRef.current?.("idle");
     },
     [],
   );
 
   const handleMic = () => {
     if (!callMode) {
-      speech.toggle();
+      toggleSpeech();
       return;
     }
-    if (speech.status === "idle" && !disabled && !processing) {
-      callHeldRef.current = true;
-      onVoiceStartRef.current?.();
+    if (callActiveRef.current) {
+      endCall();
+      return;
     }
-    speech.toggle();
+    if (disabledOrProcessing) return;
+    callActiveRef.current = true;
+    setCallActive(true);
+    setReconnecting(false);
+    setAwaitingTutor(false);
+    reconnectAttemptRef.current = 0;
+    startCapture();
   };
 
   useEffect(() => {
@@ -183,6 +416,36 @@ export function TutorComposer({
     },
   ];
 
+  const callStatusTitle =
+    callState === "speaking"
+      ? "Voice call · Speaking"
+      : callState === "thinking"
+        ? "Voice call · Thinking"
+        : callState === "transcribing"
+          ? "Voice call · Thinking"
+          : callState === "checkpoint"
+            ? "Voice call · Checkpoint"
+            : callState === "reconnecting"
+              ? "Voice call · Reconnecting"
+              : "Voice call · Listening";
+  const callStatusDetail =
+    callState === "speaking"
+      ? "Interrupt anytime — just start talking."
+      : callState === "thinking" || callState === "transcribing"
+        ? "Working through your question…"
+        : callState === "checkpoint"
+          ? "Answer the checkpoint on the board and the call will continue."
+          : callState === "reconnecting"
+            ? "Hold on — restoring the voice connection."
+            : speech.interim
+              ? `“${speech.interim}”`
+              : tutorError
+                ? "Last reply was interrupted — ask again."
+                : "Speak naturally, then pause when you are done.";
+  const showCallAlert = Boolean(speech.error) && (!callActive || !reconnecting);
+  const callActiveStyles =
+    "bg-destructive text-destructive-foreground shadow-sm ring-2 ring-destructive/20 hover:bg-destructive/90";
+
   return (
     <div className="shrink-0 space-y-2" data-avatar-composer="">
       {showStarters && starters.length > 0 && (
@@ -200,13 +463,70 @@ export function TutorComposer({
         </div>
       )}
 
-      {(() => {
-        const voiceMessage = speech.error
-          ? speech.error
-          : callMode
-            ? speech.listening
-              ? "Listening… speak naturally, then pause or tap the mic to send."
-              : null
+      {callMode ? (
+        <>
+          {callActive && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-voice-call-status={callState}
+              className={cn(
+                "flex items-start gap-2 rounded-2xl border px-2.5 py-1.5 text-[11px] leading-snug",
+                callState === "speaking"
+                  ? "border-primary/30 bg-primary/[0.06] text-foreground/90"
+                  : callState === "reconnecting"
+                    ? "border-amber-500/35 bg-amber-500/[0.07] text-foreground/90"
+                    : "border-primary/25 bg-primary/[0.05] text-foreground/85",
+              )}
+            >
+              {callState === "listening" ? (
+                <span className="relative mt-1 flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive/50" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
+                </span>
+              ) : callState === "speaking" ? (
+                <AudioLines
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              ) : callState === "checkpoint" ? (
+                <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              ) : (
+                <Loader2
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-foreground/90">{callStatusTitle}</span>
+                <span className="block truncate text-[10.5px] text-muted-foreground">
+                  {callStatusDetail}
+                </span>
+              </span>
+            </div>
+          )}
+          {showCallAlert && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-2xl border border-destructive/35 bg-destructive/[0.07] px-2.5 py-1.5 text-[11px] leading-snug text-destructive"
+            >
+              <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 break-words">{speech.error}</span>
+              <button
+                type="button"
+                onClick={speech.dismissFeedback}
+                className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-destructive/80 hover:bg-destructive/10"
+                aria-label="Dismiss voice message"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        (() => {
+          const voiceMessage = speech.error
+            ? speech.error
             : speech.status === "transcribing"
               ? "Transcribing your voice…"
               : speech.notice
@@ -218,47 +538,43 @@ export function TutorComposer({
                     : speech.status === "recording"
                       ? "Recording your voice — tap the microphone to finish."
                       : null;
-        if (!voiceMessage) return null;
-        return (
-          <div
-            role={speech.error ? "alert" : "status"}
-            aria-live="polite"
-            className={cn(
-              "flex items-start gap-2 rounded-2xl border px-2.5 py-1.5 text-[11px] leading-snug",
-              speech.error
-                ? "border-destructive/35 bg-destructive/[0.07] text-destructive"
-                : "border-primary/25 bg-primary/[0.05] text-foreground/85",
-            )}
-          >
-            {callMode && speech.listening ? (
-              <span className="relative mt-1 flex h-2 w-2 shrink-0" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive/50" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-destructive" />
-              </span>
-            ) : speech.transcribing ? (
-              <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
-            ) : (
-              <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            )}
-            <span className="min-w-0 flex-1 break-words">{voiceMessage}</span>
-            {(speech.error || speech.notice) && !speech.listening && !speech.transcribing && (
-              <button
-                type="button"
-                onClick={speech.dismissFeedback}
-                className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                aria-label="Dismiss voice message"
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        );
-      })()}
+          if (!voiceMessage) return null;
+          return (
+            <div
+              role={speech.error ? "alert" : "status"}
+              aria-live="polite"
+              className={cn(
+                "flex items-start gap-2 rounded-2xl border px-2.5 py-1.5 text-[11px] leading-snug",
+                speech.error
+                  ? "border-destructive/35 bg-destructive/[0.07] text-destructive"
+                  : "border-primary/25 bg-primary/[0.05] text-foreground/85",
+              )}
+            >
+              {speech.transcribing ? (
+                <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+              ) : (
+                <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1 break-words">{voiceMessage}</span>
+              {(speech.error || speech.notice) && !speech.listening && !speech.transcribing && (
+                <button
+                  type="button"
+                  onClick={speech.dismissFeedback}
+                  className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  aria-label="Dismiss voice message"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })()
+      )}
 
       <div
         className={cn(
           "glass-card relative rounded-[26px] border-border/60 p-1.5",
-          callMode && listening && "ring-2 ring-destructive/15",
+          callMode ? callActive && "ring-2 ring-destructive/15" : false,
         )}
       >
         {attachment && (
@@ -386,36 +702,38 @@ export function TutorComposer({
               <button
                 type="button"
                 onClick={handleMic}
-                disabled={disabled || processing}
+                disabled={
+                  callMode ? !callActive && (disabled || processing) : disabled || processing
+                }
                 className={cn(
                   "grid h-9 w-9 place-items-center rounded-full transition-colors disabled:opacity-40",
-                  speech.transcribing
-                    ? "bg-primary/12 text-primary"
-                    : listening
-                      ? "bg-destructive/12 text-destructive"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  callMode
+                    ? callActive
+                      ? callActiveStyles
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    : speech.transcribing
+                      ? "bg-primary/12 text-primary"
+                      : listening
+                        ? "bg-destructive/12 text-destructive"
+                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
                 aria-label={
                   callMode
-                    ? speech.transcribing
-                      ? "Cancel voice message"
-                      : listening
-                        ? "Send voice message"
-                        : "Ask with your voice"
+                    ? callActive
+                      ? "End voice call"
+                      : "Start voice call"
                     : speech.transcribing
                       ? "Cancel voice transcription"
                       : listening
                         ? "Mute the microphone"
                         : "Unmute the microphone"
                 }
-                aria-pressed={listening}
+                aria-pressed={callMode ? callActive : listening}
                 title={
                   callMode
-                    ? speech.transcribing
-                      ? "Sending your message… tap to cancel"
-                      : listening
-                        ? "Listening… tap to send"
-                        : "Ask by voice"
+                    ? callActive
+                      ? "End voice call"
+                      : "Start a voice call — talk naturally and interrupt anytime"
                     : speech.transcribing
                       ? "Transcribing… tap to cancel"
                       : listening
@@ -423,7 +741,13 @@ export function TutorComposer({
                         : "Voice input"
                 }
               >
-                {speech.transcribing ? (
+                {callMode ? (
+                  callActive ? (
+                    <PhoneOff className="h-[17px] w-[17px]" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+                  )
+                ) : speech.transcribing ? (
                   <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
                 ) : listening ? (
                   <span className="relative grid place-items-center">

@@ -8,6 +8,7 @@ import type {
   WhiteboardMessage,
 } from "@/lib/whiteboard-tutor";
 import type { StepNarrationSource } from "@/lib/lesson-narration";
+import type { VoiceCallState } from "@/lib/voice-call";
 import {
   avatarStatusText,
   chooseAvatarAnchor,
@@ -61,6 +62,8 @@ interface TutorAvatarOverlayProps {
   splitDragging: boolean;
   mainRef: RefObject<HTMLElement | null>;
   reduceMotion: boolean;
+  /** Live continuous voice-call state so listening/expressions follow it. */
+  voiceCallState?: VoiceCallState;
   onSplitChange: (next: number) => void;
   onSetCollapsed: (collapsed: boolean) => void;
   onHide: () => void;
@@ -726,19 +729,27 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
       const composerFocused =
         activeElement instanceof HTMLElement &&
         Boolean(activeElement.closest("[data-avatar-composer]"));
+      const voiceListening = st.voiceCallState === "listening";
       const listening =
-        composerFocused &&
-        !st.busy &&
-        !st.narrationActive &&
-        !isError &&
-        !st.checkpointActive &&
-        !phaseThinking &&
-        !phaseStreaming;
+        (voiceListening &&
+          !st.busy &&
+          !isError &&
+          !st.checkpointActive &&
+          !phaseThinking &&
+          !phaseStreaming) ||
+        (composerFocused &&
+          !st.busy &&
+          !st.narrationActive &&
+          !isError &&
+          !st.checkpointActive &&
+          !phaseThinking &&
+          !phaseStreaming);
       const greetingActive =
         !st.reduceMotion &&
         !isError &&
         !st.checkpointActive &&
         !st.narrationActive &&
+        !voiceListening &&
         now - greetStartedAtRef.current < 2200;
 
       let desiredFocus: AvatarFocus = "board";
@@ -1112,6 +1123,7 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
       data-avatar-anchor-x={command.anchor.x}
       data-avatar-anchor-y={command.anchor.y}
       data-avatar-layout={command.anchor.layout}
+      data-avatar-voice-call={props.voiceCallState ?? "idle"}
     >
       <div
         data-avatar-focus-ring=""

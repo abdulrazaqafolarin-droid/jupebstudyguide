@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { clampSpeakingEnergy, pickAvatarArm, type AvatarCommand } from "@/lib/avatar-director";
+import { readSpeechPlaybackFrame } from "@/lib/speech-audio-sync";
 
 const MODEL_HEIGHT = 1.92;
 const CAMERA_Z = 6;
@@ -23,6 +24,7 @@ interface Rig {
   head: THREE.Mesh;
   eyeGroups: THREE.Group[];
   irisGroups: THREE.Group[];
+  brows: THREE.Mesh[];
   mouthOpen: THREE.Mesh;
   smile: THREE.Mesh;
   armL: THREE.Group;
@@ -364,13 +366,16 @@ function buildRig(): Rig {
     );
   }
   // Eyebrows.
+  const brows: THREE.Mesh[] = [];
   for (const sign of [-1, 1]) {
-    addMesh(
-      headPivot,
-      new RoundedBoxGeometry(0.084, 0.019, 0.024, 4, 0.009),
-      brow,
-      [sign * 0.071, 0.206, 0.176],
-      [0, 0, sign * -0.1],
+    brows.push(
+      addMesh(
+        headPivot,
+        new RoundedBoxGeometry(0.084, 0.019, 0.024, 4, 0.009),
+        brow,
+        [sign * 0.071, 0.206, 0.176],
+        [0, 0, sign * -0.1],
+      ),
     );
   }
   // Nose.
@@ -532,6 +537,7 @@ function buildRig(): Rig {
     head,
     eyeGroups,
     irisGroups,
+    brows,
     mouthOpen,
     smile,
     armL: armLeft.arm,
@@ -707,6 +713,8 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     let walkPhase = 0;
     let walkBlend = 0;
     let speakEnergy = 0;
+    let speechOpen = 0;
+    let speechWidth = 0.5;
     let pointBlend = 0;
     let greetStart = -10;
     let lastGreetKey = "";
@@ -832,6 +840,9 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       const t = elapsed;
       const cmd = commandRef.current;
       const reduced = reduceMotionRef.current;
+      // Real playback-derived speech sample. The bus returns resting values
+      // whenever audio is paused, interrupted, muted, ended or undecodable.
+      const speechFrame = readSpeechPlaybackFrame();
 
       if (cmd.greetKey && cmd.greetKey !== lastGreetKey) {
         lastGreetKey = cmd.greetKey;
@@ -904,6 +915,11 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       const isCelebrating =
         !greeting && (cmd.behavior === "celebrating" || cmd.gesture === "celebrate");
       const isWaving = greeting || (!reduced && cmd.gesture === "wave");
+      const isListening =
+        !greeting &&
+        !isThinking &&
+        !isCelebrating &&
+        (cmd.behavior === "listening" || cmd.gesture === "listen");
       const isShrug =
         !greeting && (cmd.gesture === "shrug" || cmd.behavior === "error");
       const isExplaining =
@@ -1100,6 +1116,16 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       if (!reduced) {
         pitch += Math.sin(t * 1.25) * 0.018;
         yaw += Math.sin(t * 0.72) * 0.02;
+        if (isListening) {
+          // Attentive tilt and a soft, slow listening nod.
+          pitch += 0.02 + Math.sin(t * 1.45) * 0.012;
+          yaw += Math.sin(t * 0.9) * 0.01;
+        }
+        if (speechFrame.active) {
+          // Tiny head accents driven by the actual vowel shape/loudness.
+          pitch += (speechFrame.openness - 0.35) * 0.028;
+          yaw += (speechFrame.width - 0.45) * 0.022;
+        }
       }
       const roll = reduced
         ? 0
@@ -1109,7 +1135,9 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
             ? 0.09
             : isShrug
               ? 0.07
-              : Math.sin(t * 0.84) * 0.018;
+              : isListening
+                ? 0.045
+                : Math.sin(t * 0.84) * 0.018;
       e1.set(pitch, yaw, roll);
       q1.setFromEuler(e1);
       rig.headPivot.quaternion.slerp(q1, 1 - Math.exp(-dt * 7));
@@ -1137,14 +1165,70 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         eye.scale.y = blinkAmount;
       });
 
-      // Mouth: closed friendly smile when listening, moving while speaking.
-      const mouthWave = 0.55 + 0.45 * Math.abs(Math.sin(t * 12.2 + Math.sin(t * 5.1) * 1.4));
-      const mouthOpenAmount = isWaving || isCelebrating ? Math.max(0.28, speakEnergy * mouthWave) : speakEnergy * mouthWave;
-      rig.mouthOpen.scale.y += (0.002 + mouthOpenAmount * 0.026 - rig.mouthOpen.scale.y) * damp;
-      rig.mouthOpen.scale.x += (0.86 + mouthOpenAmount * 0.12 - rig.mouthOpen.scale.x) * damp;
-      const smileScale = (isWaving || isCelebrating ? 1.14 : 1) * (1 - mouthOpenAmount * 0.28);
-      rig.smile.scale.x += (smileScale - rig.smile.scale.x) * damp;
-      rig.smile.scale.y += (0.66 * (1 - mouthOpenAmount * 0.15) - rig.smile.scale.y) * damp;
+      // Brows carry the expression: attentively raised while listening, one
+      // lifted in thought, and moving gently with real speech accents.
+      const browLift = isListening
+        ? 0.009
+        : isWaving || isCelebrating
+          ? 0.006
+          : isShrug
+            ? 0.008
+            : speechFrame.active
+              ? 0.0015 + speechFrame.energy * 0.005
+              : 0;
+      const browDamp = 1 - Math.exp(-dt * 11);
+      rig.brows.forEach((brow, index) => {
+        const sign = index === 0 ? -1 : 1;
+        const thinkingLift = isThinking ? (sign > 0 ? 0.009 : 0.002) : 0;
+        const targetY = 0.206 + (isThinking ? thinkingLift : browLift);
+        brow.position.y += (targetY - brow.position.y) * browDamp;
+        const tilt = isListening
+          ? -0.02
+          : isThinking
+            ? 0.035
+            : isWaving || isCelebrating
+              ? 0.02
+              : isShrug
+                ? -0.03
+                : speechFrame.active
+                  ? (speechFrame.width - 0.45) * 0.025
+                  : 0;
+        const targetTilt = sign * (-0.1 + tilt);
+        brow.rotation.z += (targetTilt - brow.rotation.z) * browDamp;
+      });
+
+      // Mouth: video-accurate to the tutor's generated voice. Openness comes
+      // from voiced RMS, width from spectral shape (wide vs rounded vowels).
+      // There is deliberately no timer or oscillator: any pause/interrupt
+      // yields a rest frame and snaps the mouth closed immediately.
+      const mouthActive = speechFrame.active && speechFrame.openness > 0.02;
+      if (mouthActive) {
+        const openRate = speechFrame.openness > speechOpen ? 44 : 27;
+        speechOpen += (speechFrame.openness - speechOpen) * (1 - Math.exp(-dt * openRate));
+        speechWidth += (speechFrame.width - speechWidth) * (1 - Math.exp(-dt * 30));
+      } else {
+        speechOpen = 0;
+        speechWidth = 0.5;
+      }
+      const mouthDamp = mouthActive ? 1 - Math.exp(-dt * 42) : 1;
+      rig.mouthOpen.scale.y += (0.002 + speechOpen * 0.03 - rig.mouthOpen.scale.y) * mouthDamp;
+      rig.mouthOpen.scale.x += (0.79 + speechWidth * 0.26 - rig.mouthOpen.scale.x) * mouthDamp;
+      rig.mouthOpen.scale.z += (0.17 + speechWidth * 0.05 - rig.mouthOpen.scale.z) * mouthDamp;
+      rig.mouthOpen.position.y += (0.048 - speechOpen * 0.009 - rig.mouthOpen.position.y) * mouthDamp;
+      const baseSmile =
+        isWaving || isCelebrating
+          ? 1.14
+          : isListening
+            ? 1.08
+            : isThinking
+              ? 0.86
+              : isShrug
+                ? 0.88
+                : 1;
+      const smileDamp = 1 - Math.exp(-dt * 14);
+      rig.smile.scale.x += (baseSmile * (1 - speechOpen * 0.36) - rig.smile.scale.x) * smileDamp;
+      rig.smile.scale.y += (0.66 * (1 - speechOpen * 0.2) - rig.smile.scale.y) * smileDamp;
+      rig.smile.position.y += (0.056 - speechOpen * 0.006 - rig.smile.position.y) * smileDamp;
     };
 
     const loop = () => {

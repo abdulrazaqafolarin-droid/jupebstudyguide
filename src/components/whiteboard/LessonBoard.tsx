@@ -14,7 +14,9 @@ import {
   HelpCircle,
   Lightbulb,
   ListOrdered,
+  Loader2,
   Maximize2,
+  Mic,
   Pause,
   Play,
   Settings2,
@@ -31,6 +33,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { MathRenderer } from "@/components/MathRenderer";
 import { cn } from "@/lib/utils";
+import { useWhiteboardSpeech } from "@/hooks/useWhiteboardSpeech";
+import type { ExamProgramId } from "@/lib/exam-program";
 import {
   isShortAnswerCorrect,
   lassoHitsRect,
@@ -260,6 +264,8 @@ function CheckpointPanel({
   showNext,
   onAskCheckpoint,
   variant = "overlay",
+  language,
+  examProgramId = "jupeb",
 }: {
   question: BoardQuestion;
   position: number;
@@ -278,18 +284,39 @@ function CheckpointPanel({
   onAskCheckpoint?: (question: BoardQuestion, correct: boolean) => void;
   /** Inline checkpoints stay in the board flow so they never cover the note. */
   variant?: "inline" | "overlay";
+  language?: string | null;
+  examProgramId?: ExamProgramId;
 }) {
   const reduceMotion = useReducedMotion();
   const shortAnswer = question.kind === "short_answer";
   const [checked, setChecked] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-
   useEffect(() => {
     setChecked(false);
     setHintOpen(false);
   }, [question.id]);
 
   const answered = shortAnswer ? checked : typeof selected === "number";
+  const speech = useWhiteboardSpeech({
+    value: answerText,
+    onChange: (next) => onAnswerText?.(question.id, next),
+    language,
+    examProgramId,
+    disabled: !shortAnswer || answered || !onAnswerText,
+  });
+  const voiceFeedback = speech.error
+    ? speech.error
+    : speech.transcribing
+      ? "Transcribing your answer…"
+      : speech.notice
+        ? speech.notice
+        : speech.interim
+          ? `Listening: ${speech.interim}`
+          : speech.status === "listening"
+            ? "Listening… tap the microphone to finish."
+            : speech.status === "recording"
+              ? "Recording your answer — tap the microphone to finish."
+              : null;
   const correct = shortAnswer
     ? isShortAnswerCorrect(question, answerText)
     : answered && selected === question.correctIndex;
@@ -345,20 +372,85 @@ function CheckpointPanel({
 
         {shortAnswer ? (
           <div className="mt-2 space-y-1.5">
-            <input
-              type="text"
-              value={answerText}
-              onChange={(event) => onAnswerText?.(question.id, event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && canCheck && !answered) checkShortAnswer();
-              }}
-              disabled={answered}
-              placeholder="Type your answer…"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label="Your answer"
-              className="min-h-10 w-full rounded-xl border border-border/70 bg-background/70 px-2.5 text-[13px] outline-none transition-colors focus:border-primary/55 focus:ring-2 focus:ring-primary/15 disabled:opacity-75"
-            />
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={answerText}
+                onChange={(event) => onAnswerText?.(question.id, event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && canCheck && !answered) checkShortAnswer();
+                }}
+                disabled={answered}
+                placeholder="Type your answer…"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label="Your answer"
+                className="min-h-10 min-w-0 flex-1 rounded-xl border border-border/70 bg-background/70 px-2.5 text-[13px] outline-none transition-colors focus:border-primary/55 focus:ring-2 focus:ring-primary/15 disabled:opacity-75"
+              />
+              {shortAnswer && speech.supported && !answered && onAnswerText && (
+                <button
+                  type="button"
+                  onClick={speech.toggle}
+                  className={cn(
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors",
+                    speech.transcribing
+                      ? "border-primary/45 bg-primary/10 text-primary"
+                      : speech.listening
+                        ? "border-destructive/40 bg-destructive/10 text-destructive"
+                        : "border-border/70 bg-background/70 text-muted-foreground hover:border-primary/40 hover:text-primary",
+                  )}
+                  aria-label={
+                    speech.transcribing
+                      ? "Cancel voice answer"
+                      : speech.listening
+                        ? "Stop voice answer"
+                        : "Answer with your voice"
+                  }
+                  aria-pressed={speech.listening}
+                  title={
+                    speech.transcribing
+                      ? "Cancel transcription"
+                      : speech.listening
+                        ? "Finish speaking"
+                        : "Speak your answer"
+                  }
+                >
+                  {speech.transcribing ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : speech.listening ? (
+                    <span className="relative grid place-items-center">
+                      <span className="absolute h-5 w-5 animate-ping rounded-full bg-destructive/15" />
+                      <Mic className="relative h-4 w-4" aria-hidden="true" />
+                    </span>
+                  ) : (
+                    <Mic className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
+            {voiceFeedback && shortAnswer && !answered && (
+              <p
+                role={speech.error ? "alert" : "status"}
+                aria-live="polite"
+                className={cn(
+                  "flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-[10.5px] leading-snug",
+                  speech.error
+                    ? "bg-destructive/[0.07] text-destructive"
+                    : "bg-primary/[0.06] text-foreground/80",
+                )}
+              >
+                <span className="min-w-0 flex-1 break-words">{voiceFeedback}</span>
+                {speech.error && (
+                  <button
+                    type="button"
+                    onClick={speech.dismissFeedback}
+                    className="shrink-0 text-[10px] font-semibold underline underline-offset-2"
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </p>
+            )}
             {!answered && (
               <button
                 type="button"
@@ -621,6 +713,9 @@ interface LessonBoardProps {
   onOpenSettings?: () => void;
   /** Force the compact note style. */
   compact?: boolean;
+  /** Current lesson language / programme for checkpoint voice input. */
+  speechLanguage?: string | null;
+  examProgramId?: ExamProgramId;
 }
 
 /**
@@ -678,6 +773,8 @@ export function LessonBoard({
   onExport,
   onOpenSettings,
   compact: forcedCompact,
+  speechLanguage,
+  examProgramId = "jupeb",
 }: LessonBoardProps) {
   const reduceMotion = useReducedMotion();
   const live = mode === "live";
@@ -1000,7 +1097,7 @@ export function LessonBoard({
       !gateQuestion &&
       revealed >= allSteps.length &&
       !busy &&
-      (!narrationVisible || narrationStatus === "idle"),
+      (!narrationVisible),
   );
   const showGuide =
     live && Boolean(lesson) && allSteps.length > 1 && (autoPlay || Boolean(gateQuestion));
@@ -1659,6 +1756,8 @@ export function LessonBoard({
             continueLabel={revealed >= allSteps.length ? "Finish checkpoints" : "Continue"}
             onAskCheckpoint={onAskCheckpoint}
             variant="inline"
+            language={speechLanguage}
+            examProgramId={examProgramId}
             onClose={reviewQuestion ? () => setReviewIndex(null) : undefined}
             onNext={
               reviewQuestion

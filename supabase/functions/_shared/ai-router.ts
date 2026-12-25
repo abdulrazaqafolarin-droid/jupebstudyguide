@@ -560,10 +560,34 @@ function logAttemptOnly(
 // Request builders
 // ============================================================
 
-const GEMINI_INLINE_TYPES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "application/pdf", "text/plain"];
+const GEMINI_INLINE_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+  "text/plain",
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/flac",
+];
+
+function normalizedMimeType(mimeType: string): string {
+  return (mimeType || "").split(";")[0].trim().toLowerCase();
+}
 
 function isGeminiInlineType(mimeType: string): boolean {
-  return GEMINI_INLINE_TYPES.some((t) => mimeType.startsWith(t));
+  const base = normalizedMimeType(mimeType);
+  return GEMINI_INLINE_TYPES.some((t) => base.startsWith(t));
 }
 
 interface GeminiPart {
@@ -589,7 +613,9 @@ function buildGeminiBody(systemPrompt: string, messages: RouterMessage[], opts: 
       const parts: GeminiPart[] = [];
       for (const attachment of messageAttachments(m)) {
         if (isGeminiInlineType(attachment.mimeType)) {
-          parts.push({ inlineData: { mimeType: attachment.mimeType, data: attachment.base64 } });
+          parts.push({
+            inlineData: { mimeType: normalizedMimeType(attachment.mimeType), data: attachment.base64 },
+          });
         }
       }
       parts.push({ text: m.content || "" });
@@ -1198,14 +1224,19 @@ async function routerTextUncached(
   const deadline = Date.now() + electionDeadlineFor(opts);
   const feature = opts.feature || "ai-router";
   const requestId = crypto.randomUUID();
-  // Images require Gemini Vision. Never strip an image and silently obtain
-  // a text-only answer. Preserve the established PDF/file fallback behaviour.
-  if (hasImageAttachment(messages)) {
+  // Images and audio require Gemini inline support. Never strip them and
+  // silently obtain a text-only answer. Preserve the PDF/file fallback.
+  if (hasGeminiOnlyAttachment(messages)) {
     try {
       return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, feature, deadline, undefined, requestId);
     } catch (err) {
       const detail = err instanceof ProviderFailure ? err.message : String(err);
-      throw new Error(`Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${detail})`);
+      const audio = hasAudioAttachment(messages);
+      throw new Error(
+        audio
+          ? `Audio transcription unavailable: Gemini could not process the attached audio clip. No text-only fallback was used. (${detail})`
+          : `Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${detail})`,
+      );
     }
   }
   if (hasAttachment(messages)) {
@@ -1264,6 +1295,14 @@ async function geminiFirstScope(
   try {
     return await runProviderText(ctx, "gemini", systemPrompt, messages, opts, feature, deadline, undefined, requestId);
   } catch (err) {
+    if (!canUseTextFallback(messages)) {
+      const detail = err instanceof ProviderFailure ? err.message : String(err);
+      const kind = hasAudioAttachment(messages) ? "Audio transcription" : "Image analysis";
+      const noun = hasAudioAttachment(messages) ? "audio clip" : "image";
+      throw new Error(
+        `${kind} unavailable: Gemini could not process the attached ${noun}. No text-only fallback was used. (${detail})`,
+      );
+    }
     console.warn("[Router] Gemini failed for non-image attachment request, falling back to text-only providers");
     const textOnly = stripAttachments(messages);
     try {
@@ -1311,9 +1350,19 @@ function hasImageAttachment(messages: RouterMessage[]): boolean {
   );
 }
 
-/** Image attachments must never be stripped and sent to a text-only provider. */
+function hasAudioAttachment(messages: RouterMessage[]): boolean {
+  return messages.some((m) =>
+    messageAttachments(m).some((attachment) => attachment.mimeType.toLowerCase().startsWith("audio/"))
+  );
+}
+
+function hasGeminiOnlyAttachment(messages: RouterMessage[]): boolean {
+  return hasImageAttachment(messages) || hasAudioAttachment(messages);
+}
+
+/** Images and audio must never be stripped and sent to a text-only provider. */
 export function canUseTextFallback(messages: RouterMessage[]): boolean {
-  return !hasImageAttachment(messages);
+  return !hasGeminiOnlyAttachment(messages);
 }
 
 function stripAttachments(messages: RouterMessage[]): RouterMessage[] {
@@ -1849,18 +1898,22 @@ export async function routerStream(
     }
   }
 
-  const detail = hasImageAttachment(messages)
-    ? `Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${failures.join(" | ") || "Gemini was unavailable"})`
-    : `All AI providers unavailable for streaming (${failures.join(" | ") || "no providers attempted"})`;
+  const detail = hasAudioAttachment(messages)
+    ? `Audio transcription unavailable: Gemini could not process the attached audio clip. No text-only fallback was used. (${failures.join(" | ") || "Gemini was unavailable"})`
+    : hasImageAttachment(messages)
+      ? `Image analysis unavailable: Gemini Vision could not process the attached image. No text-only fallback was used. (${failures.join(" | ") || "Gemini was unavailable"})`
+      : `All AI providers unavailable for streaming (${failures.join(" | ") || "no providers attempted"})`;
   console.error(`[Router] ${detail}`);
   // strict callers (e.g. chat-proxy's non-streaming fallback) want the failure
   // as an exception so they can try an alternative before formatting SSE.
   if (strict) throw new Error(detail);
   // Every non-strict stream goes straight to a student. Keep provider names,
   // quota details and retry reasons in the log above; send only calm copy.
-  const userMessage = hasImageAttachment(messages)
-    ? "I couldn't read that image. Try a clearer photo or type the question."
-    : "The tutor is taking a short breather. Please try again in a moment.";
+  const userMessage = hasAudioAttachment(messages)
+    ? "I couldn't listen to that recording. Try recording again or type your message."
+    : hasImageAttachment(messages)
+      ? "I couldn't read that image. Try a clearer photo or type the question."
+      : "The tutor is taking a short breather. Please try again in a moment.";
   return new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(sseError(userMessage));

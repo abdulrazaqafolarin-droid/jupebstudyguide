@@ -40,6 +40,7 @@ import {
   formatSessionDate,
   guidedLessonPrompt,
   subjectGuides,
+  type LessonConfidence,
   type TutorMode,
   type WhiteboardProgram,
   type WhiteboardSession,
@@ -106,7 +107,20 @@ interface BoardLauncherProps {
   onOpenHistory: () => void;
   mode: TutorMode;
   onModeChange: (mode: TutorMode) => void;
+  /** Optional lesson setup: confidence, prior knowledge and opening check. */
+  confidence?: LessonConfidence;
+  onConfidenceChange?: (confidence: LessonConfidence) => void;
+  priorKnowledge?: string;
+  onPriorKnowledgeChange?: (value: string) => void;
+  diagnostic?: boolean;
+  onDiagnosticChange?: (value: boolean) => void;
 }
+
+const CONFIDENCE_OPTIONS: Array<{ id: LessonConfidence; label: string; hint: string }> = [
+  { id: "new", label: "New to it", hint: "Start from first principles" },
+  { id: "shaky", label: "A bit shaky", hint: "Add a quick prerequisite check" },
+  { id: "confident", label: "Confident", hint: "Move faster and test with an exam twist" },
+];
 
 /**
  * The board's home. It reads as a place rather than a menu: a chalkboard hero,
@@ -131,6 +145,12 @@ export function BoardLauncher({
   onOpenHistory,
   mode,
   onModeChange,
+  confidence,
+  onConfidenceChange,
+  priorKnowledge = "",
+  onPriorKnowledgeChange,
+  diagnostic = true,
+  onDiagnosticChange,
 }: BoardLauncherProps) {
   const reduceMotion = useReducedMotion();
   const guides = subjectGuides(program);
@@ -336,6 +356,76 @@ export function BoardLauncher({
             </span>
           </button>
         </div>
+
+        {onConfidenceChange && (
+          <div className="mt-2.5 space-y-2 rounded-2xl border border-border/60 bg-card/45 px-3 py-2.5" aria-label="Lesson setup">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Confidence before the lesson">
+              <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                How ready do you feel?
+              </span>
+              {CONFIDENCE_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => onConfidenceChange(option.id)}
+                  aria-pressed={confidence === option.id}
+                  title={option.hint}
+                  className={cn("wb-chip", confidence === option.id && "wb-chip--on")}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                What do you already know? (optional)
+              </span>
+              <input
+                type="text"
+                value={priorKnowledge}
+                maxLength={160}
+                onChange={(event) => onPriorKnowledgeChange?.(event.target.value)}
+                placeholder="One line the tutor should check, not assume"
+                aria-label="Prior knowledge for this lesson"
+                className="h-9 w-full rounded-xl border border-border/60 bg-background/70 px-2.5 text-[12px] outline-none placeholder:text-muted-foreground/60 focus:border-primary/45"
+              />
+            </label>
+            {onDiagnosticChange && (
+              <button
+                type="button"
+                onClick={() => onDiagnosticChange(!diagnostic)}
+                aria-pressed={diagnostic}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors",
+                  diagnostic ? "border-primary/35 bg-primary/[0.06]" : "border-border/60 bg-background/55",
+                )}
+              >
+                <span>
+                  <span className="block text-[11px] font-semibold">Opening diagnostic check</span>
+                  <span className="block text-[9.5px] text-muted-foreground">
+                    {mode === "live"
+                      ? "Starts with a fast prerequisite check before assuming a level"
+                      : "Woven into the first steps without adding checkpoints"}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                    diagnostic ? "bg-primary" : "bg-muted-foreground/25",
+                  )}
+                  aria-hidden="true"
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[left]",
+                      diagnostic ? "left-[18px]" : "left-0.5",
+                    )}
+                  />
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="wb-chips" role="group" aria-label="Subject context">
           <button

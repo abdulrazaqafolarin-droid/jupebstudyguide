@@ -14,34 +14,11 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Attachment } from "@/hooks/useAttachment";
-
-type SpeechResultEvent = {
-  resultIndex: number;
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
-};
-
-type SpeechRecognitionLike = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onresult: ((event: SpeechResultEvent) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-};
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-function speechRecognitionConstructor(): SpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") return null;
-  const scope = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
-}
+import {
+  useWhiteboardSpeech,
+  type WhiteboardTranscriber,
+} from "@/hooks/useWhiteboardSpeech";
+import type { ExamProgramId } from "@/lib/exam-program";
 
 interface TutorComposerProps {
   value: string;
@@ -59,6 +36,10 @@ interface TutorComposerProps {
   /** Increment to move focus into the composer after a board selection. */
   focusSignal?: number;
   processingLabel?: string;
+  language?: string | null;
+  examProgramId?: ExamProgramId;
+  /** Test seam for the server transcription fallback. */
+  transcribe?: WhiteboardTranscriber;
 }
 
 /**
@@ -81,16 +62,25 @@ export function TutorComposer({
   placeholder = "Ask the tutor anything…",
   focusSignal = 0,
   processingLabel,
+  language,
+  examProgramId = "jupeb",
+  transcribe,
 }: TutorComposerProps) {
   const reduceMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const galleryRef = useRef<HTMLInputElement | null>(null);
   const cameraRef = useRef<HTMLInputElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [micSupported, setMicSupported] = useState(false);
+  const speech = useWhiteboardSpeech({
+    value,
+    onChange,
+    language,
+    examProgramId,
+    disabled: disabled || processing,
+    transcribe,
+  });
+  const listening = speech.listening;
 
   useEffect(() => {
     const node = textareaRef.current;
@@ -107,14 +97,6 @@ export function TutorComposer({
     node.setSelectionRange(node.value.length, node.value.length);
   }, [focusSignal]);
 
-  useEffect(() => {
-    setMicSupported(Boolean(speechRecognitionConstructor()));
-    return () => {
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
-    };
-  }, []);
-
   const canSend = !disabled && !processing && (value.trim().length > 0 || Boolean(attachment));
 
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
@@ -122,48 +104,6 @@ export function TutorComposer({
     event.target.value = "";
     setAttachOpen(false);
     if (file) onPickFile(file);
-  };
-
-  const toggleMic = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const Recognition = speechRecognitionConstructor();
-    if (!Recognition) {
-      setMicSupported(false);
-      return;
-    }
-    const recognition = new Recognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = "en-NG";
-    let finalText = "";
-    recognition.onresult = (event) => {
-      for (let index = event.resultIndex; index < event.results.length; index += 1) {
-        const result = event.results[index];
-        if (result?.isFinal) finalText += `${result[0]?.transcript ?? ""} `;
-      }
-    };
-    recognition.onerror = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-      const clean = finalText.replace(/\s+/g, " ").trim();
-      if (!clean) return;
-      onChange(`${value}${value.trim() ? " " : ""}${clean}`);
-    };
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-      recognitionRef.current = null;
-    }
   };
 
   const attachOptions = [
@@ -206,6 +146,52 @@ export function TutorComposer({
           ))}
         </div>
       )}
+
+      {(() => {
+        const voiceMessage = speech.error
+          ? speech.error
+          : speech.status === "transcribing"
+            ? "Transcribing your voice…"
+            : speech.notice
+              ? speech.notice
+              : speech.interim
+                ? `Listening: ${speech.interim}`
+                : speech.status === "listening"
+                  ? "Listening… tap the microphone to stop."
+                  : speech.status === "recording"
+                    ? "Recording your voice — tap the microphone to finish."
+                    : null;
+        if (!voiceMessage) return null;
+        return (
+          <div
+            role={speech.error ? "alert" : "status"}
+            aria-live="polite"
+            className={cn(
+              "flex items-start gap-2 rounded-2xl border px-2.5 py-1.5 text-[11px] leading-snug",
+              speech.error
+                ? "border-destructive/35 bg-destructive/[0.07] text-destructive"
+                : "border-primary/25 bg-primary/[0.05] text-foreground/85",
+            )}
+          >
+            {speech.transcribing ? (
+              <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 break-words">{voiceMessage}</span>
+            {(speech.error || speech.notice) && !speech.listening && !speech.transcribing && (
+              <button
+                type="button"
+                onClick={speech.dismissFeedback}
+                className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                aria-label="Dismiss voice message"
+              >
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       <div className="glass-card relative rounded-[26px] border-border/60 p-1.5">
         {attachment && (
@@ -329,22 +315,38 @@ export function TutorComposer({
                 strokeWidth={2.2}
               />
             </button>
-            {micSupported && (
+            {speech.supported && (
               <button
                 type="button"
-                onClick={toggleMic}
+                onClick={speech.toggle}
                 disabled={disabled || processing}
                 className={cn(
                   "grid h-9 w-9 place-items-center rounded-full transition-colors disabled:opacity-40",
-                  listening
-                    ? "bg-destructive/12 text-destructive"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  speech.transcribing
+                    ? "bg-primary/12 text-primary"
+                    : listening
+                      ? "bg-destructive/12 text-destructive"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )}
-                aria-label={listening ? "Mute the microphone" : "Unmute the microphone"}
+                aria-label={
+                  speech.transcribing
+                    ? "Cancel voice transcription"
+                    : listening
+                      ? "Mute the microphone"
+                      : "Unmute the microphone"
+                }
                 aria-pressed={listening}
-                title={listening ? "Listening… tap to stop" : "Voice input"}
+                title={
+                  speech.transcribing
+                    ? "Transcribing… tap to cancel"
+                    : listening
+                      ? "Listening… tap to stop"
+                      : "Voice input"
+                }
               >
-                {listening ? (
+                {speech.transcribing ? (
+                  <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+                ) : listening ? (
                   <span className="relative grid place-items-center">
                     <span className="absolute h-6 w-6 animate-ping rounded-full bg-destructive/15" />
                     <Mic className="relative h-[18px] w-[18px]" />

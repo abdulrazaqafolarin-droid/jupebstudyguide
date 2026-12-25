@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { WhiteboardSession } from "@/lib/whiteboard-tutor";
+import type { WhiteboardContinuationLink } from "@/lib/whiteboard-mastery";
 import { findWeakCheckpoint } from "@/lib/whiteboard-learner-memory";
 
 interface LessonCompleteSheetProps {
@@ -19,6 +20,9 @@ interface LessonCompleteSheetProps {
   onReopen: () => void;
   /** Student-paced continuation: keep going with the next idea. */
   onContinueLesson?: () => void;
+  /** Account mastery continuation links (spaced review / past questions). */
+  continuationLinks?: WhiteboardContinuationLink[];
+  onOpenContinuation?: (link: WhiteboardContinuationLink) => void;
 }
 
 export function LessonCompleteSheet({
@@ -29,6 +33,8 @@ export function LessonCompleteSheet({
   onNewLesson,
   onReopen,
   onContinueLesson,
+  continuationLinks = [],
+  onOpenContinuation,
 }: LessonCompleteSheetProps) {
   if (!session) return null;
   const questions = session.board?.questions ?? [];
@@ -134,20 +140,46 @@ export function LessonCompleteSheet({
           )}
         </div>
 
-        {onContinueLesson && (
+          {onContinueLesson && (
+            <div className="px-5 pb-3.5">
+              <button
+                type="button"
+                onClick={onContinueLesson}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-transform active:scale-[0.99]"
+              >
+                {weakCheckpoint ? (
+                  <Target className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {weakCheckpoint ? "Repair weak spot & continue" : "Keep teaching next idea"}
+              </button>
+            </div>
+          )}
+
+        {continuationLinks.length > 0 && onOpenContinuation && (
           <div className="px-5 pb-3.5">
-            <button
-              type="button"
-              onClick={onContinueLesson}
-              className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-transform active:scale-[0.99]"
-            >
-              {weakCheckpoint ? (
-                <Target className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-              )}
-              {weakCheckpoint ? "Repair weak spot & continue" : "Keep teaching next idea"}
-            </button>
+            <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Keep practising
+            </p>
+            <div className="grid gap-1.5">
+              {continuationLinks.map((link) => (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => onOpenContinuation(link)}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/65 bg-background/55 px-3 py-2 text-left transition-colors hover:border-primary/35 hover:bg-primary/[0.05]"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[11.5px] font-semibold">{link.label}</span>
+                    <span className="block text-[9.5px] leading-snug text-muted-foreground">
+                      {link.hint}
+                    </span>
+                  </span>
+                  <Plus className="h-3.5 w-3.5 shrink-0 rotate-45 text-primary" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

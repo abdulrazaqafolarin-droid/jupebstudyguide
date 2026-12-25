@@ -469,6 +469,23 @@ export function TranscriptPanel({
                 ) : (
                   <TypingDots />
                 )}
+                {message.grounding?.references?.length ? (
+                  <div
+                    data-avatar-grounding=""
+                    className="mt-1.5 flex flex-wrap gap-1"
+                    aria-label="Lesson sources used for this reply"
+                  >
+                    {message.grounding.references.map((reference) => (
+                      <span
+                        key={`${reference.kind}:${reference.label}`}
+                        title={reference.kind === "textbook" ? "Verified textbook grounding" : "Verified past-question metadata"}
+                        className="max-w-full truncate rounded-full border border-border/60 bg-background/55 px-2 py-0.5 text-[9px] font-medium text-muted-foreground"
+                      >
+                        {reference.kind === "textbook" ? "Textbook" : "Past question"} · {reference.label}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             );
           })}

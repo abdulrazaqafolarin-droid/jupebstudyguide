@@ -79,6 +79,8 @@ export function LessonSettingsSheet({
   const character = settings.character ?? "patient";
   const goal = settings.goal ?? "basics";
   const density = settings.density ?? "comfortable";
+  const confidence = settings.confidence;
+  const diagnostic = settings.diagnostic !== false;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -196,6 +198,87 @@ export function LessonSettingsSheet({
                   )}
                 </button>
               ))}
+            </div>
+          </section>
+
+          <section>
+            <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <Sparkles className="h-3 w-3" />
+              Preparation for the next fresh lesson
+            </p>
+            <div className="space-y-2.5 rounded-xl border border-border/60 bg-background/45 p-2.5">
+              <div>
+                <p className="mb-1 text-[10.5px] font-semibold text-foreground/85">Confidence</p>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Confidence before the lesson">
+                  {([
+                    { id: "new", label: "New to it" },
+                    { id: "shaky", label: "A bit shaky" },
+                    { id: "confident", label: "Confident" },
+                  ] as const).map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => onChange({ confidence: entry.id })}
+                      disabled={disabled}
+                      aria-pressed={confidence === entry.id}
+                      className={cn(
+                        "min-h-8 rounded-full border px-2.5 text-[11px] font-semibold transition-colors",
+                        confidence === entry.id
+                          ? "border-primary/45 bg-primary/10 text-primary"
+                          : "border-border/60 bg-background/55 text-muted-foreground hover:bg-secondary",
+                      )}
+                    >
+                      {entry.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="block">
+                <span className="mb-1 block text-[10.5px] font-semibold text-foreground/85">
+                  What you already know (optional)
+                </span>
+                <input
+                  type="text"
+                  value={settings.priorKnowledge ?? ""}
+                  maxLength={160}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ priorKnowledge: event.target.value.slice(0, 160) })}
+                  placeholder="The tutor verifies this, never assumes it"
+                  aria-label="Prior knowledge for this lesson"
+                  className="h-9 w-full rounded-xl border border-border/60 bg-background/70 px-2.5 text-[11.5px] outline-none placeholder:text-muted-foreground/60 focus:border-primary/45 disabled:opacity-60"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => onChange({ diagnostic: !diagnostic })}
+                disabled={disabled}
+                aria-pressed={diagnostic}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors disabled:opacity-60",
+                  diagnostic ? "border-primary/35 bg-primary/[0.06]" : "border-border/60 bg-background/55",
+                )}
+              >
+                <span>
+                  <span className="block text-[11px] font-semibold">Opening diagnostic check</span>
+                  <span className="block text-[9.5px] text-muted-foreground">
+                    Verify shaky assumptions with a fresh check before leaning on them
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                    diagnostic ? "bg-primary" : "bg-muted-foreground/25",
+                  )}
+                  aria-hidden="true"
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[left]",
+                      diagnostic ? "left-[18px]" : "left-0.5",
+                    )}
+                  />
+                </span>
+              </button>
             </div>
           </section>
 

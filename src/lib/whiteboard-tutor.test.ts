@@ -27,6 +27,7 @@ import {
   isWhiteboardReplyComplete,
   lassoHitsRect,
   launcherPrompt,
+  mergeGroundingReferences,
   normalizeSession,
   pageSteps,
   parseBoardLesson,
@@ -962,5 +963,139 @@ describe("avatar stage directions", () => {
       split: 0.3,
       layout: "board",
     });
+  });
+});
+
+describe("lesson setup, diagnostic opening and compact grounding", () => {
+  it("defaults new and legacy sessions to the opening diagnostic check", () => {
+    const fresh = createSession({ title: "Forces", examProgram: "jupeb", now: 1_000 });
+    expect(fresh.settings?.diagnostic).toBe(true);
+
+    const legacy = normalizeSession({
+      ...fresh,
+      settings: undefined,
+    });
+    expect(legacy.settings?.diagnostic).toBe(true);
+
+    const explicit = normalizeSession({
+      ...fresh,
+      settings: {
+        confidence: "shaky",
+        priorKnowledge: "  I know   F = ma \n but not friction  ",
+        diagnostic: false,
+      },
+    });
+    expect(explicit.settings).toMatchObject({
+      confidence: "shaky",
+      priorKnowledge: "I know F = ma but not friction",
+      diagnostic: false,
+    });
+    expect(
+      normalizeSession({
+        ...fresh,
+        settings: { confidence: "unknown" as never, priorKnowledge: "x".repeat(300) },
+      }).settings,
+    ).toMatchObject({ confidence: undefined, diagnostic: true });
+    expect(
+      normalizeSession({
+        ...fresh,
+        settings: { confidence: "unknown" as never, priorKnowledge: "x".repeat(300) },
+      }).settings?.priorKnowledge,
+    ).toHaveLength(160);
+  });
+
+  it("turns the opening diagnostic into first-checkpoint-after-step-2 guidance live only", () => {
+    const live = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      mode: "live",
+      diagnostic: true,
+    });
+    expect(live).toContain("--- OPENING DIAGNOSTIC & STUDENT SETUP ---");
+    expect(live).toContain("Opening diagnostic: this is a fresh live lesson");
+    expect(live).toContain("put the FIRST checkpoint after step 2");
+    expect(live).toMatch(/never afterStep 1 and never on the final answer step/i);
+
+    const notes = buildWhiteboardSystemPrompt({ mode: "notes", diagnostic: true });
+    expect(notes).toContain("Opening diagnostic: this is a fresh notes lesson");
+    expect(notes).toContain("Do not add checkpoint questions in notes mode");
+    expect(notes).not.toContain("put the FIRST checkpoint after step 2");
+  });
+
+  it("omits the diagnostic opening by default and respects an explicit skip", () => {
+    const omitted = buildWhiteboardSystemPrompt({ mode: "live" });
+    expect(omitted).not.toContain("OPENING DIAGNOSTIC");
+    expect(omitted).not.toContain("Opening diagnostic skipped");
+    expect(omitted).toContain("Put the first checkpoint at the midpoint");
+    expect(omitted).not.toContain("put the FIRST checkpoint after step 2");
+
+    const skipped = buildWhiteboardSystemPrompt({
+      mode: "live",
+      diagnostic: false,
+      confidence: "confident",
+    });
+    expect(skipped).toContain("Opening diagnostic skipped at the student's request");
+    expect(skipped).toContain("Do not lecture basics");
+    expect(skipped).toContain("verify with a fresh example");
+    expect(skipped).not.toContain("brisk diagnostic check");
+    expect(skipped).not.toContain("put the FIRST checkpoint after step 2");
+  });
+
+  it("includes confidence, prior knowledge and mastery evidence only for an opening lesson", () => {
+    const prompt = buildWhiteboardSystemPrompt({
+      mode: "live",
+      confidence: "shaky",
+      priorKnowledge: "I can rearrange equations but forget units.",
+      masteryContext: "Weighted evidence flags these for verification: Ohm's law.",
+      diagnostic: true,
+    });
+    expect(prompt).toContain("--- OPENING DIAGNOSTIC & STUDENT SETUP ---");
+    expect(prompt).toContain("Confidence: the student feels shaky");
+    expect(prompt).toContain(
+      "Prior knowledge (student's words, unverified): \"I can rearrange equations but forget units.\"",
+    );
+    expect(prompt).toContain("--- WIDER MASTERY SNAPSHOT");
+    expect(prompt).toContain("Ohm's law");
+    expect(prompt).toMatch(/never read stored data aloud/i);
+
+    const board = parseBoardLesson(validBoard);
+    const followUp = buildWhiteboardSystemPrompt({
+      mode: "live",
+      confidence: "shaky",
+      priorKnowledge: "I already know everything.",
+      diagnostic: true,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+    });
+    expect(followUp).not.toContain("OPENING DIAGNOSTIC & STUDENT SETUP");
+    expect(followUp).not.toContain("Prior knowledge (student's words");
+    expect(followUp).not.toContain("put the FIRST checkpoint after step 2");
+  });
+
+  it("merges grounding references into compact, unique, bounded labels", () => {
+    const merged = mergeGroundingReferences(
+      [{ kind: "textbook", label: "New Senior Chemistry" }],
+      [
+        { kind: "textbook", label: "new senior chemistry" },
+        { kind: "question", label: "JAMB 2024 Q1" },
+        { kind: "question", label: "  ".repeat(2) || "" },
+        { kind: "question", label: "x".repeat(120) },
+        { kind: "invalid" as never, label: "ignored" },
+        { kind: "textbook", label: "Sixth item" },
+      ],
+      4,
+    );
+    expect(merged).toHaveLength(4);
+    expect(merged[0]).toEqual({ kind: "textbook", label: "New Senior Chemistry" });
+    expect(merged[1]).toEqual({ kind: "question", label: "JAMB 2024 Q1" });
+    expect(merged[2].label).toHaveLength(72);
+    expect(merged.every((entry) => entry.kind === "textbook" || entry.kind === "question")).toBe(
+      true,
+    );
   });
 });

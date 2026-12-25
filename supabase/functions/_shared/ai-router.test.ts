@@ -68,6 +68,22 @@ Deno.test("classifyError: 429 quota text is quota even on odd statuses", () => {
 });
 
 
+Deno.test("audio attachments stay Gemini-only and accept codecs MIME parameters", () => {
+  const messages = [
+    {
+      role: "user",
+      content: "Transcribe this voice note.",
+      attachment: {
+        base64: "aGVsbG8=",
+        mimeType: "audio/webm;codecs=opus",
+        name: "voice-clip.webm",
+      },
+    },
+  ];
+  assertEquals(providerOrderForMessages(messages).join(","), "gemini", "audio uses Gemini inline input");
+  assertEquals(canUseTextFallback(messages), false, "audio cannot be stripped for a text-only fallback");
+});
+
 Deno.test("mixed image and PDF attachments stay on Gemini and block text fallback", () => {
   const messages: RouterMessage[] = [
     {
@@ -187,12 +203,14 @@ Deno.test("unknown task hints fall back to general chat", () => {
   assertEquals(normalizeAiTask("not-a-real-task"), "chat", "unknown task is safe");
 });
 
-Deno.test("whiteboard task selects Inkling with long timeouts and no RAG", () => {
+Deno.test("whiteboard task selects Inkling with long timeouts and bounded RAG", () => {
   const route = resolveTaskRoute("whiteboard");
   assertEquals(route.feature, "whiteboard", "whiteboard feature label");
   assertEquals(route.maxTokens, 8192, "whiteboard token cap leaves room for reasoning");
   assertEquals(route.reasoningEffort, "low", "whiteboard uses low reasoning effort");
-  assertEquals(route.skipRag, true, "whiteboard skips server RAG");
+  assertEquals(route.skipRag, false, "whiteboard uses grounded textbook/question RAG");
+  assertEquals(route.ragTotalBudgetMs, 4_500, "whiteboard RAG total budget");
+  assertEquals(route.ragEmbedBudgetMs, 2_500, "whiteboard RAG embedding budget");
   assertEquals(route.electionDeadlineMs, 100_000, "whiteboard election deadline");
   assertEquals(route.headersTimeoutMs, 100_000, "whiteboard header timeout");
   assertEquals(route.idleTimeoutMs, 120_000, "whiteboard idle timeout");

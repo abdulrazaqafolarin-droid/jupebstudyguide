@@ -63,6 +63,7 @@ export default function JambStudyPage() {
   const shouldReduceMotion = useReducedMotion();
   const requestedSubject = searchParams.get("subject")?.toLowerCase() ?? null;
   const initialSubject = isJambSubject(requestedSubject) ? requestedSubject : null;
+  const requestedReview = searchParams.get("mode") === "review";
   const [selectedSubject, setSelectedSubject] = useState<JambSubject | null>(initialSubject);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [yearPickerOpen, setYearPickerOpen] = useState(true);
@@ -84,6 +85,7 @@ export default function JambStudyPage() {
   const requestSequence = useRef(0);
   const answerCheckSequence = useRef(0);
   const initialLoadStarted = useRef(false);
+  const autoReviewStarted = useRef(false);
 
   const { bookmarks, toggle: toggleBookmark, isReady: bookmarksReady } = useJambBookmarks();
   const { savedAnswers, saveAnswer, recordAnswerFeedback } = useJambPracticeProgress();
@@ -157,8 +159,33 @@ export default function JambStudyPage() {
   useEffect(() => {
     if (!initialSubject || initialLoadStarted.current) return;
     initialLoadStarted.current = true;
-    void loadYearCounts(initialSubject);
-  }, [initialSubject, loadYearCounts]);
+    if (requestedReview) {
+      // Mastery continuation link: open the full subject bank immediately and
+      // switch to spaced-review mode once its due queue can be computed.
+      setYearPickerOpen(false);
+      void loadQuestions(initialSubject, null);
+    } else {
+      void loadYearCounts(initialSubject);
+    }
+  }, [initialSubject, loadQuestions, loadYearCounts, requestedReview]);
+
+  useEffect(() => {
+    if (
+      !requestedReview ||
+      !initialSubject ||
+      !reviewReady ||
+      autoReviewStarted.current ||
+      questions.length === 0
+    ) {
+      return;
+    }
+    autoReviewStarted.current = true;
+    setReviewQueueIds(dueQuestionIds(questions.map((item) => item.id)));
+    setCurrentIndex(0);
+    setSelectedOption(null);
+    setFeedback(null);
+    setMode("review");
+  }, [dueQuestionIds, initialSubject, questions, requestedReview, reviewReady]);
 
   const queue = useMemo(() => {
     if (mode === "learn") return questions;

@@ -295,9 +295,7 @@ export function findWeakCheckpoint(
     const selected = session?.answers?.[question.id];
     const typed = session?.answerText?.[question.id]?.trim() ?? "";
     const answered = shortAnswer ? typed.length > 0 : Number.isInteger(selected);
-    const isCorrect = shortAnswer
-      ? state === "correct"
-      : Number.isInteger(selected) && selected === question.correctIndex;
+    const isCorrect = Number.isInteger(selected) && selected === question.correctIndex;
     const label = cleanText(question.skill, 60) || cleanText(question.prompt, 80);
 
     if (state === "incorrect" || (state !== "skipped" && answered && !isCorrect)) {

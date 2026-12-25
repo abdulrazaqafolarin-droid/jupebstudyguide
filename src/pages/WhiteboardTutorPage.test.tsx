@@ -94,6 +94,7 @@ describe("WhiteboardTutorPage", () => {
     const [systemPrompt] = mocks.streamChat.mock.calls[0];
     expect(systemPrompt).toContain("<board>");
     expect(systemPrompt).toContain("JUPEB");
+    expect(systemPrompt).toContain("Opening diagnostic: this is a fresh notes lesson");
 
     expect(await screen.findByText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
     expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
@@ -613,6 +614,152 @@ describe("WhiteboardTutorPage", () => {
       await screen.findByText("Only gravity changes vertical speed.", undefined, { timeout: 8000 }),
     ).toBeInTheDocument();
   }, 25_000);
+
+  it("applies confidence, prior knowledge and diagnostic controls to a fresh lesson", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    expect(await screen.findByText("What should we work through?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(screen.getByRole("button", { name: "A bit shaky" }));
+    fireEvent.change(screen.getByLabelText("Prior knowledge for this lesson"), {
+      target: { value: "  I know F = ma  " },
+    });
+    const diagnostic = screen.getByRole("button", { name: /Opening diagnostic check/ });
+    expect(diagnostic).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(diagnostic);
+    expect(diagnostic).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("Confidence: the student feels shaky");
+    expect(systemPrompt).toContain(
+      "Prior knowledge (student's words, unverified): \"I know F = ma\"",
+    );
+    expect(systemPrompt).toContain("Opening diagnostic skipped at the student's request");
+    expect(systemPrompt).not.toContain("Opening diagnostic: this is a fresh live lesson");
+    expect(systemPrompt).not.toContain("put the FIRST checkpoint after step 2");
+  });
+
+  it("keeps lesson settings changes for the next fresh lesson", async () => {
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lesson settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Lesson settings" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "A bit shaky" }));
+    fireEvent.change(within(dialog).getByLabelText("Prior knowledge for this lesson"), {
+      target: { value: "I know units but not errors" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Opening diagnostic check/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "New lesson" }));
+    expect(await screen.findByText("What should we work through?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "A bit shaky" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByLabelText("Prior knowledge for this lesson")).toHaveValue(
+      "I know units but not errors",
+    );
+    expect(screen.getByRole("button", { name: /Opening diagnostic check/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [systemPrompt] = mocks.streamChat.mock.calls[1];
+    expect(systemPrompt).toContain("Confidence: the student feels shaky");
+    expect(systemPrompt).toContain(
+      "Prior knowledge (student's words, unverified): \"I know units but not errors\"",
+    );
+    expect(systemPrompt).toContain("Opening diagnostic skipped at the student's request");
+  });
+
+  it("recovers an interrupted saved lesson and retries its lost prompt", async () => {
+    const now = Date.now();
+    const saved = {
+      ...createSession({
+        title: "Momentum",
+        subject: "Physics",
+        examProgram: "jupeb",
+        mode: "notes",
+        now: now - 5000,
+      }),
+      id: "wb-interrupted",
+      updatedAt: now - 1000,
+      messages: [
+        {
+          id: "u-lost",
+          role: "user" as const,
+          content: "Explain impulse and momentum",
+          createdAt: now - 2000,
+        },
+        {
+          id: "a-lost",
+          role: "assistant" as const,
+          content: "",
+          createdAt: now - 2000,
+        },
+      ],
+    };
+    localStorage.setItem(
+      "u:wb-user:whiteboard-tutor-sessions-v1:jupeb",
+      JSON.stringify([saved]),
+    );
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Resume Momentum/ }));
+    expect(
+      await screen.findByText(
+        "The previous reply was interrupted before it finished. Tap Retry and I'll try that turn again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Explain impulse and momentum")).toBeInTheDocument();
+    expect(screen.queryByText("Projectiles")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [, messages] = mocks.streamChat.mock.calls[0];
+    const history = messages as Array<{ role: string; content: string }>;
+    expect(history[history.length - 1]).toMatchObject({
+      role: "user",
+      content: "Explain impulse and momentum",
+    });
+    expect((await screen.findAllByText("Projectiles")).length).toBeGreaterThan(0);
+  });
+
+  it("opens a mastery continuation link from the lesson recap", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    expect(
+      await screen.findByText("Horizontal and vertical motion are independent."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "End lesson" }));
+    const dialog = await screen.findByRole("dialog", { name: "Lesson wrapped" });
+    expect(
+      within(dialog).getByRole("button", { name: /Practise past questions/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: /Track syllabus progress/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Practise past questions/ }));
+    expect(mocks.navigate).toHaveBeenCalledWith("/past-questions");
+  });
 
   it("opens a shared lesson as a read-only copy", async () => {
     const shared = {

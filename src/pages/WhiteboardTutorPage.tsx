@@ -9,6 +9,8 @@ import { useExamProgram } from "@/contexts/ExamProgramContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { useAttachment } from "@/hooks/useAttachment";
 import { streamChat, type AIChatMessage } from "@/lib/ai-service";
+import { useWhiteboardCloud } from "@/hooks/useWhiteboardCloud";
+import { buildWhiteboardMasterySnapshot } from "@/lib/whiteboard-mastery";
 import {
   MAX_SOURCES,
   MAX_STROKES_PER_PAGE,
@@ -22,6 +24,7 @@ import {
   extractLessonText,
   isWhiteboardReplyComplete,
   isBoardPrefix,
+  mergeGroundingReferences,
   newMessageId,
   normalizeSession,
   parseLessonPlan,
@@ -34,6 +37,7 @@ import {
   type BoardStep,
   type InkColorKey,
   type InkStroke,
+  type LessonConfidence,
   type LessonPlan,
   type SourceMaterial,
   type TutorMode,
@@ -226,6 +230,9 @@ export default function WhiteboardTutorPage() {
   );
 
   const [mode, setMode] = useState<TutorMode>("notes");
+  const [setupConfidence, setSetupConfidence] = useState<LessonConfidence>("new");
+  const [setupPriorKnowledge, setSetupPriorKnowledge] = useState("");
+  const [setupDiagnostic, setSetupDiagnostic] = useState(true);
   const [phase, setPhase] = useState<TutorPhase>("idle");
   const [streamError, setStreamError] = useState<string | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
@@ -257,6 +264,18 @@ export default function WhiteboardTutorPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
   const [sharedView, setSharedView] = useState(false);
+  const {
+    markDeleted: markCloudSessionDeleted,
+    restoreDeleted: restoreCloudSession,
+    recoverSession: recoverCloudSession,
+  } = useWhiteboardCloud({
+    userId: user?.id,
+    programId,
+    sessions,
+    setSessions,
+    storageReady: isReady,
+    sharedView,
+  });
 
   const [liveAutoPlay, setLiveAutoPlay] = useState(false);
   const [playbackPaused, setPlaybackPaused] = useState(false);
@@ -326,6 +345,17 @@ export default function WhiteboardTutorPage() {
   }, []);
 
   const busy = phase === "thinking" || phase === "streaming";
+  const completionMastery = useMemo(() => {
+    if (!active || !completeOpen) return null;
+    return buildWhiteboardMasterySnapshot({
+      userId: user?.id,
+      program: programId,
+      subject: active.subject,
+      learnerMemory,
+      session: active,
+      now: Date.now(),
+    });
+  }, [active, completeOpen, learnerMemory, programId, user?.id]);
   const pageKey = String(pageIndex);
   const pageStrokes = active?.ink[pageKey] ?? [];
 
@@ -759,7 +789,6 @@ export default function WhiteboardTutorPage() {
       applyNarrationStatus,
       narrationMuted,
       narrationSpeed,
-      programId,
       startNarrationFetch,
       stopNarration,
       storeNarration,
@@ -1134,6 +1163,13 @@ export default function WhiteboardTutorPage() {
         messages: [...base.messages, userMessage, assistantMessage],
       };
       setActive(seed);
+      // Persist the pending local snapshot immediately so a crash mid-stream
+      // leaves a retryable user turn behind instead of losing the prompt.
+      if (!sharedView) {
+        setSessions((previous) =>
+          trimSessions([seed, ...previous.filter((session) => session.id !== seed.id)]),
+        );
+      }
 
       const history = [...base.messages, userMessage].slice(-10);
       const aiMessages: AIChatMessage[] = history.map((message, index) => {
@@ -1167,6 +1203,14 @@ export default function WhiteboardTutorPage() {
         checkpointFocus: turnOptions?.checkpointFocus ?? null,
         intent: turnIntent,
       };
+      const masterySnapshot = buildWhiteboardMasterySnapshot({
+        userId: user?.id,
+        program: programId,
+        subject: base.subject,
+        learnerMemory: learnerMemoryRef.current,
+        session: base,
+        now,
+      });
       const systemPrompt = buildWhiteboardSystemPrompt({
         program: programId,
         subject: base.subject,
@@ -1179,6 +1223,10 @@ export default function WhiteboardTutorPage() {
         context: turnContext,
         studentName,
         learnerContext: buildLearnerMemoryBlock(learnerMemoryRef.current),
+        masteryContext: masterySnapshot.promptContext || null,
+        confidence: base.settings?.confidence ?? null,
+        priorKnowledge: base.settings?.priorKnowledge ?? null,
+        diagnostic: base.settings?.diagnostic ?? true,
       });
       const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
@@ -1485,6 +1533,29 @@ export default function WhiteboardTutorPage() {
                 message || "The tutor could not finish that reply. Tap Retry and I'll try again.",
               );
             },
+            onGrounding: (references) => {
+              if (runSeq.current !== runId) return;
+              setActive((previous) => {
+                if (!previous || previous.id !== seed.id) return previous;
+                return {
+                  ...previous,
+                  updatedAt: Date.now(),
+                  messages: previous.messages.map((message) =>
+                    message.id === assistantMessage.id
+                      ? {
+                          ...message,
+                          grounding: {
+                            references: mergeGroundingReferences(
+                              message.grounding?.references,
+                              references,
+                            ),
+                          },
+                        }
+                      : message,
+                  ),
+                };
+              });
+            },
           },
           undefined,
           subjectKeyFor(base.subject),
@@ -1493,12 +1564,34 @@ export default function WhiteboardTutorPage() {
           programId,
           undefined,
           "whiteboard",
+          {
+            sessionId: seed.id,
+            turnId: `turn-${userMessage.id}`,
+            userMessageId: userMessage.id,
+            assistantMessageId: assistantMessage.id,
+            sessionTitle: seed.title,
+            ...(seed.subject ? { sessionSubject: seed.subject } : {}),
+            sessionMode: seed.mode,
+          },
         );
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [applyBoardDraft, clearPrefetch, patchAssistant, programId, reduceMotion, setActive, stopDrawingTimer, stopNarration, studentName],
+    [
+      applyBoardDraft,
+      clearPrefetch,
+      patchAssistant,
+      programId,
+      reduceMotion,
+      setActive,
+      setSessions,
+      sharedView,
+      stopDrawingTimer,
+      stopNarration,
+      studentName,
+      user?.id,
+    ],
   );
 
   const startLesson = useCallback(
@@ -1514,9 +1607,19 @@ export default function WhiteboardTutorPage() {
         examProgram: programId,
         mode: chosenMode,
       });
+      const prior = setupPriorKnowledge.replace(/\s+/g, " ").trim().slice(0, 160);
+      const withSetup: WhiteboardSession = {
+        ...base,
+        settings: {
+          ...base.settings,
+          confidence: setupConfidence,
+          priorKnowledge: prior || undefined,
+          diagnostic: setupDiagnostic,
+        },
+      };
       const session: WhiteboardSession = pendingSources.length
-        ? { ...base, sources: pendingSources }
-        : base;
+        ? { ...withSetup, sources: pendingSources }
+        : withSetup;
       track("whiteboard_lesson_start", {
         mode: chosenMode,
         program: programId,
@@ -1528,7 +1631,7 @@ export default function WhiteboardTutorPage() {
       setSharedView(false);
       void runTurn(session, prompt, payload);
     },
-    [mode, pendingSources, programId, runTurn],
+    [mode, pendingSources, programId, runTurn, setupConfidence, setupDiagnostic, setupPriorKnowledge],
   );
 
   const newLesson = useCallback(() => {
@@ -1545,6 +1648,8 @@ export default function WhiteboardTutorPage() {
     setInput("");
     setCollapsed(false);
     setHistoryOpen(false);
+    // Confidence, prior knowledge and the diagnostic choice are the student's
+    // preparation for the next fresh lesson; keep them until changed.
     setPlanPreview(null);
     setPlan(null);
     setPlanBoardReady(false);
@@ -1579,13 +1684,17 @@ export default function WhiteboardTutorPage() {
       stopNarration();
       clearPrefetch();
       const normalized = normalizeSession(session);
-      setActive({
+      const opened: WhiteboardSession = {
         ...normalized,
         messages: [...normalized.messages],
         ink: { ...normalized.ink },
         sources: [...normalized.sources],
         answers: { ...normalized.answers },
-      });
+      };
+      // Set the ref now so even an immediately-resolving recovery cannot race
+      // the first render of the opened lesson.
+      activeRef.current = opened;
+      setActive(opened);
       setMode(normalized.mode);
       setSharedView(false);
       setPhase("ready");
@@ -1605,24 +1714,70 @@ export default function WhiteboardTutorPage() {
       setCheckpointActive(false);
       pageIndexRef.current = 0;
       answerNarrationIdsRef.current.clear();
+      const openedRun = runSeq.current;
+      void recoverCloudSession(normalized).then((recovery) => {
+        if (runSeq.current !== openedRun) return;
+        const current = activeRef.current;
+        if (!current || current !== opened) return;
+        if (recovery.changed) {
+          const recovered: WhiteboardSession = {
+            ...recovery.session,
+            messages: [...recovery.session.messages],
+            ink: { ...recovery.session.ink },
+            sources: [...recovery.session.sources],
+            answers: { ...recovery.session.answers },
+          };
+          setActive((previous) => (previous === opened ? recovered : previous));
+          if (!sharedView) {
+            setSessions((previous) =>
+              trimSessions([
+                recovered,
+                ...previous.filter((entry) => entry.id !== recovered.id),
+              ]),
+            );
+          }
+          if (recovery.recoveredTurnIds.length > 0) {
+            setPhase("ready");
+            setStreamError(null);
+            toast("Lesson reply recovered", {
+              description: "A saved reply finished on the server, so I restored it.",
+            });
+          }
+        }
+        if (recovery.needsRetry.length > 0) {
+          setCollapsed(false);
+          setStreamError(
+            "The previous reply was interrupted before it finished. Tap Retry and I'll try that turn again.",
+          );
+          setPhase("error");
+        }
+      });
     },
-    [clearPrefetch, setActive, stopDrawingTimer, stopNarration],
+    [
+      clearPrefetch,
+      recoverCloudSession,
+      setActive,
+      setSessions,
+      sharedView,
+      stopDrawingTimer,
+      stopNarration,
+    ],
   );
 
   const deleteSession = useCallback(
     (id: string) => {
       const target = sessions.find((session) => session.id === id);
       if (!target) return;
-      setSessions((previous) => previous.filter((session) => session.id !== id));
+      markCloudSessionDeleted(target);
       if (activeRef.current?.id === id) newLesson();
       toast("Lesson deleted", {
         action: {
           label: "Undo",
-          onClick: () => setSessions((previous) => trimSessions([target, ...previous])),
+          onClick: () => restoreCloudSession(target),
         },
       });
     },
-    [newLesson, sessions, setSessions],
+    [markCloudSessionDeleted, newLesson, restoreCloudSession, sessions],
   );
 
   const retry = useCallback(() => {
@@ -2013,6 +2168,14 @@ export default function WhiteboardTutorPage() {
 
   const updateLessonSettings = useCallback(
     (patch: Partial<NonNullable<WhiteboardSession["settings"]>>) => {
+      // Preparation fields live in the launcher too, so a change saved from an
+      // active lesson is honoured by the next fresh lesson, not only on the
+      // current session snapshot.
+      if (patch.confidence !== undefined) setSetupConfidence(patch.confidence);
+      if (typeof patch.priorKnowledge === "string") {
+        setSetupPriorKnowledge(patch.priorKnowledge.slice(0, 160));
+      }
+      if (typeof patch.diagnostic === "boolean") setSetupDiagnostic(patch.diagnostic);
       setActive((previous) =>
         previous
           ? {
@@ -2602,6 +2765,8 @@ export default function WhiteboardTutorPage() {
                     onContinueLesson={sharedView ? undefined : continueLesson}
                     onExport={handleExport}
                     onOpenSettings={sharedView ? undefined : () => setSettingsOpen(true)}
+                    speechLanguage={active.settings?.language ?? "en"}
+                    examProgramId={programId}
                     compact={active.settings?.density === "compact"}
                     dock={
                       <TutorDock
@@ -2641,6 +2806,12 @@ export default function WhiteboardTutorPage() {
                   processing={isProcessing || materialBusy}
                   onPickFile={handlePickFile}
                   onClearAttachment={clearAttachment}
+                  confidence={setupConfidence}
+                  onConfidenceChange={setSetupConfidence}
+                  priorKnowledge={setupPriorKnowledge}
+                  onPriorKnowledgeChange={setSetupPriorKnowledge}
+                  diagnostic={setupDiagnostic}
+                  onDiagnosticChange={setSetupDiagnostic}
                   onAsk={(subject) => send(subject)}
                   onStart={(subject, prompt) => {
                     const payload = pendingPayload();
@@ -2770,6 +2941,8 @@ export default function WhiteboardTutorPage() {
             }}
             disabled={!user || busy}
             placeholder={active ? "Ask a follow-up…" : "Ask anything, or pick a subject above…"}
+            language={active.settings?.language ?? "en"}
+            examProgramId={programId}
           />
         )}
       </main>
@@ -2863,6 +3036,15 @@ export default function WhiteboardTutorPage() {
             : () => {
                 setCompleteOpen(false);
                 continueLesson();
+              }
+        }
+        continuationLinks={sharedView ? [] : completionMastery?.links ?? []}
+        onOpenContinuation={
+          sharedView
+            ? undefined
+            : (link) => {
+                setCompleteOpen(false);
+                navigate(link.to);
               }
         }
       />

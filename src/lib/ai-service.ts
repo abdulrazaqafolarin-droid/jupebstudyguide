@@ -27,13 +27,34 @@ export interface QuestionRef {
   exam_program_id?: ExamProgramId;
 }
 
+export interface WhiteboardGroundingReference {
+  kind: "textbook" | "question";
+  /** Compact verified metadata label — never source/answer content. */
+  label: string;
+}
+
+export interface WhiteboardTurnJournalPayload {
+  sessionId: string;
+  turnId: string;
+  userMessageId: string;
+  assistantMessageId: string;
+  sessionTitle?: string;
+  sessionSubject?: string;
+  sessionMode?: "live" | "notes";
+}
+
 export interface StreamCallbacks {
   onDelta: (text: string) => void;
   onDone: () => void;
   onError: (err: string) => void;
   /** Past-bank questions the backend retrieved for this reply (RAG). */
   onQuestionReferences?: (refs: QuestionRef[]) => void;
+  /** Compact verified textbook/question metadata for whiteboard grounding. */
+  onGrounding?: (refs: WhiteboardGroundingReference[]) => void;
 }
+
+/** Re-exported from the small transcription client so page mocks stay light. */
+export { transcribeAudio } from "@/lib/speech-transcription";
 
 interface OutboundMessage {
   role: string;
@@ -101,6 +122,8 @@ export async function streamChat(
   /** Optional server-side task hint (for example "whiteboard") used for
    *  feature-specific model routing and latency budgets. */
   task?: string,
+  /** Server-side turn journal metadata for resumable whiteboard replies. */
+  whiteboardTurn?: WhiteboardTurnJournalPayload,
 ): Promise<void> {
   const ac = new AbortController();
   let timedOut = false;
@@ -111,6 +134,8 @@ export async function streamChat(
   const relayAbort = () => ac.abort();
   if (signal?.aborted) ac.abort();
   else signal?.addEventListener("abort", relayAbort, { once: true });
+  const STALL_TIMEOUT_MESSAGE = "The tutor took too long to respond. Please try again.";
+  let stallTimedOut = false;
 
   try {
     const token = await getAuthToken();
@@ -130,6 +155,7 @@ export async function streamChat(
         examProgramId,
         ...(queryEmbedding && queryEmbedding.length === 768 ? { queryEmbedding } : {}),
         ...(task ? { task } : {}),
+        ...(whiteboardTurn ? { whiteboardTurn } : {}),
       }),
       signal: ac.signal,
     });
@@ -157,8 +183,6 @@ export async function streamChat(
     // seconds before the first content delta; give it the same longer budget
     // as the server's per-call stream idle timeout.
     const STALL_TIMEOUT_MS = task === "whiteboard" ? 120_000 : 45_000;
-    const STALL_TIMEOUT_MESSAGE = "The tutor took too long to respond. Please try again.";
-    let stallTimedOut = false;
 
     // Stall watchdog: a silent stream is cancelled and surfaced as an error
     // (never a clean onDone, which would leave the student with a blank reply).
@@ -209,6 +233,22 @@ export async function streamChat(
           }
           if (parsed.type === "question-references" && Array.isArray(parsed.references)) {
             try { callbacks.onQuestionReferences?.(parsed.references as QuestionRef[]); } catch { /* never break stream */ }
+            continue;
+          }
+          if (parsed.type === "whiteboard-grounding" && Array.isArray(parsed.references)) {
+            const refs: WhiteboardGroundingReference[] = [];
+            for (const entry of parsed.references as Array<{ kind?: unknown; label?: unknown }>) {
+              if (refs.length >= 5) break;
+              if (entry?.kind !== "textbook" && entry?.kind !== "question") continue;
+              if (typeof entry.label !== "string") continue;
+              const label = entry.label.replace(/\s+/g, " ").trim().slice(0, 72);
+              if (!label) continue;
+              if (refs.some((ref) => ref.kind === entry.kind && ref.label.toLowerCase() === label.toLowerCase())) continue;
+              refs.push({ kind: entry.kind, label });
+            }
+            if (refs.length > 0) {
+              try { callbacks.onGrounding?.(refs); } catch { /* never break stream */ }
+            }
             continue;
           }
           // Textbook citations event (legacy) — informational only.

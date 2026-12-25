@@ -205,6 +205,10 @@ export interface TaskRoutePolicy {
   textTimeoutMs?: number;
   /** Skip the interactive RAG lookup when the prompt already contains the source material. */
   skipRag: boolean;
+  /** Optional task-specific cap for embedding + both retrieval legs. */
+  ragTotalBudgetMs?: number;
+  /** Optional task-specific cap for the query embedding leg. */
+  ragEmbedBudgetMs?: number;
   json?: boolean;
 }
 
@@ -263,7 +267,11 @@ export const TASK_ROUTES: Readonly<Record<AiTask, TaskRoutePolicy>> = {
     headersTimeoutMs: 100_000,
     idleTimeoutMs: 120_000,
     textTimeoutMs: 100_000,
-    skipRag: true,
+    // Whiteboard lessons benefit from verified textbook and past-question
+    // grounding, but must not stall the first board frame on slow retrieval.
+    skipRag: false,
+    ragTotalBudgetMs: 4_500,
+    ragEmbedBudgetMs: 2_500,
   },
 };
 

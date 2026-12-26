@@ -72,6 +72,7 @@ import {
   materialKindFor,
   preparePdfForTutor,
   selectSourceContext,
+  type ExtractedMaterial,
   type MaterialProgress,
 } from "@/lib/lesson-materials";
 import {
@@ -83,6 +84,7 @@ import {
   narrationCacheKey,
   narrationTextFromLesson,
   spokenTranscriptFromLesson,
+  splitNarrationSpeechChunks,
   synthesizeNarrationWithRetry,
 } from "@/lib/lesson-narration";
 import { parseSharedLesson } from "@/lib/lesson-share";
@@ -154,6 +156,23 @@ const SUBJECT_KEYS: Record<string, string> = {
 };
 
 const MAX_MATERIAL_BYTES = 50 * 1024 * 1024;
+/** Bounded wait for background PDF text so text-only fallbacks can read it. */
+const PDF_TEXT_FALLBACK_WAIT_MS = 3_000;
+
+function settleWithin<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (value: T | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer !== undefined) clearTimeout(timer);
+      resolve(value);
+    };
+    timer = setTimeout(() => finish(null), ms);
+    promise.then((value) => finish(value), () => finish(null));
+  });
+}
 
 function subjectKeyFor(label: string | null | undefined): string | undefined {
   if (!label) return undefined;
@@ -322,6 +341,7 @@ export default function WhiteboardTutorPage() {
   const attachmentCache = useRef<Map<string, TurnAttachments>>(new Map());
   /** Prepared PDFs stay in memory for the whole lesson, including follow-ups. */
   const materialAttachmentsRef = useRef<Map<string, AttachmentPayload>>(new Map());
+  const pdfExtractionRef = useRef<Map<string, Promise<ExtractedMaterial>>>(new Map());
   const materialJobRef = useRef(0);
   const narrationAbortRef = useRef<AbortController | null>(null);
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -588,6 +608,17 @@ export default function WhiteboardTutorPage() {
 
       stopNarration();
       const chunks = splitCaptionChunks(captionTextFromNarration(spoken));
+      const speechChunks = splitNarrationSpeechChunks(spoken);
+      if (!speechChunks.length) return;
+      const chunkKeyAt = (index: number) =>
+        speechChunks.length > 1 ? `${cacheKey}~${index}` : cacheKey;
+      const chunkOffsets: number[] = [];
+      let totalSpeechChars = 0;
+      for (const chunk of speechChunks) {
+        chunkOffsets.push(totalSpeechChars);
+        totalSpeechChars += chunk.length;
+      }
+      const speechChars = Math.max(1, totalSpeechChars);
       applyNarrationStatus("loading");
       setNarrationProgress(0);
       setNarrationStepIndex(stepIndex);
@@ -600,153 +631,241 @@ export default function WhiteboardTutorPage() {
       signal.addEventListener("abort", relayAbort, { once: true });
 
       let beatDone: (() => void) | null = null;
-      try {
-        let url = narrationCacheRef.current.get(cacheKey)?.url;
-        if (!url) {
-          // Single-flight with pre-buffering: if a prefetch for this exact beat
-          // is already in flight, wait for it instead of synthesizing twice.
-          const entry = startNarrationFetch(cacheKey, spoken);
-          const abortEntry = () => entry.controller.abort();
-          if (controller.signal.aborted) {
-            abortEntry();
-            return;
-          }
-          controller.signal.addEventListener("abort", abortEntry, { once: true });
-          let blob: Blob | null = null;
-          try {
-            blob = await entry.promise;
-          } catch {
-            blob = null;
-          } finally {
-            controller.signal.removeEventListener("abort", abortEntry);
-          }
-          if (controller.signal.aborted) return;
-          if (!blob) throw new Error("Narration synthesis failed.");
-          url = narrationCacheRef.current.get(cacheKey)?.url ?? storeNarration(cacheKey, blob);
+      let stopCurrentChunk: (() => void) | null = null;
+      let lastAudio: HTMLAudioElement | null = null;
+      const loadSpeechChunk = async (index: number) => {
+        const key = chunkKeyAt(index);
+        const cached = narrationCacheRef.current.get(key);
+        if (cached) return { key, url: cached.url, blob: cached.blob };
+        if (narrationFailedRef.current.has(key)) {
+          throw new Error("Narration synthesis failed.");
         }
+        if (index > 0) applyNarrationStatus("loading");
+        // Single-flight with pre-buffering: if a prefetch for this exact chunk
+        // is already in flight, wait for it instead of synthesizing twice.
+        const entry = startNarrationFetch(key, speechChunks[index]);
+        const abortEntry = () => entry.controller.abort();
+        if (controller.signal.aborted) {
+          abortEntry();
+          throw new Error("Narration stopped.");
+        }
+        controller.signal.addEventListener("abort", abortEntry, { once: true });
+        let blob: Blob | null = null;
+        try {
+          blob = await entry.promise;
+        } catch {
+          blob = null;
+        } finally {
+          controller.signal.removeEventListener("abort", abortEntry);
+        }
+        if (controller.signal.aborted) throw new Error("Narration stopped.");
+        if (!blob) throw new Error("Narration synthesis failed.");
+        const stored = narrationCacheRef.current.get(key);
+        return {
+          key,
+          url: stored?.url ?? storeNarration(key, blob),
+          blob: stored?.blob ?? blob,
+        };
+      };
+      const prefetchSpeechChunk = (index: number) => {
+        if (index >= speechChunks.length) return;
+        const key = chunkKeyAt(index);
+        if (
+          narrationCacheRef.current.has(key) ||
+          prefetchInFlightRef.current.has(key) ||
+          narrationFailedRef.current.has(key)
+        ) {
+          return;
+        }
+        startNarrationFetch(key, speechChunks[index]);
+      };
+
+      try {
+        const firstChunk = await loadSpeechChunk(0);
         if (controller.signal.aborted) return;
         const beatPromise = new Promise<void>((resolve) => {
           beatDone = resolve;
         });
         narrationBeatRef.current = {
           key: cacheKey,
-          done: () => beatDone?.(),
+          done: () => {
+            stopCurrentChunk?.();
+            beatDone?.();
+          },
           promise: beatPromise,
         };
+        prefetchSpeechChunk(1);
 
-        const audio = new Audio(url);
-        audio.playbackRate = narrationSpeed;
-        narrationAudioRef.current = audio;
-        attachSpeechPlayback(audio, narrationCacheRef.current.get(cacheKey)?.blob ?? null);
+        for (let chunkIndex = 0; chunkIndex < speechChunks.length; chunkIndex += 1) {
+          if (
+            controller.signal.aborted ||
+            narrationBeatRef.current?.promise !== beatPromise
+          ) {
+            return;
+          }
+          const loaded = chunkIndex === 0 ? firstChunk : await loadSpeechChunk(chunkIndex);
+          if (
+            controller.signal.aborted ||
+            narrationBeatRef.current?.promise !== beatPromise
+          ) {
+            return;
+          }
+          const audio = new Audio(loaded.url);
+          audio.playbackRate = narrationSpeed;
+          narrationAudioRef.current = audio;
+          lastAudio = audio;
+          attachSpeechPlayback(audio, loaded.blob);
+          prefetchSpeechChunk(chunkIndex + 1);
 
-        const updateCaption = () => {
-          const duration = audio.duration;
-          const progress =
-            Number.isFinite(duration) && duration > 0
-              ? Math.min(1, Math.max(0, audio.currentTime / duration))
-              : 0;
-          setNarrationProgress(progress);
-          const index = captionIndexForChunks(progress, chunks);
-          setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
-        };
-        audio.addEventListener("loadedmetadata", updateCaption);
-        audio.addEventListener("timeupdate", updateCaption);
+          const updateCaption = () => {
+            const duration = audio.duration;
+            const localProgress =
+              Number.isFinite(duration) && duration > 0
+                ? Math.min(1, Math.max(0, audio.currentTime / duration))
+                : 0;
+            const progress = Math.min(
+              1,
+              Math.max(
+                0,
+                (chunkOffsets[chunkIndex] +
+                  localProgress * speechChunks[chunkIndex].length) /
+                  speechChars,
+              ),
+            );
+            setNarrationProgress(progress);
+            const index = captionIndexForChunks(progress, chunks);
+            setNarrationCaption(chunks[index] ?? chunks[chunks.length - 1] ?? null);
+          };
+          audio.addEventListener("loadedmetadata", updateCaption);
+          audio.addEventListener("timeupdate", updateCaption);
 
-        let frameId: number | null = null;
-        let frameStopped = false;
-        let lastFramePaint = 0;
-        const stopFrame = () => {
-          frameStopped = true;
-          if (frameId != null) {
-            if (typeof window.cancelAnimationFrame === "function") {
-              window.cancelAnimationFrame(frameId);
+          let frameId: number | null = null;
+          let frameStopped = false;
+          let lastFramePaint = 0;
+          const stopFrame = () => {
+            frameStopped = true;
+            if (frameId != null) {
+              if (typeof window.cancelAnimationFrame === "function") {
+                window.cancelAnimationFrame(frameId);
+              }
+              if (narrationFrameRef.current === frameId) narrationFrameRef.current = null;
+              frameId = null;
             }
-            if (narrationFrameRef.current === frameId) narrationFrameRef.current = null;
+          };
+          function scheduleFrame() {
+            if (frameStopped || frameId != null || typeof window.requestAnimationFrame !== "function") {
+              return;
+            }
+            frameId = window.requestAnimationFrame(tickFrame);
+            narrationFrameRef.current = frameId;
+          }
+          function tickFrame(now: number) {
             frameId = null;
-          }
-        };
-        function scheduleFrame() {
-          if (frameStopped || frameId != null || typeof window.requestAnimationFrame !== "function") {
-            return;
-          }
-          frameId = window.requestAnimationFrame(tickFrame);
-          narrationFrameRef.current = frameId;
-        }
-        function tickFrame(now: number) {
-          frameId = null;
-          if (frameStopped) return;
-          // Paused or waiting on an autoplay unlock: stop the frame clock and
-          // let the audio "play" event start it again on resume.
-          if (audio.paused || audio.ended) return;
-          if (now - lastFramePaint >= 100) {
-            lastFramePaint = now;
-            updateCaption();
-          }
-          scheduleFrame();
-        }
-
-        const finish = () => {
-          stopFrame();
-          detachSpeechPlayback(audio);
-          audio.removeEventListener("ended", finish);
-          audio.removeEventListener("error", finish);
-          audio.removeEventListener("play", scheduleFrame);
-          audio.removeEventListener("playing", scheduleFrame);
-          applyNarrationBlocked(false);
-          beatDone?.();
-        };
-        audio.addEventListener("ended", finish);
-        audio.addEventListener("error", finish);
-        audio.addEventListener("play", scheduleFrame);
-        audio.addEventListener("playing", scheduleFrame);
-        scheduleFrame();
-
-        const handlePlayFailure = (error: unknown) => {
-          if (error instanceof Error && error.name === "NotAllowedError") {
-            // Mobile browsers refuse audio that starts without a tap. Hold the
-            // beat here so the board never runs ahead of a silent tutor; the
-            // "Turn on sound" control resumes this exact element on a gesture.
-            applyNarrationBlocked(true);
-            applyNarrationStatus("blocked");
-            track("whiteboard_voice_blocked", { stepIndex });
-            return;
-          }
-          finish();
-        };
-
-        const startAudio = () => {
-          try {
-            const promise = audio.play();
-            scheduleFrame();
-            if (promise && typeof promise.catch === "function") {
-              void promise.catch(handlePlayFailure);
+            if (frameStopped) return;
+            // Paused or waiting on an autoplay unlock: stop the frame clock and
+            // let the audio "play" event start it again on resume.
+            if (audio.paused || audio.ended) return;
+            if (now - lastFramePaint >= 100) {
+              lastFramePaint = now;
+              updateCaption();
             }
-          } catch (error) {
-            handlePlayFailure(error);
+            scheduleFrame();
           }
-        };
 
-        if (playbackPausedRef.current) {
-          // The student paused while this beat was still synthesising. Keep the
-          // audio at zero so resuming starts from the top instead of speaking
-          // over a paused lesson.
-          audio.pause();
-          applyNarrationStatus("paused");
-        } else {
-          applyNarrationStatus("playing");
-          track("whiteboard_narration_started", {
-            stepIndex,
-            chars: spoken.length,
-            speed: narrationSpeed,
+          let chunkDone: (() => void) | null = null;
+          const chunkPromise = new Promise<void>((resolve) => {
+            chunkDone = resolve;
           });
-          startAudio();
+          let chunkFinished = false;
+          const finishChunk = () => {
+            if (chunkFinished) return;
+            chunkFinished = true;
+            stopFrame();
+            detachSpeechPlayback(audio);
+            audio.removeEventListener("ended", handleEnded);
+            audio.removeEventListener("error", finishChunk);
+            audio.removeEventListener("play", scheduleFrame);
+            audio.removeEventListener("playing", scheduleFrame);
+            applyNarrationBlocked(false);
+            // Between chunks the finished element must not be mistaken for a
+            // paused current chunk that Resume could play from the start.
+            if (chunkIndex + 1 < speechChunks.length) {
+              audio.pause();
+              audio.src = "";
+              if (narrationAudioRef.current === audio) narrationAudioRef.current = null;
+            }
+            if (stopCurrentChunk === finishChunk) stopCurrentChunk = null;
+            chunkDone?.();
+          };
+          function handleEnded() {
+            if (chunkIndex + 1 < speechChunks.length) updateCaption();
+            finishChunk();
+          }
+          stopCurrentChunk = finishChunk;
+          audio.addEventListener("ended", handleEnded);
+          audio.addEventListener("error", finishChunk);
+          audio.addEventListener("play", scheduleFrame);
+          audio.addEventListener("playing", scheduleFrame);
+          scheduleFrame();
+
+          const handlePlayFailure = (error: unknown) => {
+            if (error instanceof Error && error.name === "NotAllowedError") {
+              // Mobile browsers refuse audio that starts without a tap. Hold
+              // the beat here so the board never runs ahead of a silent
+              // tutor; the "Turn on sound" control resumes this element.
+              applyNarrationBlocked(true);
+              applyNarrationStatus("blocked");
+              track("whiteboard_voice_blocked", { stepIndex });
+              return;
+            }
+            finishChunk();
+          };
+
+          const startAudio = () => {
+            try {
+              const promise = audio.play();
+              scheduleFrame();
+              if (promise && typeof promise.catch === "function") {
+                void promise.catch(handlePlayFailure);
+              }
+            } catch (error) {
+              handlePlayFailure(error);
+            }
+          };
+
+          if (playbackPausedRef.current) {
+            // The student paused while this beat was still synthesising. Keep
+            // the audio at zero so resuming starts from the top instead of
+            // speaking over a paused lesson.
+            audio.pause();
+            applyNarrationStatus("paused");
+          } else {
+            applyNarrationStatus("playing");
+            if (chunkIndex === 0) {
+              track("whiteboard_narration_started", {
+                stepIndex,
+                chars: spoken.length,
+                speed: narrationSpeed,
+              });
+            }
+            startAudio();
+          }
+
+          await chunkPromise;
+          if (stopCurrentChunk === finishChunk) stopCurrentChunk = null;
+          if (
+            controller.signal.aborted ||
+            narrationBeatRef.current?.promise !== beatPromise
+          ) {
+            return;
+          }
         }
 
-        await beatPromise;
         // A stop or a jump supersedes this beat; never let a finished beat
         // paint over the caption of the one that replaced it.
         if (narrationBeatRef.current?.key !== cacheKey) return;
         if (narrationBeatRef.current?.promise === beatPromise) {
+          beatDone?.();
           narrationBeatRef.current = { key: cacheKey, done: null, promise: beatPromise };
         }
         narrationCompletedRef.current.add(cacheKey);
@@ -757,10 +876,10 @@ export default function WhiteboardTutorPage() {
         window.setTimeout(() => {
           if (narrationBeatRef.current?.key !== cacheKey) return;
           narrationBeatRef.current = null;
-          if (narrationAudioRef.current === audio) {
-            detachSpeechPlayback(audio);
-            audio.pause();
-            audio.src = "";
+          if (lastAudio && narrationAudioRef.current === lastAudio) {
+            detachSpeechPlayback(lastAudio);
+            lastAudio.pause();
+            lastAudio.src = "";
             narrationAudioRef.current = null;
           }
           applyNarrationBlocked(false);
@@ -772,6 +891,7 @@ export default function WhiteboardTutorPage() {
       } catch {
         // Superseded by a newer beat: leave its caption and status alone.
         if (narrationAbortRef.current !== controller) return;
+        if (!controller.signal.aborted) narrationFailedRef.current.add(cacheKey);
         if (narrationFrameRef.current != null) {
           if (typeof window.cancelAnimationFrame === "function") {
             window.cancelAnimationFrame(narrationFrameRef.current);
@@ -1017,14 +1137,20 @@ export default function WhiteboardTutorPage() {
       if (narrationMuted || sharedView) return;
       const text = buildStepNarration(step, index, total);
       const key = narrationCacheKey([activeRef.current?.id ?? "", turnKey, index, text]);
+      const speechChunks = splitNarrationSpeechChunks(narrationTextFromLesson(text));
+      const firstChunk = speechChunks[0];
+      if (!firstChunk) return;
+      // Playback keys multi-chunk speech with a ~index suffix; warm the exact
+      // first chunk key it will ask for so a long step is never double-sent.
+      const fetchKey = speechChunks.length > 1 ? `${key}~0` : key;
       if (
-        narrationCacheRef.current.has(key) ||
-        prefetchInFlightRef.current.has(key) ||
-        narrationFailedRef.current.has(key)
+        narrationCacheRef.current.has(fetchKey) ||
+        prefetchInFlightRef.current.has(fetchKey) ||
+        narrationFailedRef.current.has(fetchKey)
       ) {
         return;
       }
-      startNarrationFetch(key, narrationTextFromLesson(text));
+      startNarrationFetch(fetchKey, firstChunk);
     },
     [narrationMuted, sharedView, startNarrationFetch],
   );
@@ -1112,9 +1238,53 @@ export default function WhiteboardTutorPage() {
         setPlanPreview(null);
       }
 
+      // PDFs travel inline, but some providers only accept text. If the PDF's
+      // text extraction is still finishing, give it a short bounded moment and
+      // include the readable text as source context for those fallbacks.
+      let promptSources = base.sources;
+      let hydratedBase = base;
+      const pendingPdfSources = base.sources.filter(
+        (source) =>
+          source.kind === "pdf" &&
+          !source.text?.trim() &&
+          pdfExtractionRef.current.has(source.id),
+      );
+      if (pendingPdfSources.length) {
+        const resolved = await Promise.all(
+          pendingPdfSources.map(async (source) => {
+            const pending = pdfExtractionRef.current.get(source.id);
+            if (!pending) return null;
+            const extraction = await settleWithin(pending, PDF_TEXT_FALLBACK_WAIT_MS);
+            return extraction?.text.trim() ? { id: source.id, extraction } : null;
+          }),
+        );
+        if (runSeq.current !== runId) return;
+        const extracted = new Map<string, ExtractedMaterial>();
+        for (const entry of resolved) {
+          if (entry) extracted.set(entry.id, entry.extraction);
+        }
+        if (extracted.size) {
+          promptSources = base.sources.map((source) => {
+            const extraction = extracted.get(source.id);
+            if (!extraction) return source;
+            return {
+              ...source,
+              text: extraction.text.slice(0, 500_000),
+              pages: extraction.pages ?? source.pages,
+              charCount: extraction.charCount,
+              excerpt: buildSourceExcerpt(extraction.text),
+              truncated: source.truncated || extraction.truncated,
+            };
+          });
+          // Persist the hydrated text with the lesson too, so follow-ups and
+          // reloads keep the PDF readable even after the in-memory map clears.
+          hydratedBase = { ...base, sources: promptSources };
+        }
+      }
+
       const now = Date.now();
       const materialAttachments = materialsOverride
-        ?? base.sources
+        ?? hydratedBase.sources
           .map((source) => materialAttachmentsRef.current.get(source.id))
           .filter((entry): entry is AttachmentPayload => Boolean(entry));
       const allAttachments = fitAttachmentsForTransport(
@@ -1125,8 +1295,8 @@ export default function WhiteboardTutorPage() {
         role: "user",
         content: prompt,
         ...(payload ? { attachmentName: payload.name } : {}),
-        ...(!payload && (materialAttachments.length || base.sources.length)
-          ? { sourceName: materialAttachments[materialAttachments.length - 1]?.name ?? base.sources[base.sources.length - 1].name }
+        ...(!payload && (materialAttachments.length || hydratedBase.sources.length)
+          ? { sourceName: materialAttachments[materialAttachments.length - 1]?.name ?? hydratedBase.sources[hydratedBase.sources.length - 1].name }
           : {}),
         createdAt: now,
       };
@@ -1143,9 +1313,9 @@ export default function WhiteboardTutorPage() {
 
       const titleHint = base.subject ? `${base.subject} lesson` : "Whiteboard lesson";
       const seed: WhiteboardSession = {
-        ...base,
+        ...hydratedBase,
         updatedAt: now,
-        messages: [...base.messages, userMessage, assistantMessage],
+        messages: [...hydratedBase.messages, userMessage, assistantMessage],
       };
       setActive(seed);
       // Persist the pending local snapshot immediately so a crash mid-stream
@@ -1168,7 +1338,7 @@ export default function WhiteboardTutorPage() {
           ...(isLast && allAttachments.length ? { attachments: allAttachments } : {}),
         };
       });
-      const sourceContext = selectSourceContext(base.sources, prompt, 14_000);
+      const sourceContext = selectSourceContext(promptSources, prompt, 14_000);
       const focusStepIndex =
         turnOptions?.focusStepIndex ??
         (base.mode === "notes"
@@ -1727,6 +1897,7 @@ export default function WhiteboardTutorPage() {
     setMaterialError(null);
     setMaterialProgress(null);
     materialJobRef.current += 1;
+    pdfExtractionRef.current.clear();
     setMaterialBusy(false);
     setPendingSources([]);
     setShareOpen(false);
@@ -2012,13 +2183,19 @@ export default function WhiteboardTutorPage() {
           });
         }
 
-        // Previewing the text is useful for saved lessons and text-only provider
-        // fallback, but it must never delay or block sending the PDF itself.
-        void (async () => {
-          try {
-            const extraction = await extractMaterial(prepared.file, (progress) => {
-              if (materialJobRef.current === job) setMaterialProgress(progress);
-            });
+        // Read the text for the materials drawer and saved lessons. Keeping the
+        // promise also lets a turn that starts immediately reuse this text for
+        // text-only provider fallbacks, without sending the PDF twice.
+        const extractionPromise = extractMaterial(
+          prepared.file,
+          (progress) => {
+            if (materialJobRef.current === job) setMaterialProgress(progress);
+          },
+          { pdfBytes: prepared.bytes },
+        );
+        pdfExtractionRef.current.set(source.id, extractionPromise);
+        void extractionPromise
+          .then((extraction) => {
             patchSource(source.id, {
               text: extraction.text.slice(0, 500_000),
               pages: extraction.pages ?? prepared.pageCount,
@@ -2026,14 +2203,15 @@ export default function WhiteboardTutorPage() {
               excerpt: buildSourceExcerpt(extraction.text),
               truncated: prepared.trimmed || extraction.truncated,
             });
-          } catch (error) {
+          })
+          .catch((error) => {
             // Some PDFs cannot be text-extracted (for example a pure scan in an
             // offline WebView). The original PDF was still attached above.
             console.warn("[whiteboard] PDF preview extraction skipped:", errorMessage(error));
-          } finally {
+          })
+          .finally(() => {
             if (materialJobRef.current === job) setMaterialProgress(null);
-          }
-        })();
+          });
       } catch (error) {
         const message = errorMessage(error);
         setMaterialError(message);
@@ -2136,6 +2314,7 @@ export default function WhiteboardTutorPage() {
     (id: string) => {
       setMaterialError(null);
       materialAttachmentsRef.current.delete(id);
+      pdfExtractionRef.current.delete(id);
       setPendingSources((previous) => previous.filter((source) => source.id !== id));
       setActive((previous) =>
         previous

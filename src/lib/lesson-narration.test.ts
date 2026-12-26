@@ -9,10 +9,12 @@ import {
   captionTextFromNarration,
   flattenBoardNarrationUnits,
   highlightStepNarration,
+  MAX_NARRATION_SPEECH_CHUNK_CHARS,
   narrationTextFromLesson,
   narrationWordIndex,
   narrationWordTokens,
   speakableMath,
+  splitNarrationSpeechChunks,
   spokenTranscriptFromLesson,
   stepTranscriptText,
   stripBoardNarrationMarkers,
@@ -37,6 +39,29 @@ function jsonErrorResponse(status: number, body: string): Response {
 }
 
 describe("lesson narration helpers", () => {
+  it("splits long speech into bounded sentence-aware chunks without losing words", () => {
+    const sentence = "Velocity is displacement divided by time and its SI unit is metres per second.";
+    const text = Array.from({ length: 8 }, (_, index) => `${index + 1}. ${sentence}`).join(" ");
+    const chunks = splitNarrationSpeechChunks(text, 180);
+
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.every((chunk) => chunk.length <= 180)).toBe(true);
+    expect(chunks.join(" ")).toBe(text);
+    // Decimals stay intact instead of becoming accidental sentence breaks.
+    const decimal = "The acceleration is 2.5 metres per second squared. ".repeat(6).trim();
+    const decimalChunks = splitNarrationSpeechChunks(decimal, 120);
+    expect(decimalChunks.every((chunk) => chunk.length <= 120)).toBe(true);
+    expect(decimalChunks.join(" ")).toBe(decimal);
+    expect(decimalChunks.every((chunk) => !/2\.$/.test(chunk))).toBe(true);
+  });
+
+  it("hard-splits an unbroken long token and uses a bounded default", () => {
+    const chunks = splitNarrationSpeechChunks("a".repeat(900));
+    expect(chunks.every((chunk) => chunk.length <= MAX_NARRATION_SPEECH_CHUNK_CHARS)).toBe(true);
+    expect(chunks.join("")).toBe("a".repeat(900));
+    expect(splitNarrationSpeechChunks("   ")).toEqual([]);
+  });
+
   it("builds an excited opener for the first step", () => {
     const text = buildStepNarration(
       { kind: "concept", label: "The idea", body: "Keep velocity constant." },

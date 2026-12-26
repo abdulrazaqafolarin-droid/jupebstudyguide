@@ -43,6 +43,12 @@ export const MAX_TUTOR_PDF_PAGES = 20;
 export interface PreparedPdf {
   /** The exact file the tutor receives, trimmed to the page limit. */
   file: File;
+  /**
+   * Raw bytes after the same trimming. PDF text extraction reads these
+   * directly so a browser that fails to re-read a newly built File/Blob can
+   * still index the attached pages.
+   */
+  bytes?: Uint8Array;
   base64: string;
   name: string;
   pageCount: number;
@@ -126,12 +132,15 @@ async function extractPlainText(
 async function extractPdfText(
   file: File,
   onProgress: (progress: MaterialProgress) => void,
+  sourceBytes?: Uint8Array,
 ): Promise<ExtractedMaterial> {
   onProgress({ stage: "Opening the PDF", pct: 5 });
   const pdfjs = await import("pdfjs-dist");
   configurePdfWorker(pdfjs);
 
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  // Copy the caller's bytes because PDF.js transfers the buffer to its worker.
+  const data = sourceBytes ? sourceBytes.slice() : await file.arrayBuffer();
+  const pdf = await pdfjs.getDocument({ data }).promise;
   const pages = Math.min(pdf.numPages, MAX_PDF_PAGES);
   let fullText = "";
 
@@ -328,6 +337,7 @@ export async function preparePdfForTutor(
   onProgress({ stage: "PDF ready", pct: 99, pages: pageCount });
   return {
     file: prepared,
+    bytes,
     base64: bytesToBase64(bytes),
     name,
     pageCount,
@@ -454,13 +464,14 @@ async function extractDocxText(
 export async function extractMaterial(
   file: File,
   onProgress: (progress: MaterialProgress) => void = () => {},
+  options?: { pdfBytes?: Uint8Array },
 ): Promise<ExtractedMaterial> {
   const kind = materialKind(file);
   if (!kind) {
     throw new Error("Use a PDF, DOCX, text file or a clear photo of a page.");
   }
   if (file.size === 0) throw new Error("That file is empty.");
-  if (kind === "pdf") return extractPdfText(file, onProgress);
+  if (kind === "pdf") return extractPdfText(file, onProgress, options?.pdfBytes);
   if (kind === "docx") return extractDocxText(file, onProgress);
   if (kind === "image") return extractImageText(file, onProgress);
   return extractPlainText(file, onProgress);

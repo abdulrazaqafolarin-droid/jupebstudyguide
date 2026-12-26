@@ -59,6 +59,10 @@ vi.mock("@/lib/speech-audio-sync", async (importOriginal) => {
 });
 
 import WhiteboardTutorPage from "./WhiteboardTutorPage";
+import {
+  MAX_NARRATION_SPEECH_CHUNK_CHARS,
+  splitNarrationSpeechChunks,
+} from "@/lib/lesson-narration";
 
 type Listener = () => void;
 
@@ -273,6 +277,57 @@ describe("whiteboard narration flow", () => {
     expect(
       synthesisTexts().filter((text) => text.includes("Split the motion into two parts.")),
     ).toHaveLength(1);
+  }, 30_000);
+
+  it("speaks long lesson answers in bounded chunks, prefetching the next chunk", async () => {
+    const longLesson = [
+      "Velocity is displacement divided by time and its SI unit is metres per second, so always state the direction when solving a motion question.",
+      "Acceleration is the rate at which velocity changes with time and its SI unit is metres per second squared, so divide the change by the time interval.",
+      "For uniform acceleration, use the equations of motion after listing the known quantities and choosing a positive direction carefully.",
+      "Always check that the final answer has the correct unit and a sensible size before moving on to the next part of the question.",
+      "Finally, write the working in clear steps so an examiner can follow your reasoning and award every available mark.",
+    ].join(" ");
+    const reply =
+      '<board>{"title":"Long answer","steps":[{"kind":"concept","label":"Idea","body":"Motion basics."}]}</board>' +
+      `<lesson>${longLesson}</lesson>`;
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        callbacks: { onDelta: (text: string) => void; onDone: () => void },
+      ) => {
+        callbacks.onDelta(reply);
+        callbacks.onDone();
+      },
+    );
+    render(<WhiteboardTutorPage />);
+    await startSubjectLesson("Physics");
+
+    const expectedChunks = splitNarrationSpeechChunks(longLesson);
+    expect(expectedChunks.length).toBeGreaterThan(2);
+    expect(
+      expectedChunks.every((text) => text.length <= MAX_NARRATION_SPEECH_CHUNK_CHARS),
+    ).toBe(true);
+
+    await waitFor(() => expect(FakeAudio.instances.length).toBe(1), { timeout: 8000 });
+    for (let index = 0; index < expectedChunks.length; index += 1) {
+      await waitFor(() => expect(FakeAudio.instances.length).toBe(index + 1));
+      const current = FakeAudio.instances[index];
+      expect(current.paused).toBe(false);
+      if (index + 1 < expectedChunks.length) {
+        // The next chunk is requested while this one is still playing, but
+        // its audio element does not start until this chunk actually ends.
+        await waitFor(() =>
+          expect(mocks.synthesize.mock.calls.length).toBeGreaterThanOrEqual(index + 2),
+        );
+        expect(FakeAudio.instances).toHaveLength(index + 1);
+        expect(current.src).toBeTruthy();
+      }
+      current.end();
+    }
+
+    await waitFor(() => expect(synthesisTexts()).toEqual(expectedChunks));
+    expect(FakeAudio.instances).toHaveLength(expectedChunks.length);
   }, 30_000);
 
   it("writes the exact spoken script into the transcript and highlights each word as the voice moves", async () => {

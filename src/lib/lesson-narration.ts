@@ -600,6 +600,80 @@ export function captionTextFromNarration(text: string): string {
 }
 
 /**
+ * Fish Audio takes longer on longer passages, and the narration function's
+ * key budget can expire before a whole lesson-sized passage comes back. Keep
+ * each speech request short enough to finish comfortably; sentences stay
+ * whole where possible and split at word boundaries when one sentence is too
+ * long. Playback prefetches the next chunk while the current one speaks, so
+ * short chunks still sound continuous.
+ */
+export const MAX_NARRATION_SPEECH_CHUNK_CHARS = 240;
+
+export function splitNarrationSpeechChunks(
+  text: string,
+  maxChars = MAX_NARRATION_SPEECH_CHUNK_CHARS,
+): string[] {
+  const limit = Number.isFinite(maxChars) ? Math.max(1, Math.floor(maxChars)) : MAX_NARRATION_SPEECH_CHUNK_CHARS;
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  if (clean.length <= limit) return [clean];
+
+  const sentences: string[] = [];
+  let start = 0;
+  let cursor = 0;
+  while (cursor < clean.length) {
+    const char = clean[cursor];
+    if (
+      (char === "." || char === "!" || char === "?") &&
+      (cursor + 1 === clean.length || clean[cursor + 1] === " ")
+    ) {
+      let end = cursor + 1;
+      while (end < clean.length && /["')\]]/.test(clean[end])) end += 1;
+      const sentence = clean.slice(start, end).trim();
+      if (sentence) sentences.push(sentence);
+      start = end;
+      cursor = end;
+      while (cursor < clean.length && clean[cursor] === " ") cursor += 1;
+      start = cursor;
+      continue;
+    }
+    cursor += 1;
+  }
+  const tail = clean.slice(start).trim();
+  if (tail) sentences.push(tail);
+
+  const chunks: string[] = [];
+  let current = "";
+  const flush = () => {
+    if (current) chunks.push(current);
+    current = "";
+  };
+  const append = (sentence: string) => {
+    if (!sentence) return;
+    if (current && current.length + 1 + sentence.length > limit) flush();
+    if (sentence.length <= limit) {
+      current = current ? `${current} ${sentence}` : sentence;
+      return;
+    }
+    flush();
+    let rest = sentence;
+    while (rest.length > limit) {
+      const window = rest.slice(0, limit + 1);
+      let cut = window.lastIndexOf(" ");
+      if (cut <= 0) cut = limit;
+      const head = rest.slice(0, cut).trim();
+      if (head) chunks.push(head);
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) current = rest;
+  };
+
+  sentences.forEach(append);
+  flush();
+  return chunks;
+}
+
+/**
  * The exact words a board step contributes to the transcript. This is the
  * same cleaned text sent to the speech service minus delivery directions, so
  * the transcript and the voice can never drift apart in a live lesson.

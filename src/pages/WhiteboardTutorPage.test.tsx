@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toast: vi.fn(),
   useAuth: vi.fn(),
+  extractMaterial: vi.fn(),
 }));
 
 vi.mock("@/lib/ai-service", () => ({
@@ -44,6 +45,11 @@ vi.mock("sonner", () => ({
     error: vi.fn(),
   }),
 }));
+
+vi.mock("@/lib/lesson-materials", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/lesson-materials")>();
+  return { ...actual, extractMaterial: mocks.extractMaterial };
+});
 
 import WhiteboardTutorPage from "./WhiteboardTutorPage";
 
@@ -98,6 +104,12 @@ describe("WhiteboardTutorPage", () => {
     window.history.replaceState(null, "", "/");
     mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
     mocks.toast.mockReturnValue(undefined);
+    mocks.extractMaterial.mockResolvedValue({
+      text: "[Page 1]\nProjectile motion worksheet. The code word is ORBITAL-742.",
+      pages: 1,
+      charCount: 66,
+      truncated: false,
+    });
   });
 
   it("starts a lesson from the launcher and draws the parsed board", async () => {
@@ -245,6 +257,23 @@ describe("WhiteboardTutorPage", () => {
 
   it("sends a selected PDF to the tutor without needing typed text", async () => {
     const file = await makePdfFile();
+    // Extraction finishes after the student already hits Send; the turn waits
+    // for readable text so a text-only provider fallback can still use the PDF.
+    mocks.extractMaterial.mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                text: "[Page 1]\nProjectile motion worksheet. The code word is ORBITAL-742.",
+                pages: 1,
+                charCount: 66,
+                truncated: false,
+              }),
+            25,
+          ),
+        ),
+    );
 
     emitReply();
     render(<WhiteboardTutorPage />);
@@ -259,7 +288,9 @@ describe("WhiteboardTutorPage", () => {
     fireEvent.click(send);
 
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
-    const [, messages] = mocks.streamChat.mock.calls[0];
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[0];
+    expect(String(systemPrompt)).toContain("ORBITAL-742");
+    expect(String(systemPrompt)).toContain("[Source: worksheet.pdf, page 1]");
     const history = messages as Array<{
       role: string;
       content: string;
@@ -276,6 +307,16 @@ describe("WhiteboardTutorPage", () => {
       name: "worksheet.pdf",
     });
     expect(last.attachments?.[0].base64.length).toBeGreaterThan(100);
+    expect(mocks.extractMaterial).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.any(Function),
+      { pdfBytes: expect.any(Uint8Array) },
+    );
+    // The hydrated text is saved with the lesson, not only put in one prompt.
+    await waitFor(
+      () => expect(Object.values(localStorage).join(" ")).toContain("ORBITAL-742"),
+      { timeout: 5_000 },
+    );
   });
 
   it("asks the tutor about a PDF added from lesson materials", async () => {

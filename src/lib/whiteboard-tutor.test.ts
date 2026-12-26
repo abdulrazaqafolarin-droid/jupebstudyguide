@@ -9,6 +9,7 @@ import {
   MAX_STEPS,
   MAX_POINTS_PER_STROKE,
   MAX_QUESTIONS,
+  MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS,
   buildStrokePath,
   buildWhiteboardContextBlock,
   buildWhiteboardSystemPrompt,
@@ -211,6 +212,69 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toContain('{"keep":true}');
     expect(prompt).toContain('"append":true');
     expect(prompt).toMatch(/1 to 3 new steps/);
+  });
+
+  it("keeps live follow-ups with saved progress under the chat-proxy prompt limit", () => {
+    const board = parseBoardLesson(validBoard);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      studentName: "Test Student",
+      confidence: "new",
+      diagnostic: true,
+      learnerContext:
+        "Checkpoint record: Projectile components (Physics): 0/2 correct, not yet correct; Resolving vectors (Physics): 1/3 correct, needs reinforcement.\nRecheck with a fresh example when relevant: Projectile components; Resolving vectors.\nRecently studied: Work, energy and power (Physics); Waves and sound (Physics).",
+      masteryContext:
+        "Weighted evidence flags these for verification before assuming mastery (not a diagnosis): Projectile motion; Resolving forces; Energy conservation.\n2 spaced-review questions are due now.\n4 study tasks are completed on record; overall syllabus progress is about 38%.\nUse this only as weighted background to choose diagnostic depth and next practice.",
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+    });
+
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(prompt.length).toBeLessThanOrEqual(20_000);
+    expect(prompt).toContain("--- LESSON STATE");
+    expect(prompt).toContain("Board on screen: \"Projectile motion\"");
+    expect(prompt).toContain("--- LEARNER MEMORY");
+    expect(prompt).toContain("Recheck with a fresh example when relevant: Projectile components");
+    expect(prompt).toContain("--- WIDER MASTERY SNAPSHOT");
+    expect(prompt).toContain("Weighted evidence flags these for verification");
+    expect(prompt).toContain(BOARD_TAG_OPEN);
+    expect(prompt).toContain(LESSON_TAG_CLOSE);
+  });
+
+  it("caps oversized material excerpts while keeping memory blocks and the contract", () => {
+    const longSource = "Photosynthesis occurs in chloroplasts and uses light energy. ".repeat(300).slice(0, 14_000);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Biology",
+      mode: "notes",
+      diagnostic: true,
+      sourceContext: longSource,
+      learnerContext:
+        "Checkpoint record: Limiting factors (Biology): 1/3 correct, needs reinforcement.\nRecheck with a fresh example when relevant: Limiting factors.",
+      masteryContext:
+        "Weighted evidence flags these for verification before assuming mastery (not a diagnosis): Limiting factors.\n1 spaced-review question is due now.",
+    });
+
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(prompt).toContain("--- STUDENT MATERIALS ---");
+    expect(prompt).toContain("Photosynthesis occurs in chloroplasts");
+    expect(prompt).toContain("--- LEARNER MEMORY");
+    expect(prompt).toContain("Limiting factors (Biology): 1/3 correct, needs reinforcement.");
+    expect(prompt).toContain("--- WIDER MASTERY SNAPSHOT");
+    expect(prompt).toContain("1 spaced-review question is due now.");
+    expect(prompt).toContain(BOARD_TAG_OPEN);
+    expect(prompt).toContain(LESSON_TAG_CLOSE);
+    const materials = prompt.slice(prompt.indexOf("--- STUDENT MATERIALS ---"));
+    expect(materials).toContain("…");
+    expect(materials.length).toBeLessThan(longSource.length);
   });
 
   it("routes checkpoint help and continued lessons to their own board moves", () => {

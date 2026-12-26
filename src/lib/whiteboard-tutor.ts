@@ -101,6 +101,8 @@ export type BoardVisualKind =
   | "image"
   | "embed";
 
+export type BoardDiagramNodeShape = "circle" | "box" | "pill" | "diamond";
+
 export interface BoardDiagramNode {
   id: string;
   label: string;
@@ -108,7 +110,7 @@ export interface BoardDiagramNode {
   x: number;
   y: number;
   color?: string;
-  shape?: "circle" | "box" | "pill";
+  shape?: BoardDiagramNodeShape;
 }
 
 export interface BoardDiagramEdge {
@@ -117,6 +119,11 @@ export interface BoardDiagramEdge {
   label?: string;
   dashed?: boolean;
   arrow?: boolean;
+  /** Arrowheads at both ends, for reversible or two-way relationships. */
+  bidirectional?: boolean;
+  /** Arc the connector so cycles and parallel routes stay readable. */
+  curved?: boolean;
+  color?: string;
 }
 
 export interface BoardGraphFunction {
@@ -146,6 +153,42 @@ export interface BoardGeometryEdge {
   to: string;
   label?: string;
   dashed?: boolean;
+}
+
+export type BoardGeometrySolidKind =
+  | "cuboid"
+  | "cylinder"
+  | "cone"
+  | "sphere"
+  | "prism"
+  | "pyramid";
+
+/**
+ * A ready-made 3D solid the board renders as a shaded project with hidden
+ * edges. Keeping solids parametric lets the tutor describe a cuboid, cone or
+ * prism in one short line instead of hand-computing every vertex and face.
+ */
+export interface BoardGeometrySolid {
+  kind: BoardGeometrySolidKind;
+  label?: string;
+  /** Center of the solid in the board's right-handed x/y/z space. */
+  x?: number;
+  y?: number;
+  z?: number;
+  /** Extent along x for a cuboid. */
+  width?: number;
+  /** Extent along y for upright solids. */
+  height?: number;
+  /** Extent along z for a cuboid. */
+  depth?: number;
+  /** Radius for cylinders, cones, spheres, prisms and pyramids. */
+  radius?: number;
+  /** Base sides for prisms and pyramids (3-8). */
+  sides?: number;
+  /** Degrees around the vertical y axis. */
+  yaw?: number;
+  color?: string;
+  opacity?: number;
 }
 
 export interface BoardInteractiveControl {
@@ -196,6 +239,9 @@ export type BoardVisual =
       title?: string;
       points: BoardGeometryPoint[];
       edges: BoardGeometryEdge[];
+      solids?: BoardGeometrySolid[];
+      /** Draw labelled x, y and z axes from the origin. */
+      axes?: boolean;
       caption?: string;
     }
   | {
@@ -586,6 +632,7 @@ export const MAX_GRAPH_FUNCTIONS = 4;
 export const MAX_GRAPH_POINTS = 8;
 export const MAX_GEOMETRY_POINTS = 20;
 export const MAX_GEOMETRY_EDGES = 28;
+export const MAX_GEOMETRY_SOLIDS = 4;
 export const MAX_TABLE_COLUMNS = 6;
 export const MAX_TABLE_ROWS = 10;
 export const MAX_INTERACTIVE_CONTROLS = 4;
@@ -1138,16 +1185,19 @@ ${setupLines.join("\n")}`
 
   const toolbeltRules = `
 - Teaching tools: choose the tool that makes the idea visible, not decoration. Every full lesson must include at least ONE rich visual or interactive on the step where it teaches best (graph for rates/functions/motion, diagram for forces/processes/circuits, interactive when changing a number shows the idea, table for comparisons, timeline for stages, chemistry for reactions, geometry3d for solids). If the student asks for a tool, that tool is required. Use at most one visual per step; never invent image or embed URLs unless the student supplied one.
+- Diagram craft (diagram): draw the real labelled figure, not a generic mind map. Use 3-9 nodes with short 1-4 word labels on a clear left-to-right or top-to-bottom layout (x,y in 0.1..0.9, spacing at least 0.22) so shapes never overlap. Box = part/step, circle = object/particle, pill = quantity, diamond = decision/reversal. Label every arrow with its meaning or formula (or leave it blank for a simple sequence); use curved for cycles or to avoid crossing edges, dashed for optional/induced/virtual links, and bidirectional for reversible or two-way links. Keep arrows flowing in the diagram's reading direction and split a crowded diagram across steps instead of squeezing it.
+- 3D craft (geometry3d): show solids as shaded 3D shapes, never a flat 2D box or unexplained wireframe. Use "solids" for cuboid, cylinder, cone, sphere, prism or pyramid; centre the main solid near x:0,y:0,z:0 and set width/height/depth or radius/height/sides/yaw. Use 1-4 solids side by side instead of stacking them; name each solid and put given dimensions/unknowns in the step body or caption (for example r = 3 cm, h = 8 cm). Use points+edges for named vertices, construction lines or composite exam figures, and "axes":true only for coordinate questions. Hidden edges draw dashed automatically in the viewer; keep coordinates between -5 and 5.
 - Annotations (up to 4 per step): highlight the key phrase, circle the trap, underline the final answer or add a check/cross. Shape: {"kind":"highlight","target":"key phrase"} where kind is one of underline, highlight, check, cross, ellipse, arrow, bracket, strike; target is a phrase in the step body or rect {x,y,width,height} in 0..1.
 - Visual shapes (exact keys; include kind):
   graph: {"kind":"graph","title":"...","xLabel":"t (s)","yLabel":"v (m/s)","xMin":0,"xMax":4,"yMin":-20,"yMax":20,"functions":[{"label":"v = 20 - 9.8t","expression":"20 - 9.8*x"}],"points":[{"x":2.04,"y":0,"label":"top"}]}
   interactive: {"kind":"interactive","title":"...","description":"...","controls":[{"id":"v","label":"Voltage","min":0,"max":12,"step":1,"value":6,"unit":"V"}],"readouts":[{"label":"Current","expression":"v/3","unit":"A"}]}
-  diagram: {"kind":"diagram","title":"...","nodes":[{"id":"m","label":"Mass","x":0.3,"y":0.5,"shape":"box"},{"id":"f","label":"Net force","x":0.7,"y":0.5,"shape":"circle"}],"edges":[{"from":"f","to":"m","label":"causes acceleration"}]}
+  diagram: {"kind":"diagram","title":"...","nodes":[{"id":"m","label":"Mass","x":0.2,"y":0.5,"shape":"box"},{"id":"f","label":"Net force","x":0.5,"y":0.5,"shape":"circle"},{"id":"a","label":"Acceleration","x":0.8,"y":0.5,"shape":"diamond"}],"edges":[{"from":"f","to":"m","label":"causes","color":"coral"},{"from":"a","to":"m","label":"opposes","curved":true,"dashed":true,"bidirectional":true}]}
   table: {"kind":"table","title":"...","headers":["Case","Current","Voltage"],"rows":[["Series","same","shared"],["Parallel","shared","same"]]}
   timeline: {"kind":"timeline","title":"...","steps":[{"label":"Stage 1","detail":"..."},{"label":"Stage 2","detail":"..."}]}
   chemistry: {"kind":"chemistry","equation":"2H2 + O2 -> 2H2O","conditions":"spark"}
-  geometry3d: {"kind":"geometry3d","title":"...","points":[{"id":"A","label":"A","x":0,"y":0,"z":0},{"id":"B","label":"B","x":1,"y":0,"z":0}],"edges":[{"from":"A","to":"B"}]}
-- Tool validity: graph needs 1-4 functions and 0-8 points; interactive needs 1-4 controls and 1-5 readouts; diagram needs 2-14 nodes and at least one edge (node x,y in 0..1); table needs 1-6 headers and 1-10 rows; timeline needs 2-8 steps; chemistry needs a balanced equation; geometry3d needs 2+ points. Expressions for graph/interactive use only numbers, x or control ids, + - * / ^, parentheses, and sin, cos, tan, sqrt, abs, log, ln, exp, pi, e.`;
+  geometry3d (solid): {"kind":"geometry3d","title":"...","solids":[{"kind":"cuboid","label":"Box","width":4,"height":3,"depth":2,"yaw":25,"color":"blue"}],"axes":true}
+  geometry3d (named vertices): {"kind":"geometry3d","title":"...","points":[{"id":"A","label":"A","x":0,"y":0,"z":0},{"id":"B","label":"B","x":1,"y":0,"z":0}],"edges":[{"from":"A","to":"B"}]}
+- Tool validity: graph needs 1-4 functions and 0-8 points; interactive needs 1-4 controls and 1-5 readouts; diagram needs 2-14 nodes and at least one edge (node x,y in 0..1; shape circle|box|pill|diamond; edge arrow/bidirectional/curved/dashed/color); table needs 1-6 headers and 1-10 rows; timeline needs 2-8 steps; chemistry needs a balanced equation; geometry3d needs 2+ points or 1-4 solids (solid kind cuboid|cylinder|cone|sphere|prism|pyramid, sides 3-8, coordinates -10..10). Expressions for graph/interactive use only numbers, x or control ids, + - * / ^, parentheses, and sin, cos, tan, sqrt, abs, log, ln, exp, pi, e.`;
 
   const languageRule = language === "en"
     ? "- Teach in clear English; keep technical terms in English."
@@ -1447,6 +1497,14 @@ function sanitizeAnnotation(raw: unknown, index: number): BoardAnnotation | null
   };
 }
 
+function coerceDiagramShape(value: unknown): BoardDiagramNodeShape {
+  const shape = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (shape === "diamond" || shape === "decision" || shape === "rhombus") return "diamond";
+  if (shape === "box" || shape === "rectangle" || shape === "rect") return "box";
+  if (shape === "pill" || shape === "rounded") return "pill";
+  return "circle";
+}
+
 function sanitizeDiagram(record: Record<string, unknown>): BoardVisual | null {
   const rawNodes = Array.isArray(record.nodes) ? record.nodes : [];
   const nodes: BoardDiagramNode[] = [];
@@ -1462,10 +1520,7 @@ function sanitizeDiagram(record: Record<string, unknown>): BoardVisual | null {
       x: clampNumber(node.x, 0, 1, nodes.length % 2 ? 0.72 : 0.28),
       y: clampNumber(node.y, 0, 1, 0.2 + (nodes.length % 4) * 0.2),
       ...(sanitizeColor(node.color) ? { color: sanitizeColor(node.color) } : {}),
-      shape:
-        node.shape === "box" || node.shape === "pill" || node.shape === "circle"
-          ? node.shape
-          : "circle",
+      shape: coerceDiagramShape(node.shape),
     });
     if (nodes.length >= MAX_DIAGRAM_NODES) break;
   }
@@ -1479,12 +1534,20 @@ function sanitizeDiagram(record: Record<string, unknown>): BoardVisual | null {
     const from = clampText(edge.from ?? edge.source, 32);
     const to = clampText(edge.to ?? edge.target, 32);
     if (!ids.has(from) || !ids.has(to) || from === to) continue;
+    const arrow = edge.arrow !== false && edge.directed !== false;
     edges.push({
       from,
       to,
       ...(clampText(edge.label, 40) ? { label: clampText(edge.label, 40) } : {}),
       ...(edge.dashed === true ? { dashed: true } : {}),
-      ...(edge.arrow !== false ? { arrow: true } : {}),
+      arrow,
+      ...(edge.bidirectional === true || edge.twoWay === true || edge.both === true
+        ? { bidirectional: true }
+        : {}),
+      ...(edge.curved === true || edge.curve === true || edge.arc === true
+        ? { curved: true }
+        : {}),
+      ...(sanitizeColor(edge.color) ? { color: sanitizeColor(edge.color) } : {}),
     });
     if (edges.length >= MAX_DIAGRAM_EDGES) break;
   }
@@ -1551,6 +1614,19 @@ function sanitizeGraph(record: Record<string, unknown>): BoardVisual | null {
   };
 }
 
+function coerceSolidKind(value: unknown): BoardGeometrySolidKind | null {
+  const kind = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (kind === "cuboid" || kind === "cube" || kind === "box" || kind === "rectangularprism") {
+    return "cuboid";
+  }
+  if (kind === "cylinder" || kind === "tube") return "cylinder";
+  if (kind === "cone" || kind === "conical") return "cone";
+  if (kind === "sphere" || kind === "ball" || kind === "globe") return "sphere";
+  if (kind === "prism" || kind.includes("prism")) return "prism";
+  if (kind === "pyramid" || kind === "tetrahedron" || kind.includes("pyramid")) return "pyramid";
+  return null;
+}
+
 function sanitizeGeometry3d(record: Record<string, unknown>): BoardVisual | null {
   const points: BoardGeometryPoint[] = [];
   for (const raw of Array.isArray(record.points) ? record.points : []) {
@@ -1568,7 +1644,46 @@ function sanitizeGeometry3d(record: Record<string, unknown>): BoardVisual | null
     });
     if (points.length >= MAX_GEOMETRY_POINTS) break;
   }
-  if (points.length < 2) return null;
+  const solids: BoardGeometrySolid[] = [];
+  for (const raw of Array.isArray(record.solids) ? record.solids : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const solid = raw as Record<string, unknown>;
+    const kind = coerceSolidKind(solid.kind ?? solid.type ?? solid.shape);
+    if (!kind) continue;
+    solids.push({
+      kind,
+      ...(clampText(solid.label ?? solid.name, 40)
+        ? { label: clampText(solid.label ?? solid.name, 40) }
+        : {}),
+      x: clampNumber(solid.x, -10, 10, 0),
+      y: clampNumber(solid.y, -10, 10, 0),
+      z: clampNumber(solid.z, -10, 10, 0),
+      ...(solid.width !== undefined || solid.w !== undefined
+        ? { width: clampNumber(solid.width ?? solid.w, 0.2, 10, 2) }
+        : {}),
+      ...(solid.height !== undefined || solid.h !== undefined
+        ? { height: clampNumber(solid.height ?? solid.h, 0.2, 10, 2) }
+        : {}),
+      ...(solid.depth !== undefined || solid.d !== undefined
+        ? { depth: clampNumber(solid.depth ?? solid.d, 0.2, 10, 2) }
+        : {}),
+      ...(solid.radius !== undefined || solid.r !== undefined
+        ? { radius: clampNumber(solid.radius ?? solid.r, 0.2, 10, 1) }
+        : {}),
+      ...(solid.sides !== undefined
+        ? { sides: Math.round(clampNumber(solid.sides, 3, 8, 6)) }
+        : {}),
+      ...(solid.yaw !== undefined || solid.rotation !== undefined
+        ? { yaw: clampNumber(solid.yaw ?? solid.rotation, -360, 360, 0) }
+        : {}),
+      ...(sanitizeColor(solid.color) ? { color: sanitizeColor(solid.color) } : {}),
+      ...(solid.opacity !== undefined
+        ? { opacity: clampNumber(solid.opacity, 0.12, 0.64, 0.38) }
+        : {}),
+    });
+    if (solids.length >= MAX_GEOMETRY_SOLIDS) break;
+  }
+  if (points.length < 2 && solids.length === 0) return null;
   const ids = new Set(points.map((point) => point.id));
   const edges: BoardGeometryEdge[] = [];
   for (const raw of Array.isArray(record.edges) ? record.edges : []) {
@@ -1589,6 +1704,8 @@ function sanitizeGeometry3d(record: Record<string, unknown>): BoardVisual | null
     kind: "geometry3d",
     points,
     edges,
+    ...(solids.length ? { solids } : {}),
+    ...(record.axes === true ? { axes: true } : {}),
     ...(clampText(record.title, 72) ? { title: clampText(record.title, 72) } : {}),
     ...(clampText(record.caption, 160) ? { caption: clampText(record.caption, 160) } : {}),
   };

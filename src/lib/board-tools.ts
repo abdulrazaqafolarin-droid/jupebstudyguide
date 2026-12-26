@@ -34,8 +34,8 @@ export const BOARD_TOOL_CATALOG: ReadonlyArray<BoardToolDefinition> = [
   {
     id: "diagram",
     label: "Diagram",
-    description: "Label the parts and connect them with arrows.",
-    starter: "Draw a labelled diagram of the process and explain each arrow.",
+    description: "Label the parts and connect them with clear arrows.",
+    starter: "Draw a labelled diagram of the process, with clear arrows and short labels, and explain each part.",
     visualKind: "diagram",
   },
   {
@@ -48,8 +48,8 @@ export const BOARD_TOOL_CATALOG: ReadonlyArray<BoardToolDefinition> = [
   {
     id: "geometry3d",
     label: "3D figure",
-    description: "Show a solid from an angle students can read.",
-    starter: "Show the solid in 3D and explain the angle or length being asked for.",
+    description: "Show a shaded 3D solid from an angle students can read.",
+    starter: "Show the solid in shaded 3D, label its dimensions, and explain the angle or length being asked for.",
     visualKind: "geometry3d",
   },
   {

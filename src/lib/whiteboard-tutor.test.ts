@@ -40,6 +40,7 @@ import {
   resolveBoardTurn,
   resolveLessonPlan,
   sanitizeBoardLesson,
+  sanitizeBoardVisual,
   sanitizeLessonPlan,
   sanitizeWhiteboardHistory,
   sessionTitleFromPrompt,
@@ -141,6 +142,102 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/check that its phrase still appears verbatim in THIS step's body or latex/i);
     expect(prompt).toMatch(/never use \[board\] to introduce a different fact/i);
     expect(prompt).toMatch(/Close by handing off to the next step/i);
+  });
+
+  it("teaches clear diagram layout and shaded 3D solid drawing", () => {
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Mathematics",
+      mode: "live",
+    });
+    expect(prompt).toContain("- Diagram craft (diagram):");
+    expect(prompt).toMatch(/3-9 nodes with short 1-4 word labels/i);
+    expect(prompt).toMatch(/curved for cycles or to avoid crossing edges/i);
+    expect(prompt).toMatch(/bidirectional for reversible/i);
+    expect(prompt).toContain('"shape":"diamond"');
+    expect(prompt).toContain('"curved":true');
+    expect(prompt).toContain('"bidirectional":true');
+    expect(prompt).toContain("- 3D craft (geometry3d):");
+    expect(prompt).toMatch(/shaded 3D shapes, never a flat 2D box/i);
+    expect(prompt).toMatch(/use "solids" for cuboid, cylinder, cone, sphere, prism or pyramid/i);
+    expect(prompt).toContain("geometry3d (solid):");
+    expect(prompt).toContain('"solids":[{"kind":"cuboid"');
+    expect(prompt).toContain('"axes":true');
+    expect(prompt).toMatch(/hidden edges draw dashed automatically/i);
+  });
+
+  it("sanitizes enhanced diagram links and 3D solids", () => {
+    const diagram = sanitizeBoardVisual({
+      kind: "diagram",
+      title: "Process",
+      nodes: [
+        { id: "a", label: "Start", x: 0.2, y: 0.5, shape: "decision" },
+        { id: "b", label: "Finish", x: 0.8, y: 0.5, shape: "box" },
+      ],
+      edges: [
+        {
+          from: "a",
+          to: "b",
+          label: "forward",
+          curved: true,
+          bidirectional: true,
+          dashed: true,
+          color: "coral",
+        },
+      ],
+    });
+    expect(diagram).toMatchObject({
+      kind: "diagram",
+      nodes: [{ shape: "diamond" }, { shape: "box" }],
+      edges: [
+        {
+          from: "a",
+          to: "b",
+          curved: true,
+          bidirectional: true,
+          dashed: true,
+          arrow: true,
+          color: "#d94332",
+        },
+      ],
+    });
+
+    const geometry = sanitizeBoardVisual({
+      kind: "geometry3d",
+      title: "Solids",
+      axes: true,
+      points: [],
+      edges: [],
+      solids: [
+        {
+          kind: "cylinder",
+          radius: 99,
+          height: 3,
+          yaw: 400,
+          opacity: 2,
+        },
+        { kind: "pyramid", sides: 2 },
+        { kind: "not-a-solid" },
+      ],
+    });
+    expect(geometry).toMatchObject({
+      kind: "geometry3d",
+      axes: true,
+      points: [],
+      solids: [
+        {
+          kind: "cylinder",
+          radius: 10,
+          height: 3,
+          yaw: 360,
+          opacity: 0.64,
+        },
+        { kind: "pyramid", sides: 3 },
+      ],
+    });
+    expect(
+      sanitizeBoardVisual({ kind: "geometry3d", points: [], edges: [], solids: [] }),
+    ).toBeNull();
   });
 
   it("uses an adaptive tutor cycle backed by checkpoint skill evidence", () => {

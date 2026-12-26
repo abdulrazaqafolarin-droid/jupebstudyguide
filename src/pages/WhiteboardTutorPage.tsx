@@ -162,14 +162,13 @@ const PDF_TEXT_FALLBACK_WAIT_MS = 3_000;
 function settleWithin<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
     let settled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (value: T | null) => {
       if (settled) return;
       settled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       resolve(value);
     };
-    timer = setTimeout(() => finish(null), ms);
+    const timer = setTimeout(() => finish(null), ms);
     promise.then((value) => finish(value), () => finish(null));
   });
 }

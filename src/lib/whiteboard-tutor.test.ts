@@ -34,18 +34,21 @@ import {
   parseBoardLesson,
   parseLessonPlan,
   planFromBoard,
+  repairWhiteboardReply,
   pointInPolygon,
   resolveBoard,
   resolveBoardTurn,
   resolveLessonPlan,
   sanitizeBoardLesson,
   sanitizeLessonPlan,
+  sanitizeWhiteboardHistory,
   sessionTitleFromPrompt,
   simplifyPoints,
   strokeHitsPoint,
   subjectGuides,
   trimSessions,
   type InkStroke,
+  type WhiteboardMessage,
   type WhiteboardSession,
 } from "./whiteboard-tutor";
 
@@ -275,6 +278,43 @@ describe("whiteboard tutor prompt", () => {
     const materials = prompt.slice(prompt.indexOf("--- STUDENT MATERIALS ---"));
     expect(materials).toContain("…");
     expect(materials.length).toBeLessThan(longSource.length);
+  });
+
+  it("trims any optional-block combination without failing on omitted blocks", () => {
+    const board = parseBoardLesson(validBoard);
+    const longSource = "Photosynthesis occurs in chloroplasts and uses light energy. ".repeat(300).slice(0, 14_000);
+    const learnerContext =
+      "Checkpoint record: Limiting factors (Biology): 1/3 correct, needs reinforcement; Leaf structure (Biology): 0/2 correct, not yet correct.\nRecheck with a fresh example when relevant: Limiting factors; Leaf structure.\nRecently studied: Transport in plants (Biology); Enzymes (Biology).";
+    const masteryContext =
+      "Weighted evidence flags these for verification before assuming mastery (not a diagnosis): Limiting factors; Leaf structure.\n2 spaced-review questions are due now.\n4 study tasks are completed on record; overall syllabus progress is about 38%.";
+    const cases = [
+      { learnerContext, masteryContext },
+      { sourceContext: longSource, learnerContext },
+      { sourceContext: longSource, masteryContext },
+    ];
+    for (const extra of cases) {
+      const prompt = buildWhiteboardSystemPrompt({
+        program: "jupeb",
+        subject: "Biology",
+        mode: "live",
+        confidence: "new",
+        diagnostic: true,
+        context: {
+          board,
+          mode: "live",
+          answers: {},
+          checkpointState: {},
+          revealedCount: 2,
+          intent: "continue",
+        },
+        ...extra,
+      });
+      expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+      expect(prompt).toContain("CONTINUE LESSON");
+      expect(prompt).toContain(BOARD_TAG_OPEN);
+      expect(prompt).toContain(LESSON_TAG_CLOSE);
+      expect(prompt).toContain("--- LESSON STATE");
+    }
   });
 
   it("routes checkpoint help and continued lessons to their own board moves", () => {
@@ -903,11 +943,49 @@ describe("incomplete whiteboard replies", () => {
     expect(isWhiteboardReplyComplete("Plain markdown answer from a provider.")).toBe(true);
   });
 
+  it("repairs only a finished lesson that lost its final closing tag", () => {
+    const board = '<board>{"title":"Projectiles","steps":[{"kind":"concept","label":"Idea","body":"One."}]}</board>';
+    expect(repairWhiteboardReply(`${board}<lesson>Complete answer.`)).toBe(
+      `${board}<lesson>Complete answer.</lesson>`,
+    );
+    // Mid-sentence truncation must stay rejected so a half explanation is not shown.
+    expect(repairWhiteboardReply(`${board}<lesson>Cut off mid`)).toBe(`${board}<lesson>Cut off mid`);
+    expect(isWhiteboardReplyComplete(`${board}<lesson>Cut off mid`)).toBe(false);
+    // An incomplete board can never be salvaged by the closing tag alone.
+    expect(
+      repairWhiteboardReply('<board>{"title":"Projectiles","steps":[<lesson>Complete answer.'),
+    ).toBe('<board>{"title":"Projectiles","steps":[<lesson>Complete answer.');
+  });
+
   it("extracts only a closed lesson block from structured replies", () => {
     const raw = `<plan>{"title":"T"}</plan><board>{"title":"T"}</board><lesson>Finished lesson.</lesson>`;
     expect(extractCompleteLessonText(raw)).toBe("Finished lesson.");
     expect(extractCompleteLessonText(`<plan>{"title":"T"}</plan><board>{"title":"T"}`)).toBe("");
     expect(extractCompleteLessonText("Plain markdown answer.")).toBe("Plain markdown answer.");
+  });
+
+  it("sanitizes crashed or unanswered turns before replaying history", () => {
+    const message = (id: string, role: WhiteboardMessage["role"], content: string): WhiteboardMessage => ({
+      id,
+      role,
+      content,
+      createdAt: 1,
+    });
+    const cleaned = sanitizeWhiteboardHistory([
+      message("u1", "user", "Teach me projectiles"),
+      message("a1", "assistant", "Projectile lesson."),
+      message("u2", "user", "Keep teaching"),
+      message("a2", "assistant", "   "),
+    ]);
+    expect(cleaned.map((entry) => entry.id)).toEqual(["u1", "a1"]);
+
+    const consecutive = sanitizeWhiteboardHistory([
+      message("u1", "user", "Old unanswered"),
+      message("u2", "user", "Hi"),
+      message("a2", "assistant", "Hello!"),
+      message("u3", "user", "Still unanswered"),
+    ]);
+    expect(consecutive.map((entry) => entry.id)).toEqual(["u2", "a2"]);
   });
 
   it("never derives board notes from raw plan or board JSON", () => {

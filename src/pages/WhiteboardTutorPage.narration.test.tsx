@@ -391,8 +391,31 @@ describe("whiteboard narration flow", () => {
     expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
   }, 30_000);
 
-  it("rejects a cut-off reply without drawing a board, narrating or offering Keep teaching", async () => {
+  it("salvages a complete live board when only the final closing tag was lost", async () => {
     mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        callbacks: { onDelta: (text: string) => void; onDone: () => void },
+      ) => {
+        callbacks.onDelta(LIVE_REPLY.replace("</lesson>", ""));
+        callbacks.onDone();
+      },
+    );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(mocks.streamChat).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/reply was cut off/i)).not.toBeInTheDocument();
+  }, 30_000);
+
+  it("rejects a reply that stays cut off after one silent retry", async () => {
+    mocks.streamChat.mockImplementation(
       async (
         _system: string,
         _messages: unknown,
@@ -411,11 +434,52 @@ describe("whiteboard narration flow", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
 
     expect(await screen.findByText(/reply was cut off/i)).toBeInTheDocument();
+    expect(mocks.streamChat).toHaveBeenCalledTimes(2);
+    expect(String(mocks.streamChat.mock.calls[1][0])).toContain("RETRY:");
     expect(await screen.findByText("The board could not be drawn")).toBeInTheDocument();
     expect(screen.queryByText("Note 1")).not.toBeInTheDocument();
     expect(screen.queryByText("Keep teaching")).not.toBeInTheDocument();
     expect(mocks.synthesize).not.toHaveBeenCalled();
     expect(FakeAudio.instances).toHaveLength(0);
     expect(screen.getAllByRole("button", { name: /try again|retry/i }).length).toBeGreaterThan(0);
+  }, 30_000);
+
+  it("silently retries a cut-off live reply once and clears the partial draft", async () => {
+    mocks.streamChat
+      .mockImplementationOnce(
+        async (
+          _system: string,
+          _messages: unknown,
+          callbacks: { onDelta: (text: string) => void; onDone: () => void },
+        ) => {
+          callbacks.onDelta(
+            '<plan>{"title":"Wrong draft","steps":["Wrong draft"]}</plan>' +
+              '<board>{"title":"Wrong draft","steps":[{"kind":"concept","label":"Wrong draft","body":"Wrong draft should not stay."}]}</board>' +
+              "<lesson>Cut off mid",
+          );
+          callbacks.onDone();
+        },
+      )
+      .mockImplementationOnce(
+        async (
+          _system: string,
+          _messages: unknown,
+          callbacks: { onDelta: (text: string) => void; onDone: () => void },
+        ) => {
+          callbacks.onDelta(LIVE_REPLY);
+          callbacks.onDone();
+        },
+      );
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(mocks.streamChat).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Wrong draft should not stay.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/reply was cut off/i)).not.toBeInTheDocument();
   }, 30_000);
 });

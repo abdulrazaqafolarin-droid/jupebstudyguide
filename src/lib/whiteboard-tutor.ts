@@ -794,10 +794,10 @@ export const MAX_STEPS = 6;
 export const MAX_QUESTIONS = 3;
 /**
  * chat-proxy rejects a systemPrompt above 20,000 characters with HTTP 413.
- * Leave a small margin so an optional context block can never push a normal
- * lesson or follow-up over the deployed request-shape guard.
+ * Leave room for an optional context block plus the compact retry addendum so
+ * a normal lesson, follow-up or concise retry never trips the deployed guard.
  */
-export const MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS = 19_800;
+export const MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS = 19_500;
 /** A continued board can grow, but never without bound. */
 export const MAX_BOARD_STEPS = 12;
 export const MAX_BOARD_QUESTIONS = 6;
@@ -1308,17 +1308,19 @@ ${goalRule}${studentRule}${setupBlock}${intentRules}${stateBlock}${learnerBlock}
     pending = pending.slice(1);
   }
 
-  const clipped = (block: OptionalBlock) => {
-    const take = allocations.get(block.key) ?? 0;
+  const clipped = (key: OptionalBlock["key"]) => {
+    const block = blocks.find((entry) => entry.key === key);
+    if (!block) return "";
+    const take = allocations.get(key) ?? 0;
     if (take <= 0) return "";
     if (take >= block.text.length) return block.text;
     return `${block.text.slice(0, Math.max(0, take - 1)).trimEnd()}…`;
   };
 
   const fitted = renderPrompt(
-    sourceBlockFor(clipped(blocks[0])),
-    learnerBlockFor(clipped(blocks[1])),
-    masteryBlockFor(clipped(blocks[2])),
+    sourceBlockFor(clipped("source")),
+    learnerBlockFor(clipped("learner")),
+    masteryBlockFor(clipped("mastery")),
   );
   return fitted.length <= MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS ? fitted : corePrompt;
 }
@@ -2444,6 +2446,60 @@ export function isWhiteboardReplyComplete(raw: string): boolean {
   if (!trimmed) return false;
   if (!hasStructuredEnvelope(trimmed)) return true;
   return Boolean(extractCompleteLessonText(trimmed));
+}
+
+/**
+ * Salvages the narrow end-of-stream truncation where the board JSON and the
+ * whole lesson text arrived, but the final closing tag did not. Mid-sentence
+ * or mid-board cut-offs still return false so a half-drawn board is never
+ * shown; those turns are retried concisely by the page instead.
+ */
+export function repairWhiteboardReply(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || isWhiteboardReplyComplete(trimmed)) return trimmed;
+  if (!hasStructuredEnvelope(trimmed)) return trimmed;
+  const boardStart = trimmed.indexOf(BOARD_TAG_OPEN);
+  if (boardStart < 0) return trimmed;
+  const boardEnd = trimmed.indexOf(BOARD_TAG_CLOSE, boardStart + BOARD_TAG_OPEN.length);
+  if (boardEnd < 0) return trimmed;
+  const lessonStart = trimmed.indexOf(LESSON_TAG_OPEN);
+  if (lessonStart < 0) return trimmed;
+  const contentStart = lessonStart + LESSON_TAG_OPEN.length;
+  if (trimmed.indexOf(LESSON_TAG_CLOSE, contentStart) >= 0) return trimmed;
+  const lessonText = trimmed.slice(contentStart).trim();
+  if (lessonText.length < 8) return trimmed;
+  // Only accept what already reads like a finished explanation, not a phrase
+  // chopped in the middle of a word or sentence.
+  if (!/[.!?…]["')\]*_`$}”’]*$/.test(lessonText)) return trimmed;
+  return `${trimmed}${LESSON_TAG_CLOSE}`;
+}
+
+const MAX_MODEL_HISTORY_MESSAGES = 6;
+
+/**
+ * History sent to the model must only contain answered exchanges. A crashed or
+ * interrupted turn can leave an empty assistant placeholder or a dangling user
+ * prompt on disk; replaying that makes the provider reject or stall the next
+ * turn. Drop those and cap the replay to the last few exchanges (the board and
+ * learner memory already carry the durable lesson state).
+ */
+export function sanitizeWhiteboardHistory(
+  messages: readonly WhiteboardMessage[],
+): WhiteboardMessage[] {
+  const cleaned: WhiteboardMessage[] = [];
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    if (typeof message.content !== "string" || !message.content.trim()) continue;
+    if (message.role === "user" && cleaned[cleaned.length - 1]?.role === "user") {
+      // An unanswered user turn is replaced by the newer prompt.
+      cleaned.pop();
+    }
+    cleaned.push(message);
+  }
+  while (cleaned[cleaned.length - 1]?.role === "user") cleaned.pop();
+  const recent = cleaned.slice(-MAX_MODEL_HISTORY_MESSAGES);
+  while (recent[0]?.role === "assistant") recent.shift();
+  return recent;
 }
 
 function stripInlineMarkdown(line: string): string {

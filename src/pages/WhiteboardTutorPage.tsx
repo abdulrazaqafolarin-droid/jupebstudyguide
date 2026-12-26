@@ -28,6 +28,8 @@ import {
   newMessageId,
   normalizeSession,
   parseLessonPlan,
+  sanitizeWhiteboardHistory,
+  repairWhiteboardReply,
   resolveBoardTurn,
   resolveLessonPlan,
   sessionTitleFromPrompt,
@@ -136,6 +138,10 @@ function uniqueAttachments(candidates: Array<AttachmentPayload | null | undefine
   }
   return output;
 }
+
+/** One silent retry keeps a stream that dropped or exhausted its budget recoverable. */
+const MAX_WHITEBOARD_ATTEMPTS = 2;
+const WHITEBOARD_RETRY_ADDENDUM = "\n\nRETRY: cut off before finishing. Keep the board concise and close every tag including </lesson> completely.";
 
 const SUBJECT_KEYS: Record<string, string> = {
   maths: "mathematics",
@@ -1063,8 +1069,6 @@ export default function WhiteboardTutorPage() {
       clearPrefetch();
       abortRef.current?.abort();
 
-      const controller = new AbortController();
-      abortRef.current = controller;
       rawRef.current = "";
       draftSignatureRef.current = "";
       planSignatureRef.current = "";
@@ -1145,7 +1149,10 @@ export default function WhiteboardTutorPage() {
         );
       }
 
-      const history = [...base.messages, userMessage].slice(-10);
+      const history = sanitizeWhiteboardHistory(base.messages)
+        .concat(userMessage)
+        .slice(-6);
+      while (history[0]?.role === "assistant") history.shift();
       const aiMessages: AIChatMessage[] = history.map((message, index) => {
         const isLast = index === history.length - 1;
         return {
@@ -1177,32 +1184,6 @@ export default function WhiteboardTutorPage() {
         checkpointFocus: turnOptions?.checkpointFocus ?? null,
         intent: turnIntent,
       };
-      const masterySnapshot = buildWhiteboardMasterySnapshot({
-        userId: user?.id,
-        program: programId,
-        subject: base.subject,
-        learnerMemory: learnerMemoryRef.current,
-        session: base,
-        now,
-      });
-      const systemPrompt = buildWhiteboardSystemPrompt({
-        program: programId,
-        subject: base.subject,
-        mode: base.mode,
-        sourceContext,
-        language: base.settings?.language ?? "en",
-        character: base.settings?.character ?? "patient",
-        goal: base.settings?.goal ?? "basics",
-        density: base.settings?.density ?? "comfortable",
-        context: turnContext,
-        studentName,
-        learnerContext: buildLearnerMemoryBlock(learnerMemoryRef.current),
-        masteryContext: masterySnapshot.promptContext || null,
-        confidence: base.settings?.confidence ?? null,
-        priorKnowledge: base.settings?.priorKnowledge ?? null,
-        diagnostic: base.settings?.diagnostic ?? true,
-      });
-      const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
 
       const failTurn = (message: string) => {
         stopDrawingTimer();
@@ -1234,12 +1215,73 @@ export default function WhiteboardTutorPage() {
         });
       };
 
-      const finish = (raw: string) => {
+      const masterySnapshot = buildWhiteboardMasterySnapshot({
+        userId: user?.id,
+        program: programId,
+        subject: base.subject,
+        learnerMemory: learnerMemoryRef.current,
+        session: base,
+        now,
+      });
+      let systemPrompt: string;
+      try {
+        systemPrompt = buildWhiteboardSystemPrompt({
+          program: programId,
+          subject: base.subject,
+          mode: base.mode,
+          sourceContext,
+          language: base.settings?.language ?? "en",
+          character: base.settings?.character ?? "patient",
+          goal: base.settings?.goal ?? "basics",
+          density: base.settings?.density ?? "comfortable",
+          context: turnContext,
+          studentName,
+          learnerContext: buildLearnerMemoryBlock(learnerMemoryRef.current),
+          masteryContext: masterySnapshot.promptContext || null,
+          confidence: base.settings?.confidence ?? null,
+          priorKnowledge: base.settings?.priorKnowledge ?? null,
+          diagnostic: base.settings?.diagnostic ?? true,
+        });
+      } catch (error) {
+        // Crashed sessions or odd legacy context must never leave the composer
+        // stuck on "thinking". Fall back to the durable board contract alone.
+        console.warn("[whiteboard] full prompt build failed; using compact context", error);
+        try {
+          systemPrompt = buildWhiteboardSystemPrompt({
+            program: programId,
+            subject: base.subject,
+            mode: base.mode,
+            language: base.settings?.language ?? "en",
+            character: base.settings?.character ?? "patient",
+            goal: base.settings?.goal ?? "basics",
+            density: base.settings?.density ?? "comfortable",
+            context: turnContext,
+            studentName,
+            confidence: base.settings?.confidence ?? null,
+            priorKnowledge: base.settings?.priorKnowledge ?? null,
+            diagnostic: base.settings?.diagnostic ?? true,
+          });
+        } catch (fallbackError) {
+          console.warn("[whiteboard] prompt build failed", fallbackError);
+          failTurn("The tutor couldn't prepare that reply. Tap Retry and I'll try again.");
+          return;
+        }
+      }
+      const retrievalQuery = [prompt, base.subject].filter(Boolean).join(" ").slice(0, 500);
+
+      let retryRequested = false;
+      const finish = (raw: string, attempt: number, aborted: boolean) => {
         if (runSeq.current !== runId) return;
+        const repairedRaw = repairWhiteboardReply(raw);
         // A reply that never closed its <lesson> block was cut off (or ran out
         // of output budget). Never draw a partial board, narrate it or offer
-        // "Keep teaching" on top of a broken turn; restore the board we had.
-        if (!isWhiteboardReplyComplete(raw)) {
+        // "Keep teaching" on top of a broken turn; retry once concisely, then
+        // restore the board we had.
+        if (!isWhiteboardReplyComplete(repairedRaw)) {
+          if (!aborted && attempt + 1 < MAX_WHITEBOARD_ATTEMPTS) {
+            retryRequested = true;
+            return;
+          }
           track("whiteboard_turn_timing", {
             mode: base.mode,
             followUp: Boolean(base.board),
@@ -1249,6 +1291,7 @@ export default function WhiteboardTutorPage() {
             preservedBoard: Boolean(base.board),
             boardReused: Boolean(base.board),
             incomplete: true,
+            attempts: attempt + 1,
             firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
             boardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
             totalMs: Date.now() - turnStartedAt,
@@ -1260,10 +1303,10 @@ export default function WhiteboardTutorPage() {
           );
           return;
         }
-        const resolved = resolveBoardTurn(raw, titleHint, base.board);
+        const resolved = resolveBoardTurn(repairedRaw, titleHint, base.board);
         const board = resolved.board;
-        const visible = extractCompleteLessonText(raw).trim();
-        const resolvedPlan = resolveLessonPlan(raw, board, titleHint);
+        const visible = extractCompleteLessonText(repairedRaw).trim();
+        const resolvedPlan = resolveLessonPlan(repairedRaw, board, titleHint);
         const boardChanged = Boolean(board && !closeEnoughBoard(base.board, board));
         const preserved = Boolean(board && base.board && resolved.preservedSteps);
         const nextStepCount = board?.steps.length ?? 0;
@@ -1436,120 +1479,151 @@ export default function WhiteboardTutorPage() {
         }
       };
 
-      try {
-        await streamChat(
-          systemPrompt,
-          aiMessages,
+      for (let attempt = 0; attempt < MAX_WHITEBOARD_ATTEMPTS; attempt += 1) {
+        if (runSeq.current !== runId) return;
+        retryRequested = false;
+        if (attempt > 0) {
+          // Reset any partial draft from the cut-off first attempt so a retry
+          // never stacks two half-boards or duplicate assistant text.
+          rawRef.current = "";
+          draftSignatureRef.current = "";
+          planSignatureRef.current = "";
+          lastLessonTextRef.current = "";
+          firstDeltaAt = 0;
+          firstBoardAt = 0;
+          setStreamError(null);
+          setPhase("thinking");
+          setPlan(base.plan ?? null);
+          setPlanBoardReady(false);
+          if (!base.board) {
+            setPlan(null);
+            setPlanPreview({ sessionId: base.id, prompt, subject: base.subject });
+          }
+          setActive(seed);
+          if (!sharedView) {
+            setSessions((previous) =>
+              trimSessions([seed, ...previous.filter((session) => session.id !== seed.id)]),
+            );
+          }
+        }
+        const controller = new AbortController();
+        abortRef.current = controller;
+        try {
+          await streamChat(
+            attempt === 0 ? systemPrompt : `${systemPrompt}${WHITEBOARD_RETRY_ADDENDUM}`,
+            aiMessages,
           {
-            onDelta: (delta) => {
-              if (runSeq.current !== runId) return;
-              rawRef.current += delta;
-              if (!firstDeltaAt) firstDeltaAt = Date.now();
-              setPhase("streaming");
+              onDelta: (delta) => {
+                if (runSeq.current !== runId) return;
+                rawRef.current += delta;
+                if (!firstDeltaAt) firstDeltaAt = Date.now();
+                setPhase("streaming");
 
-              if (base.mode !== "live") {
-                const lessonText = extractLessonText(rawRef.current);
-                if (lessonText !== lastLessonTextRef.current) {
-                  lastLessonTextRef.current = lessonText;
-                  patchAssistant(seed.id, assistantMessage.id, lessonText);
-                }
-              }
-
-              const nextPlan = parseLessonPlan(rawRef.current);
-              if (nextPlan) {
-                const planSignature = JSON.stringify(nextPlan);
-                if (planSignature !== planSignatureRef.current) {
-                  planSignatureRef.current = planSignature;
-                  setPlan(nextPlan);
-                }
-              }
-              // Steps only complete at a closing brace/bracket, so skip the
-              // draft scan on ordinary text deltas.
-              if (delta.includes("}") || delta.includes("]")) {
-                const draft = extractBoardDraft(rawRef.current, base.board);
-                if (draft?.steps.length) {
-                  setPlanBoardReady(true);
-                  const signature = JSON.stringify(draft);
-                  if (signature !== draftSignatureRef.current) {
-                    draftSignatureRef.current = signature;
-                    if (!firstBoardAt) firstBoardAt = Date.now();
-                    applyBoardDraft(seed.id, draft);
-                    if (base.mode === "live") {
-                      const draftPreserved = Boolean(
-                        base.board && isBoardPrefix(base.board, draft),
-                      );
-                      const draftStart = draftPreserved ? previousStepCount : 0;
-                      const draftTranscript = buildBoardTranscript(
-                        draft.steps,
-                        draftStart,
-                        draft.steps.length,
-                      );
-                      if (draftTranscript) {
-                        patchAssistant(seed.id, assistantMessage.id, draftTranscript);
-                      }
-                    }
-                    // Hand the screen to the paper the moment the first steps
-                    // exist; the lesson text keeps streaming beside it.
-                    setPlanPreview(null);
+                if (base.mode !== "live") {
+                  const lessonText = extractLessonText(rawRef.current);
+                  if (lessonText !== lastLessonTextRef.current) {
+                    lastLessonTextRef.current = lessonText;
+                    patchAssistant(seed.id, assistantMessage.id, lessonText);
                   }
                 }
-              }
-            },
-            onDone: () => {
-              if (runSeq.current !== runId) return;
-              if (abortRef.current === controller) abortRef.current = null;
-              finish(rawRef.current);
-            },
-            onError: (message) => {
-              if (runSeq.current !== runId) return;
-              if (abortRef.current === controller) abortRef.current = null;
-              failTurn(
-                message || "The tutor could not finish that reply. Tap Retry and I'll try again.",
-              );
-            },
-            onGrounding: (references) => {
-              if (runSeq.current !== runId) return;
-              setActive((previous) => {
-                if (!previous || previous.id !== seed.id) return previous;
-                return {
-                  ...previous,
-                  updatedAt: Date.now(),
-                  messages: previous.messages.map((message) =>
-                    message.id === assistantMessage.id
-                      ? {
-                          ...message,
-                          grounding: {
-                            references: mergeGroundingReferences(
-                              message.grounding?.references,
-                              references,
-                            ),
-                          },
+
+                const nextPlan = parseLessonPlan(rawRef.current);
+                if (nextPlan) {
+                  const planSignature = JSON.stringify(nextPlan);
+                  if (planSignature !== planSignatureRef.current) {
+                    planSignatureRef.current = planSignature;
+                    setPlan(nextPlan);
+                  }
+                }
+                // Steps only complete at a closing brace/bracket, so skip the
+                // draft scan on ordinary text deltas.
+                if (delta.includes("}") || delta.includes("]")) {
+                  const draft = extractBoardDraft(rawRef.current, base.board);
+                  if (draft?.steps.length) {
+                    setPlanBoardReady(true);
+                    const signature = JSON.stringify(draft);
+                    if (signature !== draftSignatureRef.current) {
+                      draftSignatureRef.current = signature;
+                      if (!firstBoardAt) firstBoardAt = Date.now();
+                      applyBoardDraft(seed.id, draft);
+                      if (base.mode === "live") {
+                        const draftPreserved = Boolean(
+                          base.board && isBoardPrefix(base.board, draft),
+                        );
+                        const draftStart = draftPreserved ? previousStepCount : 0;
+                        const draftTranscript = buildBoardTranscript(
+                          draft.steps,
+                          draftStart,
+                          draft.steps.length,
+                        );
+                        if (draftTranscript) {
+                          patchAssistant(seed.id, assistantMessage.id, draftTranscript);
                         }
-                      : message,
-                  ),
-                };
-              });
+                      }
+                      // Hand the screen to the paper the moment the first steps
+                      // exist; the lesson text keeps streaming beside it.
+                      setPlanPreview(null);
+                    }
+                  }
+                }
+              },
+              onDone: () => {
+                if (runSeq.current !== runId) return;
+                if (abortRef.current === controller) abortRef.current = null;
+                finish(rawRef.current, attempt, controller.signal.aborted);
+              },
+              onError: (message) => {
+                if (runSeq.current !== runId) return;
+                if (abortRef.current === controller) abortRef.current = null;
+                failTurn(
+                  message || "The tutor could not finish that reply. Tap Retry and I'll try again.",
+                );
+              },
+              onGrounding: (references) => {
+                if (runSeq.current !== runId) return;
+                setActive((previous) => {
+                  if (!previous || previous.id !== seed.id) return previous;
+                  return {
+                    ...previous,
+                    updatedAt: Date.now(),
+                    messages: previous.messages.map((message) =>
+                      message.id === assistantMessage.id
+                        ? {
+                            ...message,
+                            grounding: {
+                              references: mergeGroundingReferences(
+                                message.grounding?.references,
+                                references,
+                              ),
+                            },
+                          }
+                        : message,
+                    ),
+                  };
+                });
+              },
             },
-          },
-          undefined,
-          subjectKeyFor(base.subject),
-          controller.signal,
-          retrievalQuery || undefined,
-          programId,
-          undefined,
-          "whiteboard",
-          {
-            sessionId: seed.id,
-            turnId: `turn-${userMessage.id}`,
-            userMessageId: userMessage.id,
-            assistantMessageId: assistantMessage.id,
-            sessionTitle: seed.title,
-            ...(seed.subject ? { sessionSubject: seed.subject } : {}),
-            sessionMode: seed.mode,
-          },
-        );
-      } finally {
-        if (abortRef.current === controller) abortRef.current = null;
+            undefined,
+            subjectKeyFor(base.subject),
+            controller.signal,
+            retrievalQuery || undefined,
+            programId,
+            undefined,
+            "whiteboard",
+            {
+              sessionId: seed.id,
+              turnId: `turn-${userMessage.id}`,
+              userMessageId: userMessage.id,
+              assistantMessageId: assistantMessage.id,
+              sessionTitle: seed.title,
+              ...(seed.subject ? { sessionSubject: seed.subject } : {}),
+              sessionMode: seed.mode,
+            },
+          );
+          } finally {
+          if (abortRef.current === controller) abortRef.current = null;
+        }
+        if (!retryRequested) break;
       }
     },
     [

@@ -3,6 +3,7 @@ const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/chat-proxy`;
 import { supabase } from '@/integrations/supabase/client';
 import type { ExamProgramId } from '@/lib/exam-program';
 import { friendlyAIError } from '@/lib/user-facing-error';
+import { fitAttachmentsForTransport } from '@/lib/ai-attachments';
 
 export interface AIChatAttachment {
   base64: string;
@@ -78,12 +79,16 @@ function buildMessages(system: string, history: AIChatMessage[], ragContext?: st
     systemContent += `\n\n--- REFERENCE MATERIAL FROM TEXTBOOKS ---\n${ragContext}\n\nUse the above reference material to answer questions when relevant. If the material doesn't contain the answer, use your own knowledge.`;
   }
   msgs.push({ role: "system", content: systemContent });
+  let attachmentCharsUsed = 0;
   for (const m of history) {
     if (m.role === "system") continue;
-    const attachments = [
+    const candidates = [
       ...(m.attachment?.base64 ? [m.attachment] : []),
       ...(m.attachments ?? []).filter((attachment) => attachment?.base64),
     ];
+    const fitted = fitAttachmentsForTransport(candidates, attachmentCharsUsed);
+    attachmentCharsUsed = fitted.used;
+    const attachments = fitted.accepted;
     msgs.push({
       role: m.role,
       content: m.content,

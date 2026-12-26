@@ -537,6 +537,10 @@ export interface WhiteboardLessonSettings {
   priorKnowledge?: string;
   /** Open with a short diagnostic check before assuming a level. */
   diagnostic?: boolean;
+  /** Syllabus topics the student chose before starting. */
+  syllabusTopics?: string[];
+  /** Past-question years the student chose as exam-style focus. */
+  pastQuestionYears?: number[];
 }
 
 export interface WhiteboardLessonStats {
@@ -1050,6 +1054,8 @@ export function buildWhiteboardSystemPrompt({
   confidence,
   priorKnowledge,
   diagnostic,
+  syllabusTopics,
+  pastQuestionYears,
 }: {
   program?: WhiteboardProgram;
   subject?: string | null;
@@ -1078,6 +1084,10 @@ export function buildWhiteboardSystemPrompt({
   priorKnowledge?: string | null;
   /** Whether to open with a diagnostic check (only applies to a fresh lesson). */
   diagnostic?: boolean;
+  /** Syllabus topics the student chose from the subject panel. */
+  syllabusTopics?: readonly string[] | null;
+  /** Past-question years the student chose as exam-style focus. */
+  pastQuestionYears?: readonly number[] | null;
 } = {}): string {
   const level =
     program === "jamb"
@@ -1177,6 +1187,42 @@ Use this only to choose diagnostic depth, examples and the next practice step. I
 ${setupLines.join("\n")}`
     : "";
 
+  const cleanFocusTopics: string[] = [];
+  for (const raw of Array.isArray(syllabusTopics) ? syllabusTopics : []) {
+    if (typeof raw !== "string") continue;
+    const title = clampText(raw, 80);
+    if (!title || cleanFocusTopics.some((entry) => entry.toLowerCase() === title.toLowerCase())) {
+      continue;
+    }
+    cleanFocusTopics.push(title);
+    if (cleanFocusTopics.length >= 6) break;
+  }
+  const cleanFocusYears: number[] = [];
+  for (const raw of Array.isArray(pastQuestionYears) ? pastQuestionYears : []) {
+    const year = typeof raw === "number" ? raw : Number(raw);
+    if (!Number.isInteger(year) || year < 1978 || year > 2100) continue;
+    if (cleanFocusYears.includes(year)) continue;
+    cleanFocusYears.push(year);
+    if (cleanFocusYears.length >= 8) break;
+  }
+  cleanFocusYears.sort((a, b) => b - a);
+  const focusBlockFor = (topics: string[], years: number[]) => {
+    const focusLines: string[] = [];
+    if (topics.length > 0) {
+      focusLines.push(`- Selected syllabus topics: ${topics.map((title) => `"${title}"`).join(", ")}. On a new lesson, teach these topics first and keep the board within this syllabus scope; on a follow-up, keep this focus when choosing examples.`);
+    }
+    if (years.length > 0) {
+      focusLines.push(`- Selected past-question years: ${years.join(", ")}. Use these years as exam-style focus and difficulty. Never invent a specific past question, answer key or official rule attributed to a year; treat them as style focus unless the student supplies the paper.`);
+    }
+    return focusLines.length
+      ? `
+
+--- STUDENT SUBJECT FOCUS ---
+${focusLines.join("\n")}`
+      : "";
+  };
+  const focusBlock = focusBlockFor(cleanFocusTopics, cleanFocusYears);
+
   const liveRules = live
     ? `
 - LIVE lesson checkpoints: a full lesson MUST include at least ONE interactive checkpoint and at most TWO in the "questions" array; only a short clarification or follow-up turn needs none. ${diagnosticOpening ? "For this opening diagnostic lesson, put the FIRST checkpoint after step 2 (never afterStep 1 and never on the final answer step) so it checks the opening idea or prerequisite before you assume a level; a second only after the step before the final answer." : "Put the first checkpoint at the midpoint, after the step that fully teaches the key idea; a second only after the step before the final answer."} afterStep is the 1-based step just taught; never put a checkpoint on the opening step or on the final "answer" step, never repeat afterStep, and leave a teaching step between checkpoints. Make each checkpoint test understanding, prediction or application rather than simple recall: 2-4 options with one clearly correct answer, distractors built from common mistakes, a short explanation that says why the correct answer works and why the tempting option fails, and an optional hint. Give every checkpoint a short "skill" label (2-5 words naming the exact concept checked), a "difficulty" ("easy"|"medium"|"hard"), and a "hint" that nudges toward the next move without giving the answer. Check that exactly ONE option is true under the exact wording; a distractor must be false, not also true in another sense (for example, do not ask which quantity stays constant if both acceleration and velocity are constant). Never reveal the answer in the step body, prompt or options.`
@@ -1266,6 +1312,7 @@ ${contextBlock}`
     sourceBlock: string,
     learnerBlock: string,
     masteryBlock: string,
+    focusText: string,
   ) => `You are Rutex's Whiteboard Tutor for ${level}.${subjectLine} Teach like a warm, rigorous personal tutor sitting beside one student, not a textbook.
 
 How to teach every lesson:
@@ -1298,19 +1345,58 @@ ${densityRule}
 ${toolbeltRules}
 ${languageRule}
 ${styleRule}
-${goalRule}${studentRule}${setupBlock}${intentRules}${stateBlock}${learnerBlock}${masteryBlock}${sourceBlock}`;
+${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateBlock}${learnerBlock}${masteryBlock}${sourceBlock}`;
+
+  // The focus block is student-selected, so keep as much of it as fits in the
+  // prompt cap before adding optional background blocks. Short default topics
+  // and years fit in full; pathological long titles drop lower-priority years
+  // first rather than pushing the live chat-proxy over its 20k guard.
+  const baseWithoutFocus = renderPrompt("", "", "", "");
+  const focusAllowance = MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS - baseWithoutFocus.length;
+  let fittedFocusBlock = focusBlock;
+  if (fittedFocusBlock.length > focusAllowance) {
+    fittedFocusBlock = "";
+    if (focusAllowance > 0) {
+      const candidates: Array<{ topics: number; years: number }> = [
+        { topics: 6, years: 8 },
+        { topics: 6, years: 6 },
+        { topics: 6, years: 4 },
+        { topics: 6, years: 2 },
+        { topics: 6, years: 1 },
+        { topics: 6, years: 0 },
+        { topics: 5, years: 8 },
+        { topics: 4, years: 8 },
+        { topics: 3, years: 8 },
+        { topics: 2, years: 6 },
+        { topics: 1, years: 4 },
+        { topics: 0, years: 4 },
+        { topics: 0, years: 2 },
+      ];
+      for (const candidate of candidates) {
+        const block = focusBlockFor(
+          cleanFocusTopics.slice(0, candidate.topics),
+          cleanFocusYears.slice(0, candidate.years),
+        );
+        if (block.length <= focusAllowance) {
+          fittedFocusBlock = block;
+          break;
+        }
+      }
+    }
+  }
 
   const fullPrompt = renderPrompt(
     sourceBlockFor(sourceText),
     learnerBlockFor(learnerText),
     masteryBlockFor(masteryText),
+    fittedFocusBlock,
   );
   if (fullPrompt.length <= MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS) return fullPrompt;
 
   // The deployed chat-proxy rejects oversized systemPrompt values. Keep the
   // complete teaching contract and board state, then fit optional background
   // blocks into the remaining budget, trimming the longest context first.
-  const corePrompt = renderPrompt("", "", "");
+  const corePrompt = renderPrompt("", "", "", fittedFocusBlock);
   const available = MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS - corePrompt.length;
   if (available <= 0) return corePrompt;
 
@@ -1371,6 +1457,7 @@ ${goalRule}${studentRule}${setupBlock}${intentRules}${stateBlock}${learnerBlock}
     sourceBlockFor(clipped("source")),
     learnerBlockFor(clipped("learner")),
     masteryBlockFor(clipped("mastery")),
+    fittedFocusBlock,
   );
   return fitted.length <= MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS ? fitted : corePrompt;
 }
@@ -2892,6 +2979,23 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
     typeof settings.priorKnowledge === "string"
       ? settings.priorKnowledge.replace(/\s+/g, " ").trim().slice(0, 160)
       : "";
+  const syllabusTopics: string[] = [];
+  for (const raw of Array.isArray(settings.syllabusTopics) ? settings.syllabusTopics : []) {
+    if (typeof raw !== "string") continue;
+    const title = raw.replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!title || syllabusTopics.some((entry) => entry.toLowerCase() === title.toLowerCase())) continue;
+    syllabusTopics.push(title);
+    if (syllabusTopics.length >= 6) break;
+  }
+  const pastQuestionYears: number[] = [];
+  for (const raw of Array.isArray(settings.pastQuestionYears) ? settings.pastQuestionYears : []) {
+    const year = typeof raw === "number" ? raw : Number(raw);
+    if (!Number.isInteger(year) || year < 1978 || year > 2100) continue;
+    if (pastQuestionYears.includes(year)) continue;
+    pastQuestionYears.push(year);
+    if (pastQuestionYears.length >= 8) break;
+  }
+  pastQuestionYears.sort((a, b) => b - a);
   return {
     ...session,
     mode: session.mode === "live" ? "live" : "notes",
@@ -2914,6 +3018,8 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
       confidence,
       priorKnowledge: priorKnowledge || undefined,
       diagnostic: settings.diagnostic !== false,
+      syllabusTopics: syllabusTopics.length ? syllabusTopics : undefined,
+      pastQuestionYears: pastQuestionYears.length ? pastQuestionYears : undefined,
       voiceId: settings.voiceId ?? null,
     },
     stats: {

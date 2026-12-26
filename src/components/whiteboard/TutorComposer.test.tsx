@@ -409,6 +409,7 @@ describe("TutorComposer", () => {
     setup({ onVoiceSend, onVoiceStart, onVoiceEnd, transcribe });
 
     fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
+    await waitFor(() => expect(lastRecognition).not.toBeNull());
     const firstRecognition = lastRecognition;
     const recorder = await triggerNetworkFallbackOntoRecorder();
     await act(async () => {

@@ -9,6 +9,7 @@ import { useExamProgram } from "@/contexts/ExamProgramContext";
 import { useUserStorage } from "@/hooks/useUserStorage";
 import { useAttachment } from "@/hooks/useAttachment";
 import { streamChat, type AIChatMessage } from "@/lib/ai-service";
+import { fitAttachmentsForTransport } from "@/lib/ai-attachments";
 import { useWhiteboardCloud } from "@/hooks/useWhiteboardCloud";
 import { buildWhiteboardMasterySnapshot } from "@/lib/whiteboard-mastery";
 import {
@@ -59,7 +60,11 @@ import {
   type WhiteboardLearnerMemory,
 } from "@/lib/whiteboard-learner-memory";
 import {
-  MAX_TUTOR_PDF_BYTES,
+  normalizeSubjectFocus,
+  type WhiteboardSubjectFocus,
+} from "@/lib/whiteboard-subject-focus";
+import {
+  MAX_TUTOR_PDF_SOURCE_BYTES,
   buildSourceExcerpt,
   createPdfSourceMaterial,
   createSourceMaterial,
@@ -1112,7 +1117,9 @@ export default function WhiteboardTutorPage() {
         ?? base.sources
           .map((source) => materialAttachmentsRef.current.get(source.id))
           .filter((entry): entry is AttachmentPayload => Boolean(entry));
-      const allAttachments = uniqueAttachments([payload, ...materialAttachments]);
+      const allAttachments = fitAttachmentsForTransport(
+        uniqueAttachments([payload, ...materialAttachments]),
+      ).accepted;
       const userMessage: WhiteboardMessage = {
         id: newMessageId(),
         role: "user",
@@ -1241,6 +1248,8 @@ export default function WhiteboardTutorPage() {
           confidence: base.settings?.confidence ?? null,
           priorKnowledge: base.settings?.priorKnowledge ?? null,
           diagnostic: base.settings?.diagnostic ?? true,
+          syllabusTopics: base.settings?.syllabusTopics ?? null,
+          pastQuestionYears: base.settings?.pastQuestionYears ?? null,
         });
       } catch (error) {
         // Crashed sessions or odd legacy context must never leave the composer
@@ -1260,6 +1269,8 @@ export default function WhiteboardTutorPage() {
             confidence: base.settings?.confidence ?? null,
             priorKnowledge: base.settings?.priorKnowledge ?? null,
             diagnostic: base.settings?.diagnostic ?? true,
+            syllabusTopics: base.settings?.syllabusTopics ?? null,
+            pastQuestionYears: base.settings?.pastQuestionYears ?? null,
           });
         } catch (fallbackError) {
           console.warn("[whiteboard] prompt build failed", fallbackError);
@@ -1647,6 +1658,7 @@ export default function WhiteboardTutorPage() {
       subjectLabel: string | null,
       prompt: string,
       payload: AttachmentPayload | null,
+      focus: WhiteboardSubjectFocus | null = null,
       chosenMode: TutorMode = mode,
     ) => {
       const base = createSession({
@@ -1656,6 +1668,10 @@ export default function WhiteboardTutorPage() {
         mode: chosenMode,
       });
       const prior = setupPriorKnowledge.replace(/\s+/g, " ").trim().slice(0, 160);
+      const cleanFocus = normalizeSubjectFocus(
+        focus?.syllabusTopics,
+        focus?.pastQuestionYears,
+      );
       const withSetup: WhiteboardSession = {
         ...base,
         settings: {
@@ -1663,6 +1679,12 @@ export default function WhiteboardTutorPage() {
           confidence: setupConfidence,
           priorKnowledge: prior || undefined,
           diagnostic: setupDiagnostic,
+          ...(cleanFocus.syllabusTopics.length
+            ? { syllabusTopics: cleanFocus.syllabusTopics }
+            : {}),
+          ...(cleanFocus.pastQuestionYears.length
+            ? { pastQuestionYears: cleanFocus.pastQuestionYears }
+            : {}),
         },
       };
       const session: WhiteboardSession = pendingSources.length
@@ -1853,7 +1875,11 @@ export default function WhiteboardTutorPage() {
   const submitPrompt = useCallback(
     (
       rawText: string,
-      options: { clearDraft?: boolean; subjectOverride?: string | null } = {},
+      options: {
+        clearDraft?: boolean;
+        subjectOverride?: string | null;
+        focusOverride?: WhiteboardSubjectFocus | null;
+      } = {},
     ) => {
       if (busy || isProcessing || sharedView) return;
       const text = rawText.trim();
@@ -1867,7 +1893,7 @@ export default function WhiteboardTutorPage() {
       if (options.clearDraft !== false) setInput("");
       clearAttachment();
       if (current) void runTurn(current, prompt, payload);
-      else startLesson(options.subjectOverride ?? null, prompt, payload);
+      else startLesson(options.subjectOverride ?? null, prompt, payload, options.focusOverride ?? null);
     },
     [
       busy,
@@ -1882,8 +1908,8 @@ export default function WhiteboardTutorPage() {
   );
 
   const send = useCallback(
-    (subjectOverride: string | null = null) => {
-      submitPrompt(input, { clearDraft: true, subjectOverride });
+    (subjectOverride: string | null = null, focusOverride: WhiteboardSubjectFocus | null = null) => {
+      submitPrompt(input, { clearDraft: true, subjectOverride, focusOverride });
     },
     [input, submitPrompt],
   );
@@ -1924,8 +1950,8 @@ export default function WhiteboardTutorPage() {
    */
   const addPdfMaterial = useCallback(
     async (file: File, { attachToPrompt = false }: { attachToPrompt?: boolean } = {}) => {
-      if (file.size > MAX_TUTOR_PDF_BYTES) {
-        toast.error("That PDF is larger than 4.5 MB. Choose a smaller file or split it.");
+      if (file.size > MAX_TUTOR_PDF_SOURCE_BYTES) {
+        toast.error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
         return;
       }
 
@@ -1950,7 +1976,7 @@ export default function WhiteboardTutorPage() {
 
         const current = activeRef.current;
         const detail = prepared.trimmed
-          ? `Using the first ${prepared.pageCount} pages, like the tutor's PDF limit.`
+          ? `Using the first ${prepared.pageCount} page${prepared.pageCount === 1 ? "" : "s"} within the tutor's upload limit.`
           : "The tutor reads the original PDF pages directly.";
         if (current) {
           setActive((previous) => {
@@ -2903,12 +2929,12 @@ export default function WhiteboardTutorPage() {
                   onPriorKnowledgeChange={setSetupPriorKnowledge}
                   diagnostic={setupDiagnostic}
                   onDiagnosticChange={setSetupDiagnostic}
-                  onAsk={(subject) => send(subject)}
-                  onStart={(subject, prompt) => {
+                  onAsk={(subject, focus) => send(subject, focus ?? null)}
+                  onStart={(subject, prompt, focus) => {
                     const payload = pendingPayload();
                     if (payload) clearAttachment();
                     setInput("");
-                    startLesson(subject, prompt, payload);
+                    startLesson(subject, prompt, payload, focus ?? null);
                   }}
                   onOpenSession={openSession}
                   onOpenHistory={() => setHistoryOpen(true)}
@@ -3040,7 +3066,7 @@ export default function WhiteboardTutorPage() {
               const payload = pendingPayload();
               if (payload) clearAttachment();
               if (active) void runTurn(active, starter, payload);
-              else startLesson(null, starter, payload);
+              else startLesson(null, starter, payload, null);
             }}
             disabled={!user || busy}
             placeholder={active ? "Ask a follow-up…" : "Ask anything, or pick a subject above…"}

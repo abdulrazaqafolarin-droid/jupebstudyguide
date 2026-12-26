@@ -159,6 +159,13 @@ function FakeReply() {
   );
 }
 
+async function startSubjectLesson(label: string) {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `${label} syllabus and past questions` }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: `Start ${label} lesson` }));
+}
+
 function synthesisTexts() {
   return mocks.synthesize.mock.calls.map(([request]) => String((request as { text: string }).text));
 }
@@ -193,7 +200,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
@@ -273,7 +280,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText(/Vertical motion decides the flight/, undefined, { timeout: 8000 }),
@@ -340,7 +347,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
@@ -405,7 +412,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
@@ -431,7 +438,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(await screen.findByText(/reply was cut off/i)).toBeInTheDocument();
     expect(mocks.streamChat).toHaveBeenCalledTimes(2);
@@ -473,7 +480,7 @@ describe("whiteboard narration flow", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),

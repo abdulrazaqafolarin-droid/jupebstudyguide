@@ -152,10 +152,48 @@ describe("useWhiteboardSpeech", () => {
     Reflect.deleteProperty(window.navigator, "mediaDevices");
   });
 
-  it("uses browser recognition, exposes live text and appends the final utterance", async () => {
+  it("records with server transcription while browser recognition supplies live captions", async () => {
     const speech = setup({ value: "Please" });
     expect(speech.result.current.supported).toBe(true);
 
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    await waitFor(() => expect(recognitions).toHaveLength(1));
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    expect(FakeMediaRecorder.instances[0].mimeType).toBe("audio/webm;codecs=opus");
+    expect(recognitions[0].lang).toBe("yo-NG");
+    expect(speech.result.current.notice).toContain("tap the microphone again to finish");
+
+    act(() => emitRecognitionText(recognitions[0], "explain", false));
+    expect(speech.result.current.interim).toBe("explain");
+    act(() =>
+      recognitions[0].onresult?.({
+        resultIndex: 1,
+        results: [
+          { isFinal: true, 0: { transcript: "explain" } },
+          { isFinal: false, 0: { transcript: "projectile motion" } },
+        ],
+      }),
+    );
+    expect(speech.result.current.interim).toBe("explain projectile motion");
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
+    const [audio, mimeType, options] = speech.transcribe.mock.calls[0];
+    expect(audio).toBeInstanceOf(Blob);
+    expect(mimeType).toBe("audio/webm");
+    expect(options).toMatchObject({ examProgramId: "jamb", language: "yo" });
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(speech.onChange).toHaveBeenLastCalledWith("Please server transcript");
+    expect(speech.result.current.error).toBeNull();
+  });
+
+  it("keeps browser recognition as the final path when recording is unavailable", async () => {
+    vi.stubGlobal("MediaRecorder", undefined);
+    const speech = setup({ value: "Please" });
     act(() => speech.result.current.toggle());
     expect(recognitions).toHaveLength(1);
     expect(recognitions[0].lang).toBe("yo-NG");
@@ -180,50 +218,72 @@ describe("useWhiteboardSpeech", () => {
     expect(speech.transcribe).not.toHaveBeenCalled();
   });
 
-  it("falls back to bounded server recording when browser speech fails", async () => {
+  it("keeps recording when optional caption recognition fails", async () => {
     const speech = setup();
     act(() => speech.result.current.toggle());
-    expect(recognitions[0].start).toHaveBeenCalled();
-
-    await act(async () => {
-      recognitions[0].onerror?.({ error: "network" });
-    });
     await waitFor(() => expect(speech.result.current.status).toBe("recording"));
-    expect(speech.result.current.notice).toContain("switching to recorded voice input");
-    expect(getUserMedia).toHaveBeenCalledWith({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
-    expect(FakeMediaRecorder.instances[0].mimeType).toBe("audio/webm;codecs=opus");
+    await waitFor(() => expect(recognitions).toHaveLength(1));
+
+    act(() => recognitions[0].onerror?.({ error: "network" }));
+    expect(speech.result.current.status).toBe("recording");
+    expect(speech.result.current.error).toBeNull();
 
     act(() => speech.result.current.toggle());
-    await waitFor(() => expect(speech.result.current.status).toBe("transcribing"));
-    expect(speech.transcribe).toHaveBeenCalledTimes(1);
-    const [audio, mimeType, options] = speech.transcribe.mock.calls[0];
-    expect(audio).toBeInstanceOf(Blob);
-    expect(mimeType).toBe("audio/webm");
-    expect(options).toMatchObject({ examProgramId: "jamb", language: "yo" });
-    expect(options.signal).toBeInstanceOf(AbortSignal);
-
     await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
     expect(speech.onChange).toHaveBeenLastCalledWith("server transcript");
-    expect(speech.result.current.error).toBeNull();
   });
 
-  it("submits a call-mode browser utterance directly when recognition ends", async () => {
+  it("surfaces a track ending or recorder error without sending partial audio", async () => {
+    const listeners = new Map<string, () => void>();
+    const track = {
+      stop: vi.fn(),
+      addEventListener: vi.fn((type: string, listener: () => void) => {
+        listeners.set(type, listener);
+      }),
+      removeEventListener: vi.fn(),
+    };
+    getUserMedia.mockResolvedValueOnce({
+      getTracks: () => [track],
+    } as unknown as MediaStream);
+    const spoken = setup();
+    act(() => spoken.result.current.toggle());
+    await waitFor(() => expect(spoken.result.current.status).toBe("recording"));
+    await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(1));
+    act(() => {
+      listeners.get("ended")?.();
+      FakeMediaRecorder.instances[0].onerror?.();
+    });
+    await waitFor(() =>
+      expect(spoken.result.current.error).toContain(
+        "Microphone recording stopped unexpectedly",
+      ),
+    );
+    expect(spoken.result.current.status).toBe("idle");
+    expect(spoken.transcribe).not.toHaveBeenCalled();
+    expect(spoken.onChange).not.toHaveBeenCalled();
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it("submits the server transcript of a call-mode recording and leaves the typed draft untouched", async () => {
     const onSubmit = vi.fn();
     const speech = setup({ value: "typed draft", onSubmit });
 
     act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    await waitFor(() => expect(recognitions).toHaveLength(1));
     act(() => emitRecognitionText(recognitions[0], "explain voltage", true));
-    act(() => recognitions[0].onend?.());
+    expect(speech.result.current.interim).toBe("explain voltage");
+    act(() => speech.result.current.toggle());
 
     await waitFor(() => expect(speech.result.current.status).toBe("idle"));
-    expect(onSubmit).toHaveBeenCalledWith("explain voltage");
+    expect(speech.transcribe).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
     expect(speech.onChange).not.toHaveBeenCalled();
     expect(speech.getValue()).toBe("typed draft");
   });
 
-  it("submits a call-mode recorder fallback transcript directly", async () => {
+  it("submits a call-mode recording transcript directly when caption recognition is unavailable", async () => {
     vi.stubGlobal("SpeechRecognition", undefined);
     const onSubmit = vi.fn();
     const speech = setup({ value: "typed draft", onSubmit });
@@ -384,7 +444,7 @@ describe("useWhiteboardSpeech", () => {
     expect(onSubmit).toHaveBeenCalledWith("server transcript");
   });
 
-  it("does not use the recorder-only fallback when no browser speech service exists", async () => {
+  it("records and transcribes when browser speech recognition is unavailable", async () => {
     vi.stubGlobal("SpeechRecognition", undefined);
     const speech = setup();
     act(() => speech.result.current.toggle());
@@ -396,11 +456,11 @@ describe("useWhiteboardSpeech", () => {
   });
 
   it("surfaces permission and transcription failures without inventing text", async () => {
+    getUserMedia.mockRejectedValueOnce(
+      Object.assign(new Error("Permission denied"), { name: "NotAllowedError" }),
+    );
     const speech = setup();
     act(() => speech.result.current.toggle());
-    await act(async () => {
-      recognitions[0].onerror?.({ error: "not-allowed" });
-    });
     await waitFor(() =>
       expect(speech.result.current.error).toContain("Microphone access is blocked"),
     );
@@ -410,10 +470,6 @@ describe("useWhiteboardSpeech", () => {
     const failing = setup({ value: "" });
     failing.transcribe.mockRejectedValueOnce(new Error("Voice input limit reached. Please wait."));
     act(() => failing.result.current.toggle());
-    const failingRecognition = recognitions[recognitions.length - 1];
-    await act(async () => {
-      failingRecognition.onerror?.({ error: "network" });
-    });
     await waitFor(() => expect(failing.result.current.status).toBe("recording"));
     act(() => failing.result.current.toggle());
     await waitFor(() => expect(failing.result.current.error).toContain("Voice input limit"));
@@ -436,9 +492,6 @@ describe("useWhiteboardSpeech", () => {
         }),
     });
     act(() => speech.result.current.toggle());
-    await act(async () => {
-      recognitions[0].onerror?.({ error: "network" });
-    });
     await waitFor(() => expect(speech.result.current.status).toBe("recording"));
     act(() => speech.result.current.toggle());
     await waitFor(() => expect(speech.result.current.status).toBe("transcribing"));

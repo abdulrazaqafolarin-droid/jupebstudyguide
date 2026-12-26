@@ -1,5 +1,10 @@
 import { preparePdfForTutor } from "@/lib/lesson-materials";
 
+/** chat-proxy's inline attachment transport cap: 6,000,000 base64 chars each. */
+export const MAX_ATTACHMENT_BASE64_CHARS = 6_000_000;
+/** chat-proxy's combined cap across a whole request. */
+export const MAX_TOTAL_ATTACHMENT_BASE64_CHARS = 12_000_000;
+
 export interface PreparedTutorAttachment {
   /** The file the tutor receives. For PDFs this is the trimmed copy. */
   file: File;
@@ -50,10 +55,32 @@ export function fileToBase64(file: File): Promise<string> {
 }
 
 /**
+ * Keep inline attachments inside chat-proxy's per-file and combined limits.
+ * Callers pass the newest/most important files first; anything over a cap is
+ * dropped rather than turning the whole request into a 413.
+ */
+export function fitAttachmentsForTransport<T extends { base64: string }>(
+  attachments: readonly T[],
+  alreadyUsed = 0,
+): { accepted: T[]; used: number } {
+  const accepted: T[] = [];
+  let used = alreadyUsed;
+  for (const attachment of attachments) {
+    const length = attachment.base64?.length ?? 0;
+    if (!length) continue;
+    if (length > MAX_ATTACHMENT_BASE64_CHARS) continue;
+    if (used + length > MAX_TOTAL_ATTACHMENT_BASE64_CHARS) continue;
+    accepted.push(attachment);
+    used += length;
+  }
+  return { accepted, used };
+}
+
+/**
  * Turn a selected file into the exact payload the tutor receives. PDFs go
- * through the same 4.5 MB/first-20-pages preparation as whiteboard materials,
- * so every AI surface sends a readable, bounded document rather than relying
- * on the browser's MIME guess or an untrimmed upload.
+ * through the same source-size, first-20-pages and inline-cap preparation as
+ * whiteboard materials, so every AI surface sends a readable, bounded document
+ * rather than relying on the browser's MIME guess or an untrimmed upload.
  */
 export async function prepareTutorAttachment(file: File): Promise<PreparedTutorAttachment> {
   if (isPdfFile(file)) {

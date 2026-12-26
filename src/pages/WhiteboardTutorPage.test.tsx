@@ -79,6 +79,13 @@ async function openBoardTools() {
   if (expand) fireEvent.click(expand);
 }
 
+async function startSubjectLesson(label: string) {
+  fireEvent.click(
+    await screen.findByRole("button", { name: `${label} syllabus and past questions` }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: `Start ${label} lesson` }));
+}
+
 async function clickNextBoardPage() {
   await openBoardTools();
   fireEvent.click(await screen.findByRole("button", { name: "Next board page" }));
@@ -98,7 +105,7 @@ describe("WhiteboardTutorPage", () => {
     render(<WhiteboardTutorPage />);
 
     expect(await screen.findByText("What should we work through?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
     const [systemPrompt] = mocks.streamChat.mock.calls[0];
@@ -122,12 +129,61 @@ describe("WhiteboardTutorPage", () => {
     expect(document.body.textContent).not.toContain("<board>");
   });
 
+  it("opens a subject's syllabus and past questions, then teaches the selected focus", async () => {
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    expect(mocks.streamChat).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Syllabus" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Past Questions" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Particle Kinetics" }));
+    const years = screen.getByRole("group", { name: "Past-question years" });
+    fireEvent.click(within(years).getByRole("button", { name: "2024" }));
+    fireEvent.click(within(years).getByRole("button", { name: "2022" }));
+    fireEvent.change(screen.getByLabelText("Prompt or instructions for Physics"), {
+      target: { value: "Help me with projectiles only" },
+    });
+    expect(mocks.streamChat).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Physics lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(systemPrompt).toContain('"Particle Kinetics"');
+    expect(systemPrompt).toContain("2024, 2022");
+    const firstUser = (messages as Array<{ role: string; content: string }>).at(-1);
+    expect(firstUser?.content).toContain("Help me with projectiles only");
+    expect(firstUser?.content).toContain("Particle Kinetics");
+    expect(firstUser?.content).toContain("2024, 2022");
+
+    expect(await screen.findByText("Horizontal and vertical motion are independent.")).toBeInTheDocument();
+    const input = screen.getByLabelText("Ask the whiteboard tutor");
+    fireEvent.change(input, { target: { value: "Give me a harder past-style question" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [followPrompt] = mocks.streamChat.mock.calls[1];
+    expect(followPrompt).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(followPrompt).toContain('"Particle Kinetics"');
+    expect(followPrompt).toContain("2024, 2022");
+
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"syllabusTopics":["Particle Kinetics"]');
+      expect(raw).toContain('"pastQuestionYears":[2024,2022]');
+    });
+  });
+
   it("sends a follow-up from the composer and keeps the lesson", async () => {
     emitReply();
     emitReply();
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Maths lesson" }));
+    await startSubjectLesson("Maths");
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
 
     // Close the transcript so the board is the full stage. A follow-up must
@@ -228,7 +284,7 @@ describe("WhiteboardTutorPage", () => {
     emitReply();
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
 
     fireEvent.click(await screen.findByRole("button", { name: "Lesson materials" }));
@@ -304,7 +360,7 @@ describe("WhiteboardTutorPage", () => {
     );
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Chemistry lesson" }));
+    await startSubjectLesson("Chemistry");
 
     expect(
       await screen.findByText("The connection dropped. Check your internet and try again."),
@@ -321,7 +377,7 @@ describe("WhiteboardTutorPage", () => {
     emitReply();
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Biology lesson" }));
+    await startSubjectLesson("Biology");
 
     await waitFor(
       () => {
@@ -353,7 +409,7 @@ describe("WhiteboardTutorPage", () => {
     );
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(await screen.findByText("Split the motion")).toBeInTheDocument();
     expect(screen.getByText("Before we start writing")).toBeInTheDocument();
@@ -390,7 +446,7 @@ describe("WhiteboardTutorPage", () => {
     );
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     // The first finished step lands on the paper before the stream closes, and
     // the planning screen hands over as soon as the board starts filling.
@@ -411,7 +467,7 @@ describe("WhiteboardTutorPage", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
@@ -494,7 +550,7 @@ describe("WhiteboardTutorPage", () => {
     ]);
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
@@ -528,7 +584,7 @@ describe("WhiteboardTutorPage", () => {
     ]);
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
@@ -566,7 +622,7 @@ describe("WhiteboardTutorPage", () => {
     ]);
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
@@ -601,7 +657,7 @@ describe("WhiteboardTutorPage", () => {
     render(<WhiteboardTutorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
 
     const question = await screen.findByText(
       "Which velocity stays constant?",
@@ -655,7 +711,7 @@ describe("WhiteboardTutorPage", () => {
     fireEvent.click(diagnostic);
     expect(diagnostic).toHaveAttribute("aria-pressed", "false");
 
-    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
     const [systemPrompt] = mocks.streamChat.mock.calls[0];
     expect(systemPrompt).toContain("Confidence: the student feels shaky");
@@ -672,7 +728,7 @@ describe("WhiteboardTutorPage", () => {
     emitReply();
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();
@@ -702,7 +758,7 @@ describe("WhiteboardTutorPage", () => {
       "false",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
     const [systemPrompt] = mocks.streamChat.mock.calls[1];
     expect(systemPrompt).toContain("Confidence: the student feels shaky");
@@ -770,7 +826,7 @@ describe("WhiteboardTutorPage", () => {
     emitReply();
     render(<WhiteboardTutorPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Start a Physics lesson" }));
+    await startSubjectLesson("Physics");
     expect(
       await screen.findByText("Horizontal and vertical motion are independent."),
     ).toBeInTheDocument();

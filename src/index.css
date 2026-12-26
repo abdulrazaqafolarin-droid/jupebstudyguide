@@ -1473,6 +1473,352 @@
     transition: transform 160ms ease-out;
   }
 
+  .wb-subject--on {
+    border-color: hsl(var(--subject) / 0.55);
+    box-shadow:
+      0 18px 34px -26px hsl(var(--subject) / 0.55),
+      inset 0 1px 0 hsl(0 0% 100% / 0.6);
+  }
+
+  .wb-focus {
+    margin-top: 0.75rem;
+    padding: 0.85rem;
+    border-radius: 1.25rem;
+    border: 1px solid hsl(var(--subject) / 0.28);
+    background:
+      radial-gradient(120% 100% at 0% 0%, hsl(var(--subject) / 0.11), transparent 55%),
+      linear-gradient(155deg, hsl(var(--card) / 0.96), hsl(var(--card) / 0.78));
+    box-shadow:
+      0 20px 38px -32px hsl(var(--foreground) / 0.45),
+      inset 0 1px 0 hsl(0 0% 100% / 0.55);
+  }
+
+  .dark .wb-focus {
+    border-color: hsl(var(--subject) / 0.3);
+    background:
+      radial-gradient(120% 100% at 0% 0%, hsl(var(--subject) / 0.13), transparent 55%),
+      linear-gradient(155deg, hsl(0 0% 100% / 0.07), hsl(0 0% 100% / 0.025));
+    box-shadow:
+      0 22px 40px -32px hsl(0 0% 0% / 0.8),
+      inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  }
+
+  .wb-focus-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .wb-focus-kicker {
+    margin: 0;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: hsl(var(--subject));
+  }
+
+  .wb-focus-title {
+    margin: 0.12rem 0 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .wb-focus-sub {
+    margin: 0.15rem 0 0;
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 1px solid hsl(var(--border) / 0.7);
+    background: hsl(var(--background) / 0.55);
+    color: hsl(var(--muted-foreground));
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+  }
+
+  .wb-focus-close:hover {
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+  }
+
+  .wb-focus-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+  }
+
+  .wb-focus-box {
+    min-width: 0;
+    padding: 0.65rem;
+    border-radius: 0.95rem;
+    border: 1px solid hsl(var(--border) / 0.65);
+    background: hsl(var(--background) / 0.48);
+  }
+
+  .wb-focus-grid + .wb-focus-box {
+    margin-top: 0.65rem;
+  }
+
+  .wb-focus-box-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+
+  .wb-focus-box-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 0.55rem;
+    background: hsl(var(--subject) / 0.13);
+    color: hsl(var(--subject));
+  }
+
+  .wb-focus-box-title {
+    margin: 0;
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .wb-focus-box-hint {
+    margin: 0.1rem 0 0;
+    font-size: 0.6rem;
+    line-height: 1.35;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-box-foot {
+    margin: 0.5rem 0 0;
+    font-size: 0.58rem;
+    line-height: 1.4;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-count {
+    flex: none;
+    padding: 0.14rem 0.42rem;
+    border-radius: 9999px;
+    background: hsl(var(--subject) / 0.14);
+    color: hsl(var(--subject));
+    font-size: 0.56rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .wb-focus-empty {
+    margin: 0.55rem 0 0;
+    padding: 0.55rem 0.6rem;
+    border-radius: 0.65rem;
+    border: 1px dashed hsl(var(--border));
+    font-size: 0.64rem;
+    line-height: 1.45;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-scroll {
+    max-height: 13.5rem;
+    margin-top: 0.55rem;
+    padding-right: 0.2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .wb-focus-section + .wb-focus-section {
+    margin-top: 0.55rem;
+  }
+
+  .wb-focus-section-title {
+    margin: 0 0 0.3rem;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-list {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wb-focus-topic {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    padding: 0.42rem 0.48rem;
+    border-radius: 0.65rem;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: border-color 130ms ease-out, background-color 130ms ease-out;
+  }
+
+  .wb-focus-topic:hover {
+    background: hsl(var(--secondary) / 0.65);
+  }
+
+  .wb-focus-topic--on {
+    border-color: hsl(var(--subject) / 0.38);
+    background: hsl(var(--subject) / 0.1);
+  }
+
+  .wb-focus-topic--disabled {
+    cursor: not-allowed;
+    opacity: 0.52;
+  }
+
+  .wb-focus-topic:focus-within {
+    outline: 2px solid hsl(var(--subject) / 0.55);
+    outline-offset: 1px;
+  }
+
+  .wb-focus-check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.08rem;
+    border-radius: 0.3rem;
+    border: 1.5px solid hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--primary-foreground));
+  }
+
+  .wb-focus-topic--on .wb-focus-check {
+    border-color: hsl(var(--subject));
+    background: hsl(var(--subject));
+  }
+
+  .wb-focus-topic-title {
+    display: block;
+    font-size: 0.67rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .wb-focus-topic-detail {
+    display: block;
+    margin-top: 0.08rem;
+    font-size: 0.57rem;
+    line-height: 1.35;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-years {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.32rem;
+    max-height: 10.5rem;
+    margin-top: 0.55rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .wb-focus-years .wb-chip {
+    min-height: 1.65rem;
+    padding: 0.18rem 0.5rem;
+    font-size: 0.63rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wb-focus-prompt {
+    margin-top: 0.55rem;
+  }
+
+  .wb-focus-textarea {
+    display: block;
+    width: 100%;
+    min-height: 3.4rem;
+    resize: vertical;
+    padding: 0.55rem 0.65rem;
+    border-radius: 0.75rem;
+    border: 1px solid hsl(var(--border) / 0.75);
+    background: hsl(var(--card) / 0.75);
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: hsl(var(--foreground));
+    outline: none;
+    transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+  }
+
+  .wb-focus-textarea::placeholder {
+    color: hsl(var(--muted-foreground) / 0.75);
+  }
+
+  .wb-focus-textarea:focus {
+    border-color: hsl(var(--subject) / 0.55);
+    box-shadow: 0 0 0 3px hsl(var(--subject) / 0.12);
+  }
+
+  .wb-focus-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .wb-focus-start {
+    min-height: 2.25rem;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.72rem;
+  }
+
+  .wb-focus-attach {
+    margin-top: 0.5rem;
+  }
+
+  .wb-focus-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
+    font-size: 0.6rem;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .wb-focus-clear {
+    font-weight: 600;
+    color: hsl(var(--subject));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  @media (max-width: 639px) {
+    .wb-focus-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wb-focus-scroll {
+      max-height: 11.5rem;
+    }
+
+    .wb-focus-years {
+      max-height: 7.5rem;
+    }
+  }
+
   .wb-starters {
     display: grid;
     gap: 0.4rem;

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import {
+  MAX_ATTACHMENT_BASE64_CHARS,
+  MAX_TOTAL_ATTACHMENT_BASE64_CHARS,
+  fitAttachmentsForTransport,
   isPdfFile,
   normalizedMimeType,
   prepareTutorAttachment,
@@ -55,5 +58,25 @@ describe("AI attachments", () => {
     expect(prepared.mimeType).toBe("text/plain");
     expect(prepared.name).toBe("notes.txt");
     expect(atob(prepared.base64)).toBe("Projectile motion notes");
+  });
+});
+
+describe("attachment transport limits", () => {
+  it("drops a single file over the per-attachment cap", () => {
+    const tooBig = { name: "big.pdf", base64: "x".repeat(MAX_ATTACHMENT_BASE64_CHARS + 1) };
+    const ok = { name: "ok.pdf", base64: "x".repeat(1_000) };
+    const fitted = fitAttachmentsForTransport([tooBig, ok]);
+    expect(fitted.accepted).toEqual([ok]);
+    expect(fitted.used).toBe(1_000);
+  });
+
+  it("keeps files in priority order until the combined cap is full", () => {
+    const first = { name: "one.pdf", base64: "a".repeat(5_000_000) };
+    const second = { name: "two.pdf", base64: "b".repeat(5_000_000) };
+    const third = { name: "three.pdf", base64: "c".repeat(5_000_000) };
+    const fourth = { name: "four.pdf", base64: "d".repeat(2_000_000) };
+    const fitted = fitAttachmentsForTransport([first, second, third, fourth]);
+    expect(fitted.accepted).toEqual([first, second, fourth]);
+    expect(fitted.used).toBe(MAX_TOTAL_ATTACHMENT_BASE64_CHARS);
   });
 });

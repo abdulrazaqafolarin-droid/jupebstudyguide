@@ -86,6 +86,54 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/never invent a past-question year/i);
   });
 
+  it("teaches selected syllabus topics and past-question years as focus", () => {
+    const topics = [
+      "Particle Kinetics",
+      "Circular and Oscillatory Motion",
+      " x ".repeat(10),
+      "Waves",
+      "Optics",
+      "Thermodynamics",
+      "Extra topic ignored",
+    ];
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "notes",
+      diagnostic: true,
+      syllabusTopics: topics,
+      pastQuestionYears: [2024, "2022" as never, 2024, 1900, 2023],
+    });
+    expect(prompt).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(prompt).toContain('"Particle Kinetics"');
+    expect(prompt).toContain('"Waves"');
+    expect(prompt).not.toContain("Extra topic ignored");
+    expect(prompt).toContain("2024, 2023, 2022");
+    expect(prompt).not.toContain("1900");
+    expect(prompt).toMatch(/never invent a specific past question/i);
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+  });
+
+  it("keeps the focus block within the prompt cap alongside full context", () => {
+    const longSource = "Photosynthesis occurs in chloroplasts and uses light energy. ".repeat(300).slice(0, 14_000);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Biology",
+      mode: "live",
+      diagnostic: true,
+      syllabusTopics: Array.from({ length: 6 }, (_, index) => `Topic ${index + 1} ${"x".repeat(120)}`),
+      pastQuestionYears: [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019],
+      sourceContext: longSource,
+      learnerContext:
+        "Checkpoint record: Limiting factors (Biology): 1/3 correct, needs reinforcement. Recheck with a fresh example when relevant: Limiting factors.",
+      masteryContext:
+        "Weighted evidence flags these for verification before assuming mastery (not a diagnosis): Limiting factors. 1 spaced-review question is due now.",
+    });
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(prompt).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(prompt).toContain("2026, 2025");
+  });
+
   it("builds a launcher prompt for the active programme", () => {
     expect(launcherPrompt("Chemistry", "jupeb")).toContain("JUPEB");
     expect(launcherPrompt("Chemistry", "jamb")).toContain("JAMB");
@@ -1251,6 +1299,20 @@ describe("lesson setup, diagnostic opening and compact grounding", () => {
         settings: { confidence: "unknown" as never, priorKnowledge: "x".repeat(300) },
       }).settings?.priorKnowledge,
     ).toHaveLength(160);
+  });
+
+  it("normalizes stored syllabus focus without breaking older lessons", () => {
+    const fresh = createSession({ title: "Focus", examProgram: "jupeb", now: 1_000 });
+    const normalized = normalizeSession({
+      ...fresh,
+      settings: {
+        ...fresh.settings,
+        syllabusTopics: [" Particle Kinetics ", "particle kinetics", "", "Waves"],
+        pastQuestionYears: [2024, "2024" as never, "bad" as never, 1900, 2022],
+      },
+    });
+    expect(normalized.settings?.syllabusTopics).toEqual(["Particle Kinetics", "Waves"]);
+    expect(normalized.settings?.pastQuestionYears).toEqual([2024, 2022]);
   });
 
   it("turns the opening diagnostic into first-checkpoint-after-step-2 guidance live only", () => {

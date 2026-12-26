@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { isPdfFile, normalizedMimeType, prepareTutorAttachment } from '@/lib/ai-attachments';
-import { MAX_TUTOR_PDF_BYTES } from '@/lib/lesson-materials';
+import { MAX_TUTOR_PDF_BYTES, MAX_TUTOR_PDF_SOURCE_BYTES } from '@/lib/lesson-materials';
 
 export interface Attachment {
   file: File;
@@ -24,8 +24,6 @@ const VALID_TYPES = [
   'image/gif',
 ];
 
-const MAX_SIZE = MAX_TUTOR_PDF_BYTES;
-
 export function useAttachment() {
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -42,8 +40,13 @@ export function useAttachment() {
       return;
     }
     const pdf = isPdfFile(file);
-    if (file.size > MAX_SIZE) {
-      toast.error(pdf ? 'That PDF is larger than 4.5 MB. Choose a smaller file or split it.' : 'File must be less than 4.5MB');
+    const maxSize = pdf ? MAX_TUTOR_PDF_SOURCE_BYTES : MAX_TUTOR_PDF_BYTES;
+    if (file.size > maxSize) {
+      toast.error(
+        pdf
+          ? 'That PDF is larger than 20 MB. Choose a smaller file or split it.'
+          : 'File must be less than 4.5MB',
+      );
       return;
     }
     if (file.size === 0) {

@@ -80,6 +80,11 @@ export function useWhiteboardSpeech({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recognitionWatchdogRef = useRef<number | null>(null);
   const stopRecognitionRef = useRef<(() => void) | null>(null);
+  const captionRef = useRef<SpeechRecognitionLike | null>(null);
+  const captionActiveRef = useRef(false);
+  const captionFinalRef = useRef("");
+  const captionRestartRef = useRef<number | null>(null);
+  const trackCleanupRef = useRef<(() => void) | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderWatchdogRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -126,6 +131,9 @@ export function useWhiteboardSpeech({
   }, []);
 
   const stopStreamTracks = useCallback(() => {
+    const cleanup = trackCleanupRef.current;
+    trackCleanupRef.current = null;
+    cleanup?.();
     const stream = streamRef.current;
     streamRef.current = null;
     stream?.getTracks().forEach((track) => {
@@ -136,6 +144,128 @@ export function useWhiteboardSpeech({
       }
     });
   }, []);
+
+  /**
+   * Browser SpeechRecognition is only an optional live-caption layer while a
+   * recording is in progress. Final turns always come from server
+   * transcription of the recorded clip, matching the reference tutor.
+   */
+  const stopCaptions = useCallback(() => {
+    captionActiveRef.current = false;
+    captionFinalRef.current = "";
+    if (captionRestartRef.current != null) {
+      window.clearTimeout(captionRestartRef.current);
+      captionRestartRef.current = null;
+    }
+    const recognition = captionRef.current;
+    captionRef.current = null;
+    if (!recognition) return;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    try {
+      recognition.abort();
+    } catch {
+      // Caption recognition already ended.
+    }
+  }, []);
+
+  const startCaptions = useCallback(
+    (Recognition: SpeechRecognitionConstructor, session: number) => {
+      stopCaptions();
+      captionActiveRef.current = true;
+
+      const stillRecording = () =>
+        captionActiveRef.current &&
+        session === sessionRef.current &&
+        modeRef.current === "recorder";
+
+      function launch() {
+        if (!stillRecording()) return;
+        let recognition: SpeechRecognitionLike;
+        try {
+          recognition = new Recognition();
+        } catch {
+          captionActiveRef.current = false;
+          return;
+        }
+        captionRef.current = recognition;
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = speechLocaleForLanguage(languageRef.current);
+        let segmentFinal = "";
+        let restarted = false;
+
+        const isCurrent = () =>
+          captionRef.current === recognition && stillRecording();
+
+        const restart = () => {
+          if (restarted || !isCurrent()) return;
+          restarted = true;
+          captionRef.current = null;
+          captionFinalRef.current = [captionFinalRef.current, segmentFinal]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+          if (captionRestartRef.current != null) {
+            window.clearTimeout(captionRestartRef.current);
+          }
+          // Some browsers end continuous recognition after a pause. Restart
+          // quietly while the recorder is still capturing the same turn.
+          captionRestartRef.current = window.setTimeout(() => {
+            captionRestartRef.current = null;
+            launch();
+          }, 80);
+        };
+
+        recognition.onresult = (event) => {
+          if (!isCurrent()) return;
+          const result = collectSpeechResult(event);
+          segmentFinal = result.finalText;
+          const combined = [captionFinalRef.current, segmentFinal, result.interimText]
+            .filter(Boolean)
+            .join(" ")
+            .trim();
+          if (mountedRef.current) setInterim(combined);
+        };
+
+        recognition.onerror = (event) => {
+          if (!isCurrent()) return;
+          const failure = classifySpeechError(event?.error);
+          if (failure.kind === "ignore") return;
+          // Caption loss must never interrupt the authoritative recording.
+          captionActiveRef.current = false;
+          captionRef.current = null;
+          recognition.onresult = null;
+          recognition.onerror = null;
+          recognition.onend = null;
+          try {
+            recognition.abort();
+          } catch {
+            // Caption recognition already ended.
+          }
+        };
+
+        recognition.onend = () => {
+          if (!isCurrent()) return;
+          restart();
+        };
+
+        try {
+          recognition.start();
+        } catch {
+          captionActiveRef.current = false;
+          captionRef.current = null;
+          recognition.onresult = null;
+          recognition.onerror = null;
+          recognition.onend = null;
+        }
+      }
+
+      launch();
+    },
+    [stopCaptions],
+  );
 
   const stopSilenceMonitor = useCallback(() => {
     const cleanup = silenceCleanupRef.current;
@@ -338,7 +468,7 @@ export function useWhiteboardSpeech({
   );
 
   const beginRecorder = useCallback(
-    async (session: number, fallbackNotice?: string) => {
+    async (session: number, captions?: SpeechRecognitionConstructor | null) => {
       if (session !== sessionRef.current) return;
       if (mountedRef.current) setError(null);
       if (!canUseRecorder()) {
@@ -354,7 +484,9 @@ export function useWhiteboardSpeech({
       updateStatus("recording");
       if (mountedRef.current) {
         setInterim("");
-        if (fallbackNotice) setNotice(fallbackNotice);
+        setNotice(
+          onSubmitRef.current ? null : "Recording your voice — tap the microphone again to finish.",
+        );
       }
       let stream: MediaStream;
       try {
@@ -402,28 +534,63 @@ export function useWhiteboardSpeech({
       recorderRef.current = recorder;
       mimeRef.current = recorder.mimeType || mime || "audio/webm";
       chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onerror = () => {
+
+      const failRecorder = (message: string) => {
         if (session !== sessionRef.current || recorderRef.current !== recorder) return;
         stopSilenceMonitor();
+        stopCaptions();
         clearRecorderWatchdog();
         sessionRef.current += 1;
         recorderRef.current = null;
         modeRef.current = null;
         chunksRef.current = [];
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+        if (recorder.state !== "inactive") {
+          try {
+            recorder.stop();
+          } catch {
+            // Recorder already stopped.
+          }
+        }
         stopStreamTracks();
         updateStatus("idle");
         if (mountedRef.current) {
           setInterim("");
           setNotice(null);
-          setError("Voice recording was interrupted. Tap the microphone to try again.");
+          setError(message);
         }
+      };
+
+      const endedListeners: Array<{ track: MediaStreamTrack; listener: () => void }> = [];
+      for (const track of stream.getTracks()) {
+        if (typeof track.addEventListener !== "function") continue;
+        const listener = () =>
+          failRecorder("Microphone recording stopped unexpectedly. Please try again.");
+        track.addEventListener("ended", listener);
+        endedListeners.push({ track, listener });
+      }
+      trackCleanupRef.current = () => {
+        for (const { track, listener } of endedListeners) {
+          try {
+            track.removeEventListener("ended", listener);
+          } catch {
+            // Track or listener already gone.
+          }
+        }
+      };
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) chunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        failRecorder("Microphone recording stopped unexpectedly. Please try again.");
       };
       recorder.onstop = () => {
         if (session !== sessionRef.current || recorderRef.current !== recorder) return;
         stopSilenceMonitor();
+        stopCaptions();
         clearRecorderWatchdog();
         recorderRef.current = null;
         stopStreamTracks();
@@ -469,6 +636,9 @@ export function useWhiteboardSpeech({
         recorderRef.current = null;
         modeRef.current = null;
         chunksRef.current = [];
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
         stopStreamTracks();
         updateStatus("idle");
         if (mountedRef.current) {
@@ -477,6 +647,7 @@ export function useWhiteboardSpeech({
         }
         return;
       }
+      if (captions) startCaptions(captions, session);
       const callModeRecorder = Boolean(onSubmitRef.current);
       const monitorStarted =
         callModeRecorder && startSilenceMonitor(stream, recorder, session);
@@ -496,7 +667,9 @@ export function useWhiteboardSpeech({
     },
     [
       clearRecorderWatchdog,
+      startCaptions,
       startSilenceMonitor,
+      stopCaptions,
       stopSilenceMonitor,
       stopStreamTracks,
       transcribeBlob,
@@ -510,7 +683,7 @@ export function useWhiteboardSpeech({
       try {
         recognition = new Recognition();
       } catch {
-        void beginRecorder(session, "Browser speech couldn't start — switching to recorded voice input.");
+        void beginRecorder(session);
         return;
       }
       modeRef.current = "recognition";
@@ -608,7 +781,7 @@ export function useWhiteboardSpeech({
             setInterim("");
             setNotice(null);
           }
-          void beginRecorder(session, failure.message);
+          void beginRecorder(session);
           return;
         }
         updateStatus("idle");
@@ -643,7 +816,7 @@ export function useWhiteboardSpeech({
         } catch {
           // Nothing started.
         }
-        void beginRecorder(session, "Browser speech couldn't start — switching to recorded voice input.");
+        void beginRecorder(session);
       }
     },
     [beginRecorder, clearRecognitionWatchdog, commitText, updateStatus],
@@ -652,6 +825,7 @@ export function useWhiteboardSpeech({
   const cancelCurrent = useCallback(() => {
     sessionRef.current += 1;
     stopSilenceMonitor();
+    stopCaptions();
     clearRecognitionWatchdog();
     clearRecorderWatchdog();
     const recognition = recognitionRef.current;
@@ -694,6 +868,7 @@ export function useWhiteboardSpeech({
   }, [
     clearRecognitionWatchdog,
     clearRecorderWatchdog,
+    stopCaptions,
     stopSilenceMonitor,
     stopStreamTracks,
     updateStatus,
@@ -734,16 +909,17 @@ export function useWhiteboardSpeech({
     const session = sessionRef.current + 1;
     sessionRef.current = session;
     const Recognition = speechRecognitionConstructor();
+    // Prefer MediaRecorder + authenticated server transcription on every
+    // browser that supports it. Browser SpeechRecognition rides alongside as
+    // live captions only, so final transcripts stay consistent across desktop,
+    // Android WebView and iOS and never depend on the Web Speech service.
+    if (canUseRecorder()) {
+      void beginRecorder(session, Recognition);
+      return;
+    }
     if (Recognition) {
       updateStatus("listening");
       startRecognition(Recognition, session);
-      return;
-    }
-    if (canUseRecorder()) {
-      if (mountedRef.current) {
-        setNotice("Recording your voice — tap the microphone again to finish.");
-      }
-      void beginRecorder(session);
       return;
     }
     if (mountedRef.current) {

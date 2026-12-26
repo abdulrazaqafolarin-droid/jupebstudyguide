@@ -31,10 +31,13 @@ const MAX_PDF_PAGES = 500;
 const MAX_OCR_PDF_PAGES = 12;
 
 /**
- * Tutor attachment contract: at most 4.5 MB of PDF bytes (6,000,000 base64
- * chars, matching chat-proxy's per-attachment cap) and the first 20 pages.
+ * Tutor attachment contract: chat-proxy accepts at most 6,000,000 base64
+ * characters per attachment. That is 4.5 MB of PDF bytes. The source file may
+ * be up to 20 MB like the reference flow, but it is trimmed to the first 20
+ * pages and then to the largest page prefix that fits inline.
  */
 export const MAX_TUTOR_PDF_BYTES = 4_500_000;
+export const MAX_TUTOR_PDF_SOURCE_BYTES = 20 * 1024 * 1024;
 export const MAX_TUTOR_PDF_PAGES = 20;
 
 export interface PreparedPdf {
@@ -206,18 +209,19 @@ async function extractPdfText(
 }
 
 /**
- * Prepare a PDF the same way Solvely's tutor does before it reaches the
- * server: reject anything over 4.5 MB and keep only the first 20 pages. The
- * returned base64 is what goes to Gemini as an inline PDF attachment, so a
- * 300-page handbook costs the same as the pages the student actually asked
- * about.
+ * Prepare a PDF the way the reference tutor client does before upload: accept
+ * a source PDF up to 20 MB and keep the first 20 pages. Because this app sends
+ * the PDF inline through chat-proxy (not to a server-side material pipeline),
+ * a trimmed PDF that still exceeds the 4.5 MB inline cap is reduced to the
+ * largest page prefix that fits. The returned base64 is what goes to Gemini as
+ * an inline PDF attachment.
  */
 export async function preparePdfForTutor(
   file: File,
   onProgress: (progress: MaterialProgress) => void = () => {},
 ): Promise<PreparedPdf> {
-  if (file.size > MAX_TUTOR_PDF_BYTES) {
-    throw new Error("That PDF is larger than 4.5 MB. Choose a smaller file or split it.");
+  if (file.size > MAX_TUTOR_PDF_SOURCE_BYTES) {
+    throw new Error("That PDF is larger than 20 MB. Choose a smaller file or split it.");
   }
   if (file.size === 0) throw new Error("That PDF is empty.");
 
@@ -236,9 +240,20 @@ export async function preparePdfForTutor(
 
   const originalPageCount = source.getPageCount();
   if (originalPageCount === 0) throw new Error("That PDF has no readable pages.");
+  const pageLimit = Math.min(originalPageCount, MAX_TUTOR_PDF_PAGES);
   let bytes: Uint8Array;
   let pageCount = originalPageCount;
   let trimmed = false;
+
+  const clippedBytes = async (count: number): Promise<Uint8Array> => {
+    const clipped = await PDFDocument.create();
+    const copied = await clipped.copyPages(
+      source,
+      Array.from({ length: count }, (_, index) => index),
+    );
+    copied.forEach((page) => clipped.addPage(page));
+    return clipped.save();
+  };
 
   if (originalPageCount > MAX_TUTOR_PDF_PAGES) {
     onProgress({
@@ -246,17 +261,62 @@ export async function preparePdfForTutor(
       pct: 20,
       pages: MAX_TUTOR_PDF_PAGES,
     });
-    const clipped = await PDFDocument.create();
-    const copied = await clipped.copyPages(
-      source,
-      Array.from({ length: MAX_TUTOR_PDF_PAGES }, (_, index) => index),
-    );
-    copied.forEach((page) => clipped.addPage(page));
-    bytes = await clipped.save();
+    bytes = await clippedBytes(MAX_TUTOR_PDF_PAGES);
     pageCount = MAX_TUTOR_PDF_PAGES;
     trimmed = true;
   } else {
     bytes = await source.save();
+  }
+
+  // A 300-page handbook is already down to 20 pages here. A scanned 20-page
+  // handout can still be heavier than the inline transport cap, so find the
+  // largest prefix of pages that fits instead of rejecting the whole file.
+  if (bytes.length > MAX_TUTOR_PDF_BYTES) {
+    onProgress({
+      stage: "Reducing the PDF to fit the tutor upload limit",
+      pct: 30,
+      pages: pageLimit,
+    });
+    // Rebuilding the page prefix drops document metadata and attachments, so
+    // try all pageLimit pages first (only relevant for sources not already
+    // clipped above) before reducing the page count.
+    let bestBytes: Uint8Array | null = null;
+    let bestCount = 0;
+    if (originalPageCount <= MAX_TUTOR_PDF_PAGES) {
+      const fullClipped = await clippedBytes(pageLimit);
+      if (fullClipped.length <= MAX_TUTOR_PDF_BYTES) {
+        bestBytes = fullClipped;
+        bestCount = pageLimit;
+      }
+    }
+    if (!bestBytes) {
+      let low = 1;
+      let high = pageLimit - 1;
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        const candidate = await clippedBytes(mid);
+        if (candidate.length <= MAX_TUTOR_PDF_BYTES) {
+          bestCount = mid;
+          bestBytes = candidate;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
+      }
+    }
+    if (!bestBytes || bestCount < 1) {
+      throw new Error(
+        "This PDF's first page is still larger than the whiteboard's 4.5 MB inline limit. Choose a smaller file or split it.",
+      );
+    }
+    bytes = bestBytes;
+    pageCount = bestCount;
+    trimmed = true;
+    onProgress({
+      stage: `Keeping the first ${pageCount} page${pageCount === 1 ? "" : "s"} to fit the upload limit`,
+      pct: 72,
+      pages: pageCount,
+    });
   }
 
   const name = safePdfName(file.name);

@@ -51,6 +51,14 @@ import {
   type BoardToolId,
 } from "@/lib/board-tools";
 import type { Attachment } from "@/hooks/useAttachment";
+import {
+  MAX_SUBJECT_FOCUS_TOPICS,
+  MAX_SUBJECT_FOCUS_YEARS,
+  buildSubjectFocusPrompt,
+  normalizeSubjectFocus,
+  subjectSyllabusFor,
+  type WhiteboardSubjectFocus,
+} from "@/lib/whiteboard-subject-focus";
 import { cn } from "@/lib/utils";
 import { TutorOrb } from "./TutorOrb";
 
@@ -100,9 +108,9 @@ interface BoardLauncherProps {
   onPickFile: (file: File) => void;
   onClearAttachment: () => void;
   /** Send the typed/attached question with the chosen subject context. */
-  onAsk: (subject: string | null) => void;
+  onAsk: (subject: string | null, focus?: WhiteboardSubjectFocus | null) => void;
   /** Start immediately with a guided prompt or a starter. */
-  onStart: (subject: string | null, prompt: string) => void;
+  onStart: (subject: string | null, prompt: string, focus?: WhiteboardSubjectFocus | null) => void;
   onOpenSession: (session: WhiteboardSession) => void;
   onOpenHistory: () => void;
   mode: TutorMode;
@@ -155,11 +163,31 @@ export function BoardLauncher({
   const reduceMotion = useReducedMotion();
   const guides = subjectGuides(program);
   const [subject, setSubject] = useState<string | null>(null);
+  const [exploreId, setExploreId] = useState<string | null>(null);
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [selectedYears, setSelectedYears] = useState<number[]>([]);
   const activeGuide = findSubjectGuide(program, subject);
   const selectedLabel = activeGuide?.label ?? null;
+  const exploreGuide = exploreId ? findSubjectGuide(program, exploreId) : null;
+  const exploredSyllabus = exploreGuide ? subjectSyllabusFor(program, exploreGuide.id) : null;
+  const exploreFocus = normalizeSubjectFocus(selectedTopics, selectedYears);
+  const startsWithExploreFocus =
+    Boolean(exploreGuide) && activeGuide?.id === exploreGuide?.id;
+  const currentFocus: WhiteboardSubjectFocus | null =
+    startsWithExploreFocus &&
+    (exploreFocus.syllabusTopics.length > 0 || exploreFocus.pastQuestionYears.length > 0)
+      ? exploreFocus
+      : null;
   const starters = entryStarters(program, subject);
   const primaryGuide = activeGuide ?? guides[0] ?? null;
   const recents = sessions.slice(0, 3);
+
+  useEffect(() => {
+    setExploreId(null);
+    setSubject(null);
+    setSelectedTopics([]);
+    setSelectedYears([]);
+  }, [program]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const askRef = useRef<HTMLElement | null>(null);
@@ -182,9 +210,83 @@ export function BoardLauncher({
     if (file) onPickFile(file);
   };
 
+  const chooseSubjectContext = (next: string | null) => {
+    setSubject(next);
+    if (!next || exploreGuide?.label !== next) {
+      setExploreId(null);
+      setSelectedTopics([]);
+      setSelectedYears([]);
+    }
+  };
+
+  const openSubject = (guideId: string) => {
+    const guide = findSubjectGuide(program, guideId);
+    if (!guide) return;
+    if (exploreId !== guide.id) {
+      setSelectedTopics([]);
+      setSelectedYears([]);
+    }
+    setSubject(guide.label);
+    setExploreId(guide.id);
+  };
+
+  const toggleTopic = (title: string) => {
+    setSelectedTopics((previous) => {
+      if (previous.includes(title)) return previous.filter((entry) => entry !== title);
+      if (previous.length >= MAX_SUBJECT_FOCUS_TOPICS) return previous;
+      return [...previous, title];
+    });
+  };
+
+  const toggleYear = (year: number) => {
+    setSelectedYears((previous) => {
+      if (previous.includes(year)) return previous.filter((entry) => entry !== year);
+      if (previous.length >= MAX_SUBJECT_FOCUS_YEARS) return previous;
+      return [...previous, year].sort((a, b) => b - a);
+    });
+  };
+
+  const clearFocus = () => {
+    setSelectedTopics([]);
+    setSelectedYears([]);
+  };
+
   const startGuided = () => {
     if (!primaryGuide) return;
-    onStart(primaryGuide.label, guidedLessonPrompt(primaryGuide.label, program));
+    const usesFocus = Boolean(currentFocus) && activeGuide?.id === exploreId;
+    const prompt = usesFocus
+      ? buildSubjectFocusPrompt({
+          program,
+          subject: primaryGuide.id,
+          topics: currentFocus?.syllabusTopics,
+          years: currentFocus?.pastQuestionYears,
+        })
+      : guidedLessonPrompt(primaryGuide.label, program);
+    onStart(primaryGuide.label, prompt, usesFocus ? currentFocus : null);
+  };
+
+  const startWithExploreFocus = () => {
+    if (!exploreGuide || disabled) return;
+    const request = value.trim();
+    if (!request && !currentFocus) {
+      onStart(
+        exploreGuide.label,
+        guidedLessonPrompt(exploreGuide.label, program),
+        null,
+      );
+      return;
+    }
+    onStart(
+      exploreGuide.label,
+      buildSubjectFocusPrompt({
+        program,
+        subject: exploreGuide.id,
+        topics: selectedTopics,
+        years: selectedYears,
+        request,
+      }),
+      currentFocus,
+    );
   };
 
   const focusAsk = () => {
@@ -197,7 +299,7 @@ export function BoardLauncher({
 
   const submit = () => {
     if (!canSend) return;
-    onAsk(selectedLabel);
+    onAsk(selectedLabel, currentFocus);
   };
 
   const container: Variants = {
@@ -430,7 +532,7 @@ export function BoardLauncher({
         <div className="wb-chips" role="group" aria-label="Subject context">
           <button
             type="button"
-            onClick={() => setSubject(null)}
+            onClick={() => chooseSubjectContext(null)}
             aria-pressed={!subject}
             className={cn("wb-chip", !subject && "wb-chip--on")}
           >
@@ -440,7 +542,7 @@ export function BoardLauncher({
             <button
               key={guide.id}
               type="button"
-              onClick={() => setSubject(guide.label)}
+              onClick={() => chooseSubjectContext(guide.label)}
               aria-pressed={activeGuide?.id === guide.id}
               className={cn("wb-chip", activeGuide?.id === guide.id && "wb-chip--on")}
             >
@@ -584,7 +686,7 @@ export function BoardLauncher({
               <button
                 key={tool.id}
                 type="button"
-                onClick={() => onStart(selectedLabel, toolPrompt(tool.id, program, selectedLabel))}
+                onClick={() => onStart(selectedLabel, toolPrompt(tool.id, program, selectedLabel), currentFocus)}
                 disabled={disabled}
                 className="group flex items-start gap-2 rounded-xl border border-border/60 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-primary/35 hover:bg-primary/[0.05] disabled:opacity-50"
                 aria-label={`${tool.label}: ${tool.description}`}
@@ -666,24 +768,29 @@ export function BoardLauncher({
             <h3 id="wb-subjects-title" className="wb-section-title">
               Choose a subject
             </h3>
-            <p className="wb-section-sub">One tap starts a guided lesson on a high-yield topic.</p>
+            <p className="wb-section-sub">
+              Open a subject to browse its syllabus, pick past-question years and add your prompt or file.
+            </p>
           </div>
         </header>
 
         <div className={cn("wb-subjects", guides.length === 4 && "wb-subjects--4")}>
           {guides.map((guide) => {
             const Icon = SUBJECT_ICONS[guide.id] ?? Sparkles;
+            const isOpen = exploreGuide?.id === guide.id;
             return (
               <motion.button
                 key={guide.id}
                 type="button"
                 whileTap={reduceMotion ? undefined : { scale: 0.97 }}
                 transition={{ type: "spring", stiffness: 480, damping: 30 }}
-                onClick={() => onStart(guide.label, guidedLessonPrompt(guide.label, program))}
+                onClick={() => openSubject(guide.id)}
                 disabled={disabled}
-                className="wb-subject"
+                className={cn("wb-subject", isOpen && "wb-subject--on")}
                 style={{ "--subject": subjectHsl(guide.id) } as CSSProperties}
-                aria-label={`Start a ${guide.label} lesson`}
+                aria-label={`${guide.label} syllabus and past questions`}
+                aria-expanded={isOpen}
+                aria-controls="wb-subject-focus"
               >
                 <span className="wb-subject-icon" aria-hidden="true">
                   <Icon className="h-[17px] w-[17px]" strokeWidth={1.9} />
@@ -695,6 +802,260 @@ export function BoardLauncher({
             );
           })}
         </div>
+
+        {exploreGuide && exploredSyllabus && (
+          <motion.div
+            id="wb-subject-focus"
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="wb-focus"
+            style={{ "--subject": subjectHsl(exploreGuide.id) } as CSSProperties}
+            aria-label={`${exploreGuide.label} lesson setup`}
+          >
+            <header className="wb-focus-head">
+              <div className="min-w-0">
+                <p className="wb-focus-kicker">Set up your lesson</p>
+                <h4 className="wb-focus-title">{exploreGuide.label}</h4>
+                <p className="wb-focus-sub">{exploreGuide.blurb}. Pick what to cover, or leave it open for your tutor.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setExploreId(null);
+                  setSelectedTopics([]);
+                  setSelectedYears([]);
+                }}
+                className="wb-focus-close"
+                aria-label="Close subject setup"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className="wb-focus-grid">
+              <section className="wb-focus-box" aria-labelledby="wb-syllabus-title">
+                <div className="wb-focus-box-head">
+                  <span className="wb-focus-box-icon" aria-hidden="true">
+                    <ListTree className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h5 id="wb-syllabus-title" className="wb-focus-box-title">
+                      Syllabus
+                    </h5>
+                    <p className="wb-focus-box-hint">
+                      {exploredSyllabus.sections.length > 0
+                        ? `Choose up to ${MAX_SUBJECT_FOCUS_TOPICS} topics to shape the lesson.`
+                        : "No local topics listed yet."}
+                    </p>
+                  </div>
+                  {selectedTopics.length > 0 && (
+                    <span className="wb-focus-count">{selectedTopics.length} selected</span>
+                  )}
+                </div>
+
+                {exploredSyllabus.note ? (
+                  <p className="wb-focus-empty">{exploredSyllabus.note}</p>
+                ) : (
+                  <div className="wb-focus-scroll">
+                    {exploredSyllabus.sections.map((section) => (
+                      <div key={section.id} className="wb-focus-section">
+                        {exploredSyllabus.sections.length > 1 && (
+                          <p className="wb-focus-section-title">{section.title}</p>
+                        )}
+                        <ul className="wb-focus-list">
+                          {section.topics.map((topic) => {
+                            const checked = selectedTopics.includes(topic.title);
+                            const limitReached =
+                              !checked && selectedTopics.length >= MAX_SUBJECT_FOCUS_TOPICS;
+                            return (
+                              <li key={topic.id}>
+                                <label
+                                  className={cn(
+                                    "wb-focus-topic",
+                                    checked && "wb-focus-topic--on",
+                                    limitReached && "wb-focus-topic--disabled",
+                                  )}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={disabled || processing || limitReached}
+                                    onChange={() => toggleTopic(topic.title)}
+                                    aria-label={topic.title}
+                                    className="sr-only"
+                                  />
+                                  <span className="wb-focus-check" aria-hidden="true">
+                                    {checked && <CheckCircle2 className="h-3.5 w-3.5" />}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="wb-focus-topic-title">{topic.title}</span>
+                                    {topic.detail && (
+                                      <span className="wb-focus-topic-detail">{topic.detail}</span>
+                                    )}
+                                  </span>
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="wb-focus-box" aria-labelledby="wb-past-years-title">
+                <div className="wb-focus-box-head">
+                  <span className="wb-focus-box-icon" aria-hidden="true">
+                    <BookOpen className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h5 id="wb-past-years-title" className="wb-focus-box-title">
+                      Past Questions
+                    </h5>
+                    <p className="wb-focus-box-hint">
+                      {exploreGuide.id === "government" && program === "jamb"
+                        ? "Pick years for exam-style practice questions."
+                        : `Choose up to ${MAX_SUBJECT_FOCUS_YEARS} years to focus on.`}
+                    </p>
+                  </div>
+                  {selectedYears.length > 0 && (
+                    <span className="wb-focus-count">{selectedYears.length} selected</span>
+                  )}
+                </div>
+
+                <div className="wb-focus-years" role="group" aria-label="Past-question years">
+                  {exploredSyllabus.years.map((year) => {
+                    const selected = selectedYears.includes(year);
+                    return (
+                      <button
+                        key={year}
+                        type="button"
+                        onClick={() => toggleYear(year)}
+                        disabled={
+                          disabled ||
+                          processing ||
+                          (!selected && selectedYears.length >= MAX_SUBJECT_FOCUS_YEARS)
+                        }
+                        aria-pressed={selected}
+                        className={cn("wb-chip", selected && "wb-chip--on")}
+                      >
+                        {year}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="wb-focus-box-foot">
+                  Your tutor uses these years for question style and difficulty, and will not invent a specific paper.
+                </p>
+              </section>
+            </div>
+
+            <section className="wb-focus-box" aria-labelledby="wb-focus-prompt-title">
+              <div className="wb-focus-box-head">
+                <span className="wb-focus-box-icon" aria-hidden="true">
+                  <FileText className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h5 id="wb-focus-prompt-title" className="wb-focus-box-title">
+                    Your prompt or file (optional)
+                  </h5>
+                  <p className="wb-focus-box-hint">
+                    Say exactly what to teach, or attach a PDF, document or photo to work from.
+                  </p>
+                </div>
+              </div>
+
+              <div className="wb-focus-prompt">
+                <textarea
+                  value={value}
+                  onChange={(event) => onChange(event.target.value)}
+                  rows={2}
+                  maxLength={600}
+                  placeholder={`E.g. Teach me the hardest parts of ${exploreGuide.label}, or ask about your attached file…`}
+                  aria-label={`Prompt or instructions for ${exploreGuide.label}`}
+                  className="wb-focus-textarea"
+                />
+                <div className="wb-focus-actions">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      disabled={disabled || processing}
+                      className="wb-tool"
+                      aria-label="Attach a file to this subject"
+                      title="Attach a file"
+                    >
+                      <FilePlus2 className="h-[18px] w-[18px]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cameraRef.current?.click()}
+                      disabled={disabled || processing}
+                      className="wb-tool"
+                      aria-label="Take a photo for this subject"
+                      title="Take a photo"
+                    >
+                      <Camera className="h-[18px] w-[18px]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => galleryRef.current?.click()}
+                      disabled={disabled || processing}
+                      className="wb-tool"
+                      aria-label="Choose a photo for this subject"
+                      title="Choose a photo"
+                    >
+                      <ImagePlus className="h-[18px] w-[18px]" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={startWithExploreFocus}
+                    disabled={disabled || processing}
+                    className="wb-cta wb-focus-start"
+                  >
+                    <span>Start {exploreGuide.label} lesson</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                {attachment && (
+                  <div className="wb-attach wb-focus-attach">
+                    {attachment.preview ? (
+                      <img src={attachment.preview} alt="" className="wb-attach-thumb" />
+                    ) : (
+                      <span className="wb-attach-icon">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="wb-attach-name">{attachment.name}</span>
+                    <button
+                      type="button"
+                      onClick={onClearAttachment}
+                      className="wb-attach-x"
+                      aria-label="Remove subject attachment"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+                {(selectedTopics.length > 0 || selectedYears.length > 0) && (
+                  <div className="wb-focus-summary">
+                    <span>
+                      {selectedTopics.length > 0 && `${selectedTopics.length} topic${selectedTopics.length === 1 ? "" : "s"}`}
+                      {selectedTopics.length > 0 && selectedYears.length > 0 ? " · " : ""}
+                      {selectedYears.length > 0 && `${selectedYears.length} year${selectedYears.length === 1 ? "" : "s"}`}
+                    </span>
+                    <button type="button" onClick={clearFocus} className="wb-focus-clear">
+                      Clear choices
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+          </motion.div>
+        )}
       </motion.section>
 
       <motion.section variants={rise} aria-labelledby="wb-starters-title" className="wb-section">
@@ -718,7 +1079,7 @@ export function BoardLauncher({
               <li key={starter}>
                 <button
                   type="button"
-                  onClick={() => onStart(selectedLabel, starter)}
+                  onClick={() => onStart(selectedLabel, starter, currentFocus)}
                   disabled={disabled}
                   className="wb-starter"
                 >

@@ -1659,7 +1659,11 @@
     list-style: none;
   }
 
+  /* The topic checkbox is visually hidden with `sr-only` (absolute). Keep it
+     anchored to this label; otherwise focusing a topic resolves against the
+     positioned whiteboard shell and scrolls the overflow-hidden page blank. */
   .wb-focus-topic {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 0.45rem;

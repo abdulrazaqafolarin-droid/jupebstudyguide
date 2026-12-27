@@ -297,6 +297,24 @@ export function BoardLauncher({
     });
   };
 
+  const startRequest = (request: string) => {
+    if (!currentFocus) {
+      onStart(selectedLabel, request, null);
+      return;
+    }
+    onStart(
+      selectedLabel,
+      buildSubjectFocusPrompt({
+        program,
+        subject: selectedLabel,
+        topics: currentFocus.syllabusTopics,
+        years: currentFocus.pastQuestionYears,
+        request,
+      }),
+      currentFocus,
+    );
+  };
+
   const submit = () => {
     if (!canSend) return;
     onAsk(selectedLabel, currentFocus);
@@ -686,7 +704,7 @@ export function BoardLauncher({
               <button
                 key={tool.id}
                 type="button"
-                onClick={() => onStart(selectedLabel, toolPrompt(tool.id, program, selectedLabel), currentFocus)}
+                onClick={() => startRequest(toolPrompt(tool.id, program, selectedLabel))}
                 disabled={disabled}
                 className="group flex items-start gap-2 rounded-xl border border-border/60 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-primary/35 hover:bg-primary/[0.05] disabled:opacity-50"
                 aria-label={`${tool.label}: ${tool.description}`}
@@ -1079,7 +1097,7 @@ export function BoardLauncher({
               <li key={starter}>
                 <button
                   type="button"
-                  onClick={() => onStart(selectedLabel, starter, currentFocus)}
+                  onClick={() => startRequest(starter)}
                   disabled={disabled}
                   className="wb-starter"
                 >

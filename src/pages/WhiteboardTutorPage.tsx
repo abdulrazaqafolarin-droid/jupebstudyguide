@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, BookOpen, Flag, History, PersonStanding, Plus, Share2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Flag, History, PersonStanding, Plus, Share2, Target } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -60,9 +60,14 @@ import {
   type WhiteboardLearnerMemory,
 } from "@/lib/whiteboard-learner-memory";
 import {
+  buildSubjectFocusPrompt,
   normalizeSubjectFocus,
   type WhiteboardSubjectFocus,
 } from "@/lib/whiteboard-subject-focus";
+import {
+  focusItemShortLabel,
+  resolveWhiteboardFocusProgress,
+} from "@/lib/whiteboard-focus-progress";
 import {
   MAX_TUTOR_PDF_SOURCE_BYTES,
   buildSourceExcerpt,
@@ -118,6 +123,8 @@ interface TurnAttachments {
   attachment: AttachmentPayload | null;
   /** Direct PDF materials that belong to the lesson for this turn. */
   materials: AttachmentPayload[];
+  /** Intent/options for this turn, so Retry advances the same focus item. */
+  options?: TurnOptions;
 }
 
 interface PlanPreviewState {
@@ -1194,6 +1201,16 @@ export default function WhiteboardTutorPage() {
       const previousStepCount = base.board?.steps.length ?? 0;
       const turnIntent: WhiteboardTurnIntent =
         turnOptions?.intent ?? (base.board ? "follow_up" : "lesson");
+      const focusAdvancing =
+        turnIntent === "continue" || (turnIntent === "lesson" && !base.board);
+      const focusProgress = resolveWhiteboardFocusProgress(
+        {
+          syllabusTopics: base.settings?.syllabusTopics,
+          pastQuestionYears: base.settings?.pastQuestionYears,
+        },
+        base.settings?.focusCompleted,
+        { advancing: focusAdvancing, hasBoard: Boolean(base.board?.steps.length) },
+      );
       stopDrawingTimer();
       stopNarration();
       clearPrefetch();
@@ -1308,6 +1325,7 @@ export default function WhiteboardTutorPage() {
       attachmentCache.current.set(userMessage.id, {
         attachment: payload,
         materials: materialAttachments,
+        options: turnOptions ? { ...turnOptions } : undefined,
       });
 
       const titleHint = base.subject ? `${base.subject} lesson` : "Whiteboard lesson";
@@ -1419,6 +1437,7 @@ export default function WhiteboardTutorPage() {
           diagnostic: base.settings?.diagnostic ?? true,
           syllabusTopics: base.settings?.syllabusTopics ?? null,
           pastQuestionYears: base.settings?.pastQuestionYears ?? null,
+          focusCompleted: base.settings?.focusCompleted ?? null,
         });
       } catch (error) {
         // Crashed sessions or odd legacy context must never leave the composer
@@ -1440,6 +1459,7 @@ export default function WhiteboardTutorPage() {
             diagnostic: base.settings?.diagnostic ?? true,
             syllabusTopics: base.settings?.syllabusTopics ?? null,
             pastQuestionYears: base.settings?.pastQuestionYears ?? null,
+            focusCompleted: base.settings?.focusCompleted ?? null,
           });
         } catch (fallbackError) {
           console.warn("[whiteboard] prompt build failed", fallbackError);
@@ -1610,6 +1630,13 @@ export default function WhiteboardTutorPage() {
               boardChanged && !preserved
                 ? (previous.boardVersion ?? 0) + 1
                 : previous.boardVersion,
+            settings:
+              focusProgress.canAdvance && resolved.op === "replace"
+                ? {
+                    ...(previous.settings ?? {}),
+                    focusCompleted: focusProgress.afterAdvance,
+                  }
+                : previous.settings,
             endedAt: undefined,
             updatedAt: Date.now(),
             messages: previous.messages.map((message) =>
@@ -1841,6 +1868,8 @@ export default function WhiteboardTutorPage() {
         focus?.syllabusTopics,
         focus?.pastQuestionYears,
       );
+      const hasFocus =
+        cleanFocus.syllabusTopics.length > 0 || cleanFocus.pastQuestionYears.length > 0;
       const withSetup: WhiteboardSession = {
         ...base,
         settings: {
@@ -1854,6 +1883,7 @@ export default function WhiteboardTutorPage() {
           ...(cleanFocus.pastQuestionYears.length
             ? { pastQuestionYears: cleanFocus.pastQuestionYears }
             : {}),
+          ...(hasFocus ? { focusCompleted: 0 } : {}),
         },
       };
       const session: WhiteboardSession = pendingSources.length
@@ -2035,7 +2065,13 @@ export default function WhiteboardTutorPage() {
       messages: current.messages.slice(0, lastUserIndex),
     };
     setStreamError(null);
-    void runTurn(base, lastUser.content, cached?.attachment ?? null, cached?.materials);
+    void runTurn(
+      base,
+      lastUser.content,
+      cached?.attachment ?? null,
+      cached?.materials,
+      cached?.options,
+    );
   }, [busy, runTurn]);
 
   const pendingPayload = useCallback((): AttachmentPayload | null => (attachment
@@ -2062,8 +2098,32 @@ export default function WhiteboardTutorPage() {
       const prompt = text || (directPdf ? MATERIAL_LESSON_PROMPT : PHOTO_LESSON_PROMPT);
       if (options.clearDraft !== false) setInput("");
       clearAttachment();
-      if (current) void runTurn(current, prompt, payload);
-      else startLesson(options.subjectOverride ?? null, prompt, payload, options.focusOverride ?? null);
+      if (current) {
+        void runTurn(current, prompt, payload);
+        return;
+      }
+      const nextFocus = options.focusOverride
+        ? normalizeSubjectFocus(
+            options.focusOverride.syllabusTopics,
+            options.focusOverride.pastQuestionYears,
+          )
+        : null;
+      const hasFocus = Boolean(
+        nextFocus &&
+          (nextFocus.syllabusTopics.length > 0 || nextFocus.pastQuestionYears.length > 0),
+      );
+      const subjectLabel = options.subjectOverride ?? null;
+      const startPrompt =
+        hasFocus && nextFocus
+          ? buildSubjectFocusPrompt({
+              program: programId,
+              subject: subjectLabel,
+              topics: nextFocus.syllabusTopics,
+              years: nextFocus.pastQuestionYears,
+              request: text || prompt,
+            })
+          : prompt;
+      startLesson(subjectLabel, startPrompt, payload, nextFocus);
     },
     [
       busy,
@@ -2071,6 +2131,7 @@ export default function WhiteboardTutorPage() {
       isProcessing,
       pendingPayload,
       pendingSources,
+      programId,
       runTurn,
       sharedView,
       startLesson,
@@ -2809,6 +2870,37 @@ export default function WhiteboardTutorPage() {
       narrationStatus !== "idle",
   );
   const tutorVoiceError = Boolean(streamError) || phase === "error";
+  const focusDisplay = useMemo(() => {
+    if (!active) return null;
+    const progress = resolveWhiteboardFocusProgress(
+      {
+        syllabusTopics: active.settings?.syllabusTopics,
+        pastQuestionYears: active.settings?.pastQuestionYears,
+      },
+      active.settings?.focusCompleted,
+      { advancing: false, hasBoard: Boolean(active.board?.steps.length) },
+    );
+    if (progress.total === 0) return null;
+    const currentLabel = progress.active
+      ? `Focus ${progress.active.position} of ${progress.total}: ${focusItemShortLabel(progress.active)}`
+      : `Selected focus complete (${progress.total} of ${progress.total})`;
+    const badge = progress.active
+      ? progress.active.kind === "topic"
+        ? "Syllabus"
+        : "Exam style"
+      : "Complete";
+    const nextLabel =
+      progress.next && progress.next.position !== progress.active?.position
+        ? focusItemShortLabel(progress.next)
+        : null;
+    return {
+      completed: progress.completed,
+      total: progress.total,
+      currentLabel,
+      badge,
+      nextLabel,
+    };
+  }, [active]);
   const canContinueLesson = Boolean(
     active &&
       currentBoard?.steps.length &&
@@ -2989,6 +3081,37 @@ export default function WhiteboardTutorPage() {
           splitDragging && "select-none",
         )}
       >
+        {active && !sharedView && focusDisplay && (
+          <div
+            className="flex shrink-0 items-center gap-2 rounded-xl border border-border/60 bg-card/75 px-2.5 py-1.5 text-[10.5px] shadow-sm"
+            role="status"
+            aria-live="polite"
+            aria-label={`Subject focus progress: ${focusDisplay.currentLabel}`}
+            data-whiteboard-focus-progress=""
+            data-focus-completed={focusDisplay.completed}
+            data-focus-total={focusDisplay.total}
+          >
+            <span
+              className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
+              aria-hidden="true"
+            >
+              <Target className="h-3 w-3" />
+            </span>
+            <span
+              className="min-w-0 flex-1 truncate font-semibold text-foreground/90"
+              title={
+                focusDisplay.nextLabel
+                  ? `${focusDisplay.currentLabel} · Next: ${focusDisplay.nextLabel}`
+                  : focusDisplay.currentLabel
+              }
+            >
+              {focusDisplay.currentLabel}
+            </span>
+            <span className="shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
+              {focusDisplay.badge}
+            </span>
+          </div>
+        )}
         <div
           className={cn(
             "relative flex min-h-0 flex-col",

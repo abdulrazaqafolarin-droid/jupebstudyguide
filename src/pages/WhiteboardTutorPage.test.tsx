@@ -182,11 +182,178 @@ describe("WhiteboardTutorPage", () => {
     expect(followPrompt).toContain("--- STUDENT SUBJECT FOCUS ---");
     expect(followPrompt).toContain('"Particle Kinetics"');
     expect(followPrompt).toContain("2024, 2022");
+    expect(followPrompt).toContain(
+      'CURRENT focus item (1 of 3): Syllabus topic "Particle Kinetics"',
+    );
+    expect(followPrompt).not.toContain("CURRENT focus item (2 of 3)");
 
     await waitFor(() => {
       const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
       expect(raw).toContain('"syllabusTopics":["Particle Kinetics"]');
       expect(raw).toContain('"pastQuestionYears":[2024,2022]');
+      expect(raw).toContain('"focusCompleted":1');
+    });
+  });
+
+  it("advances selected focus one item at a time with Keep teaching and persists progress", async () => {
+    emitReply();
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Particle Kinetics" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Thermodynamics" }));
+    const years = screen.getByRole("group", { name: "Past-question years" });
+    fireEvent.click(within(years).getByRole("button", { name: "2024" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Physics lesson" }));
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [firstSystem, firstMessages] = mocks.streamChat.mock.calls[0];
+    expect(firstSystem).toContain(
+      'CURRENT focus item (1 of 3): Syllabus topic "Particle Kinetics"',
+    );
+    expect(firstSystem).toMatch(/Do not cover DONE or UPCOMING items yet/i);
+    expect((firstMessages as Array<{ content: string }>).at(-1)?.content).toContain(
+      '1) syllabus topic "Particle Kinetics"; 2) syllabus topic "Thermodynamics"; 3) 2024 exam-style practice',
+    );
+    expect(await screen.findByText("Focus 1 of 3: Particle Kinetics")).toBeInTheDocument();
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"focusCompleted":1');
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Keep teaching" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [secondSystem, secondMessages] = mocks.streamChat.mock.calls[1];
+    expect(secondSystem).toContain('CURRENT focus item (2 of 3): Syllabus topic "Thermodynamics"');
+    expect(secondSystem).toMatch(/\[DONE\].*"Particle Kinetics"/);
+    expect(secondSystem).toMatch(/\[UPCOMING\].*2024/);
+    const secondUser = (secondMessages as Array<{ content: string }>).at(-1)?.content;
+    expect(secondUser).toContain('Continue with the next selected syllabus topic ONLY: "Thermodynamics"');
+    expect(secondUser).not.toContain("Particle Kinetics");
+    expect(await screen.findByText("Focus 2 of 3: Thermodynamics")).toBeInTheDocument();
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"focusCompleted":2');
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Keep teaching" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(3));
+    const [thirdSystem, thirdMessages] = mocks.streamChat.mock.calls[2];
+    expect(thirdSystem).toContain("CURRENT focus item (3 of 3): Past-question year 2024");
+    expect(thirdSystem).toMatch(/ONE original exam-style question matched to 2024's style/i);
+    const thirdUser = (thirdMessages as Array<{ content: string }>).at(-1)?.content;
+    expect(thirdUser).toContain(
+      "Continue with the next selected past-question year ONLY: 2024 as original exam-style practice",
+    );
+    expect(thirdUser).toMatch(/never claim it is an actual 2024 paper/i);
+    expect(
+      await screen.findByText("Selected focus complete (3 of 3)"),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"focusCompleted":3');
+    });
+
+    emitReply();
+    fireEvent.click(await screen.findByRole("button", { name: "Keep teaching" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(4));
+    const [fourthSystem, fourthMessages] = mocks.streamChat.mock.calls[3];
+    expect(fourthSystem).toMatch(/Focus (?:progress )?complete/);
+    expect(fourthSystem).not.toContain("[CURRENT]");
+    expect((fourthMessages as Array<{ content: string }>).at(-1)?.content).toContain(
+      "All selected focus items have been taught; do not repeat them.",
+    );
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"focusCompleted":3');
+    });
+  });
+
+  it("keeps selected focus when a launcher ask or starter sends the first turn", async () => {
+    emitReply();
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Thermodynamics" }));
+    const years = screen.getByRole("group", { name: "Past-question years" });
+    fireEvent.click(within(years).getByRole("button", { name: "2024" }));
+
+    const input = screen.getByLabelText("Ask the whiteboard tutor a question");
+    fireEvent.change(input, { target: { value: "Focus on heat engines" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to the tutor" }));
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [firstSystem, firstMessages] = mocks.streamChat.mock.calls[0];
+    expect(firstSystem).toContain(
+      'CURRENT focus item (1 of 2): Syllabus topic "Thermodynamics"',
+    );
+    const firstUser = (firstMessages as Array<{ content: string }>).at(-1)?.content;
+    expect(firstUser).toContain("Focus on heat engines");
+    expect(firstUser).toContain('1) syllabus topic "Thermodynamics"');
+    expect(firstUser).toContain("2) 2024 exam-style practice");
+
+    await screen.findByText("Horizontal and vertical motion are independent.");
+    fireEvent.click(screen.getByRole("button", { name: "New lesson" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Particle Kinetics" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Why does a projectile follow a curved path?" }),
+    );
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    const [starterSystem, starterMessages] = mocks.streamChat.mock.calls[1];
+    expect(starterSystem).toContain(
+      'CURRENT focus item (1 of 1): Syllabus topic "Particle Kinetics"',
+    );
+    const starterUser = (starterMessages as Array<{ content: string }>).at(-1)?.content;
+    expect(starterUser).toContain("Why does a projectile follow a curved path?");
+    expect(starterUser).toContain('1) syllabus topic "Particle Kinetics"');
+  });
+
+  it("retries Keep teaching as the same next focus item without skipping it", async () => {
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Particle Kinetics" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Thermodynamics" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Physics lesson" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Focus 1 of 2: Particle Kinetics")).toBeInTheDocument();
+
+    mocks.streamChat.mockImplementationOnce(
+      async (_system: string, _messages: unknown, callbacks: { onError: (message: string) => void }) => {
+        callbacks.onError("The connection dropped. Check your internet and try again.");
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Keep teaching" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    expect(
+      await screen.findByText("The connection dropped. Check your internet and try again."),
+    ).toBeInTheDocument();
+
+    emitReply();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(3));
+    const [retrySystem, retryMessages] = mocks.streamChat.mock.calls[2];
+    expect(retrySystem).toContain('CURRENT focus item (2 of 2): Syllabus topic "Thermodynamics"');
+    const retryUser = (retryMessages as Array<{ content: string }>).at(-1)?.content;
+    expect(retryUser).toContain('Continue with the next selected syllabus topic ONLY: "Thermodynamics"');
+    expect(await screen.findByText("Selected focus complete (2 of 2)")).toBeInTheDocument();
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"focusCompleted":2');
     });
   });
 
@@ -885,13 +1052,20 @@ describe("WhiteboardTutorPage", () => {
   });
 
   it("opens a shared lesson as a read-only copy", async () => {
+    const baseShared = createSession({
+      title: "Shared redox",
+      subject: "Chemistry",
+      examProgram: "jupeb",
+      now: 1,
+    });
     const shared = {
-      ...createSession({
-        title: "Shared redox",
-        subject: "Chemistry",
-        examProgram: "jupeb",
-        now: 1,
-      }),
+      ...baseShared,
+      settings: {
+        ...baseShared.settings,
+        syllabusTopics: ["Redox reactions"],
+        pastQuestionYears: [2024],
+        focusCompleted: 1,
+      },
       board: {
         title: "Shared redox",
         steps: [
@@ -914,5 +1088,6 @@ describe("WhiteboardTutorPage", () => {
     expect(screen.getByText("Shared lesson · read only")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start my own" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Ask the whiteboard tutor")).toBeNull();
+    expect(document.querySelector("[data-whiteboard-focus-progress]")).toBeNull();
   });
 });

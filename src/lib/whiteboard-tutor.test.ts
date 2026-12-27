@@ -111,6 +111,10 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toContain("2024, 2023, 2022");
     expect(prompt).not.toContain("1900");
     expect(prompt).toMatch(/never invent a specific past question/i);
+    expect(prompt).toContain('CURRENT focus item (1 of 9): Syllabus topic "Particle Kinetics"');
+    expect(prompt).toContain("[CURRENT] Syllabus topic \"Particle Kinetics\"");
+    expect(prompt).toContain("[UPCOMING] Syllabus topic \"Waves\"");
+    expect(prompt).toMatch(/Do not cover DONE or UPCOMING items yet/i);
     expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
   });
 
@@ -132,6 +136,136 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
     expect(prompt).toContain("--- STUDENT SUBJECT FOCUS ---");
     expect(prompt).toContain("2026, 2025");
+  });
+
+  it("never exceeds the prompt cap for a full live board and keeps the current focus", () => {
+    const longSteps = Array.from({ length: 6 }, (_, index) => ({
+      kind: "concept",
+      label: `Step ${index + 1} ${"L".repeat(80)}`,
+      body: `Body ${index + 1} ${"B".repeat(240)}`,
+      latex: `x_{${index}} = ${"y + ".repeat(30)}1`,
+      speak: `Spoken explanation ${index + 1}. ${"Natural teaching sentence with detail. ".repeat(12)}`,
+    }));
+    const board = parseBoardLesson(
+      `<board>${JSON.stringify({ title: "A full live board ".repeat(8), steps: longSteps })}</board>`,
+    );
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      diagnostic: true,
+      studentName: "Chidera Nwankwo",
+      priorKnowledge: "I know basic motion and vectors. ".repeat(8),
+      confidence: "shaky",
+      goal: "exam",
+      character: "storyteller",
+      language: "en",
+      syllabusTopics: ["Particle Kinetics", "Waves"],
+      pastQuestionYears: [2024],
+      focusCompleted: 1,
+      learnerContext: "Checkpoint record: " + "Resolving vectors; ".repeat(20),
+      masteryContext: "Weighted evidence: " + "Projectile motion; ".repeat(20),
+      sourceContext: "Long material excerpt. ".repeat(500),
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 6,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(prompt).toContain("--- LESSON STATE");
+    expect(prompt).toContain('Board on screen: "A full live board');
+    expect(prompt).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(prompt).toContain('Syllabus topic "Waves"');
+    expect(prompt).toMatch(/Focus 2\/3: Syllabus topic "Waves"|CURRENT focus item \(2 of 3\): Syllabus topic "Waves"/);
+    expect(prompt).toMatch(/Teach ONLY this item now|ONLY this current syllabus topic this chapter/i);
+    expect(prompt).toContain("CONTINUE LESSON");
+  });
+
+  it("teaches selected focus items one by one and advances only on continue", () => {
+    const board = parseBoardLesson(validBoard);
+    const focus = {
+      program: "jupeb" as const,
+      subject: "Physics",
+      mode: "live" as const,
+      diagnostic: true,
+      syllabusTopics: ["Particle Kinetics", "Waves"],
+      pastQuestionYears: [2024],
+    };
+    const opening = buildWhiteboardSystemPrompt({ ...focus, focusCompleted: 0 });
+    expect(opening).toContain('CURRENT focus item (1 of 3): Syllabus topic "Particle Kinetics"');
+    expect(opening).toContain("[CURRENT] Syllabus topic \"Particle Kinetics\"");
+    expect(opening).toContain("[UPCOMING] Syllabus topic \"Waves\"");
+    expect(opening).toContain("[UPCOMING] Past-question year 2024");
+
+    const followUp = buildWhiteboardSystemPrompt({
+      ...focus,
+      focusCompleted: 1,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+    });
+    expect(followUp).toContain('CURRENT focus item (1 of 3): Syllabus topic "Particle Kinetics"');
+    expect(followUp).not.toContain("CURRENT focus item (2 of 3)");
+    expect(followUp).toMatch(/do not advance to UPCOMING items/i);
+
+    const nextTopic = buildWhiteboardSystemPrompt({
+      ...focus,
+      focusCompleted: 1,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(nextTopic).toContain('CURRENT focus item (2 of 3): Syllabus topic "Waves"');
+    expect(nextTopic).toContain('[DONE] "Particle Kinetics"');
+    expect(nextTopic).toContain('[CURRENT] "Waves"');
+    expect(nextTopic).toContain("[UPCOMING] 2024");
+    expect(nextTopic).toMatch(/ONLY this current syllabus topic this chapter/i);
+
+    const nextYear = buildWhiteboardSystemPrompt({
+      ...focus,
+      focusCompleted: 2,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(nextYear).toContain("CURRENT focus item (3 of 3): Past-question year 2024");
+    expect(nextYear).toMatch(/ONE original exam-style question matched to 2024's style/i);
+    expect(nextYear).toMatch(/Never claim it is a real 2024 paper/i);
+
+    const complete = buildWhiteboardSystemPrompt({
+      ...focus,
+      focusCompleted: 3,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(complete).toContain("Focus progress complete: all 3 selected");
+    expect(complete).not.toContain("CURRENT focus item (");
+    expect(complete).not.toContain("[CURRENT]");
   });
 
   it("builds a launcher prompt for the active programme", () => {
@@ -1313,6 +1447,41 @@ describe("lesson setup, diagnostic opening and compact grounding", () => {
     });
     expect(normalized.settings?.syllabusTopics).toEqual(["Particle Kinetics", "Waves"]);
     expect(normalized.settings?.pastQuestionYears).toEqual([2024, 2022]);
+    expect(normalized.settings?.focusCompleted).toBe(0);
+
+    const legacyBoard = parseBoardLesson(validBoard);
+    const legacy = normalizeSession({
+      ...fresh,
+      board: legacyBoard,
+      settings: { syllabusTopics: ["Particle Kinetics"], pastQuestionYears: [2024, 2022] },
+    });
+    expect(legacy.settings?.focusCompleted).toBe(1);
+
+    expect(
+      normalizeSession({
+        ...fresh,
+        settings: {
+          syllabusTopics: ["Particle Kinetics"],
+          pastQuestionYears: [2024, 2022],
+          focusCompleted: 99,
+        },
+      }).settings?.focusCompleted,
+    ).toBe(3);
+    expect(
+      normalizeSession({
+        ...fresh,
+        settings: {
+          syllabusTopics: ["Particle Kinetics"],
+          focusCompleted: "bad" as never,
+        },
+      }).settings?.focusCompleted,
+    ).toBe(0);
+    expect(
+      normalizeSession({
+        ...fresh,
+        settings: { focusCompleted: 2 },
+      }).settings?.focusCompleted,
+    ).toBeUndefined();
   });
 
   it("turns the opening diagnostic into first-checkpoint-after-step-2 guidance live only", () => {

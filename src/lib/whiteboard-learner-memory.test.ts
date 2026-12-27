@@ -179,4 +179,52 @@ describe("whiteboard learner memory", () => {
     expect(clean).not.toContain("repair the checkpoint");
     expect(clean).not.toContain("revisit the checkpoint");
   });
+
+  it("advances through selected focus items one by one and keeps weak-checkpoint repair", () => {
+    const focus = {
+      syllabusTopics: ["Particle Kinetics", "Waves"],
+      pastQuestionYears: [2024],
+    };
+    const nextTopic = buildContinueLessonPrompt(
+      sessionWith({
+        settings: { ...focus, focusCompleted: 1 },
+      }),
+    );
+    expect(nextTopic).toContain(
+      'Continue with the next selected syllabus topic ONLY: "Waves".',
+    );
+    expect(nextTopic).toMatch(/do not cover later selected items yet/i);
+    expect(nextTopic).not.toContain("Particle Kinetics");
+
+    const nextYear = buildContinueLessonPrompt(
+      sessionWith({
+        settings: { ...focus, focusCompleted: 2 },
+      }),
+    );
+    expect(nextYear).toContain(
+      "Continue with the next selected past-question year ONLY: 2024 as original exam-style practice.",
+    );
+    expect(nextYear).toMatch(/never claim it is an actual 2024 paper/i);
+    expect(nextYear).toMatch(/do not cover later selected items yet/i);
+
+    const complete = buildContinueLessonPrompt(
+      sessionWith({
+        settings: { ...focus, focusCompleted: 3 },
+      }),
+    );
+    expect(complete).toContain("All selected focus items have been taught; do not repeat them.");
+    expect(complete).not.toContain("next selected syllabus topic ONLY");
+
+    const weak = buildContinueLessonPrompt(
+      sessionWith({
+        settings: { ...focus, focusCompleted: 1 },
+        checkpointState: { "q-ohm": "incorrect" },
+        answers: { "q-ohm": 0 },
+      }),
+    );
+    expect(weak).toContain("repair the checkpoint I got wrong");
+    expect(weak).toContain(
+      'then continue with the next selected syllabus topic ONLY: "Waves".',
+    );
+  });
 });

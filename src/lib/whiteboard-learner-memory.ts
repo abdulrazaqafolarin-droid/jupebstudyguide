@@ -1,4 +1,5 @@
 import type { BoardQuestion, TutorMode, WhiteboardSession } from "./whiteboard-tutor";
+import { resolveWhiteboardFocusProgress } from "./whiteboard-focus-progress";
 
 /**
  * Lightweight learner memory for the Whiteboard Tutor.
@@ -328,18 +329,37 @@ export function findWeakCheckpoint(
  * gap, the next chapter opens by repairing it instead of marching forward.
  */
 export function buildContinueLessonPrompt(session: WhiteboardSession): string {
-  const base =
-    "Keep teaching. Continue with the next high-yield idea that builds on this lesson without repeating what is already on the board. Put the next idea, a worked example and the exam trap on the board, then explain it.";
+  const progress = resolveWhiteboardFocusProgress(
+    {
+      syllabusTopics: session.settings?.syllabusTopics,
+      pastQuestionYears: session.settings?.pastQuestionYears,
+    },
+    session.settings?.focusCompleted,
+    { advancing: true, hasBoard: Boolean(session.board?.steps.length) },
+  );
+  const active = progress.active;
+  const hasFocus = progress.total > 0;
+  const nextClause = active
+    ? active.kind === "topic"
+      ? `continue with the next selected syllabus topic ONLY: "${active.title}". Teach one complete chapter on "${active.title}" with a worked example and the exam trap; do not cover later selected items yet.`
+      : `continue with the next selected past-question year ONLY: ${active.year} as original exam-style practice. Create ONE original exam-style question matched to ${active.year}'s style and difficulty, show the worked solution and exam trap, and never claim it is an actual ${active.year} paper or invent a recalled question or answer key. Do not cover later selected items yet.`
+    : `continue with the next high-yield idea that builds on this lesson without repeating what is already on the board.${
+        hasFocus ? " All selected focus items have been taught; do not repeat them." : ""
+      }`;
+  const capitalized = nextClause.charAt(0).toUpperCase() + nextClause.slice(1);
+  const base = active
+    ? `Keep teaching. ${capitalized}`
+    : `Keep teaching. ${capitalized} Put the next idea, a worked example and the exam trap on the board, then explain it.`;
   const weak = findWeakCheckpoint(session);
   if (!weak) return base;
 
   const prompt = cleanText(weak.question.prompt, 140);
   if (weak.status === "skipped") {
-    return `Keep teaching. Before moving on, revisit the checkpoint I skipped: "${prompt}". Reteach the idea behind it with one fresh example and one new check question, then continue with the next high-yield idea that builds on this lesson without repeating what is already on the board.`;
+    return `Keep teaching. Before moving on, revisit the checkpoint I skipped: "${prompt}". Reteach the idea behind it with one fresh example and one new check question, then ${nextClause}`;
   }
 
   const explanation = cleanText(weak.question.explanation, 140);
   const chosen = weak.chosen || "(no answer)";
   const correct = weak.correctAnswer || "(see explanation)";
-  return `Keep teaching. Before moving on, repair the checkpoint I got wrong: "${prompt}". I answered "${chosen}"; the correct answer is "${correct}".${explanation ? ` The board's explanation was: "${explanation}".` : ""} Name my misconception, reteach it with one fresh example and one new check question, then continue with the next high-yield idea that builds on this lesson without repeating what is already on the board.`;
+  return `Keep teaching. Before moving on, repair the checkpoint I got wrong: "${prompt}". I answered "${chosen}"; the correct answer is "${correct}".${explanation ? ` The board's explanation was: "${explanation}".` : ""} Name my misconception, reteach it with one fresh example and one new check question, then ${nextClause}`;
 }

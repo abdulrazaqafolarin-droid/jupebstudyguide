@@ -64,6 +64,10 @@ describe("whiteboard subject focus", () => {
     expect(prompt).toMatch(/Types of Motion/);
     expect(prompt).toContain("2024, 2022");
     expect(prompt).toMatch(/do not claim a specific question/i);
+    expect(prompt).toContain("ONE item per chapter");
+    expect(prompt).toContain("1) syllabus topic \"Particle Kinetics\"");
+    expect(prompt).toContain("2) 2024 exam-style practice");
+    expect(prompt).toContain("Start with item 1 only");
   });
 
   it("generates a topic-led prompt without typed text and a high-yield prompt when empty", () => {
@@ -74,6 +78,18 @@ describe("whiteboard subject focus", () => {
     });
     expect(topicLed).toContain("JAMB");
     expect(topicLed).toContain('"Waves"');
+    expect(topicLed).toContain("ONE AT A TIME");
+    expect(topicLed).toContain("Start with item 1 only");
+
+    const yearsOnly = buildSubjectFocusPrompt({
+      program: "jamb",
+      subject: "Physics",
+      years: [2024, 2022],
+    });
+    expect(yearsOnly).toContain("1) 2024 exam-style practice");
+    expect(yearsOnly).toContain("2) 2022 exam-style practice");
+    expect(yearsOnly).toContain("Start with item 1 only");
+    expect(yearsOnly).toMatch(/Never claim.*actual 2024 paper/i);
 
     const fallback = buildSubjectFocusPrompt({
       program: "jupeb",

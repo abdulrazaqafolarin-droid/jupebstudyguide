@@ -1,4 +1,9 @@
 import { CORE_TEACHING_TECHNIQUES } from "./prompts";
+import {
+  focusItemLabel,
+  normalizeSubjectFocusValues,
+  resolveWhiteboardFocusProgress,
+} from "./whiteboard-focus-progress";
 
 /**
  * Whiteboard Tutor — model contract, board parsing, ink geometry and session
@@ -541,6 +546,8 @@ export interface WhiteboardLessonSettings {
   syllabusTopics?: string[];
   /** Past-question years the student chose as exam-style focus. */
   pastQuestionYears?: number[];
+  /** How many selected focus items have been taught in order (0..total). */
+  focusCompleted?: number;
 }
 
 export interface WhiteboardLessonStats {
@@ -923,10 +930,21 @@ export function mergeGroundingReferences(
   return output;
 }
 
+export type WhiteboardContextDetail = "full" | "compact" | "outline";
+
 /** Compact state block so the tutor knows the board it already drew. */
-export function buildWhiteboardContextBlock(context: WhiteboardTurnContext): string {
+export function buildWhiteboardContextBlock(
+  context: WhiteboardTurnContext,
+  detail: WhiteboardContextDetail = "full",
+): string {
   const board = context.board ?? null;
   const lines: string[] = [];
+  const labelLimit = detail === "full" ? 52 : detail === "compact" ? 44 : 32;
+  const bodyLimit = detail === "full" ? 180 : detail === "compact" ? 100 : 40;
+  const latexLimit = detail === "full" ? 120 : detail === "compact" ? 60 : 28;
+  const promptLimit = detail === "full" ? 160 : detail === "compact" ? 110 : 56;
+  const optionLimit = detail === "full" ? 60 : detail === "compact" ? 32 : 20;
+  const correctLimit = detail === "full" ? 120 : detail === "compact" ? 72 : 36;
   if (board) {
     lines.push(`Board on screen: "${clampText(board.title, 72)}"`);
     if (context.mode === "live" || context.revealedCount !== undefined) {
@@ -943,17 +961,31 @@ export function buildWhiteboardContextBlock(context: WhiteboardTurnContext): str
     ) {
       const focused = board.steps[context.focusStepIndex];
       lines.push(
-        `Student focus: step ${context.focusStepIndex + 1} (${clampText(focused.label, 52)}).`,
+        `Student focus: step ${context.focusStepIndex + 1} (${clampText(focused.label, labelLimit)}).`,
       );
     }
     lines.push("Steps already on the board (never repeat these):");
     board.steps.forEach((step, index) => {
+      if (detail === "outline") {
+        const latex = step.latex ? ` | ${clampText(step.latex, latexLimit)}` : "";
+        lines.push(
+          `${index + 1}. ${clampText(step.label, labelLimit)}: ${clampText(step.body, bodyLimit)}${latex}`,
+        );
+        return;
+      }
       const kind = step.kind === "step" ? "" : `[${step.kind}] `;
-      const latex = step.latex ? ` | latex: ${clampText(step.latex, 120)}` : "";
+      const latex = step.latex ? ` | latex: ${clampText(step.latex, latexLimit)}` : "";
       const visual = step.visual ? ` | visual: ${step.visual.kind}` : "";
-      const speak = step.speak ? ` | speak: ${clampText(step.speak, 180)}` : "";
+      // Spoken scripts are useful context only in the full variant; dropping
+      // them from compact/outline variants keeps large boards inside the cap.
+      const speak =
+        detail === "full" && step.speak
+          ? ` | speak: ${clampText(step.speak, 180)}`
+          : detail === "compact" && step.speak
+            ? ` | speak: ${clampText(step.speak, 60)}`
+            : "";
       lines.push(
-        `${index + 1}. ${kind}${clampText(step.label, 52)}: ${clampText(step.body, 180)}${latex}${visual}${speak}`,
+        `${index + 1}. ${kind}${clampText(step.label, labelLimit)}: ${clampText(step.body, bodyLimit)}${latex}${visual}${speak}`,
       );
     });
 
@@ -984,23 +1016,31 @@ export function buildWhiteboardContextBlock(context: WhiteboardTurnContext): str
           question.kind === "short_answer"
             ? (question.acceptedAnswers ?? []).join(" / ")
             : question.options[question.correctIndex] ?? "";
+        if (detail === "outline") {
+          lines.push(
+            `${index + 1}. after step ${question.afterStep}: "${clampText(question.prompt, promptLimit)}" | ${result} | correct: ${clampText(correct, correctLimit)}`,
+          );
+          return;
+        }
         const choices = question.options.length
           ? question.options
               .map(
                 (option, optionIndex) =>
-                  `${String.fromCharCode(65 + optionIndex)}) ${clampText(option, 60)}`,
+                  `${String.fromCharCode(65 + optionIndex)}) ${clampText(option, optionLimit)}`,
               )
               .join(", ")
           : "short answer";
         lines.push(
-          `${index + 1}. after step ${question.afterStep}: "${clampText(question.prompt, 160)}" | choices: ${choices} | correct: ${clampText(correct, 120)} | ${result}`,
+          `${index + 1}. after step ${question.afterStep}: "${clampText(question.prompt, promptLimit)}" | choices: ${choices} | correct: ${clampText(correct, correctLimit)} | ${result}`,
         );
       });
     }
   }
 
   if (context.selectionText?.trim()) {
-    lines.push(`Circled on the board by the student: "${clampText(context.selectionText, 500)}"`);
+    lines.push(
+      `Circled on the board by the student: "${clampText(context.selectionText, detail === "full" ? 500 : detail === "compact" ? 220 : 140)}"`,
+    );
   }
   if (context.checkpointFocus) {
     const questions = board?.questions ?? [];
@@ -1023,7 +1063,7 @@ function buildTurnIntentRules(
 ): string {
   if (intent === "continue") {
     return `
-- CONTINUE LESSON: the student wants the next part of the lesson. Teach the next logical high-yield idea that builds on the previous board without repeating its steps or examples. If they are continuing after a missed or skipped checkpoint (or name a weak skill), open the fresh board by repairing that specific misconception with a new example and one check question before teaching the next idea. Return a fresh plan and a fresh full board (3 to 6 steps); the new board replaces the previous one. Make it feel like the next chapter from the same tutor, not a reset.`;
+- CONTINUE LESSON: the student wants the next part of the lesson. If STUDENT SUBJECT FOCUS has a CURRENT focus item, teach ONLY that item in this chapter and do not cover DONE or UPCOMING selected items. Otherwise teach the next logical high-yield idea that builds on the previous board without repeating its steps or examples. If they are continuing after a missed or skipped checkpoint (or name a weak skill), open the fresh board by repairing that specific misconception with a new example and one check question before teaching the next idea. Return a fresh plan and a fresh full board (3 to 6 steps); the new board replaces the previous one. Make it feel like the next chapter from the same tutor, not a reset.`;
   }
   if (!hasBoard || intent === "lesson") return "";
   const keepExample = `{"keep":true}`;
@@ -1056,6 +1096,7 @@ export function buildWhiteboardSystemPrompt({
   diagnostic,
   syllabusTopics,
   pastQuestionYears,
+  focusCompleted,
 }: {
   program?: WhiteboardProgram;
   subject?: string | null;
@@ -1088,6 +1129,8 @@ export function buildWhiteboardSystemPrompt({
   syllabusTopics?: readonly string[] | null;
   /** Past-question years the student chose as exam-style focus. */
   pastQuestionYears?: readonly number[] | null;
+  /** Count of selected focus items already taught in order. */
+  focusCompleted?: number | null;
 } = {}): string {
   const level =
     program === "jamb"
@@ -1187,39 +1230,77 @@ Use this only to choose diagnostic depth, examples and the next practice step. I
 ${setupLines.join("\n")}`
     : "";
 
-  const cleanFocusTopics: string[] = [];
-  for (const raw of Array.isArray(syllabusTopics) ? syllabusTopics : []) {
-    if (typeof raw !== "string") continue;
-    const title = clampText(raw, 80);
-    if (!title || cleanFocusTopics.some((entry) => entry.toLowerCase() === title.toLowerCase())) {
-      continue;
-    }
-    cleanFocusTopics.push(title);
-    if (cleanFocusTopics.length >= 6) break;
-  }
-  const cleanFocusYears: number[] = [];
-  for (const raw of Array.isArray(pastQuestionYears) ? pastQuestionYears : []) {
-    const year = typeof raw === "number" ? raw : Number(raw);
-    if (!Number.isInteger(year) || year < 1978 || year > 2100) continue;
-    if (cleanFocusYears.includes(year)) continue;
-    cleanFocusYears.push(year);
-    if (cleanFocusYears.length >= 8) break;
-  }
-  cleanFocusYears.sort((a, b) => b - a);
+  const cleanFocus = normalizeSubjectFocusValues(syllabusTopics, pastQuestionYears, {
+    topicLimit: 80,
+  });
+  const cleanFocusTopics = cleanFocus.syllabusTopics;
+  const cleanFocusYears = cleanFocus.pastQuestionYears;
+  const focusTotal = cleanFocusTopics.length + cleanFocusYears.length;
+  const advancingFocus =
+    focusTotal > 0 &&
+    (intent === "continue" || (intent === "lesson" && !hasBaseBoard));
+  const focusProgress = resolveWhiteboardFocusProgress(
+    { syllabusTopics: cleanFocusTopics, pastQuestionYears: cleanFocusYears },
+    focusCompleted,
+    { advancing: advancingFocus, hasBoard: hasBaseBoard },
+  );
   const focusBlockFor = (topics: string[], years: number[]) => {
+    if (focusTotal === 0) return "";
     const focusLines: string[] = [];
+    const selected: string[] = [];
     if (topics.length > 0) {
-      focusLines.push(`- Selected syllabus topics: ${topics.map((title) => `"${title}"`).join(", ")}. On a new lesson, teach these topics first and keep the board within this syllabus scope; on a follow-up, keep this focus when choosing examples.`);
+      selected.push(`topics: ${topics.map((title) => `"${title}"`).join(", ")}`);
     }
     if (years.length > 0) {
-      focusLines.push(`- Selected past-question years: ${years.join(", ")}. Use these years as exam-style focus and difficulty. Never invent a specific past question, answer key or official rule attributed to a year; treat them as style focus unless the student supplies the paper.`);
+      selected.push(`past-question years: ${years.join(", ")}`);
     }
-    return focusLines.length
-      ? `
+    if (selected.length > 0) {
+      focusLines.push(
+        `- Student-selected focus (ONE item per chapter, in queue order): ${selected.join("; ")}.${years.length > 0 ? " For past-question years use exam-style focus only; never invent a specific past question, answer key or rule attributed to a year." : ""}`,
+      );
+    }
+    // Budget candidates only keep queue prefixes. Look status up in the full
+    // resolved queue so trimming the tail never changes an item's state.
+    const shownEntries = [
+      ...topics.map((_, index) => focusProgress.entries[index]),
+      ...years.map((_, index) => focusProgress.entries[cleanFocusTopics.length + index]),
+    ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+    if (shownEntries.length > 0) {
+      focusLines.push(
+        `- Focus queue status (one item per chapter, in order): ${shownEntries
+          .map((entry) => `[${entry.status.toUpperCase()}] ${focusItemLabel(entry)}`)
+          .join("; ")}.`,
+      );
+    }
+    if (focusProgress.active) {
+      const active = focusProgress.active;
+      focusLines.push(
+        `- CURRENT focus item (${active.position} of ${focusProgress.total}): ${focusItemLabel(active)}.`,
+      );
+      if (active.kind === "topic") {
+        focusLines.push(
+          "- ONLY this current syllabus topic this chapter: one idea per step with a worked example and exam trap. Do not cover DONE or UPCOMING items yet.",
+        );
+      } else {
+        focusLines.push(
+          `- ONLY this current year focus this chapter: ONE original exam-style question matched to ${active.year}'s style/difficulty, with worked solution and exam trap. Never claim it is a real ${active.year} paper or invent a recalled question/answer key; do not cover DONE or UPCOMING items.`,
+        );
+      }
+      focusLines.push(
+        advancingFocus
+          ? "- New chapter for this current item: build or replace the board for it without repeating earlier examples."
+          : "- Follow-up inside current focus item: answer the student and keep the board; do not advance to UPCOMING items.",
+      );
+    } else if (focusProgress.allComplete) {
+      focusLines.push(
+        `- Focus progress complete: all ${focusProgress.total} selected items were taught. Do not repeat them; choose a fresh high-yield idea outside the queue only if I tap Keep teaching again.`,
+      );
+    }
+    if (focusLines.length === 0) return "";
+    return `
 
 --- STUDENT SUBJECT FOCUS ---
-${focusLines.join("\n")}`
-      : "";
+${focusLines.join("\n")}`;
   };
   const focusBlock = focusBlockFor(cleanFocusTopics, cleanFocusYears);
 
@@ -1299,20 +1380,34 @@ ${CORE_TEACHING_TECHNIQUES}`;
     ? `Return exactly three tagged sections in this order and nothing else; never use code fences. The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
     : `Return exactly three tagged sections in this order and nothing else; never use code fences.`;
 
-  const contextBlock = context ? buildWhiteboardContextBlock({ ...context, mode: context.mode ?? mode, intent }) : "";
+  const contextInput = context
+    ? { ...context, mode: context.mode ?? mode, intent }
+    : null;
   const intentRules = buildTurnIntentRules(intent, hasBaseBoard, live);
-  const stateBlock = contextBlock
-    ? `
+  const wrapStateBlock = (detailText: string) =>
+    detailText
+      ? `
 
 --- LESSON STATE (authoritative; keep your reply consistent with it) ---
-${contextBlock}`
-    : "";
+${detailText}`
+      : "";
+  const rawStateChoices = contextInput
+    ? (["full", "compact", "outline"] as const).map((detail) =>
+        wrapStateBlock(buildWhiteboardContextBlock(contextInput, detail)),
+      )
+    : [""];
+  const stateChoices = contextInput
+    ? rawStateChoices.filter(
+        (choice, index) => Boolean(choice) && rawStateChoices.indexOf(choice) === index,
+      )
+    : [""];
 
   const renderPrompt = (
     sourceBlock: string,
     learnerBlock: string,
     masteryBlock: string,
     focusText: string,
+    stateText: string,
   ) => `You are Rutex's Whiteboard Tutor for ${level}.${subjectLine} Teach like a warm, rigorous personal tutor sitting beside one student, not a textbook.
 
 How to teach every lesson:
@@ -1345,44 +1440,119 @@ ${densityRule}
 ${toolbeltRules}
 ${languageRule}
 ${styleRule}
-${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateBlock}${learnerBlock}${masteryBlock}${sourceBlock}`;
+${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateText}${learnerBlock}${masteryBlock}${sourceBlock}`;
 
-  // The focus block is student-selected, so keep as much of it as fits in the
-  // prompt cap before adding optional background blocks. Short default topics
-  // and years fit in full; pathological long titles drop lower-priority years
-  // first rather than pushing the live chat-proxy over its 20k guard.
-  const baseWithoutFocus = renderPrompt("", "", "", "");
-  const focusAllowance = MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS - baseWithoutFocus.length;
-  let fittedFocusBlock = focusBlock;
-  if (fittedFocusBlock.length > focusAllowance) {
-    fittedFocusBlock = "";
-    if (focusAllowance > 0) {
-      const candidates: Array<{ topics: number; years: number }> = [
-        { topics: 6, years: 8 },
-        { topics: 6, years: 6 },
-        { topics: 6, years: 4 },
-        { topics: 6, years: 2 },
-        { topics: 6, years: 1 },
-        { topics: 6, years: 0 },
-        { topics: 5, years: 8 },
-        { topics: 4, years: 8 },
-        { topics: 3, years: 8 },
-        { topics: 2, years: 6 },
-        { topics: 1, years: 4 },
-        { topics: 0, years: 4 },
-        { topics: 0, years: 2 },
-      ];
-      for (const candidate of candidates) {
-        const block = focusBlockFor(
-          cleanFocusTopics.slice(0, candidate.topics),
-          cleanFocusYears.slice(0, candidate.years),
-        );
-        if (block.length <= focusAllowance) {
-          fittedFocusBlock = block;
-          break;
-        }
+  // Fit the student-selected focus and the authoritative lesson state before
+  // adding optional background blocks. On a follow-up the board state can be
+  // large, so degrade it (full -> compact -> outline) and compress the focus
+  // directive rather than dropping the current focus or exceeding chat-proxy's
+  // 20k guard. Never return a prompt over MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS.
+  const focusHeader = `
+
+--- STUDENT SUBJECT FOCUS ---
+`;
+  const compactFocusCandidates: string[] = [];
+  if (focusTotal > 0) {
+    if (focusProgress.allComplete) {
+      compactFocusCandidates.push(
+        `${focusHeader}- Focus progress complete: all ${focusProgress.total} selected items were taught. Do not repeat them; choose a fresh high-yield idea outside the queue only if Keep teaching is tapped again.`,
+        `${focusHeader}- Focus complete (${focusProgress.total}/${focusProgress.total}): all selected items were taught. Do not repeat them.`,
+      );
+    } else if (focusProgress.active) {
+      const active = focusProgress.active;
+      const activeLabel = focusItemLabel(active);
+      const queue = focusProgress.entries
+        .map(
+          (entry) =>
+            `[${entry.status.toUpperCase()}] ${
+              entry.kind === "topic" ? `"${clampText(entry.title, 28)}"` : entry.year
+            }`,
+        )
+        .join("; ");
+      const instruction =
+        active.kind === "topic"
+          ? advancingFocus
+            ? "Teach ONLY this current syllabus topic this chapter; do not cover DONE or UPCOMING items yet."
+            : "Stay within this current syllabus topic for this follow-up; do not advance to UPCOMING items."
+          : advancingFocus
+            ? `Create ONE original exam-style question matched to ${active.year}'s style/difficulty; never claim it is a real ${active.year} paper; do not cover DONE or UPCOMING items yet.`
+            : `Stay within ${active.year} exam-style focus for this follow-up; never claim it is a real ${active.year} paper or invent an answer key; do not advance to UPCOMING items.`;
+      compactFocusCandidates.push(
+        `${focusHeader}- Focus queue (one per chapter): ${queue}.\n- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}. ${instruction}`,
+        `${focusHeader}- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}. ${instruction}`,
+        `${focusHeader}- Focus ${active.position}/${focusProgress.total}: ${activeLabel}. ${
+          active.kind === "year"
+            ? `Original ${active.year} exam-style practice only; never claim it is a real ${active.year} paper. `
+            : ""
+        }${
+          advancingFocus
+            ? "Teach ONLY this item now; do not cover later items yet."
+            : "Stay on this item; do not advance to later items yet."
+        }`,
+      );
+    }
+  }
+
+  const focusPrefixCandidates: string[] = [];
+  if (focusTotal > 0) {
+    const candidates: Array<{ topics: number; years: number }> = [
+      { topics: 6, years: 8 },
+      { topics: 6, years: 6 },
+      { topics: 6, years: 4 },
+      { topics: 6, years: 2 },
+      { topics: 6, years: 1 },
+      { topics: 6, years: 0 },
+      { topics: 5, years: 8 },
+      { topics: 4, years: 8 },
+      { topics: 3, years: 8 },
+      { topics: 2, years: 6 },
+      { topics: 1, years: 4 },
+      { topics: 0, years: 4 },
+      { topics: 0, years: 2 },
+    ];
+    for (const candidate of candidates) {
+      const block = focusBlockFor(
+        cleanFocusTopics.slice(0, candidate.topics),
+        cleanFocusYears.slice(0, candidate.years),
+      );
+      if (block) focusPrefixCandidates.push(block);
+    }
+  }
+  const focusChoices = (
+    focusTotal > 0
+      ? [focusBlock, ...focusPrefixCandidates, ...compactFocusCandidates]
+      : [""]
+  ).filter((choice, index, all) => Boolean(choice) && all.indexOf(choice) === index);
+
+  const bareCorePrompt = renderPrompt("", "", "", "", "");
+  const coreAllowance = Math.max(
+    0,
+    MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS - bareCorePrompt.length,
+  );
+  let fittedFocusBlock = "";
+  let fittedStateBlock = "";
+  let coreFitted = false;
+  searchCore: for (const state of stateChoices.length ? stateChoices : [""]) {
+    for (const focusChoice of focusChoices) {
+      if (state.length + focusChoice.length <= coreAllowance) {
+        fittedStateBlock = state;
+        fittedFocusBlock = focusChoice;
+        coreFitted = true;
+        break searchCore;
       }
     }
+  }
+  if (!coreFitted) {
+    const minimalFocus = focusChoices[focusChoices.length - 1] ?? "";
+    fittedFocusBlock = minimalFocus.length <= coreAllowance ? minimalFocus : "";
+    const stateBudget = Math.max(0, coreAllowance - fittedFocusBlock.length);
+    const outlineState = stateChoices[stateChoices.length - 1] ?? "";
+    fittedStateBlock =
+      outlineState.length <= stateBudget
+        ? outlineState
+        : stateBudget > 0
+          ? `${outlineState.slice(0, Math.max(0, stateBudget - 1)).trimEnd()}…`
+          : "";
   }
 
   const fullPrompt = renderPrompt(
@@ -1390,13 +1560,14 @@ ${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateBlock}${l
     learnerBlockFor(learnerText),
     masteryBlockFor(masteryText),
     fittedFocusBlock,
+    fittedStateBlock,
   );
   if (fullPrompt.length <= MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS) return fullPrompt;
 
   // The deployed chat-proxy rejects oversized systemPrompt values. Keep the
-  // complete teaching contract and board state, then fit optional background
-  // blocks into the remaining budget, trimming the longest context first.
-  const corePrompt = renderPrompt("", "", "", fittedFocusBlock);
+  // complete teaching contract, fitted focus and board state, then fit optional
+  // background blocks into the remaining budget, trimming the longest first.
+  const corePrompt = renderPrompt("", "", "", fittedFocusBlock, fittedStateBlock);
   const available = MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS - corePrompt.length;
   if (available <= 0) return corePrompt;
 
@@ -1458,6 +1629,7 @@ ${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateBlock}${l
     learnerBlockFor(clipped("learner")),
     masteryBlockFor(clipped("mastery")),
     fittedFocusBlock,
+    fittedStateBlock,
   );
   return fitted.length <= MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS ? fitted : corePrompt;
 }
@@ -2979,23 +3151,25 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
     typeof settings.priorKnowledge === "string"
       ? settings.priorKnowledge.replace(/\s+/g, " ").trim().slice(0, 160)
       : "";
-  const syllabusTopics: string[] = [];
-  for (const raw of Array.isArray(settings.syllabusTopics) ? settings.syllabusTopics : []) {
-    if (typeof raw !== "string") continue;
-    const title = raw.replace(/\s+/g, " ").trim().slice(0, 120);
-    if (!title || syllabusTopics.some((entry) => entry.toLowerCase() === title.toLowerCase())) continue;
-    syllabusTopics.push(title);
-    if (syllabusTopics.length >= 6) break;
-  }
-  const pastQuestionYears: number[] = [];
-  for (const raw of Array.isArray(settings.pastQuestionYears) ? settings.pastQuestionYears : []) {
-    const year = typeof raw === "number" ? raw : Number(raw);
-    if (!Number.isInteger(year) || year < 1978 || year > 2100) continue;
-    if (pastQuestionYears.includes(year)) continue;
-    pastQuestionYears.push(year);
-    if (pastQuestionYears.length >= 8) break;
-  }
-  pastQuestionYears.sort((a, b) => b - a);
+  const { syllabusTopics, pastQuestionYears } = normalizeSubjectFocusValues(
+    settings.syllabusTopics,
+    settings.pastQuestionYears,
+  );
+  const focusTotal = syllabusTopics.length + pastQuestionYears.length;
+  const explicitFocusCompleted =
+    typeof settings.focusCompleted === "number" && Number.isInteger(settings.focusCompleted)
+      ? settings.focusCompleted
+      : null;
+  const focusCompleted = focusTotal
+    ? Math.min(
+        focusTotal,
+        Math.max(
+          0,
+          explicitFocusCompleted ??
+            (session.board?.steps.length ? 1 : 0),
+        ),
+      )
+    : undefined;
   return {
     ...session,
     mode: session.mode === "live" ? "live" : "notes",
@@ -3020,6 +3194,7 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
       diagnostic: settings.diagnostic !== false,
       syllabusTopics: syllabusTopics.length ? syllabusTopics : undefined,
       pastQuestionYears: pastQuestionYears.length ? pastQuestionYears : undefined,
+      focusCompleted,
       voiceId: settings.voiceId ?? null,
     },
     stats: {

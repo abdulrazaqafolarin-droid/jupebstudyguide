@@ -144,6 +144,10 @@ export interface RouterOpts {
    * Defaults to the router's 55s cap; still bounded by the election deadline.
    */
   textTimeoutMs?: number;
+  /** Delay before launching another streaming lane. Defaults to 500ms. */
+  hedgeStaggerMs?: number;
+  /** Select the first streaming lane that produces meaningful content, not just headers. */
+  contentFirstHedge?: boolean;
 }
 
 function electionDeadlineFor(opts: RouterOpts): number {
@@ -172,6 +176,12 @@ function textTimeoutFor(opts: RouterOpts): number {
   return Math.max(1_000, Math.min(180_000, Math.round(raw)));
 }
 
+function hedgeStaggerFor(opts: RouterOpts): number {
+  const raw = opts.hedgeStaggerMs;
+  if (raw === undefined || !Number.isFinite(raw)) return 500;
+  return Math.max(50, Math.min(2_000, Math.round(raw)));
+}
+
 /**
  * Fill routing defaults from the task policy while preserving every explicit
  * per-call option. Explicit RouterOpts always win, so admin key tests and
@@ -189,6 +199,8 @@ export function withTaskDefaults(opts: RouterOpts): RouterOpts {
     headersTimeoutMs: opts.headersTimeoutMs ?? route.headersTimeoutMs,
     idleTimeoutMs: opts.idleTimeoutMs ?? route.idleTimeoutMs,
     textTimeoutMs: opts.textTimeoutMs ?? route.textTimeoutMs,
+    hedgeStaggerMs: opts.hedgeStaggerMs ?? route.hedgeStaggerMs,
+    contentFirstHedge: opts.contentFirstHedge ?? route.contentFirstHedge,
     json: opts.json ?? route.json,
   };
 }
@@ -899,6 +911,81 @@ interface StreamAttemptOk {
   stream: ReadableStream<Uint8Array>;
 }
 
+function replayProviderStream(
+  initialChunks: Uint8Array[],
+  reader: ReadableStreamDefaultReader<Uint8Array>
+): ReadableStream<Uint8Array> {
+  let initialIndex = 0;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (initialIndex < initialChunks.length) {
+        controller.enqueue(initialChunks[initialIndex]);
+        initialIndex += 1;
+        return;
+      }
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        if (value) controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } catch {
+        // Already closed.
+      }
+    },
+  });
+}
+
+async function readFirstProviderContent(
+  body: ReadableStream<Uint8Array>
+): Promise<
+  | { ok: true; chunks: Uint8Array[]; reader: ReadableStreamDefaultReader<Uint8Array> }
+  | { ok: false; status: number; detail: string }
+> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const chunks: Uint8Array[] = [];
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        if (value?.byteLength) chunks.push(value);
+        return { ok: false, status: 502, detail: "stream ended before meaningful content" };
+      }
+      if (value?.byteLength) chunks.push(value);
+      if (value) {
+        buffer += decoder.decode(value, { stream: true });
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline);
+          buffer = buffer.slice(newline + 1);
+          const { delta } = parseSSELine(line);
+          if (delta && delta.trim()) {
+            return { ok: true, chunks, reader };
+          }
+          newline = buffer.indexOf("\n");
+        }
+      }
+    }
+  } catch (error) {
+    try {
+      await reader.cancel(error);
+    } catch {
+      // Already closed/errored.
+    }
+    throw error;
+  }
+}
+
 async function attemptStream(
   provider: VaultProvider,
   key: ResolvedKey,
@@ -934,9 +1021,10 @@ async function attemptStream(
     Math.max(1, Math.min(headersTimeoutFor(opts), deadline - Date.now()))
   );
   try {
+    let res: Response;
     if (provider === "gemini") {
       const model = modelFor(provider, opts);
-      const res = await fetch(
+      res = await fetch(
         `${GEMINI_BASE}/models/${model}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
@@ -945,26 +1033,31 @@ async function attemptStream(
           signal: attemptAc.signal,
         }
       );
-      disarm();
-      if (!res.ok || !res.body) {
-        const err = await res.text().catch(() => "unknown");
-        return fail(res.status, `${res.status}: ${err.slice(0, 200)}`);
-      }
-      return { ok: true, stream: res.body };
+    } else {
+      const base = provider === "groq" ? GROQ_BASE : NVIDIA_BASE;
+      res = await fetch(`${base}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.apiKey}` },
+        body: JSON.stringify(buildOpenAIBody(provider, systemPrompt, messages, opts, true)),
+        signal: attemptAc.signal,
+      });
     }
-    const base = provider === "groq" ? GROQ_BASE : NVIDIA_BASE;
-    const res = await fetch(`${base}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key.apiKey}` },
-      body: JSON.stringify(buildOpenAIBody(provider, systemPrompt, messages, opts, true)),
-      signal: attemptAc.signal,
-    });
-    disarm();
     if (!res.ok || !res.body) {
+      disarm();
       const err = await res.text().catch(() => "unknown");
       return fail(res.status, `${res.status}: ${err.slice(0, 200)}`);
     }
-    return { ok: true, stream: res.body };
+    if (opts.contentFirstHedge !== true) {
+      disarm();
+      return { ok: true, stream: res.body };
+    }
+    // Keep the header/content watchdog armed until at least one meaningful
+    // delta arrives. A provider that returns 200 headers quickly but stalls
+    // before content must never win the race over a healthy lane.
+    const first = await readFirstProviderContent(res.body);
+    disarm();
+    if (!first.ok) return fail(first.status, first.detail);
+    return { ok: true, stream: replayProviderStream(first.chunks, first.reader) };
   } catch (err) {
     disarm();
     const detail = signal.aborted ? "aborted" : String(err).slice(0, 200);
@@ -1534,14 +1627,13 @@ async function pipeProviderStream(
 // The old loop tried Gemini keys serially, then Groq, then NVIDIA. A slow
 // free-tier Gemini key could burn 20s before the user saw a single token.
 // OpenRouter-style hedging launches the next best lane every
-// STREAM_HEDGE_STAGGER_MS and keeps at most three in flight; the first lane
+// (500ms by default, or a task route override) and keeps at most three in
+// flight; the first lane
 // to return response headers wins and the rest are aborted. Failures advance
 // the queue immediately, so a dead key never blocks a healthy one.
 // ============================================================
 
 const encoder = new TextEncoder();
-/** Delay before adding another in-flight lane while the current one is slow. */
-const STREAM_HEDGE_STAGGER_MS = 500;
 /** Cap concurrent provider calls so a large pool cannot fan out unbounded. */
 const MAX_CONCURRENT_STREAM_ATTEMPTS = 3;
 
@@ -1792,7 +1884,7 @@ async function hedgeStream(
     staggerTimer = setInterval(() => {
       ramp = Math.min(MAX_CONCURRENT_STREAM_ATTEMPTS, ramp + 1);
       launch(ramp);
-    }, STREAM_HEDGE_STAGGER_MS);
+    }, hedgeStaggerFor(opts));
     launch(ramp);
   });
 }

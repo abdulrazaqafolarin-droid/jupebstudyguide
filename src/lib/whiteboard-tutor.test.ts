@@ -326,6 +326,29 @@ describe("whiteboard tutor prompt", () => {
     expect(prompt).toMatch(/Close by handing off to the next step/i);
   });
 
+  it("puts a concise spoken lesson before the board for live voice calls", () => {
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      voiceCall: true,
+    });
+    expect(prompt).toMatch(/exactly two tagged sections/i);
+    expect(prompt).toMatch(/under 170 words and 3 to 5 short sentences/i);
+    expect(prompt).toMatch(/1 to 3 natural board-focused sentences \(max 420 characters\)/i);
+    expect(prompt).toContain("Call order:");
+    expect(prompt).not.toContain("<plan>\n");
+    // The lesson block appears before the board schema/contract so streaming
+    // can start TTS as soon as </lesson> arrives.
+    expect(prompt.indexOf(LESSON_TAG_OPEN)).toBeLessThan(prompt.indexOf(BOARD_TAG_OPEN));
+    expect(prompt).toContain(LESSON_TAG_CLOSE);
+
+    const normal = buildWhiteboardSystemPrompt({ mode: "live" });
+    expect(normal).toMatch(/exactly three tagged sections/i);
+    expect(normal).not.toContain("Call order:");
+    expect(normal).toContain("<plan>\n");
+  });
+
   it("teaches clear diagram layout and shaded 3D solid drawing", () => {
     const prompt = buildWhiteboardSystemPrompt({
       program: "jupeb",

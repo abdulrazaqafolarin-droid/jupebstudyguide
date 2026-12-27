@@ -92,15 +92,24 @@ Deno.serve(async (req) => {
     return badRequest("Unsupported examination programme.");
   }
   const programme = body.examProgramId === "jamb" ? "jamb" : "jupeb";
-  const blocked = await guardAiAccess(supabase, user, programme, token);
+  const ctx = loadRouterContext();
+  // Access guard and vault key resolution are independent; overlap them so
+  // first-word TTS does not pay both round trips in sequence.
+  const keysPromise = resolveKeys(ctx, "fish").catch((error) => {
+    console.error("[lesson-narration] Key resolution failed:", String(error).slice(0, 200));
+    return { keys: [], vaultConfigured: false };
+  });
+  const [blocked, resolvedKeys] = await Promise.all([
+    guardAiAccess(supabase, user, programme, token),
+    keysPromise,
+  ]);
   if (blocked) return blocked;
 
   const voiceId = typeof body.voiceId === "string" && body.voiceId.trim().length
     ? body.voiceId.trim().slice(0, MAX_VOICE_ID_CHARS)
     : undefined;
 
-  const ctx = loadRouterContext();
-  const { keys, vaultConfigured } = await resolveKeys(ctx, "fish");
+  const { keys, vaultConfigured } = resolvedKeys;
   if (keys.length === 0) {
     console.error("[lesson-narration] No Fish Audio keys available", {
       vaultConfigured,

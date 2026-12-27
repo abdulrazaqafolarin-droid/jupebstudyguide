@@ -146,6 +146,7 @@ export function TutorComposer({
     disabled: disabled || processing,
     transcribe,
     onSubmit: callMode ? (utterance) => submitVoiceTurnRef.current(utterance) : undefined,
+    warmCapture: callMode && callActive,
   });
   const { toggle: toggleSpeech, cancel: cancelSpeech } = speech;
   const listening = speech.listening;

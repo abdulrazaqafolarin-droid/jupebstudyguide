@@ -134,7 +134,12 @@ export async function streamChat(
   let timedOut = false;
   // Whiteboard can spend up to 100s electing a reasoning-model stream and then
   // another 100s on the non-streaming fallback, so allow the full server window.
-  const preHeadersTimeoutMs = task === "whiteboard" ? 220_000 : PRE_HEADERS_TIMEOUT_MS;
+  const preHeadersTimeoutMs =
+    task === "whiteboard"
+      ? 220_000
+      : task === "whiteboard_call"
+        ? 45_000
+        : PRE_HEADERS_TIMEOUT_MS;
   const preHeadersTimer = setTimeout(() => { timedOut = true; ac.abort(); }, preHeadersTimeoutMs);
   const relayAbort = () => ac.abort();
   if (signal?.aborted) ac.abort();
@@ -187,7 +192,8 @@ export async function streamChat(
     // Whiteboard lessons use a reasoning model that may think for tens of
     // seconds before the first content delta; give it the same longer budget
     // as the server's per-call stream idle timeout.
-    const STALL_TIMEOUT_MS = task === "whiteboard" ? 120_000 : 45_000;
+    const STALL_TIMEOUT_MS =
+      task === "whiteboard" ? 120_000 : task === "whiteboard_call" ? 35_000 : 45_000;
 
     // Stall watchdog: a silent stream is cancelled and surfaced as an error
     // (never a clean onDone, which would leave the student with a blank reply).

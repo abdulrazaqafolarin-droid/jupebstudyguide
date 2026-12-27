@@ -482,10 +482,8 @@ Deno.serve(async (req) => {
           ],
           {
             temperature: 0,
-            maxTokens: 1500,
             feature: "whiteboard-transcribe",
-            electionDeadlineMs: 30_000,
-            task: "chat",
+            task: "whiteboard_transcribe",
           },
         );
         const transcript = cleanTranscript(rawTranscript);
@@ -500,19 +498,23 @@ Deno.serve(async (req) => {
     }
 
     const inboundMessages = messages as InboundMessage[];
-    const whiteboardJournalMeta = taskRoute.task === "whiteboard"
+    const isWhiteboardTask =
+      taskRoute.task === "whiteboard" || taskRoute.task === "whiteboard_call";
+    const whiteboardJournalMeta = isWhiteboardTask
       ? parseWhiteboardTurnJournalMeta(whiteboardTurn)
       : null;
     const whiteboardUserPrompt = whiteboardJournalMeta ? lastUserPrompt(inboundMessages) : "";
-    let whiteboardJournalReady = false;
-    if (whiteboardJournalMeta) {
-      whiteboardJournalReady = await initializeWhiteboardJournal(
+    // Start journal row initialization without blocking the streaming election.
+    // Finalization awaits this promise inside the background tee/after-response
+    // task, so DB latency never delays the student's first token.
+    const whiteboardJournalInit = whiteboardJournalMeta
+      ? initializeWhiteboardJournal(
         supabase,
         user.id,
         whiteboardJournalMeta,
         whiteboardUserPrompt,
-      );
-    }
+      )
+      : null;
 
     let systemMsg = systemPrompt || (programme === "jamb" ? "You are a helpful JAMB/UTME subject tutor." : "You are a helpful assistant for JUPEB exam preparation.");
     if (programme === "jamb") systemMsg += "\n\nJAMB/UTME workspace active. Use only JAMB-tagged question references. A verified JAMB syllabus catalogue is indexed alongside the reviewed JAMB question bank; ground syllabus claims in retrieved syllabus context and past-question claims in retrieved JAMB questions. Do not invent past-question years, answer keys or official exam rules. When no JAMB source is retrieved, clearly state that you are using general subject knowledge. Never cite or use JUPEB question-bank content. Never append a \"From past questions\" section, citation list, or question-reference block to a reply — use a retrieved question only when it materially helps.";
@@ -577,7 +579,6 @@ Deno.serve(async (req) => {
         }, remainingRagMs);
         void ragPromise.then(finish);
       });
-      const isWhiteboardTask = taskRoute.task === "whiteboard";
       let textbookRefs: CitationReference[] = [];
       let retrievedQuestionRefs: QuestionReference[] = [];
       const rag = buildRAGContext(outcome.chunks);
@@ -697,17 +698,19 @@ Verified textbook/question references above ground this whiteboard lesson. Use t
         const textFailure = err2 instanceof Error ? err2.message : String(err2);
         const detail = `All AI providers unavailable (streaming: ${streamFailure}; non-streaming: ${textFailure})`;
         console.error(`[chat-proxy] ${detail.slice(0, 600)}`);
-        if (whiteboardJournalMeta && whiteboardJournalReady) {
+        if (whiteboardJournalMeta && whiteboardJournalInit) {
           const meta = whiteboardJournalMeta;
-          scheduleAfterResponse(
-            finalizeWhiteboardJournal(supabase, user.id, meta, whiteboardUserPrompt, {
+          const init = whiteboardJournalInit;
+          scheduleAfterResponse((async () => {
+            if (!(await init)) return;
+            await finalizeWhiteboardJournal(supabase, user.id, meta, whiteboardUserPrompt, {
               status: "failed",
               rawReply: "",
               error: detail.slice(0, MAX_JOURNAL_ERROR_CHARS),
               done: false,
               truncated: false,
-            }),
-          );
+            });
+          })());
         }
         const errStream = new ReadableStream<Uint8Array>({
           start(c) {
@@ -730,16 +733,19 @@ Verified textbook/question references above ground this whiteboard lesson. Use t
       },
     });
 
-    const servedBase = whiteboardJournalMeta && whiteboardJournalReady
+    const servedBase = whiteboardJournalMeta && whiteboardJournalInit
       ? teeStreamForJournal(
         base,
-        (result) => finalizeWhiteboardJournal(
-          supabase,
-          user.id,
-          whiteboardJournalMeta,
-          whiteboardUserPrompt,
-          result,
-        ),
+        async (result) => {
+          if (!(await whiteboardJournalInit)) return;
+          await finalizeWhiteboardJournal(
+            supabase,
+            user.id,
+            whiteboardJournalMeta,
+            whiteboardUserPrompt,
+            result,
+          );
+        },
         scheduleAfterResponse,
       )
       : base;

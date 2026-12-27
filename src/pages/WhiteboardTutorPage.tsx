@@ -85,6 +85,7 @@ import {
   buildStepNarration,
   buildStepNarrationPlan,
   captionTextFromNarration,
+  extractCallSpeechSentences,
   highlightStepNarration,
   narrationCacheKey,
   narrationTextFromLesson,
@@ -138,6 +139,8 @@ interface TurnOptions {
   selectionText?: string | null;
   checkpointFocus?: { questionId: string; correct: boolean } | null;
   focusStepIndex?: number | null;
+  /** Continuous voice-call turn: speak sentence-by-sentence while streaming. */
+  voiceCall?: boolean;
 }
 
 function uniqueAttachments(candidates: Array<AttachmentPayload | null | undefined>): AttachmentPayload[] {
@@ -350,6 +353,13 @@ export default function WhiteboardTutorPage() {
   const pdfExtractionRef = useRef<Map<string, Promise<ExtractedMaterial>>>(new Map());
   const materialJobRef = useRef(0);
   const narrationAbortRef = useRef<AbortController | null>(null);
+  const callSpeechAbortRef = useRef<AbortController | null>(null);
+  const callTimingRef = useRef<{
+    startedAt: number;
+    firstSentenceQueuedAt: number;
+    firstAudioStartedAt: number;
+    firstBoardAt: number;
+  } | null>(null);
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
   const narrationFrameRef = useRef<number | null>(null);
   const narrationBlockedRef = useRef(false);
@@ -480,7 +490,14 @@ export default function WhiteboardTutorPage() {
     setNarrationCaption(null);
   }, [applyNarrationBlocked, applyNarrationStatus]);
 
-  useEffect(() => () => stopNarration(), [stopNarration]);
+  const stopCallSpeech = useCallback(() => {
+    const controller = callSpeechAbortRef.current;
+    callSpeechAbortRef.current = null;
+    controller?.abort();
+    stopNarration();
+  }, [stopNarration]);
+
+  useEffect(() => () => stopCallSpeech(), [stopCallSpeech]);
 
   // Cached blob URLs live for the page's lifetime; revoke them on unmount.
   useEffect(
@@ -828,11 +845,25 @@ export default function WhiteboardTutorPage() {
           };
 
           const startAudio = () => {
+            const timing = callTimingRef.current;
+            const markCallAudioStarted = () => {
+              // A delayed play() resolution from an older call must never stamp
+              // the current turn's first-audio telemetry.
+              if (!timing || callTimingRef.current !== timing) return;
+              if (!timing.firstAudioStartedAt && cacheKey.includes(":call:")) {
+                timing.firstAudioStartedAt = Date.now();
+                track("whiteboard_call_first_audio", {
+                  ms: timing.firstAudioStartedAt - timing.startedAt,
+                });
+              }
+            };
             try {
               const promise = audio.play();
               scheduleFrame();
-              if (promise && typeof promise.catch === "function") {
-                void promise.catch(handlePlayFailure);
+              if (promise && typeof promise.then === "function") {
+                void promise.then(markCallAudioStarted).catch(handlePlayFailure);
+              } else {
+                markCallAudioStarted();
               }
             } catch (error) {
               handlePlayFailure(error);
@@ -1019,11 +1050,11 @@ export default function WhiteboardTutorPage() {
 
   const stopNarrationFromUi = useCallback(() => {
     const wasLive = activeRef.current?.mode === "live" && narrationStatusRef.current !== "idle";
-    stopNarration();
+    stopCallSpeech();
     // In a live lesson "Stop" means "stop talking" — the board should keep
     // teaching at writing pace instead of the next step starting to speak.
     if (wasLive) setNarrationMuted(true);
-  }, [stopNarration]);
+  }, [stopCallSpeech]);
 
   // Starting a call-style voice turn is a barge-in: pause the tutor's current
   // beat (and live reveal) immediately so the mic never records the tutor.
@@ -1084,10 +1115,10 @@ export default function WhiteboardTutorPage() {
 
   useEffect(() => {
     if (narrationMuted) {
-      stopNarration();
+      stopCallSpeech();
       clearPrefetch();
     }
-  }, [clearPrefetch, narrationMuted, stopNarration]);
+  }, [clearPrefetch, narrationMuted, stopCallSpeech]);
 
   // Lesson pause freezes the tutor in place: the voice stops at the current
   // word (position preserved, captions stay up) and the chalk freezes. Resume
@@ -1192,8 +1223,17 @@ export default function WhiteboardTutorPage() {
       const runId = runSeq.current + 1;
       runSeq.current = runId;
       const turnStartedAt = Date.now();
+      const voiceCall = turnOptions?.voiceCall === true;
       let firstDeltaAt = 0;
       let firstBoardAt = 0;
+      callTimingRef.current = voiceCall
+        ? {
+            startedAt: turnStartedAt,
+            firstSentenceQueuedAt: 0,
+            firstAudioStartedAt: 0,
+            firstBoardAt: 0,
+          }
+        : null;
       // Capture how much of the board the student had seen before this turn:
       // the model gets it as grounded state and appended steps resume from it.
       const previousRevealedCount = base.mode === "live" ? revealedCountRef.current : 0;
@@ -1212,7 +1252,7 @@ export default function WhiteboardTutorPage() {
         { advancing: focusAdvancing, hasBoard: Boolean(base.board?.steps.length) },
       );
       stopDrawingTimer();
-      stopNarration();
+      stopCallSpeech();
       clearPrefetch();
       abortRef.current?.abort();
 
@@ -1381,7 +1421,7 @@ export default function WhiteboardTutorPage() {
 
       const failTurn = (message: string) => {
         stopDrawingTimer();
-        stopNarration();
+        stopCallSpeech();
         clearPrefetch();
         setLiveAutoPlay(false);
         setPlaybackPaused(false);
@@ -1438,6 +1478,7 @@ export default function WhiteboardTutorPage() {
           syllabusTopics: base.settings?.syllabusTopics ?? null,
           pastQuestionYears: base.settings?.pastQuestionYears ?? null,
           focusCompleted: base.settings?.focusCompleted ?? null,
+          voiceCall,
         });
       } catch (error) {
         // Crashed sessions or odd legacy context must never leave the composer
@@ -1460,6 +1501,7 @@ export default function WhiteboardTutorPage() {
             syllabusTopics: base.settings?.syllabusTopics ?? null,
             pastQuestionYears: base.settings?.pastQuestionYears ?? null,
             focusCompleted: base.settings?.focusCompleted ?? null,
+            voiceCall,
           });
         } catch (fallbackError) {
           console.warn("[whiteboard] prompt build failed", fallbackError);
@@ -1524,7 +1566,7 @@ export default function WhiteboardTutorPage() {
           base.mode === "live" && Boolean(board) && Boolean(base.board) && addedSteps === 0;
         const liveResume =
           base.mode === "live" && Boolean(board) && Boolean(base.board) && preserved && addedSteps > 0;
-        if (liveKeptBoard && visible) {
+        if (liveKeptBoard && visible && !voiceCall) {
           answerNarrationIdsRef.current.add(assistantMessage.id);
         }
         // In live lessons the transcript is the exact spoken script for the
@@ -1564,6 +1606,14 @@ export default function WhiteboardTutorPage() {
                 : {}),
             }
           : {};
+
+        if (voiceCall) {
+          // The call already streamed this reply through sentence-level TTS.
+          // Notes/kept-board post-finish playback must never repeat it; a live
+          // board with new steps hands the voice over to its step narration.
+          narratedLessonKeyRef.current = `${seed.id}:${assistantMessage.id}`;
+          if (liveSpokenBoard) stopCallSpeech();
+        }
 
         setActive((previous) => {
           if (!previous || previous.id !== seed.id) return previous;
@@ -1658,10 +1708,29 @@ export default function WhiteboardTutorPage() {
           addedSteps,
           preservedBoard: preserved,
           boardReused: Boolean(board) && !boardChanged,
+          voiceCall,
           firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
           boardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
           totalMs: Date.now() - turnStartedAt,
         });
+        if (voiceCall) {
+          const callTiming = callTimingRef.current;
+          track("whiteboard_call_timing", {
+            mode: base.mode,
+            followUp: Boolean(base.board),
+            intent: turnIntent,
+            attempt: attempt + 1,
+            firstDeltaMs: firstDeltaAt ? firstDeltaAt - turnStartedAt : null,
+            firstSentenceQueuedMs: callTiming?.firstSentenceQueuedAt
+              ? callTiming.firstSentenceQueuedAt - turnStartedAt
+              : null,
+            firstAudioMs: callTiming?.firstAudioStartedAt
+              ? callTiming.firstAudioStartedAt - turnStartedAt
+              : null,
+            firstBoardMs: firstBoardAt ? firstBoardAt - turnStartedAt : null,
+            completeMs: Date.now() - turnStartedAt,
+          });
+        }
         if (base.mode === "live" && board) {
           if (liveKeptBoard) {
             // Keep the paper exactly as it is and speak the explanation.
@@ -1680,7 +1749,7 @@ export default function WhiteboardTutorPage() {
           setPhase("drawing");
           drawingTimer.current = window.setTimeout(() => {
             if (runSeq.current === runId) setPhase("ready");
-          }, reduceMotion ? 150 : 850);
+          }, voiceCall ? 0 : reduceMotion ? 150 : 850);
         } else {
           setPhase("ready");
         }
@@ -1690,6 +1759,7 @@ export default function WhiteboardTutorPage() {
         if (runSeq.current !== runId) return;
         retryRequested = false;
         if (attempt > 0) {
+          if (voiceCall) stopCallSpeech();
           // Reset any partial draft from the cut-off first attempt so a retry
           // never stacks two half-boards or duplicate assistant text.
           rawRef.current = "";
@@ -1713,6 +1783,97 @@ export default function WhiteboardTutorPage() {
             );
           }
         }
+        let extractCallSpeech: ((flush: boolean) => void) | null = null;
+        if (voiceCall) {
+          const speechController = new AbortController();
+          callSpeechAbortRef.current = speechController;
+          let cursor = 0;
+          let sentenceCount = 0;
+          let sentenceIndex = 0;
+          let draining = false;
+          let playing = false;
+          const queue: Array<{ text: string; key: string }> = [];
+
+          const prefetchCallSentence = (item: { text: string; key: string }) => {
+            const spoken = narrationTextFromLesson(item.text);
+            const chunks = splitNarrationSpeechChunks(spoken);
+            if (!chunks.length) return;
+            const chunkKey = chunks.length > 1 ? `${item.key}~0` : item.key;
+            if (
+              narrationFailedRef.current.has(chunkKey) ||
+              prefetchInFlightRef.current.has(chunkKey)
+            ) {
+              return;
+            }
+            startNarrationFetch(chunkKey, chunks[0]);
+          };
+
+          async function drainCallSpeech(): Promise<void> {
+            if (draining) return;
+            draining = true;
+            try {
+              while (queue.length && !speechController.signal.aborted) {
+                if (narrationMuted) {
+                  queue.length = 0;
+                  break;
+                }
+                const item = queue.shift()!;
+                const next = queue[0];
+                if (next) prefetchCallSentence(next);
+                playing = true;
+                await playNarration(item.text, item.key, null, speechController.signal);
+                playing = false;
+              }
+            } catch {
+              // Narration is best effort: the call text and board still land.
+            } finally {
+              playing = false;
+              draining = false;
+              if (queue.length && !speechController.signal.aborted) {
+                void drainCallSpeech();
+              }
+            }
+          }
+
+          const enqueueCallSentence = (rawSentence: string) => {
+            const clean = rawSentence.replace(/\s+/g, " ").trim();
+            if (!clean || speechController.signal.aborted || narrationMuted) return;
+            const timing = callTimingRef.current;
+            if (timing && !timing.firstSentenceQueuedAt) {
+              timing.firstSentenceQueuedAt = Date.now();
+            }
+            const key = `${assistantMessage.id}:call:${attempt}:${sentenceIndex}`;
+            sentenceIndex += 1;
+            queue.push({ text: clean, key });
+            if (playing && queue.length <= 2) {
+              prefetchCallSentence({ text: clean, key });
+            }
+            void drainCallSpeech();
+          };
+
+          extractCallSpeech = (flush: boolean) => {
+            const raw = rawRef.current;
+            // Envelope replies must not leak <plan> or partial tags into TTS:
+            // wait for the <lesson> block before speaking anything. Plain-text
+            // fallbacks (no leading tag) still stream normally.
+            if (raw.trimStart().startsWith("<") && !raw.includes("<lesson>")) return;
+            const batch = extractCallSpeechSentences(
+              extractLessonText(raw),
+              cursor,
+              {
+                first: sentenceCount === 0,
+                // As soon as </lesson> arrives the final sentence can start
+                // synthesizing while the board JSON is still streaming.
+                flush: flush || raw.includes("</lesson>"),
+              },
+            );
+            cursor = batch.cursor;
+            for (const sentence of batch.sentences) {
+              sentenceCount += 1;
+              enqueueCallSentence(sentence);
+            }
+          };
+        }
         const controller = new AbortController();
         abortRef.current = controller;
         try {
@@ -1725,6 +1886,7 @@ export default function WhiteboardTutorPage() {
                 rawRef.current += delta;
                 if (!firstDeltaAt) firstDeltaAt = Date.now();
                 setPhase("streaming");
+                if (voiceCall) extractCallSpeech?.(false);
 
                 if (base.mode !== "live") {
                   const lessonText = extractLessonText(rawRef.current);
@@ -1751,7 +1913,12 @@ export default function WhiteboardTutorPage() {
                     const signature = JSON.stringify(draft);
                     if (signature !== draftSignatureRef.current) {
                       draftSignatureRef.current = signature;
-                      if (!firstBoardAt) firstBoardAt = Date.now();
+                      if (!firstBoardAt) {
+                        firstBoardAt = Date.now();
+                        if (callTimingRef.current) {
+                          callTimingRef.current.firstBoardAt = firstBoardAt;
+                        }
+                      }
                       applyBoardDraft(seed.id, draft);
                       if (base.mode === "live") {
                         const draftPreserved = Boolean(
@@ -1777,6 +1944,12 @@ export default function WhiteboardTutorPage() {
               onDone: () => {
                 if (runSeq.current !== runId) return;
                 if (abortRef.current === controller) abortRef.current = null;
+                if (voiceCall && !controller.signal.aborted) {
+                  const raw = rawRef.current;
+                  if (isWhiteboardReplyComplete(repairWhiteboardReply(raw))) {
+                    extractCallSpeech?.(true);
+                  }
+                }
                 finish(rawRef.current, attempt, controller.signal.aborted);
               },
               onError: (message) => {
@@ -1816,7 +1989,7 @@ export default function WhiteboardTutorPage() {
             retrievalQuery || undefined,
             programId,
             undefined,
-            "whiteboard",
+            voiceCall ? "whiteboard_call" : "whiteboard",
             {
               sessionId: seed.id,
               turnId: `turn-${userMessage.id}`,
@@ -1836,14 +2009,17 @@ export default function WhiteboardTutorPage() {
     [
       applyBoardDraft,
       clearPrefetch,
+      narrationMuted,
       patchAssistant,
+      playNarration,
       programId,
       reduceMotion,
       setActive,
       setSessions,
       sharedView,
+      startNarrationFetch,
+      stopCallSpeech,
       stopDrawingTimer,
-      stopNarration,
       studentName,
       user?.id,
     ],
@@ -1908,7 +2084,7 @@ export default function WhiteboardTutorPage() {
     abortRef.current?.abort();
     abortRef.current = null;
     stopDrawingTimer();
-    stopNarration();
+    stopCallSpeech();
     clearPrefetch();
     setActive(null);
     setPhase("idle");
@@ -1943,7 +2119,7 @@ export default function WhiteboardTutorPage() {
     pageIndexRef.current = 0;
     answerNarrationIdsRef.current.clear();
     clearAttachment();
-  }, [clearAttachment, clearPrefetch, setActive, stopDrawingTimer, stopNarration]);
+  }, [clearAttachment, clearPrefetch, setActive, stopCallSpeech, stopDrawingTimer]);
 
   const openSession = useCallback(
     (session: WhiteboardSession) => {
@@ -1951,7 +2127,7 @@ export default function WhiteboardTutorPage() {
       abortRef.current?.abort();
       abortRef.current = null;
       stopDrawingTimer();
-      stopNarration();
+      stopCallSpeech();
       clearPrefetch();
       const normalized = normalizeSession(session);
       const opened: WhiteboardSession = {
@@ -2029,8 +2205,8 @@ export default function WhiteboardTutorPage() {
       setActive,
       setSessions,
       sharedView,
+      stopCallSpeech,
       stopDrawingTimer,
-      stopNarration,
     ],
   );
 
@@ -2085,6 +2261,7 @@ export default function WhiteboardTutorPage() {
         clearDraft?: boolean;
         subjectOverride?: string | null;
         focusOverride?: WhiteboardSubjectFocus | null;
+        voiceCall?: boolean;
       } = {},
     ) => {
       if (busy || isProcessing || sharedView) return;
@@ -2099,7 +2276,13 @@ export default function WhiteboardTutorPage() {
       if (options.clearDraft !== false) setInput("");
       clearAttachment();
       if (current) {
-        void runTurn(current, prompt, payload);
+        void runTurn(
+          current,
+          prompt,
+          payload,
+          undefined,
+          options.voiceCall ? { voiceCall: true } : undefined,
+        );
         return;
       }
       const nextFocus = options.focusOverride
@@ -2149,7 +2332,11 @@ export default function WhiteboardTutorPage() {
     (utterance: string) => {
       // Voice starts a turn directly like a phone call, but any typed draft is
       // left alone because the student did not send it.
-      submitPrompt(utterance, { clearDraft: false, subjectOverride: null });
+      submitPrompt(utterance, {
+        clearDraft: false,
+        subjectOverride: null,
+        voiceCall: true,
+      });
     },
     [submitPrompt],
   );

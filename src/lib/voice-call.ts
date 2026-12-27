@@ -14,7 +14,7 @@ export type VoiceCallPhase =
 export type VoiceCallState = "idle" | VoiceCallPhase;
 
 /** Brief settle after the tutor stops speaking before arming the mic. */
-export const VOICE_CALL_AUTO_LISTEN_DELAY_MS = 380;
+export const VOICE_CALL_AUTO_LISTEN_DELAY_MS = 150;
 
 /** Backoff delays for transient recognition/transcription connection errors. */
 export const VOICE_CALL_RECONNECT_DELAYS_MS = [1_200, 2_400] as const;

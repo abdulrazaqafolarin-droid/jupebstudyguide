@@ -673,6 +673,87 @@ export function splitNarrationSpeechChunks(
   return chunks;
 }
 
+export interface CallSpeechSentenceBatch {
+  sentences: string[];
+  /** Next cursor into the same lesson text; prefixes stay stable while streaming. */
+  cursor: number;
+}
+
+/**
+ * Pulls complete sentences from a streaming `<lesson>` block so a voice call
+ * can synthesize and speak the first sentence while the rest of the reply
+ * (and the board JSON) is still arriving. `flush` releases the final tail once
+ * the stream ends. The first chunk waits for a little substance so one-word
+ * acknowledgements like "Yes." do not become a separate TTS request.
+ */
+export function extractCallSpeechSentences(
+  text: string,
+  cursor: number,
+  options: { flush?: boolean; first?: boolean; minFirstChars?: number } = {},
+): CallSpeechSentenceBatch {
+  const flush = options.flush === true;
+  const first = options.first === true;
+  const minFirst = Math.max(1, Math.floor(options.minFirstChars ?? 12));
+  const safeCursor = Math.max(0, Math.min(text.length, Math.floor(cursor)));
+  const sentences: string[] = [];
+  let segmentStart = safeCursor;
+  let scan = safeCursor;
+
+  const minimumFor = () => (first && sentences.length === 0 ? minFirst : 1);
+  const pushCandidate = (end: number): number | null => {
+    const candidate = text.slice(segmentStart, end).trim();
+    if (!candidate) return null;
+    if (candidate.length < minimumFor()) return null;
+    sentences.push(candidate);
+    let next = end;
+    while (next < text.length && /\s/.test(text[next])) next += 1;
+    segmentStart = next;
+    return next;
+  };
+
+  while (scan < text.length) {
+    const char = text[scan];
+    if (char === "." || char === "!" || char === "?" || char === "…") {
+      // Protect decimals (3.14) and ellipses (wait for the last dot).
+      if (
+        char === "." &&
+        ((/\d/.test(text[scan - 1] ?? "") && /\d/.test(text[scan + 1] ?? "")) ||
+          text[scan + 1] === ".")
+      ) {
+        scan += 1;
+        continue;
+      }
+      let end = scan + 1;
+      while (end < text.length && /["')\]*_`\]}]/.test(text[end])) end += 1;
+      const followedBySpace = end < text.length && /\s/.test(text[end]);
+      if (followedBySpace || (flush && end === text.length)) {
+        const next = pushCandidate(end);
+        if (next !== null) {
+          scan = next;
+          continue;
+        }
+      }
+    } else if (char === "\n") {
+      const candidate = text.slice(segmentStart, scan).trim();
+      if (candidate && !/[,\-–—:]$/.test(candidate)) {
+        const next = pushCandidate(scan);
+        if (next !== null) {
+          scan = next;
+          continue;
+        }
+      }
+    }
+    scan += 1;
+  }
+
+  if (flush) {
+    const tail = text.slice(segmentStart).trim();
+    if (tail) sentences.push(tail);
+    return { sentences, cursor: text.length };
+  }
+  return { sentences, cursor: segmentStart };
+}
+
 /**
  * The exact words a board step contributes to the transcript. This is the
  * same cleaned text sent to the speech service minus delivery directions, so

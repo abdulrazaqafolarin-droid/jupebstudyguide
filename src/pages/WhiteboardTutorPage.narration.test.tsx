@@ -453,6 +453,161 @@ describe("whiteboard narration flow", () => {
     expect(screen.getByRole("button", { name: "End voice call" })).toBeInTheDocument();
   }, 30_000);
 
+  it("streams call speech sentence by sentence while the board is still arriving", async () => {
+    FakeReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    await startSubjectLesson("Physics");
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(FakeAudio.instances.length).toBeGreaterThan(0));
+    await waitFor(() => expect(FakeAudio.instances[0].paused).toBe(false));
+
+    let callbacks:
+      | { onDelta: (text: string) => void; onDone: () => void; onError: (message: string) => void }
+      | null = null;
+    let resolveCall: (() => void) | null = null;
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        captured: {
+          onDelta: (text: string) => void;
+          onDone: () => void;
+          onError: (message: string) => void;
+        },
+      ) => {
+        callbacks = captured;
+        await new Promise<void>((resolve) => {
+          resolveCall = resolve;
+        });
+      },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
+    await act(async () => {
+      FakeSpeechRecognition.current?.onresult?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: "explain voltage" } }],
+      });
+    });
+    await act(async () => {
+      FakeSpeechRecognition.current?.stop();
+    });
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    expect(mocks.streamChat.mock.calls[1][9]).toBe("whiteboard_call");
+    await waitFor(() => expect(callbacks).not.toBeNull());
+
+    // First sentence completes before the lesson closes or any board JSON arrives.
+    act(() => callbacks?.onDelta("<lesson>Voltage is electric push. It makes "));
+    await waitFor(() =>
+      expect(synthesisTexts().filter((text) => text === "Voltage is electric push.")).toHaveLength(1),
+    );
+    expect(synthesisTexts().some((text) => text.includes("It makes charges move"))).toBe(false);
+    const callAudio = FakeAudio.instances[FakeAudio.instances.length - 1];
+    await waitFor(() => expect(callAudio.paused).toBe(false));
+    const beforeSecondAudio = FakeAudio.instances.length;
+
+    // Closing </lesson> releases the final sentence while <board> is still pending.
+    act(() => callbacks?.onDelta("charges move.</lesson>"));
+    await waitFor(() =>
+      expect(synthesisTexts().filter((text) => text === "It makes charges move.")).toHaveLength(1),
+    );
+    expect(FakeAudio.instances.length).toBe(beforeSecondAudio);
+
+    act(() => callbacks?.onDelta('<board>{"keep":true}</board>'));
+    act(() => callbacks?.onDone());
+    resolveCall?.();
+
+    // The next queued sentence starts only after the first audio ends, and the
+    // finished turn never replays the lesson as one extra narration beat.
+    act(() => callAudio.end());
+    await waitFor(() => expect(FakeAudio.instances.length).toBeGreaterThan(beforeSecondAudio));
+    const secondAudio = FakeAudio.instances[FakeAudio.instances.length - 1];
+    await waitFor(() => expect(secondAudio.paused).toBe(false));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const texts = synthesisTexts();
+    expect(texts.filter((text) => text === "Voltage is electric push.")).toHaveLength(1);
+    expect(texts.filter((text) => text === "It makes charges move.")).toHaveLength(1);
+    expect(texts.some((text) => text.includes("Voltage is electric push. It makes"))).toBe(false);
+  }, 30_000);
+
+  it("hands a live call turn over to the new board step and stops call speech", async () => {
+    FakeReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Live lesson/ }));
+    await startSubjectLesson("Physics");
+    expect(
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(FakeAudio.instances.length).toBeGreaterThan(0));
+    await waitFor(() => expect(FakeAudio.instances[0].paused).toBe(false));
+
+    let callbacks:
+      | { onDelta: (text: string) => void; onDone: () => void; onError: (message: string) => void }
+      | null = null;
+    let resolveCall: (() => void) | null = null;
+    mocks.streamChat.mockImplementationOnce(
+      async (
+        _system: string,
+        _messages: unknown,
+        captured: {
+          onDelta: (text: string) => void;
+          onDone: () => void;
+          onError: (message: string) => void;
+        },
+      ) => {
+        callbacks = captured;
+        await new Promise<void>((resolve) => {
+          resolveCall = resolve;
+        });
+      },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
+    await act(async () => {
+      FakeSpeechRecognition.current?.onresult?.({
+        resultIndex: 0,
+        results: [{ isFinal: true, 0: { transcript: "add a step about charge" } }],
+      });
+    });
+    await act(async () => {
+      FakeSpeechRecognition.current?.stop();
+    });
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(callbacks).not.toBeNull());
+
+    act(() =>
+      callbacks?.onDelta("<lesson>Voltage is electric push. It makes charges move.</lesson>"),
+    );
+    await waitFor(() =>
+      expect(synthesisTexts().filter((text) => text === "Voltage is electric push.")).toHaveLength(1),
+    );
+    const callAudio = FakeAudio.instances[FakeAudio.instances.length - 1];
+    await waitFor(() => expect(callAudio.paused).toBe(false));
+
+    act(() =>
+      callbacks?.onDelta(
+        '<board>{"append":true,"steps":[{"kind":"concept","label":"Charge idea","body":"Fresh board step about charge."}]}</board>',
+      ),
+    );
+    act(() => callbacks?.onDone());
+    resolveCall?.();
+
+    expect(await screen.findByText("Fresh board step about charge.", undefined, { timeout: 8000 })).toBeInTheDocument();
+    await waitFor(() => expect(callAudio.paused).toBe(true));
+    await waitFor(() =>
+      expect(
+        synthesisTexts().some((text) => text.includes("Fresh board step about charge.")),
+      ).toBe(true),
+    );
+  }, 30_000);
+
   it("salvages a complete live board when only the final closing tag was lost", async () => {
     mocks.streamChat.mockImplementationOnce(
       async (

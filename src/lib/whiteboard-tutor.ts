@@ -1097,6 +1097,7 @@ export function buildWhiteboardSystemPrompt({
   syllabusTopics,
   pastQuestionYears,
   focusCompleted,
+  voiceCall = false,
 }: {
   program?: WhiteboardProgram;
   subject?: string | null;
@@ -1131,6 +1132,12 @@ export function buildWhiteboardSystemPrompt({
   pastQuestionYears?: readonly number[] | null;
   /** Count of selected focus items already taught in order. */
   focusCompleted?: number | null;
+  /**
+   * Real-time voice call turns speak first: return <lesson> before <board>,
+   * with no <plan> requirement, so sentence-level TTS can start while the
+   * board JSON is still streaming.
+   */
+  voiceCall?: boolean;
 } = {}): string {
   const level =
     program === "jamb"
@@ -1356,11 +1363,15 @@ ${focusLines.join("\n")}`;
   const avatarRule = `
 - Avatar stage directions (optional): include one on every live teaching step unless a checkpoint is showing. The on-screen 3D tutor can walk, point, gesture, scroll and resize the board or transcript. Add ONE "avatar" object to each live teaching step: {"focus":"board"|"transcript"|"checkpoint"|"both"|"handle","gesture":"point"|"explain"|"think"|"celebrate"|"wave"|"write"|"shrug","target":"exact short phrase from this step or explanation","split":0.45-0.72,"scroll":"board"|"transcript","layout":"split"|"board"|"transcript"}. Default teaching alignment is {"focus":"board","gesture":"point","target":"<exact phrase>"} where target is copied VERBATIM from THIS step's body or latex and names the main idea its [board] beat reads or its explanation unpacks; when there are several board beats, target the first key one. The tutor automatically switches to each exact highlighted board word while reading a [board] beat, and falls back to this step's body when no phrase matches. Never target the step's header/label chip alone, never borrow a phrase from an earlier or later step, and never invent board words. Use focus "transcript" only when a step refers back to your explanation, "handle" with a split or layout "transcript" when a visual needs more board room or the notes need more room, layout "board" to tuck the transcript away for a wide visual, and scroll when the key idea is below the fold. Never let the avatar cover text, and never interrupt a checkpoint.`;
 
-  const speakRule = live
-    ? `
-- Spoken delivery (live): EVERY step must include "speak": 4 to 6 natural teaching sentences (max 900 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. This "speak" line is both what the student hears and what appears word-for-word in the transcript. Teach like a skilled human tutor at the board, not a narrator reading one surface: move naturally between explaining in the transcript and reading a key word, phrase, value or formula on the board, then explaining what it means.
+  const liveSpeakSkill = `Teach like a skilled human tutor at the board, not a narrator reading one surface: move naturally between explaining in the transcript and reading a key word, phrase, value or formula on the board, then explaining what it means.
 - Interleave the two surfaces in "speak" with [board]...[/board] (1 to 3 short board beats per step). Whatever is inside [board]...[/board] is shown on the board AND highlighted word-for-word on the board as the voice reads it; everything outside those tags is highlighted in the transcript as your spoken explanation. Copy every board beat EXACTLY and VERBATIM from words already in this step's body or latex (never paraphrase inside the tags, never put [board] inside body, label, annotations or other fields). Before writing a [board] beat, check that its phrase still appears verbatim in THIS step's body or latex; if it does not, leave those words as ordinary transcript explanation instead of wrapping them, and never use [board] to introduce a different fact or a new line of content that the board does not show. Example shape: "Think about a crowded doorway. [board]current is the rate of flow[/board] means charge passing every second. So when the voltage doubles at fixed resistance, [board]doubling voltage doubles current[/board] because each charge gets twice the push." Use the tags at natural turning points: explain the idea, point/read the exact board phrase that anchors it, unpack its meaning, then return to the transcript explanation. Never wrap the whole body or a whole sentence in one long tag, never read the body cover to cover, and never use tags when the board has no matching words.
-- Do not start with "Let's begin" or "Let's start"; the narration wrapper opens the lesson. Lead the student's attention as if standing at the board: open by linking back to what they just saw or learned when there is a previous step, and name the single idea this step is about. Choose the order that teaches best: sometimes explain briefly, then read the board phrase; sometimes read the formula first, then unpack why it works. Explain the why with a concrete everyday analogy or mental picture, walk through the reasoning, and name the common trap or a memory anchor where it helps. Close by handing off to the next step, or on the final step summarize the whole method and ask one short check question. Never refer to the transcript, the tags, or future step numbers. Apply the core teaching methods above inside the explanation (Feynman simplicity, scaffolding, active-recall checks, warm encouragement, exam focus); keep it natural and never list the methods by name. On a full lesson, ALSO include the required 1-2 interactive checkpoints in the "questions" array; the spoken question does not replace the checkpoint.`
+- Do not start with "Let's begin" or "Let's start"; the narration wrapper opens the lesson. Lead the student's attention as if standing at the board: open by linking back to what they just saw or learned when there is a previous step, and name the single idea this step is about. Choose the order that teaches best: sometimes explain briefly, then read the board phrase; sometimes read the formula first, then unpack why it works. Explain the why with a concrete everyday analogy or mental picture, walk through the reasoning, and name the common trap or a memory anchor where it helps. Close by handing off to the next step, or on the final step summarize the whole method and ask one short check question. Never refer to the transcript, the tags, or future step numbers. Apply the core teaching methods above inside the explanation (Feynman simplicity, scaffolding, active-recall checks, warm encouragement, exam focus); keep it natural and never list the methods by name. On a full lesson, ALSO include the required 1-2 interactive checkpoints in the "questions" array; the spoken question does not replace the checkpoint.`;
+  const speakRule = live
+    ? voiceCall
+      ? `
+- Spoken delivery (live voice call): the <lesson> block is the immediate spoken answer, so keep it concise. EVERY step must still include "speak" with 1 to 3 natural board-focused sentences (max 420 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. This "speak" line is what appears word-for-word in the transcript and drives the board highlight/avatar after the call answer. ${liveSpeakSkill}`
+      : `
+- Spoken delivery (live): EVERY step must include "speak": 4 to 6 natural teaching sentences (max 900 characters) of plain spoken words — no markdown, no LaTeX, and symbols written the way a teacher says them. This "speak" line is both what the student hears and what appears word-for-word in the transcript. ${liveSpeakSkill}`
     : "";
 
   const teachingMethodRule = `
@@ -1376,9 +1387,22 @@ ${CORE_TEACHING_TECHNIQUES}`;
     ? `\n- Student: ${cleanStudentName}. Use their name once naturally when it fits (for example in the opening step or first spoken line); never overuse it.`
     : "";
 
-  const contractIntro = patching
-    ? `Return exactly three tagged sections in this order and nothing else; never use code fences. The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
-    : `Return exactly three tagged sections in this order and nothing else; never use code fences.`;
+  const contractIntro = voiceCall
+    ? `Return exactly two tagged sections in this order and nothing else; never use code fences. Put the complete <lesson> block FIRST and close it with </lesson> before starting <board> so the tutor can start speaking immediately.${
+        patching
+          ? ` The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
+          : ""
+      }`
+    : patching
+      ? `Return exactly three tagged sections in this order and nothing else; never use code fences. The board on screen is authoritative: keep it with {"keep":true} or patch it with {"append":true,...} unless the student asks for a new topic or a full rewrite.`
+      : `Return exactly three tagged sections in this order and nothing else; never use code fences.`;
+  const callLessonExample = `A direct, natural spoken explanation in plain markdown (never JSON), under 170 words and 3 to 5 short sentences. Open with the answer or key idea immediately, then give the reasoning, a concrete example, and end with one short check question.`;
+  const lessonDescription = voiceCall
+    ? callLessonExample
+    : `A clear, personal explanation in plain markdown (never JSON), under 220 words, with $...$ for inline maths. Address this student's exact question or confusion, walk through the key reasoning or worked step, and end with one short check question.`;
+  const planRule = voiceCall
+    ? `- Call order: <lesson> is the spoken reply and MUST close before <board> begins. Make the first sentence self-contained and natural because it is spoken as soon as it arrives; never wait to summarize the board first.`
+    : `- Plan: 3 to 5 steps under 64 characters describing the board in order.`;
 
   const contextInput = context
     ? { ...context, mode: context.mode ?? mode, intent }
@@ -1419,18 +1443,27 @@ ${tutorCycleRule}
 ${teachingMethodRule}
 
 ${contractIntro}
-${PLAN_TAG_OPEN}
+${
+    voiceCall
+      ? `${LESSON_TAG_OPEN}
+${lessonDescription}
+${LESSON_TAG_CLOSE}
+${BOARD_TAG_OPEN}
+${boardExample}
+${BOARD_TAG_CLOSE}`
+      : `${PLAN_TAG_OPEN}
 ${planExample}
 ${PLAN_TAG_CLOSE}
 ${BOARD_TAG_OPEN}
 ${boardExample}
 ${BOARD_TAG_CLOSE}
 ${LESSON_TAG_OPEN}
-A clear, personal explanation in plain markdown (never JSON), under 220 words, with $...$ for inline maths. Address this student's exact question or confusion, walk through the key reasoning or worked step, and end with one short check question.
-${LESSON_TAG_CLOSE}
+${lessonDescription}
+${LESSON_TAG_CLOSE}`
+  }
 
 Rules:
-- Plan: 3 to 5 steps under 64 characters describing the board in order.
+${planRule}
 ${boardShapeRule}
 ${optionalFieldsRule}
 ${photoRule}${liveRules}${speakRule}${avatarRule}

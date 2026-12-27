@@ -1,7 +1,7 @@
 // Tests for the AI access guard and provider-race cancellation contract.
 // Run: deno test --allow-env --allow-net=127.0.0.1 --allow-read supabase/functions/_shared/ai.test.ts
 import { guardAiAccess } from "./ai.ts";
-import { routerText } from "./ai-router.ts";
+import { routerStream, routerText } from "./ai-router.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -261,6 +261,72 @@ Deno.test("NVIDIA fallback uses Qwen4 35B A3B by default and omits unsupported J
         "explicit nvidiaModel must override the default",
       );
       assert(!captured.body || !("reasoning_effort" in captured.body), "non-Inkling override must omit reasoning_effort");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+Deno.test("content-first call hedging ignores a 200 stream with no content and selects the lane that speaks", async () => {
+  await withEnv({
+    GEMINI_API_KEY: "test-gemini-call-key",
+    GROQ_API_KEY: "test-groq-call-key",
+    NVIDIA_API_KEY: undefined,
+    GEMINI_API_KEYS: undefined,
+    GROQ_API_KEYS: undefined,
+    NVIDIA_API_KEYS: undefined,
+  }, async () => {
+    const originalFetch = globalThis.fetch;
+    const encoder = new TextEncoder();
+    let geminiSignal: AbortSignal | undefined;
+    let groqStarted = false;
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("generativelanguage.googleapis.com")) {
+        geminiSignal = init?.signal ?? undefined;
+        const headersOnly = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(": keepalive\n\n"));
+            init?.signal?.addEventListener("abort", () => {
+              controller.error(new DOMException("aborted", "AbortError"));
+            }, { once: true });
+          },
+        });
+        return Promise.resolve(new Response(headersOnly, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        }));
+      }
+      if (url.includes("api.groq.com")) {
+        groqStarted = true;
+        const content = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(
+              'data: {"choices":[{"delta":{"content":"Hello from the fast lane"}}]}\n\n' +
+                "data: [DONE]\n\n",
+            ));
+            controller.close();
+          },
+        });
+        return Promise.resolve(new Response(content, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        }));
+      }
+      return Promise.reject(new Error(`unexpected fetch: ${url}`));
+    }) as typeof fetch;
+    try {
+      const ctx = { supabaseUrl: undefined, supabaseKey: undefined, encryptionSecret: undefined };
+      const stream = await routerStream(
+        "Speak briefly.",
+        [{ role: "user", content: `call-${crypto.randomUUID()}` }],
+        { task: "whiteboard_call", cache: false, electionDeadlineMs: 5_000 },
+        ctx,
+      );
+      const text = await new Response(stream).text();
+      assert(text.includes("Hello from the fast lane"), "stream must carry the lane that produced content");
+      assert(groqStarted, "a faster staggered lane must get a chance to win");
+      assert(geminiSignal?.aborted === true, "the content-less lane must be aborted after losing");
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -52,6 +52,7 @@ class FakeAnalyserNode {
 }
 
 class FakeAudioContext {
+  static instances: FakeAudioContext[] = [];
   state = "running";
   destination = {};
   createMediaStreamSource = vi.fn(() => ({
@@ -66,6 +67,10 @@ class FakeAudioContext {
   }));
   resume = vi.fn().mockResolvedValue(undefined);
   close = vi.fn().mockResolvedValue(undefined);
+
+  constructor() {
+    FakeAudioContext.instances.push(this);
+  }
 }
 
 class FakeMediaRecorder {
@@ -75,6 +80,7 @@ class FakeMediaRecorder {
   mimeType = "audio/webm;codecs=opus";
   state: "inactive" | "recording" = "inactive";
   stream: MediaStream;
+  options?: MediaRecorderOptions;
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -88,8 +94,9 @@ class FakeMediaRecorder {
     this.onstop?.();
   });
 
-  constructor(stream: MediaStream) {
+  constructor(stream: MediaStream, options?: MediaRecorderOptions) {
     this.stream = stream;
+    this.options = options;
     FakeMediaRecorder.instances.push(this);
   }
 }
@@ -132,6 +139,7 @@ describe("useWhiteboardSpeech", () => {
   beforeEach(() => {
     recognitions = [];
     FakeAnalyserNode.loud = true;
+    FakeAudioContext.instances = [];
     FakeMediaRecorder.instances = [];
     getUserMedia.mockReset().mockResolvedValue({
       getTracks: () => [{ stop: vi.fn() }],
@@ -163,6 +171,7 @@ describe("useWhiteboardSpeech", () => {
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     expect(FakeMediaRecorder.instances[0].mimeType).toBe("audio/webm;codecs=opus");
+    expect(FakeMediaRecorder.instances[0].options?.audioBitsPerSecond).toBe(48_000);
     expect(recognitions[0].lang).toBe("yo-NG");
     expect(speech.result.current.notice).toContain("tap the microphone again to finish");
 
@@ -297,6 +306,123 @@ describe("useWhiteboardSpeech", () => {
     expect(onSubmit).toHaveBeenCalledWith("server transcript");
     expect(speech.onChange).not.toHaveBeenCalled();
     expect(speech.getValue()).toBe("typed draft");
+  });
+
+  it("keeps a warm microphone stream and audio graph across call turns until the call ends", async () => {
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const trackStop = vi.fn();
+    const track = { stop: trackStop, readyState: "live" };
+    const stream = {
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+    } as unknown as MediaStream;
+    getUserMedia.mockReset().mockResolvedValue(stream);
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit, warmCapture: true, disabled: false });
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(1));
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    // A normal stop between call turns leaves the microphone and audio graph warm.
+    expect(trackStop).not.toHaveBeenCalled();
+    expect(FakeAudioContext.instances[0].close).not.toHaveBeenCalled();
+
+    // The composer disables speech while the tutor thinks, but the warm stream survives.
+    speech.rerender({ warmCapture: true, disabled: true, onSubmit });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(trackStop).not.toHaveBeenCalled();
+    expect(FakeAudioContext.instances[0].close).not.toHaveBeenCalled();
+
+    speech.rerender({ warmCapture: true, disabled: false, onSubmit });
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(2));
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(FakeMediaRecorder.instances[1].stream).toBe(stream);
+    expect(FakeMediaRecorder.instances[1].options?.audioBitsPerSecond).toBe(48_000);
+    expect(FakeAudioContext.instances).toHaveLength(1);
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(trackStop).not.toHaveBeenCalled();
+
+    // Ending the call releases the warm resources immediately.
+    speech.rerender({ warmCapture: false, disabled: false, onSubmit });
+    await waitFor(() => expect(trackStop).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(FakeAudioContext.instances[0].close).toHaveBeenCalled());
+  });
+
+  it("releases the warm capture when the student cancels voice", async () => {
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const trackStop = vi.fn();
+    const track = { stop: trackStop, readyState: "live" };
+    getUserMedia.mockReset().mockResolvedValue({
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+    } as unknown as MediaStream);
+    const speech = setup({ onSubmit: vi.fn(), warmCapture: true });
+
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("recording"));
+    act(() => speech.result.current.toggle());
+    await waitFor(() => expect(speech.result.current.status).toBe("idle"));
+    expect(trackStop).not.toHaveBeenCalled();
+
+    act(() => speech.result.current.cancel());
+    await waitFor(() => expect(trackStop).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(FakeAudioContext.instances[0].close).toHaveBeenCalled());
+  });
+
+  it("ends a call-mode turn after about 850 ms of silence instead of waiting 1.4 s", async () => {
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("SpeechRecognition", undefined);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    const onSubmit = vi.fn();
+    const speech = setup({ onSubmit });
+
+    await act(async () => {
+      speech.result.current.toggle();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.start).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      now = 100;
+      vi.advanceTimersByTime(50);
+    });
+    FakeAnalyserNode.loud = false;
+    await act(async () => {
+      now = 900;
+      vi.advanceTimersByTime(50);
+    });
+    expect(recorder.stop).not.toHaveBeenCalled();
+
+    await act(async () => {
+      now = 950;
+      vi.advanceTimersByTime(50);
+    });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(onSubmit).toHaveBeenCalledWith("server transcript");
   });
 
   it("auto-sends a call-mode recorder turn after speech is followed by silence", async () => {

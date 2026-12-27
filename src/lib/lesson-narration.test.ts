@@ -7,6 +7,7 @@ import {
   buildStepNarration,
   buildStepNarrationPlan,
   captionTextFromNarration,
+  extractCallSpeechSentences,
   flattenBoardNarrationUnits,
   highlightStepNarration,
   MAX_NARRATION_SPEECH_CHUNK_CHARS,
@@ -60,6 +61,57 @@ describe("lesson narration helpers", () => {
     expect(chunks.every((chunk) => chunk.length <= MAX_NARRATION_SPEECH_CHUNK_CHARS)).toBe(true);
     expect(chunks.join("")).toBe("a".repeat(900));
     expect(splitNarrationSpeechChunks("   ")).toEqual([]);
+  });
+
+  it("streams call sentences from stable prefixes without breaking decimals or ellipses", () => {
+    let full = "";
+    let cursor = 0;
+    const spoken: string[] = [];
+    for (const delta of [
+      "Voltage is ",
+      "electric potential. ",
+      "It is measured ",
+      "in volts! ",
+      "Resistance ",
+    ]) {
+      full += delta;
+      const batch = extractCallSpeechSentences(full, cursor, {
+        first: spoken.length === 0,
+      });
+      cursor = batch.cursor;
+      spoken.push(...batch.sentences);
+    }
+    expect(spoken).toEqual([
+      "Voltage is electric potential.",
+      "It is measured in volts!",
+    ]);
+
+    full += "limits current. The acceleration is 3.14 m/s. Wait...";
+    const tail = extractCallSpeechSentences(full, cursor, { flush: true });
+    expect(tail.cursor).toBe(full.length);
+    expect(tail.sentences).toEqual([
+      "Resistance limits current.",
+      "The acceleration is 3.14 m/s.",
+      "Wait...",
+    ]);
+  });
+
+  it("waits for substance before turning a tiny first acknowledgement into speech", () => {
+    const tiny = extractCallSpeechSentences("Yes. ", 0, { first: true });
+    expect(tiny.sentences).toEqual([]);
+    expect(tiny.cursor).toBe(0);
+    const combined = extractCallSpeechSentences("Yes. Here is why. Next part.", 0, {
+      first: true,
+    });
+    expect(combined.sentences).toEqual(["Yes. Here is why."]);
+    expect(combined.cursor).toBe("Yes. Here is why. ".length);
+    const finalFlush = extractCallSpeechSentences("Yes. Here is why.", 0, {
+      first: true,
+      flush: true,
+    });
+    expect(finalFlush.sentences).toEqual(["Yes. Here is why."]);
+    const newline = extractCallSpeechSentences("First line without stop\nSecond line.", 0);
+    expect(newline.sentences).toEqual(["First line without stop"]);
   });
 
   it("builds an excited opener for the first step", () => {

@@ -39,12 +39,17 @@ export interface UseWhiteboardSpeechOptions {
    * of being appended to the composer's text value.
    */
   onSubmit?: (utterance: string) => void;
+  /**
+   * Keep the microphone stream and AudioContext alive between call turns so
+   * re-arming never waits for getUserMedia or a fresh audio graph.
+   */
+  warmCapture?: boolean;
 }
 
 const MAX_RECORDING_MS = 60_000;
 const RECOGNITION_STOP_FALLBACK_MS = 1_600;
-const SILENCE_STOP_MS = 1_400;
-const SILENCE_POLL_MS = 100;
+const SILENCE_STOP_MS = 850;
+const SILENCE_POLL_MS = 50;
 const SILENCE_RMS_THRESHOLD = 0.035;
 /** Give up on a silent call-mode recording instead of sending dead air. */
 const SILENCE_EMPTY_TIMEOUT_MS = 10_000;
@@ -66,6 +71,7 @@ export function useWhiteboardSpeech({
   disabled = false,
   transcribe,
   onSubmit,
+  warmCapture = false,
 }: UseWhiteboardSpeechOptions) {
   const [supported, setSupported] = useState(false);
   const [status, setStatus] = useState<WhiteboardSpeechStatus>("idle");
@@ -88,6 +94,11 @@ export function useWhiteboardSpeech({
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderWatchdogRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  /** Reusable call stream; kept alive while warm capture is active and idle. */
+  const warmStreamRef = useRef<MediaStream | null>(null);
+  const warmAudioContextRef = useRef<AudioContext | null>(null);
+  const warmCaptureRef = useRef(warmCapture);
+  warmCaptureRef.current = warmCapture;
   const chunksRef = useRef<Blob[]>([]);
   const discardSessionsRef = useRef<Set<number>>(new Set());
   const mimeRef = useRef("audio/webm");
@@ -130,20 +141,51 @@ export function useWhiteboardSpeech({
     }
   }, []);
 
-  const stopStreamTracks = useCallback(() => {
-    const cleanup = trackCleanupRef.current;
-    trackCleanupRef.current = null;
-    cleanup?.();
-    const stream = streamRef.current;
-    streamRef.current = null;
-    stream?.getTracks().forEach((track) => {
+  const releaseWarmCapture = useCallback(() => {
+    const context = warmAudioContextRef.current;
+    warmAudioContextRef.current = null;
+    if (context && context.state !== "closed") {
       try {
-        track.stop();
+        void context.close().catch(() => undefined);
       } catch {
-        // Track already stopped.
+        // Context already closed.
       }
-    });
+    }
+    const stream = warmStreamRef.current;
+    warmStreamRef.current = null;
+    if (stream) {
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Track already stopped.
+        }
+      });
+    }
   }, []);
+
+  const stopStreamTracks = useCallback(
+    (options?: { keepWarm?: boolean }) => {
+      const cleanup = trackCleanupRef.current;
+      trackCleanupRef.current = null;
+      cleanup?.();
+      const stream = streamRef.current;
+      streamRef.current = null;
+      if (!stream) return;
+      if (options?.keepWarm && warmCaptureRef.current && warmStreamRef.current === stream) {
+        return;
+      }
+      if (warmStreamRef.current === stream) warmStreamRef.current = null;
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Track already stopped.
+        }
+      });
+    },
+    [],
+  );
 
   /**
    * Browser SpeechRecognition is only an optional live-caption layer while a
@@ -288,10 +330,21 @@ export function useWhiteboardSpeech({
         (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtor) return false;
       let context: AudioContext;
-      try {
-        context = new AudioCtor();
-      } catch {
-        return false;
+      let ownsContext = true;
+      const warmContext = warmCaptureRef.current ? warmAudioContextRef.current : null;
+      if (warmContext && warmContext.state !== "closed") {
+        context = warmContext;
+        ownsContext = false;
+      } else {
+        try {
+          context = new AudioCtor();
+        } catch {
+          return false;
+        }
+        if (warmCaptureRef.current) {
+          warmAudioContextRef.current = context;
+          ownsContext = false;
+        }
       }
       let source: MediaStreamAudioSourceNode | null = null;
       let analyser: AnalyserNode | null = null;
@@ -317,10 +370,12 @@ export function useWhiteboardSpeech({
         } catch {
           // Already disconnected.
         }
-        try {
-          void context.close().catch(() => undefined);
-        } catch {
-          // Already closed.
+        if (ownsContext) {
+          try {
+            void context.close().catch(() => undefined);
+          } catch {
+            // Already closed.
+          }
         }
       };
       try {
@@ -488,24 +543,47 @@ export function useWhiteboardSpeech({
           onSubmitRef.current ? null : "Recording your voice — tap the microphone again to finish.",
         );
       }
+      const warmCandidate = warmCaptureRef.current ? warmStreamRef.current : null;
+      const warmTracks = warmCandidate
+        ? typeof warmCandidate.getAudioTracks === "function"
+          ? warmCandidate.getAudioTracks()
+          : warmCandidate.getTracks()
+        : [];
+      const warmUsable = Boolean(
+        warmCandidate &&
+          warmTracks.length > 0 &&
+          warmTracks.every((track) => track.readyState !== "ended"),
+      );
       let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        });
-      } catch (caught) {
-        if (session !== sessionRef.current) return;
-        modeRef.current = null;
-        updateStatus("idle");
-        if (mountedRef.current) {
-          setNotice(null);
-          setError(recorderErrorMessage(caught));
+      if (warmUsable && warmCandidate) {
+        stream = warmCandidate;
+      } else {
+        if (warmCandidate) releaseWarmCapture();
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          });
+        } catch (caught) {
+          if (session !== sessionRef.current) return;
+          modeRef.current = null;
+          updateStatus("idle");
+          if (mountedRef.current) {
+            setNotice(null);
+            setError(recorderErrorMessage(caught));
+          }
+          return;
         }
-        return;
       }
       if (session !== sessionRef.current || modeRef.current !== "recorder" || disabledRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
+        if (stream === warmStreamRef.current) releaseWarmCapture();
+        else stream.getTracks().forEach((track) => track.stop());
         return;
+      }
+      if (warmCaptureRef.current) {
+        if (warmStreamRef.current && warmStreamRef.current !== stream) {
+          releaseWarmCapture();
+        }
+        warmStreamRef.current = stream;
       }
       streamRef.current = stream;
       const RecorderCtor = window.MediaRecorder;
@@ -516,12 +594,16 @@ export function useWhiteboardSpeech({
       );
       let recorder: MediaRecorder;
       try {
-        recorder = mime ? new RecorderCtor(stream, { mimeType: mime }) : new RecorderCtor(stream);
+        recorder = new RecorderCtor(
+          stream,
+          mime ? { mimeType: mime, audioBitsPerSecond: 48_000 } : { audioBitsPerSecond: 48_000 },
+        );
       } catch {
         try {
-          recorder = new RecorderCtor(stream);
+          recorder = mime ? new RecorderCtor(stream, { mimeType: mime }) : new RecorderCtor(stream);
         } catch (caught) {
           stopStreamTracks();
+          releaseWarmCapture();
           modeRef.current = null;
           updateStatus("idle");
           if (mountedRef.current) {
@@ -555,6 +637,7 @@ export function useWhiteboardSpeech({
           }
         }
         stopStreamTracks();
+        releaseWarmCapture();
         updateStatus("idle");
         if (mountedRef.current) {
           setInterim("");
@@ -593,7 +676,7 @@ export function useWhiteboardSpeech({
         stopCaptions();
         clearRecorderWatchdog();
         recorderRef.current = null;
-        stopStreamTracks();
+        stopStreamTracks({ keepWarm: warmCaptureRef.current });
         const chunks = chunksRef.current;
         chunksRef.current = [];
         if (discardSessionsRef.current.delete(session)) {
@@ -640,6 +723,7 @@ export function useWhiteboardSpeech({
         recorder.onstop = null;
         recorder.onerror = null;
         stopStreamTracks();
+        releaseWarmCapture();
         updateStatus("idle");
         if (mountedRef.current) {
           setNotice(null);
@@ -667,6 +751,7 @@ export function useWhiteboardSpeech({
     },
     [
       clearRecorderWatchdog,
+      releaseWarmCapture,
       startCaptions,
       startSilenceMonitor,
       stopCaptions,
@@ -859,6 +944,7 @@ export function useWhiteboardSpeech({
     chunksRef.current = [];
     discardSessionsRef.current.clear();
     stopStreamTracks();
+    releaseWarmCapture();
     transcribeAbortRef.current?.abort();
     transcribeAbortRef.current = null;
     finalRef.current = "";
@@ -868,6 +954,7 @@ export function useWhiteboardSpeech({
   }, [
     clearRecognitionWatchdog,
     clearRecorderWatchdog,
+    releaseWarmCapture,
     stopCaptions,
     stopSilenceMonitor,
     stopStreamTracks,
@@ -943,9 +1030,26 @@ export function useWhiteboardSpeech({
     };
   }, [cancelCurrent]);
 
+  const wasWarmRef = useRef(warmCapture);
   useEffect(() => {
-    if (disabled) cancelCurrent();
+    if (disabled) {
+      // Between call turns the composer is briefly disabled while the tutor
+      // thinks, but a warm microphone and audio graph must survive that gap.
+      if (warmCaptureRef.current && statusRef.current === "idle") return;
+      cancelCurrent();
+    }
   }, [cancelCurrent, disabled]);
+
+  useEffect(() => {
+    if (warmCapture) {
+      wasWarmRef.current = true;
+      return;
+    }
+    if (wasWarmRef.current) {
+      wasWarmRef.current = false;
+      cancelCurrent();
+    }
+  }, [cancelCurrent, warmCapture]);
 
   return {
     supported,

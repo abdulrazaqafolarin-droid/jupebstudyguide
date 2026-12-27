@@ -14,6 +14,8 @@ export type AiTask =
   | "tutor"
   | "lesson"
   | "whiteboard"
+  | "whiteboard_call"
+  | "whiteboard_transcribe"
   | "document_parse"
   | "marking"
   | "flashcards"
@@ -28,6 +30,8 @@ export const AI_TASKS: readonly AiTask[] = [
   "tutor",
   "lesson",
   "whiteboard",
+  "whiteboard_call",
+  "whiteboard_transcribe",
   "document_parse",
   "marking",
   "flashcards",
@@ -80,6 +84,8 @@ export const MODEL_CAPABILITY_REGISTRY: readonly ModelCapability[] = [
       "tutor",
       "lesson",
       "whiteboard",
+      "whiteboard_call",
+      "whiteboard_transcribe",
       "document_parse",
       "marking",
       "flashcards",
@@ -111,6 +117,8 @@ export const MODEL_CAPABILITY_REGISTRY: readonly ModelCapability[] = [
       "tutor",
       "lesson",
       "whiteboard",
+      "whiteboard_call",
+      "whiteboard_transcribe",
       "document_parse",
       "marking",
       "flashcards",
@@ -131,6 +139,8 @@ export const MODEL_CAPABILITY_REGISTRY: readonly ModelCapability[] = [
       "chat",
       "tutor",
       "lesson",
+      "whiteboard_call",
+      "whiteboard_transcribe",
       "document_parse",
       "marking",
       "flashcards",
@@ -209,6 +219,10 @@ export interface TaskRoutePolicy {
   ragTotalBudgetMs?: number;
   /** Optional task-specific cap for the query embedding leg. */
   ragEmbedBudgetMs?: number;
+  /** Hedge launch stagger for streaming; defaults to 500ms. */
+  hedgeStaggerMs?: number;
+  /** Wait for the first meaningful content token before selecting a lane. */
+  contentFirstHedge?: boolean;
   json?: boolean;
 }
 
@@ -272,6 +286,38 @@ export const TASK_ROUTES: Readonly<Record<AiTask, TaskRoutePolicy>> = {
     skipRag: false,
     ragTotalBudgetMs: 4_500,
     ragEmbedBudgetMs: 2_500,
+  },
+  whiteboard_call: {
+    task: "whiteboard_call",
+    feature: "whiteboard-call",
+    providerOrder: DEFAULT_PROVIDER_ORDER,
+    strategy: "race",
+    nvidiaModel: DEFAULT_NVIDIA_MODEL,
+    nvidiaModelEnv: "NVIDIA_WHITEBOARD_CALL_MODEL",
+    maxTokens: 4096,
+    reasoningEffort: "minimal",
+    electionDeadlineMs: 18_000,
+    headersTimeoutMs: 8_000,
+    idleTimeoutMs: 25_000,
+    textTimeoutMs: 10_000,
+    // Calls speak first from the model response: skip retrieval on the
+    // interactive audio path so no embedding/DB leg delays first audio.
+    skipRag: true,
+    hedgeStaggerMs: 120,
+    contentFirstHedge: true,
+  },
+  whiteboard_transcribe: {
+    task: "whiteboard_transcribe",
+    feature: "whiteboard-transcribe",
+    providerOrder: DEFAULT_PROVIDER_ORDER,
+    strategy: "race",
+    nvidiaModel: DEFAULT_NVIDIA_MODEL,
+    maxTokens: 600,
+    electionDeadlineMs: 14_000,
+    headersTimeoutMs: 5_000,
+    idleTimeoutMs: 10_000,
+    textTimeoutMs: 10_000,
+    skipRag: true,
   },
 };
 

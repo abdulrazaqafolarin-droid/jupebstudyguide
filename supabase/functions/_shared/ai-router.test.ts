@@ -227,6 +227,40 @@ Deno.test("whiteboard task selects Inkling with long timeouts and bounded RAG", 
   assertEquals(override.reasoningEffort, "minimal", "explicit reasoning effort wins");
 });
 
+Deno.test("voice call and transcription routes use fast, RAG-free policies", () => {
+  const call = resolveTaskRoute("whiteboard_call");
+  assertEquals(call.feature, "whiteboard-call", "call feature label");
+  assertEquals(call.maxTokens, 4096, "call token budget");
+  assertEquals(call.reasoningEffort, "minimal", "call reasoning effort");
+  assertEquals(call.skipRag, true, "voice calls skip RAG");
+  assertEquals(call.electionDeadlineMs, 18_000, "call election deadline");
+  assertEquals(call.headersTimeoutMs, 8_000, "call header timeout");
+  assertEquals(call.idleTimeoutMs, 25_000, "call idle timeout");
+  assertEquals(call.textTimeoutMs, 10_000, "call fallback timeout");
+  assertEquals(call.hedgeStaggerMs, 120, "call hedges quickly");
+  assertEquals(call.contentFirstHedge, true, "call waits for content before picking a lane");
+  const routedCall = withTaskDefaults({ task: "whiteboard_call" });
+  assertEquals(routedCall.hedgeStaggerMs, 120, "task defaults propagate hedge stagger");
+  assertEquals(routedCall.contentFirstHedge, true, "task defaults propagate content-first hedging");
+  const override = withTaskDefaults({
+    task: "whiteboard_call",
+    hedgeStaggerMs: 250,
+    contentFirstHedge: false,
+  });
+  assertEquals(override.hedgeStaggerMs, 250, "explicit hedge stagger wins");
+  assertEquals(override.contentFirstHedge, false, "explicit content-first flag wins");
+
+  const transcribe = resolveTaskRoute("whiteboard_transcribe");
+  assertEquals(transcribe.task, "whiteboard_transcribe", "transcription route task");
+  assertEquals(transcribe.maxTokens, 600, "transcription token budget");
+  assertEquals(transcribe.skipRag, true, "transcription skips RAG");
+  assertEquals(transcribe.electionDeadlineMs, 14_000, "transcription election deadline");
+  assertEquals(transcribe.headersTimeoutMs, 5_000, "transcription header timeout");
+  assertEquals(transcribe.idleTimeoutMs, 10_000, "transcription idle timeout");
+  assertEquals(normalizeAiTask("whiteboard_call"), "whiteboard_call", "call task is known");
+  assertEquals(normalizeAiTask("whiteboard_transcribe"), "whiteboard_transcribe", "transcription task is known");
+});
+
 Deno.test("document parsing is a priority structured task that skips RAG", () => {
   const route = resolveTaskRoute("document_parse");
   assertEquals(route.strategy, "priority", "document parse tries providers in order");

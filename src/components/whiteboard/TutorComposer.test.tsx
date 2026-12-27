@@ -396,6 +396,58 @@ describe("TutorComposer", () => {
     expect(screen.queryByRole("button", { name: "Start voice call" })).not.toBeInTheDocument();
   });
 
+  it("keeps the microphone warm between hands-free recorded call turns", async () => {
+    vi.stubGlobal("SpeechRecognition", undefined);
+    const trackStop = vi.fn();
+    const track = { stop: trackStop, readyState: "live" };
+    const stream = {
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+    } as unknown as MediaStream;
+    const getUserMedia = vi.fn().mockResolvedValue(stream);
+    Object.defineProperty(window.navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    FakeMediaRecorder.instances = [];
+    vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
+    const transcribe = vi.fn().mockResolvedValue("server voice turn");
+    const onVoiceSend = vi.fn();
+    const onVoiceStart = vi.fn();
+    const onVoiceEnd = vi.fn();
+    const props = setup({ onVoiceSend, onVoiceStart, onVoiceEnd, transcribe });
+
+    fireEvent.click(screen.getByRole("button", { name: "Start voice call" }));
+    await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(1));
+    await waitFor(() => expect(FakeMediaRecorder.instances[0].state).toBe("recording"));
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Finish speaking and send now" }));
+    await waitFor(() => expect(onVoiceSend).toHaveBeenCalledWith("server voice turn"));
+    await waitFor(() => expect(onVoiceEnd).toHaveBeenCalledTimes(1));
+    expect(trackStop).not.toHaveBeenCalled();
+
+    // The tutor settles, then the call arms the mic again without requesting
+    // the microphone a second time.
+    props.rerender({ tutorBusy: true, tutorSpeaking: false });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    props.rerender({ tutorBusy: false, tutorSpeaking: false });
+    await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(2), {
+      timeout: 2_000,
+    });
+    await waitFor(() => expect(FakeMediaRecorder.instances[1].state).toBe("recording"));
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(FakeMediaRecorder.instances[1].stream).toBe(stream);
+    expect(trackStop).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Finish speaking and send now" }));
+    await waitFor(() => expect(onVoiceSend).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "End voice call" }));
+    await waitFor(() => expect(trackStop).toHaveBeenCalledTimes(1));
+  });
+
   it("reconnects with backoff after a transient transcription failure without ending the call", async () => {
     enableRecorderFallback();
     const transcribe = vi

@@ -31,11 +31,185 @@ interface SpokenTranscriptProps {
   className?: string;
 }
 
+interface InlineStyle {
+  bold?: boolean;
+  italic?: boolean;
+  code?: boolean;
+}
+
+interface TranscriptWord {
+  text: string;
+  style: InlineStyle;
+  marker?: boolean;
+  start: number;
+  end: number;
+}
+
+type TranscriptLine =
+  | { kind: "heading"; level: number; words: TranscriptWord[] }
+  | { kind: "quote"; words: TranscriptWord[] }
+  | { kind: "bullet"; marker: string; words: TranscriptWord[] }
+  | { kind: "ordered"; marker: string; words: TranscriptWord[] }
+  | { kind: "rule"; words: TranscriptWord[] }
+  | { kind: "paragraph"; words: TranscriptWord[] };
+
+interface ParsedInlineWord {
+  text: string;
+  style: InlineStyle;
+}
+
+interface ParagraphLayout {
+  lines: TranscriptLine[];
+  words: TranscriptWord[];
+}
+
 function splitParagraphs(text: string): string[] {
   return text
+    .replace(/\r\n?/g, "\n")
     .split(/\n{2,}/)
-    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join("\n"),
+    )
     .filter(Boolean);
+}
+
+/**
+ * Parses light inline markdown into styled words without adding marker tokens,
+ * so the rendered word sequence stays identical to what TTS speaks.
+ */
+function parseInlineWords(content: string): ParsedInlineWord[] {
+  const source = content.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  let bold = false;
+  let italic = false;
+  let code = false;
+  const chars: Array<{ ch: string; style: InlineStyle }> = [];
+
+  for (let index = 0; index < source.length; ) {
+    const char = source[index];
+    if (!code && char === "*" && source[index + 1] === "*") {
+      bold = !bold;
+      index += 2;
+      continue;
+    }
+    if (!code && char === "*") {
+      italic = !italic;
+      index += 1;
+      continue;
+    }
+    if (char === "`") {
+      code = !code;
+      index += 1;
+      continue;
+    }
+    chars.push({
+      ch: char,
+      style: {
+        ...(bold ? { bold: true } : {}),
+        ...(italic ? { italic: true } : {}),
+        ...(code ? { code: true } : {}),
+      },
+    });
+    index += 1;
+  }
+
+  const words: ParsedInlineWord[] = [];
+  let text = "";
+  let style: InlineStyle = {};
+  const flush = () => {
+    if (!text) return;
+    words.push({ text, style });
+    text = "";
+    style = {};
+  };
+  for (const entry of chars) {
+    if (/\s/.test(entry.ch)) {
+      flush();
+      continue;
+    }
+    text += entry.ch;
+    style = {
+      ...(style.bold || entry.style.bold ? { bold: true } : {}),
+      ...(style.italic || entry.style.italic ? { italic: true } : {}),
+      ...(style.code || entry.style.code ? { code: true } : {}),
+    };
+  }
+  flush();
+  return words;
+}
+
+function toTranscriptWords(content: string): TranscriptWord[] {
+  return parseInlineWords(content).map((word) => ({
+    text: word.text,
+    style: word.style,
+    start: 0,
+    end: 0,
+  }));
+}
+
+function parseParagraphLayout(paragraph: string): ParagraphLayout {
+  const lines: TranscriptLine[] = [];
+  for (const rawLine of paragraph.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      lines.push({ kind: "rule", words: [] });
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      lines.push({
+        kind: "heading",
+        level: heading[1].length,
+        words: toTranscriptWords(heading[2]),
+      });
+      continue;
+    }
+    const quote = line.match(/^>\s?(.*)$/);
+    if (quote) {
+      lines.push({ kind: "quote", words: toTranscriptWords(quote[1]) });
+      continue;
+    }
+    const bullet = line.match(/^[-*+•]\s+(.*)$/);
+    if (bullet) {
+      lines.push({ kind: "bullet", marker: "•", words: toTranscriptWords(bullet[1]) });
+      continue;
+    }
+    const ordered = line.match(/^(\d+[.)])\s+(.*)$/);
+    if (ordered) {
+      const markerWord = toTranscriptWords(ordered[1]).map((word) => ({
+        ...word,
+        marker: true,
+      }));
+      lines.push({
+        kind: "ordered",
+        marker: ordered[1],
+        words: [...markerWord, ...toTranscriptWords(ordered[2])],
+      });
+      continue;
+    }
+    lines.push({ kind: "paragraph", words: toTranscriptWords(line) });
+  }
+
+  const words = lines.flatMap((line) => line.words);
+  const timed = narrationWordTokens(words.map((word) => word.text).join(" "));
+  const timedWords = words.map((word, index) => ({
+    ...word,
+    start: timed[index]?.start ?? 0,
+    end: timed[index]?.end ?? 1,
+  }));
+  let cursor = 0;
+  const timedLines = lines.map((line) => {
+    const length = line.words.length;
+    const lineWords = timedWords.slice(cursor, cursor + length);
+    cursor += length;
+    return { ...line, words: lineWords } as TranscriptLine;
+  });
+  return { lines: timedLines, words: timedWords };
 }
 
 /**
@@ -57,9 +231,13 @@ export function SpokenTranscript({
 }: SpokenTranscriptProps) {
   const activeWordRef = useRef<HTMLSpanElement | null>(null);
   const paragraphs = useMemo(() => splitParagraphs(text), [text]);
-  const wordsByParagraph = useMemo(
-    () => paragraphs.map((paragraph) => narrationWordTokens(paragraph)),
+  const layouts = useMemo(
+    () => paragraphs.map(parseParagraphLayout),
     [paragraphs],
+  );
+  const wordsByParagraph = useMemo(
+    () => layouts.map((layout) => layout.words),
+    [layouts],
   );
   const paragraphOffsets = useMemo(() => {
     let cursor = 0;
@@ -70,8 +248,11 @@ export function SpokenTranscript({
     });
   }, [wordsByParagraph]);
   const flatWords = useMemo(
-    () => (activeParagraph == null ? narrationWordTokens(paragraphs.join(" ")) : []),
-    [activeParagraph, paragraphs],
+    () =>
+      activeParagraph == null
+        ? narrationWordTokens(wordsByParagraph.flat().map((word) => word.text).join(" "))
+        : [],
+    [activeParagraph, wordsByParagraph],
   );
 
   let activeWord = -1;
@@ -133,11 +314,11 @@ export function SpokenTranscript({
       data-spoken-reveal={
         revealThroughParagraph != null ? String(visibleThrough) : undefined
       }
-      className={cn("space-y-2 text-[13px] leading-relaxed text-foreground/90", className)}
+      className={cn("space-y-2.5 text-[13px] leading-[1.65] text-foreground/90", className)}
     >
       {paragraphs.map((paragraph, paragraphIndex) => {
         if (paragraphIndex > visibleThrough) return null;
-        const words = wordsByParagraph[paragraphIndex] ?? [];
+        const layout = layouts[paragraphIndex] ?? { lines: [], words: [] };
         const base = paragraphOffsets[paragraphIndex] ?? 0;
         const paragraphTarget =
           active &&
@@ -146,6 +327,42 @@ export function SpokenTranscript({
         const isCurrent = currentParagraph === paragraphIndex;
         const isPast = currentParagraph != null && paragraphIndex < currentParagraph;
         const label = stepLabels?.[paragraphIndex]?.trim();
+        let wordCursor = base;
+
+        const renderWords = (words: TranscriptWord[], lineIndex: number) =>
+          words.map((word, wordIndex) => {
+            const globalIndex = wordCursor;
+            wordCursor += 1;
+            const isActive = Boolean(paragraphTarget && globalIndex === activeWord);
+            const isSpoken = Boolean(paragraphTarget && globalIndex < activeWord);
+            return (
+              <Fragment key={`${lineIndex}-${wordIndex}-${word.text}`}>
+                <span
+                  ref={isActive ? activeWordRef : undefined}
+                  data-narration-word=""
+                  data-narration-active={isActive ? "true" : undefined}
+                  className={cn(
+                    "transition-none",
+                    word.style.bold && "font-semibold",
+                    word.style.italic && "italic",
+                    word.style.code && "rounded bg-secondary/80 px-1 py-0.5 font-mono text-[12px]",
+                    word.marker && "text-primary/80",
+                    isActive
+                      ? "rounded-[3px] bg-primary/25 text-foreground underline decoration-primary decoration-2 underline-offset-2"
+                      : paragraphTarget
+                        ? isSpoken
+                          ? "text-foreground/80"
+                          : "text-foreground/55"
+                        : "text-foreground/90",
+                  )}
+                >
+                  {word.text}
+                </span>
+                {wordIndex < words.length - 1 ? " " : null}
+              </Fragment>
+            );
+          });
+
         return (
           <section
             key={`${paragraphIndex}-${paragraph.slice(0, 18)}`}
@@ -196,31 +413,48 @@ export function SpokenTranscript({
               </div>
             )}
             <p>
-              {words.map((word, wordIndex) => {
-                const globalIndex = base + wordIndex;
-                const isActive = Boolean(paragraphTarget && globalIndex === activeWord);
-                const isSpoken = Boolean(paragraphTarget && globalIndex < activeWord);
-                return (
-                  <Fragment key={`${wordIndex}-${word.text}`}>
+              {layout.lines.map((line, lineIndex) => {
+                if (line.kind === "rule") {
+                  return (
                     <span
-                      ref={isActive ? activeWordRef : undefined}
-                      data-narration-word=""
-                      data-narration-active={isActive ? "true" : undefined}
-                      className={cn(
-                        "transition-none",
-                        isActive
-                          ? "rounded-[3px] bg-primary/25 text-foreground underline decoration-primary decoration-2 underline-offset-2"
-                          : paragraphTarget
-                            ? isSpoken
-                              ? "text-foreground/80"
-                              : "text-foreground/55"
-                            : "text-foreground/90",
-                      )}
+                      key={`rule-${lineIndex}`}
+                      role="separator"
+                      className="my-2 block h-px w-full bg-border/70"
+                    />
+                  );
+                }
+                if (line.kind === "bullet") {
+                  return (
+                    <span
+                      key={`line-${lineIndex}`}
+                      className="flex items-start gap-1.5"
                     >
-                      {word.text}
+                      <span
+                        className="mt-[1px] shrink-0 font-semibold text-primary/80"
+                        aria-hidden="true"
+                      >
+                        {line.marker}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        {renderWords(line.words, lineIndex)}
+                      </span>
                     </span>
-                    {wordIndex < words.length - 1 ? " " : null}
-                  </Fragment>
+                  );
+                }
+                const lineClass =
+                  line.kind === "heading"
+                    ? line.level <= 1
+                      ? "block text-[15px] font-semibold leading-snug text-foreground"
+                      : line.level === 2
+                        ? "block text-[14px] font-semibold leading-snug text-foreground"
+                        : "block text-[13px] font-semibold leading-snug text-foreground"
+                    : line.kind === "quote"
+                      ? "block border-l-2 border-primary/30 pl-2.5 italic text-foreground/80"
+                      : "block";
+                return (
+                  <span key={`line-${lineIndex}`} className={lineClass}>
+                    {renderWords(line.words, lineIndex)}
+                  </span>
                 );
               })}
             </p>

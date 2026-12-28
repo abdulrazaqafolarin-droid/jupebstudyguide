@@ -6,6 +6,7 @@ import { DEFAULT_FISH_MODEL } from "../_shared/ai-task-routing.ts";
 import {
   FishAudioError,
   synthesizeFishSpeech,
+  type FishLatencyMode,
 } from "../_shared/fish-audio.ts";
 import {
   logKeyUsage,
@@ -26,6 +27,7 @@ interface NarrationBody {
   text?: unknown;
   examProgramId?: unknown;
   voiceId?: unknown;
+  latency?: unknown;
 }
 
 function badRequest(message: string): Response {
@@ -108,6 +110,10 @@ Deno.serve(async (req) => {
   const voiceId = typeof body.voiceId === "string" && body.voiceId.trim().length
     ? body.voiceId.trim().slice(0, MAX_VOICE_ID_CHARS)
     : undefined;
+  const latency: FishLatencyMode | undefined =
+    body.latency === "low" || body.latency === "normal" || body.latency === "balanced"
+      ? body.latency
+      : undefined;
 
   const { keys, vaultConfigured } = resolvedKeys;
   if (keys.length === 0) {
@@ -148,6 +154,7 @@ Deno.serve(async (req) => {
       const speech = await synthesizeFishSpeech(key.apiKey, text, {
         model,
         referenceId: voiceId,
+        ...(latency ? { latency } : {}),
         signal: AbortSignal.timeout(Math.min(NARRATION_PER_KEY_TIMEOUT_MS, remainingMs)),
       });
       const latencyMs = Math.round(performance.now() - keyStarted);

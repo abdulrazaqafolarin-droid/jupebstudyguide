@@ -383,7 +383,7 @@ describe("useWhiteboardSpeech", () => {
     await waitFor(() => expect(FakeAudioContext.instances[0].close).toHaveBeenCalled());
   });
 
-  it("ends a call-mode turn after about 850 ms of silence instead of waiting 1.4 s", async () => {
+  it("ends a call-mode turn after about 600 ms of silence instead of waiting 1.4 s", async () => {
     vi.useFakeTimers({
       toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
     });
@@ -408,13 +408,13 @@ describe("useWhiteboardSpeech", () => {
     });
     FakeAnalyserNode.loud = false;
     await act(async () => {
-      now = 900;
+      now = 680;
       vi.advanceTimersByTime(50);
     });
     expect(recorder.stop).not.toHaveBeenCalled();
 
     await act(async () => {
-      now = 950;
+      now = 700;
       vi.advanceTimersByTime(50);
     });
     expect(recorder.stop).toHaveBeenCalledTimes(1);

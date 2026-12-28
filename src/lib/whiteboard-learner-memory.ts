@@ -333,6 +333,7 @@ export function buildContinueLessonPrompt(session: WhiteboardSession): string {
     {
       syllabusTopics: session.settings?.syllabusTopics,
       pastQuestionYears: session.settings?.pastQuestionYears,
+      verifiedQuestions: session.settings?.pastQuestionQueue,
     },
     session.settings?.focusCompleted,
     { advancing: true, hasBoard: Boolean(session.board?.steps.length) },
@@ -342,7 +343,9 @@ export function buildContinueLessonPrompt(session: WhiteboardSession): string {
   const nextClause = active
     ? active.kind === "topic"
       ? `continue with the next selected syllabus topic ONLY: "${active.title}". Teach one complete chapter on "${active.title}" with a worked example and the exam trap; do not cover later selected items yet.`
-      : `continue with the next selected past-question year ONLY: ${active.year} as original exam-style practice. Create ONE original exam-style question matched to ${active.year}'s style and difficulty, show the worked solution and exam trap, and never claim it is an actual ${active.year} paper or invent a recalled question or answer key. Do not cover later selected items yet.`
+      : active.kind === "question"
+        ? `continue with the next verified ${active.year} past question ONLY (question ${active.questionNumber} of ${active.questionCount}). Teach that exact question-bank record from the current focus block, show the worked solution and exam trap, and never invent or swap in another recalled question or official answer key. Do not cover later selected items yet.`
+        : `continue with the next selected past-question year ONLY: ${active.year} as original exam-style practice. Create ONE original exam-style question matched to ${active.year}'s style and difficulty, show the worked solution and exam trap, and never claim it is an actual ${active.year} paper or invent a recalled question or answer key. Do not cover later selected items yet.`
     : `continue with the next high-yield idea that builds on this lesson without repeating what is already on the board.${
         hasFocus ? " All selected focus items have been taught; do not repeat them." : ""
       }`;

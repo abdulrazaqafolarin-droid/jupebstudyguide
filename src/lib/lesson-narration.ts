@@ -57,6 +57,8 @@ export interface NarrationRequest {
   examProgramId?: NarrationProgram;
   /** Optional Fish voice-library id; defaults to the server's teaching voice. */
   voiceId?: string | null;
+  /** Use Fish's low-latency mode for short live voice-call sentences. */
+  latency?: "low" | "balanced" | "normal";
   signal?: AbortSignal;
 }
 
@@ -575,10 +577,12 @@ export function narrationTextFromLesson(raw: string): string {
   const withoutBlocks = stripBoardNarrationMarkers(raw)
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/^#{1,6}\s*/gm, "")
     .replace(/^>\s?/gm, "")
+    .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, " ")
     .replace(/^[-*+]\s+/gm, "")
     .replace(/\$\$([\s\S]*?)\$\$/g, "$1")
     .replace(/\$([^$\n]+)\$/g, "$1")
@@ -689,11 +693,21 @@ export interface CallSpeechSentenceBatch {
 export function extractCallSpeechSentences(
   text: string,
   cursor: number,
-  options: { flush?: boolean; first?: boolean; minFirstChars?: number } = {},
+  options: {
+    flush?: boolean;
+    first?: boolean;
+    minFirstChars?: number;
+    /** Soft cap for the very first spoken clause so call audio starts quickly. */
+    firstMaxChars?: number;
+    /** Earliest natural clause break (comma/colon/dash) for the first sentence. */
+    minFirstClauseChars?: number;
+  } = {},
 ): CallSpeechSentenceBatch {
   const flush = options.flush === true;
   const first = options.first === true;
   const minFirst = Math.max(1, Math.floor(options.minFirstChars ?? 12));
+  const minFirstClause = Math.max(minFirst, Math.floor(options.minFirstClauseChars ?? 24));
+  const firstMax = Math.max(minFirstClause + 12, Math.floor(options.firstMaxChars ?? 84));
   const safeCursor = Math.max(0, Math.min(text.length, Math.floor(cursor)));
   const sentences: string[] = [];
   let segmentStart = safeCursor;
@@ -742,6 +756,42 @@ export function extractCallSpeechSentences(
           continue;
         }
       }
+    } else if (first && sentences.length === 0 && !flush) {
+      // A long opening sentence would hold the entire voice call silent until
+      // its final period arrives. Break once at a natural clause boundary (or
+      // a safe word boundary near the cap) so Fish can start speaking sooner.
+      const currentLength = scan - segmentStart;
+      const clauseBoundary =
+        char === "," ||
+        char === ";" ||
+        char === ":" ||
+        char === "—" ||
+        char === "–" ||
+        (char === "-" &&
+          /\s/.test(text[scan - 1] ?? "") &&
+          /\s/.test(text[scan + 1] ?? ""));
+      if (
+        clauseBoundary &&
+        /\s/.test(text[scan + 1] ?? "") &&
+        text.slice(segmentStart, scan).trim().length >= minFirstClause
+      ) {
+        const next = pushCandidate(scan + 1);
+        if (next !== null) {
+          scan = next;
+          continue;
+        }
+      }
+      if (
+        /\s/.test(char) &&
+        currentLength >= firstMax &&
+        text.slice(segmentStart, scan).trim().length >= minFirstClause
+      ) {
+        const next = pushCandidate(scan);
+        if (next !== null) {
+          scan = next;
+          continue;
+        }
+      }
     }
     scan += 1;
   }
@@ -781,9 +831,65 @@ export function buildBoardTranscript(
     .join("\n\n");
 }
 
-/** The spoken version of a <lesson> reply, used for single-answer narration. */
+/**
+ * Readable spoken transcript for a lesson answer. Unlike the narration request
+ * text (which is flattened to one spoken line), this keeps paragraphs, headings,
+ * list lines and quotes so the Rutex transcript reads like the main tutor while
+ * preserving the same spoken word sequence used for karaoke highlighting.
+ */
 export function spokenTranscriptFromLesson(rawLesson: string): string {
-  return captionTextFromNarration(narrationTextFromLesson(rawLesson));
+  const withoutBlocks = stripBoardNarrationMarkers(rawLesson)
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, math: string) => speakableMath(math))
+    .replace(/\$([^$\n]+)\$/g, (_, math: string) => speakableMath(math))
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, math: string) => speakableMath(math))
+    .replace(/\\\((.+?)\\\)/g, (_, math: string) => speakableMath(math));
+  const cleanInline = (text: string) =>
+    captionTextFromNarration(
+      text
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\*([^*]+)\*/g, "$1"),
+    );
+  const outputLines: string[] = [];
+  for (const rawLine of withoutBlocks.split(/\r\n?|\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      if (outputLines.length > 0 && outputLines[outputLines.length - 1] !== "") {
+        outputLines.push("");
+      }
+      continue;
+    }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      continue;
+    }
+    const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      outputLines.push(`${heading[1]} ${cleanInline(heading[2])}`.trim());
+      continue;
+    }
+    const quote = trimmed.match(/^>\s?(.*)$/);
+    if (quote) {
+      outputLines.push(`> ${cleanInline(quote[1])}`.trim());
+      continue;
+    }
+    const bullet = trimmed.match(/^[-*+]\s+(.*)$/);
+    if (bullet) {
+      outputLines.push(`- ${cleanInline(bullet[1])}`.trim());
+      continue;
+    }
+    const ordered = trimmed.match(/^(\d+[.)])\s+(.*)$/);
+    if (ordered) {
+      outputLines.push(`${ordered[1]} ${cleanInline(ordered[2])}`.trim());
+      continue;
+    }
+    outputLines.push(cleanInline(trimmed));
+  }
+  while (outputLines.length > 0 && outputLines[outputLines.length - 1] === "") {
+    outputLines.pop();
+  }
+  return outputLines.join("\n").slice(0, MAX_NARRATION_CHARS).trimEnd();
 }
 
 export interface NarrationWordToken {
@@ -841,6 +947,7 @@ export async function synthesizeNarrationAudio({
   text,
   examProgramId = "jupeb",
   voiceId,
+  latency,
   signal,
 }: NarrationRequest): Promise<Blob> {
   const spoken = cleanNarrationText(text);
@@ -872,6 +979,7 @@ export async function synthesizeNarrationAudio({
         text: spoken,
         examProgramId,
         ...(voiceId ? { voiceId } : {}),
+        ...(latency ? { latency } : {}),
       }),
       signal: controller.signal,
     });

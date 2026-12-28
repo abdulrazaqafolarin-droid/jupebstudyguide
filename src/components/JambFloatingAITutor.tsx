@@ -535,6 +535,7 @@ export function JambFloatingAITutor() {
                         placeholder="Ask me anything…"
                         editing={editingIndex !== null}
                         onCancelEdit={() => { setEditingIndex(null); setInput(""); }}
+                        onModePrompt={(prompt) => { void sendStarter(prompt); }}
                         compact
                       />
                     </StaggerContent>

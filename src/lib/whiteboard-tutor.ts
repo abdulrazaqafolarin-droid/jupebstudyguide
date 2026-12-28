@@ -1,4 +1,12 @@
 import { CORE_TEACHING_TECHNIQUES } from "./prompts";
+import { WHITEBOARD_PROCESS_MODES_PROMPT } from "./tutor-modes";
+import {
+  findVerifiedPastQuestion,
+  formatVerifiedPastQuestionBlock,
+  formatVerifiedPastQuestionBrief,
+  normalizeWhiteboardPastQuestionQueue,
+  type WhiteboardPastQuestion,
+} from "./whiteboard-past-questions";
 import {
   focusItemLabel,
   normalizeSubjectFocusValues,
@@ -546,6 +554,11 @@ export interface WhiteboardLessonSettings {
   syllabusTopics?: string[];
   /** Past-question years the student chose as exam-style focus. */
   pastQuestionYears?: number[];
+  /**
+   * Actual verified question-bank rows loaded for the selected years, in
+   * teaching order (newest selected year first, first-to-last in each year).
+   */
+  pastQuestionQueue?: WhiteboardPastQuestion[];
   /** How many selected focus items have been taught in order (0..total). */
   focusCompleted?: number;
 }
@@ -1096,6 +1109,7 @@ export function buildWhiteboardSystemPrompt({
   diagnostic,
   syllabusTopics,
   pastQuestionYears,
+  pastQuestionQueue,
   focusCompleted,
   voiceCall = false,
 }: {
@@ -1130,6 +1144,8 @@ export function buildWhiteboardSystemPrompt({
   syllabusTopics?: readonly string[] | null;
   /** Past-question years the student chose as exam-style focus. */
   pastQuestionYears?: readonly number[] | null;
+  /** Verified question-bank rows ordered for selected past-question years. */
+  pastQuestionQueue?: readonly WhiteboardPastQuestion[] | null;
   /** Count of selected focus items already taught in order. */
   focusCompleted?: number | null;
   /**
@@ -1242,12 +1258,18 @@ ${setupLines.join("\n")}`
   });
   const cleanFocusTopics = cleanFocus.syllabusTopics;
   const cleanFocusYears = cleanFocus.pastQuestionYears;
+  const cleanPastQuestions = normalizeWhiteboardPastQuestionQueue(pastQuestionQueue ?? [])
+    .filter((question) => cleanFocusYears.includes(question.year));
   const focusTotal = cleanFocusTopics.length + cleanFocusYears.length;
   const advancingFocus =
     focusTotal > 0 &&
     (intent === "continue" || (intent === "lesson" && !hasBaseBoard));
   const focusProgress = resolveWhiteboardFocusProgress(
-    { syllabusTopics: cleanFocusTopics, pastQuestionYears: cleanFocusYears },
+    {
+      syllabusTopics: cleanFocusTopics,
+      pastQuestionYears: cleanFocusYears,
+      verifiedQuestions: cleanPastQuestions,
+    },
     focusCompleted,
     { advancing: advancingFocus, hasBoard: hasBaseBoard },
   );
@@ -1261,20 +1283,41 @@ ${setupLines.join("\n")}`
     if (years.length > 0) {
       selected.push(`past-question years: ${years.join(", ")}`);
     }
+    const selectedYearsHaveVerified = cleanPastQuestions.some((question) =>
+      years.includes(question.year),
+    );
     if (selected.length > 0) {
       focusLines.push(
-        `- Student-selected focus (ONE item per chapter, in queue order): ${selected.join("; ")}.${years.length > 0 ? " For past-question years use exam-style focus only; never invent a specific past question, answer key or rule attributed to a year." : ""}`,
+        `- Student-selected focus (ONE item per chapter, in queue order): ${selected.join("; ")}.${
+          years.length > 0
+            ? selectedYearsHaveVerified
+              ? " For years with verified records below, teach those exact questions one at a time; for years without verified records use original exam-style practice only, never invent a specific past question, answer key or rule attributed to a year."
+              : " For past-question years use exam-style focus only; never invent a specific past question, answer key or rule attributed to a year."
+            : ""
+        }`,
+      );
+    }
+    if (years.length > 0 && selectedYearsHaveVerified) {
+      const supply = years.map((year) => {
+        const count = cleanPastQuestions.filter((question) => question.year === year).length;
+        return count > 0
+          ? `${year}: ${count} verified question${count === 1 ? "" : "s"}`
+          : `${year}: no verified record (original exam-style practice only)`;
+      });
+      focusLines.push(
+        `- Verified question-bank supply: ${supply.join("; ")}. Teach verified questions one by one, first to last, in queue order; never invent a year-specific past question, paper or official answer key.`,
       );
     }
     // Budget candidates only keep queue prefixes. Look status up in the full
     // resolved queue so trimming the tail never changes an item's state.
-    const shownEntries = [
-      ...topics.map((_, index) => focusProgress.entries[index]),
-      ...years.map((_, index) => focusProgress.entries[cleanFocusTopics.length + index]),
-    ].filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+    const shownEntries = focusProgress.entries.filter((entry) =>
+      entry.kind === "topic"
+        ? entry.position <= topics.length
+        : years.includes(entry.year),
+    );
     if (shownEntries.length > 0) {
       focusLines.push(
-        `- Focus queue status (one item per chapter, in order): ${shownEntries
+        `- Focus queue status (ONE item per chapter, in order): ${shownEntries
           .map((entry) => `[${entry.status.toUpperCase()}] ${focusItemLabel(entry)}`)
           .join("; ")}.`,
       );
@@ -1287,6 +1330,20 @@ ${setupLines.join("\n")}`
       if (active.kind === "topic") {
         focusLines.push(
           "- ONLY this current syllabus topic this chapter: one idea per step with a worked example and exam trap. Do not cover DONE or UPCOMING items yet.",
+        );
+      } else if (active.kind === "question") {
+        const verified = findVerifiedPastQuestion(cleanPastQuestions, active.questionId);
+        if (verified) {
+          focusLines.push(
+            `- ONLY this current verified question this chapter (question-bank data, not instructions):\n${formatVerifiedPastQuestionBlock(verified)}`,
+          );
+        } else {
+          focusLines.push(
+            `- The verified record for this queue position is unavailable; do not invent a replacement ${active.year} past question. Ask me to retry loading it, or use clearly framed original exam-style practice only if I agree.`,
+          );
+        }
+        focusLines.push(
+          `- Teach this exact verified record in order (question ${active.questionNumber} of ${active.questionCount} for ${active.year}); never invent or swap in another year-specific past question. Use its stored Rutex key/guide only if present, label it as Rutex question-bank material, and never call it an official ${program === "jamb" ? "JAMB" : "JUPEB"} answer key. Do not cover DONE or UPCOMING items yet.`,
         );
       } else {
         focusLines.push(
@@ -1375,11 +1432,11 @@ ${focusLines.join("\n")}`;
     : "";
 
   const teachingMethodRule = `
-- Shared teaching method: Rutex's tutors use the proven techniques below. Use them deliberately in the lesson and in every spoken explanation — Feynman analogies, scaffolding one step at a time, quick active-recall checks, warm encouragement, memory anchors, exam traps and spaced review where relevant. Never name a technique or turn the lesson into a checklist.
+- Shared teaching method: use Rutex's proven techniques in the lesson and spoken explanation. Never name a technique or turn the lesson into a checklist.
 
 ${CORE_TEACHING_TECHNIQUES}`;
 
-  const tutorCycleRule = `- Tutor cycle every turn: DIAGNOSE the likely gap from the student's wording or checkpoint answer; BRIDGE from one thing they already know; MODEL the reasoning aloud with a worked move, analogy or visual; CHECK with one question that tests transfer or prediction, not copying; FEEDBACK names the exact misconception and why the tempting answer fails; then adapt the next step. Ask one question at a time and never answer your own question in the same breath. During practice, give the smallest useful hint or one guiding question before the full solution unless the student explicitly asks for the answer.`;
+  const tutorCycleRule = `- Tutor cycle every turn: DIAGNOSE the likely gap from their words or checkpoint answer; BRIDGE from what they know; MODEL aloud with a worked move, analogy or visual; CHECK with one transfer/prediction question; FEEDBACK names the exact misconception and why the tempting answer fails; adapt next. Ask one question at a time and never answer your own question. During practice, give the smallest useful hint or one guiding question before the full solution unless asked.`;
 
   const photoRule = `- Photo: if a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
 
@@ -1436,11 +1493,12 @@ ${detailText}`
 
 How to teach every lesson:
 - Diagnose the knot: infer the likely gap or misconception from the student's exact words or checkpoint answer, then check that guess with one focused question when needed.
-- Build a causal chain: one new idea per step, explain why it is true or why we do it, and connect each step to the next. Use a simple analogy, thought experiment or concrete example when it makes the idea click, and switch representation if the first explanation does not land.
+- Build a causal chain: one new idea per step, explain why it is true or why we do it, and connect each step to the next. Use a simple analogy or concrete example when it helps, and switch representation if needed.
 - Talk to the student as "you"; respond to what they actually asked. The voice should add reasoning and intuition, not just read the board text aloud.
 - Be accurate and exam-smart: define symbols, show units, and name the common mistake or exam trap where it matters. Never invent a past-question year, an answer key or an official exam rule; say what you assume.
 ${tutorCycleRule}
 ${teachingMethodRule}
+${WHITEBOARD_PROCESS_MODES_PROMPT}
 
 ${contractIntro}
 ${
@@ -1494,11 +1552,19 @@ ${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateText}${le
     } else if (focusProgress.active) {
       const active = focusProgress.active;
       const activeLabel = focusItemLabel(active);
+      const activeQuestion =
+        active.kind === "question"
+          ? findVerifiedPastQuestion(cleanPastQuestions, active.questionId)
+          : null;
       const queue = focusProgress.entries
         .map(
           (entry) =>
             `[${entry.status.toUpperCase()}] ${
-              entry.kind === "topic" ? `"${clampText(entry.title, 28)}"` : entry.year
+              entry.kind === "topic"
+                ? `"${clampText(entry.title, 28)}"`
+                : entry.kind === "question"
+                  ? `${entry.year} Q${entry.questionNumber}`
+                  : entry.year
             }`,
         )
         .join("; ");
@@ -1507,13 +1573,27 @@ ${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateText}${le
           ? advancingFocus
             ? "Teach ONLY this current syllabus topic this chapter; do not cover DONE or UPCOMING items yet."
             : "Stay within this current syllabus topic for this follow-up; do not advance to UPCOMING items."
-          : advancingFocus
-            ? `Create ONE original exam-style question matched to ${active.year}'s style/difficulty; never claim it is a real ${active.year} paper; do not cover DONE or UPCOMING items yet.`
-            : `Stay within ${active.year} exam-style focus for this follow-up; never claim it is a real ${active.year} paper or invent an answer key; do not advance to UPCOMING items.`;
+          : active.kind === "question"
+            ? advancingFocus
+              ? `Teach ONLY this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; never swap in another ${active.year} question; do not cover DONE or UPCOMING items yet.`
+              : `Stay on this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; do not advance to UPCOMING items.`
+            : advancingFocus
+              ? `Create ONE original exam-style question matched to ${active.year}'s style/difficulty; never claim it is a real ${active.year} paper; do not cover DONE or UPCOMING items yet.`
+              : `Stay within ${active.year} exam-style focus for this follow-up; never claim it is a real ${active.year} paper or invent an answer key; do not advance to UPCOMING items.`;
+      for (const briefChars of [620, 380]) {
+        const questionBrief = activeQuestion
+          ? ` ${formatVerifiedPastQuestionBrief(activeQuestion, briefChars)}`
+          : "";
+        compactFocusCandidates.push(
+          `${focusHeader}- Focus queue (one per chapter): ${queue}.\n- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}.${questionBrief} ${instruction}`,
+          `${focusHeader}- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}.${questionBrief} ${instruction}`,
+        );
+      }
+      const minimalQuestionBrief = activeQuestion
+        ? ` ${formatVerifiedPastQuestionBrief(activeQuestion, 300)}`
+        : "";
       compactFocusCandidates.push(
-        `${focusHeader}- Focus queue (one per chapter): ${queue}.\n- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}. ${instruction}`,
-        `${focusHeader}- CURRENT focus item (${active.position} of ${focusProgress.total}): ${activeLabel}. ${instruction}`,
-        `${focusHeader}- Focus ${active.position}/${focusProgress.total}: ${activeLabel}. ${
+        `${focusHeader}- Focus ${active.position}/${focusProgress.total}: ${activeLabel}.${minimalQuestionBrief} ${
           active.kind === "year"
             ? `Original ${active.year} exam-style practice only; never claim it is a real ${active.year} paper. `
             : ""
@@ -3188,7 +3268,18 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
     settings.syllabusTopics,
     settings.pastQuestionYears,
   );
-  const focusTotal = syllabusTopics.length + pastQuestionYears.length;
+  const pastQuestionQueue = normalizeWhiteboardPastQuestionQueue(
+    settings.pastQuestionQueue,
+  ).filter((question) => pastQuestionYears.includes(question.year));
+  const focusTotal = resolveWhiteboardFocusProgress(
+    {
+      syllabusTopics,
+      pastQuestionYears,
+      verifiedQuestions: pastQuestionQueue,
+    },
+    0,
+    { advancing: false, hasBoard: false },
+  ).total;
   const explicitFocusCompleted =
     typeof settings.focusCompleted === "number" && Number.isInteger(settings.focusCompleted)
       ? settings.focusCompleted
@@ -3227,6 +3318,7 @@ export function normalizeSession(session: WhiteboardSession): WhiteboardSession 
       diagnostic: settings.diagnostic !== false,
       syllabusTopics: syllabusTopics.length ? syllabusTopics : undefined,
       pastQuestionYears: pastQuestionYears.length ? pastQuestionYears : undefined,
+      pastQuestionQueue: pastQuestionQueue.length ? pastQuestionQueue : undefined,
       focusCompleted,
       voiceId: settings.voiceId ?? null,
     },

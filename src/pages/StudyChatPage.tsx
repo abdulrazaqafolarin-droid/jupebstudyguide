@@ -97,6 +97,12 @@ export default function StudyChatPage() {
     void sendMessage(text);
   }, [isStreaming, sendMessage]);
 
+  const handleModePrompt = useCallback((text: string) => {
+    if (isStreaming) return;
+    setEditingIndex(null);
+    void sendMessage(text);
+  }, [isStreaming, sendMessage]);
+
   const handleEdit = useCallback((index: number, text: string) => {
     setEditingIndex(index);
     setInput(text);
@@ -185,6 +191,7 @@ export default function StudyChatPage() {
             }
             editing={editingIndex !== null}
             onCancelEdit={handleCancelEdit}
+            onModePrompt={handleModePrompt}
           />
         </>
       ) : (

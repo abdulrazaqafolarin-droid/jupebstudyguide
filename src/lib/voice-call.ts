@@ -16,6 +16,12 @@ export type VoiceCallState = "idle" | VoiceCallPhase;
 /** Brief settle after the tutor stops speaking before arming the mic. */
 export const VOICE_CALL_AUTO_LISTEN_DELAY_MS = 150;
 
+/**
+ * Trailing silence that ends a call microphone turn. Kept short like hosted
+ * realtime agents so replies start quickly without clipping normal pauses.
+ */
+export const VOICE_CALL_ENDPOINT_SILENCE_MS = 600;
+
 /** Backoff delays for transient recognition/transcription connection errors. */
 export const VOICE_CALL_RECONNECT_DELAYS_MS = [1_200, 2_400] as const;
 

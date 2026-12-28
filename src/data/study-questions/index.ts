@@ -269,6 +269,35 @@ export function isDataReady(): boolean {
   return _ready;
 }
 
+/**
+ * Resolve once the initial question-bank load settles (success or failure).
+ * Callers such as whiteboard past-question sequencing await this with a short
+ * bound so a slow network never holds a lesson indefinitely.
+ */
+export function whenDataReady(timeoutMs = 4_000): Promise<boolean> {
+  if (_ready) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let unsubscribe = () => undefined as void;
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      if (timer !== null) clearTimeout(timer);
+      resolve(ready);
+    };
+    unsubscribe = subscribe(() => {
+      if (_ready) finish(true);
+    });
+    if (_ready) finish(true);
+    else {
+      const wait = Number.isFinite(timeoutMs) ? Math.max(0, Math.floor(timeoutMs)) : 4_000;
+      timer = setTimeout(() => finish(_ready), wait);
+    }
+  });
+}
+
 export function getDataError(): string | null {
   return _lastError;
 }

@@ -17,6 +17,7 @@ import {
 } from "@/lib/speech-input";
 import { transcribeSpeechAudio } from "@/lib/speech-transcription";
 import { rmsFromByteTimeDomain } from "@/lib/voice-activity";
+import { VOICE_CALL_ENDPOINT_SILENCE_MS } from "@/lib/voice-call";
 
 export type WhiteboardSpeechStatus = "idle" | "listening" | "recording" | "transcribing";
 
@@ -48,7 +49,7 @@ export interface UseWhiteboardSpeechOptions {
 
 const MAX_RECORDING_MS = 60_000;
 const RECOGNITION_STOP_FALLBACK_MS = 1_600;
-const SILENCE_STOP_MS = 850;
+const SILENCE_STOP_MS = VOICE_CALL_ENDPOINT_SILENCE_MS;
 const SILENCE_POLL_MS = 50;
 const SILENCE_RMS_THRESHOLD = 0.035;
 /** Give up on a silent call-mode recording instead of sending dead air. */

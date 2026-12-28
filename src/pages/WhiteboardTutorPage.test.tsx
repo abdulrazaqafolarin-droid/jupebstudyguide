@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { configure as configureTestingLibrary } from "@testing-library/react";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
@@ -16,7 +16,16 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   useAuth: vi.fn(),
   extractMaterial: vi.fn(),
+  loadVerifiedWhiteboardQuestions: vi.fn(),
 }));
+
+vi.mock("@/lib/whiteboard-past-questions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/whiteboard-past-questions")>();
+  return {
+    ...actual,
+    loadVerifiedWhiteboardQuestions: mocks.loadVerifiedWhiteboardQuestions,
+  };
+});
 
 vi.mock("@/lib/ai-service", () => ({
   streamChat: mocks.streamChat,
@@ -104,6 +113,7 @@ describe("WhiteboardTutorPage", () => {
     window.history.replaceState(null, "", "/");
     mocks.useAuth.mockReturnValue({ user: { id: "wb-user" }, loading: false });
     mocks.toast.mockReturnValue(undefined);
+    mocks.loadVerifiedWhiteboardQuestions.mockResolvedValue([]);
     mocks.extractMaterial.mockResolvedValue({
       text: "[Page 1]\nProjectile motion worksheet. The code word is ORBITAL-742.",
       pages: 1,
@@ -271,6 +281,107 @@ describe("WhiteboardTutorPage", () => {
       const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
       expect(raw).toContain('"focusCompleted":3');
     });
+  });
+
+  it("ignores duplicate Start clicks while verified questions load, then teaches that exact question", async () => {
+    let resolveLoad!: (value: Array<{
+      id: string;
+      program: "jupeb";
+      subject: string;
+      year: number;
+      category: "objective";
+      order: number;
+      question: string;
+      options: Array<{ label: string; text: string }>;
+      answer: string;
+      answerKind: "bank-key";
+    }>) => void;
+    const pending = new Promise<Parameters<typeof resolveLoad>[0]>((resolve) => {
+      resolveLoad = resolve;
+    });
+    mocks.loadVerifiedWhiteboardQuestions.mockReturnValueOnce(pending);
+    emitReply();
+    render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    const years = screen.getByRole("group", { name: "Past-question years" });
+    fireEvent.click(within(years).getByRole("button", { name: "2024" }));
+    const start = screen.getByRole("button", { name: "Start Physics lesson" });
+    fireEvent.click(start);
+    fireEvent.click(start);
+
+    await waitFor(() =>
+      expect(mocks.loadVerifiedWhiteboardQuestions).toHaveBeenCalledTimes(1),
+    );
+    expect(mocks.loadVerifiedWhiteboardQuestions.mock.calls[0][0]).toMatchObject({
+      program: "jupeb",
+      subject: "Physics",
+      years: [2024],
+    });
+    expect(mocks.streamChat).not.toHaveBeenCalled();
+
+    const verifiedQuestion = {
+      id: "verified-2024-1",
+      program: "jupeb" as const,
+      subject: "Physics",
+      year: 2024,
+      category: "objective" as const,
+      order: 1,
+      question:
+        "A ball is projected horizontally from a cliff. Which statement describes its motion?",
+      options: [
+        { label: "A", text: "Vertical speed stays constant" },
+        { label: "B", text: "Vertical speed increases while horizontal speed stays constant" },
+      ],
+      answer: "B",
+      answerKind: "bank-key" as const,
+    };
+    await act(async () => {
+      resolveLoad([verifiedQuestion]);
+      await pending;
+    });
+
+    await waitFor(() => expect(mocks.streamChat).toHaveBeenCalledTimes(1));
+    const [systemPrompt, messages] = mocks.streamChat.mock.calls[0];
+    expect(systemPrompt).toContain("Verified 2024 past question 1 of 1");
+    expect(systemPrompt).toContain("A ball is projected horizontally from a cliff.");
+    expect(systemPrompt).toContain("Rutex question-bank key: B");
+    const firstUser = (messages as Array<{ role: string; content: string }>).at(-1);
+    expect(firstUser?.content).toContain("Verified question-bank records loaded in order");
+    expect(firstUser?.content).toContain(
+      "2024 verified question 1 — A ball is projected horizontally from a cliff.",
+    );
+    expect(firstUser?.content).not.toContain("2024 exam-style practice");
+
+    await waitFor(() => {
+      const raw = localStorage.getItem("u:wb-user:whiteboard-tutor-sessions-v1:jupeb");
+      expect(raw).toContain('"pastQuestionQueue":[{"id":"verified-2024-1"');
+    });
+  });
+
+  it("aborts a pending verified-question load when the page unmounts", async () => {
+    mocks.loadVerifiedWhiteboardQuestions.mockReturnValueOnce(
+      new Promise<never>(() => {}),
+    );
+    const { unmount } = render(<WhiteboardTutorPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Physics syllabus and past questions" }),
+    );
+    const years = screen.getByRole("group", { name: "Past-question years" });
+    fireEvent.click(within(years).getByRole("button", { name: "2024" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start Physics lesson" }));
+
+    await waitFor(() =>
+      expect(mocks.loadVerifiedWhiteboardQuestions).toHaveBeenCalledTimes(1),
+    );
+    const signal = mocks.loadVerifiedWhiteboardQuestions.mock.calls[0][0]
+      .signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
   });
 
   it("keeps selected focus when a launcher ask or starter sends the first turn", async () => {

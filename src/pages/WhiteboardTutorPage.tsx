@@ -69,6 +69,11 @@ import {
   resolveWhiteboardFocusProgress,
 } from "@/lib/whiteboard-focus-progress";
 import {
+  adaptStartPromptForVerifiedQuestions,
+  loadVerifiedWhiteboardQuestions,
+  type WhiteboardPastQuestion,
+} from "@/lib/whiteboard-past-questions";
+import {
   MAX_TUTOR_PDF_SOURCE_BYTES,
   buildSourceExcerpt,
   createPdfSourceMaterial,
@@ -341,6 +346,9 @@ export default function WhiteboardTutorPage() {
   const { attachment, isProcessing, addAttachment, adoptAttachment, clearAttachment } = useAttachment();
 
   const runSeq = useRef(0);
+  const startLessonSeq = useRef(0);
+  const startLessonAbortRef = useRef<AbortController | null>(null);
+  const startLessonLoadingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const rawRef = useRef("");
   const draftSignatureRef = useRef("");
@@ -451,6 +459,9 @@ export default function WhiteboardTutorPage() {
 
   useEffect(() => {
     return () => {
+      startLessonSeq.current += 1;
+      startLessonAbortRef.current?.abort();
+      startLessonAbortRef.current = null;
       abortRef.current?.abort();
       if (drawingTimer.current) window.clearTimeout(drawingTimer.current);
     };
@@ -551,7 +562,11 @@ export default function WhiteboardTutorPage() {
    * the pre-buffer effect has run.
    */
   const startNarrationFetch = useCallback(
-    (cacheKey: string, text: string) => {
+    (
+      cacheKey: string,
+      text: string,
+      latency?: "low" | "balanced" | "normal",
+    ) => {
       const existing = prefetchInFlightRef.current.get(cacheKey);
       if (existing) return existing;
       const controller = new AbortController();
@@ -559,6 +574,7 @@ export default function WhiteboardTutorPage() {
         text,
         examProgramId: programId,
         voiceId: activeRef.current?.settings?.voiceId ?? null,
+        ...(latency ? { latency } : {}),
         signal: controller.signal,
       })
         .then((blob) => {
@@ -588,7 +604,13 @@ export default function WhiteboardTutorPage() {
    * what removes the silence between steps.
    */
   const playNarration = useCallback(
-    async (text: string, cacheKey: string, stepIndex: number | null, signal: AbortSignal) => {
+    async (
+      text: string,
+      cacheKey: string,
+      stepIndex: number | null,
+      signal: AbortSignal,
+      options?: { latency?: "low" | "balanced" | "normal" },
+    ) => {
       if (narrationMuted) return;
       const spoken = narrationTextFromLesson(text);
       if (!spoken) return;
@@ -666,7 +688,7 @@ export default function WhiteboardTutorPage() {
         if (index > 0) applyNarrationStatus("loading");
         // Single-flight with pre-buffering: if a prefetch for this exact chunk
         // is already in flight, wait for it instead of synthesizing twice.
-        const entry = startNarrationFetch(key, speechChunks[index]);
+        const entry = startNarrationFetch(key, speechChunks[index], options?.latency);
         const abortEntry = () => entry.controller.abort();
         if (controller.signal.aborted) {
           abortEntry();
@@ -700,7 +722,7 @@ export default function WhiteboardTutorPage() {
         ) {
           return;
         }
-        startNarrationFetch(key, speechChunks[index]);
+        startNarrationFetch(key, speechChunks[index], options?.latency);
       };
 
       try {
@@ -1247,6 +1269,7 @@ export default function WhiteboardTutorPage() {
         {
           syllabusTopics: base.settings?.syllabusTopics,
           pastQuestionYears: base.settings?.pastQuestionYears,
+          verifiedQuestions: base.settings?.pastQuestionQueue,
         },
         base.settings?.focusCompleted,
         { advancing: focusAdvancing, hasBoard: Boolean(base.board?.steps.length) },
@@ -1477,6 +1500,7 @@ export default function WhiteboardTutorPage() {
           diagnostic: base.settings?.diagnostic ?? true,
           syllabusTopics: base.settings?.syllabusTopics ?? null,
           pastQuestionYears: base.settings?.pastQuestionYears ?? null,
+          pastQuestionQueue: base.settings?.pastQuestionQueue ?? null,
           focusCompleted: base.settings?.focusCompleted ?? null,
           voiceCall,
         });
@@ -1500,6 +1524,7 @@ export default function WhiteboardTutorPage() {
             diagnostic: base.settings?.diagnostic ?? true,
             syllabusTopics: base.settings?.syllabusTopics ?? null,
             pastQuestionYears: base.settings?.pastQuestionYears ?? null,
+            pastQuestionQueue: base.settings?.pastQuestionQueue ?? null,
             focusCompleted: base.settings?.focusCompleted ?? null,
             voiceCall,
           });
@@ -1805,7 +1830,7 @@ export default function WhiteboardTutorPage() {
             ) {
               return;
             }
-            startNarrationFetch(chunkKey, chunks[0]);
+            startNarrationFetch(chunkKey, chunks[0], "low");
           };
 
           async function drainCallSpeech(): Promise<void> {
@@ -1821,7 +1846,9 @@ export default function WhiteboardTutorPage() {
                 const next = queue[0];
                 if (next) prefetchCallSentence(next);
                 playing = true;
-                await playNarration(item.text, item.key, null, speechController.signal);
+                await playNarration(item.text, item.key, null, speechController.signal, {
+                  latency: "low",
+                });
                 playing = false;
               }
             } catch {
@@ -2026,19 +2053,19 @@ export default function WhiteboardTutorPage() {
   );
 
   const startLesson = useCallback(
-    (
+    async (
       subjectLabel: string | null,
       prompt: string,
       payload: AttachmentPayload | null,
       focus: WhiteboardSubjectFocus | null = null,
       chosenMode: TutorMode = mode,
+      preloadedQueue: WhiteboardPastQuestion[] | null = null,
     ) => {
-      const base = createSession({
-        title: sessionTitleFromPrompt(prompt, subjectLabel),
-        subject: subjectLabel,
-        examProgram: programId,
-        mode: chosenMode,
-      });
+      // Clicking Start twice while verified questions are loading must not
+      // launch two lessons and skip/lose the first queued question.
+      if (startLessonLoadingRef.current) return;
+      const startToken = startLessonSeq.current + 1;
+      startLessonSeq.current = startToken;
       const prior = setupPriorKnowledge.replace(/\s+/g, " ").trim().slice(0, 160);
       const cleanFocus = normalizeSubjectFocus(
         focus?.syllabusTopics,
@@ -2046,6 +2073,53 @@ export default function WhiteboardTutorPage() {
       );
       const hasFocus =
         cleanFocus.syllabusTopics.length > 0 || cleanFocus.pastQuestionYears.length > 0;
+      let pastQuestionQueue = preloadedQueue ?? [];
+      let loadController: AbortController | null = null;
+      if (
+        cleanFocus.pastQuestionYears.length > 0 &&
+        pastQuestionQueue.length === 0
+      ) {
+        startLessonLoadingRef.current = true;
+        const controller = new AbortController();
+        loadController = controller;
+        startLessonAbortRef.current?.abort();
+        startLessonAbortRef.current = controller;
+        try {
+          pastQuestionQueue = await loadVerifiedWhiteboardQuestions({
+            program: programId,
+            subject: subjectLabel,
+            years: cleanFocus.pastQuestionYears,
+            signal: controller.signal,
+          });
+        } catch (error) {
+          // A bank/schema failure must not block Start; the normalised empty
+          // queue keeps the clearly framed exam-style fallback.
+          pastQuestionQueue = [];
+          if (!controller.signal.aborted) {
+            console.warn("[whiteboard] verified questions unavailable", error);
+          }
+        } finally {
+          if (startLessonAbortRef.current === controller) {
+            startLessonAbortRef.current = null;
+          }
+          if (startLessonSeq.current === startToken) {
+            startLessonLoadingRef.current = false;
+          }
+        }
+      }
+      if (
+        startLessonSeq.current !== startToken ||
+        loadController?.signal.aborted
+      ) {
+        return;
+      }
+      const lessonPrompt = adaptStartPromptForVerifiedQuestions(prompt, pastQuestionQueue);
+      const base = createSession({
+        title: sessionTitleFromPrompt(prompt, subjectLabel),
+        subject: subjectLabel,
+        examProgram: programId,
+        mode: chosenMode,
+      });
       const withSetup: WhiteboardSession = {
         ...base,
         settings: {
@@ -2058,6 +2132,9 @@ export default function WhiteboardTutorPage() {
             : {}),
           ...(cleanFocus.pastQuestionYears.length
             ? { pastQuestionYears: cleanFocus.pastQuestionYears }
+            : {}),
+          ...(pastQuestionQueue.length
+            ? { pastQuestionQueue }
             : {}),
           ...(hasFocus ? { focusCompleted: 0 } : {}),
         },
@@ -2074,13 +2151,17 @@ export default function WhiteboardTutorPage() {
       setPendingSources([]);
       setMode(chosenMode);
       setSharedView(false);
-      void runTurn(session, prompt, payload);
+      void runTurn(session, lessonPrompt, payload);
     },
     [mode, pendingSources, programId, runTurn, setupConfidence, setupDiagnostic, setupPriorKnowledge],
   );
 
   const newLesson = useCallback(() => {
     runSeq.current += 1;
+    startLessonSeq.current += 1;
+    startLessonLoadingRef.current = false;
+    startLessonAbortRef.current?.abort();
+    startLessonAbortRef.current = null;
     abortRef.current?.abort();
     abortRef.current = null;
     stopDrawingTimer();
@@ -2124,6 +2205,10 @@ export default function WhiteboardTutorPage() {
   const openSession = useCallback(
     (session: WhiteboardSession) => {
       runSeq.current += 1;
+      startLessonSeq.current += 1;
+      startLessonLoadingRef.current = false;
+      startLessonAbortRef.current?.abort();
+      startLessonAbortRef.current = null;
       abortRef.current?.abort();
       abortRef.current = null;
       stopDrawingTimer();
@@ -2337,6 +2422,15 @@ export default function WhiteboardTutorPage() {
         subjectOverride: null,
         voiceCall: true,
       });
+    },
+    [submitPrompt],
+  );
+
+  const sendModePrompt = useCallback(
+    (prompt: string) => {
+      // Mode controls stay available during an ongoing lesson; any typed
+      // draft is left untouched.
+      submitPrompt(prompt, { clearDraft: false, subjectOverride: null });
     },
     [submitPrompt],
   );
@@ -3063,6 +3157,7 @@ export default function WhiteboardTutorPage() {
       {
         syllabusTopics: active.settings?.syllabusTopics,
         pastQuestionYears: active.settings?.pastQuestionYears,
+        verifiedQuestions: active.settings?.pastQuestionQueue,
       },
       active.settings?.focusCompleted,
       { advancing: false, hasBoard: Boolean(active.board?.steps.length) },
@@ -3074,7 +3169,9 @@ export default function WhiteboardTutorPage() {
     const badge = progress.active
       ? progress.active.kind === "topic"
         ? "Syllabus"
-        : "Exam style"
+        : progress.active.kind === "question"
+          ? "Verified PQ"
+          : "Exam style"
       : "Complete";
     const nextLabel =
       progress.next && progress.next.position !== progress.active?.position
@@ -3544,6 +3641,8 @@ export default function WhiteboardTutorPage() {
             tutorCheckpoint={checkpointActive}
             tutorError={tutorVoiceError}
             onVoiceCallStateChange={setVoiceCallState}
+            onModePrompt={sendModePrompt}
+            modeTopicContext={active?.title ?? null}
             attachment={attachment}
             processing={isProcessing}
             onPickFile={handlePickFile}

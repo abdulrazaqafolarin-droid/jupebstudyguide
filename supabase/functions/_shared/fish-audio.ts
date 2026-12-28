@@ -10,10 +10,14 @@ export const FISH_TTS_URL = "https://api.fish.audio/v1/tts";
 export const FISH_DEFAULT_MODEL = "s3-pro-free";
 export const FISH_DEFAULT_REFERENCE_ID = "933563129e564b19a115bedd57b7406a";
 
+export type FishLatencyMode = "low" | "balanced" | "normal";
+
 export interface FishSpeechOptions {
   model?: string;
   /** Pass null to let Fish use its account default voice. */
   referenceId?: string | null;
+  /** Lower latency favors time-to-first-audio for live voice calls. */
+  latency?: FishLatencyMode;
   signal?: AbortSignal;
 }
 
@@ -75,6 +79,7 @@ export async function synthesizeFishSpeech(
   const body: Record<string, unknown> = {
     text: cleanText,
     format: "mp3",
+    latency: opts.latency ?? "balanced",
   };
   if (referenceId) body.reference_id = referenceId;
 

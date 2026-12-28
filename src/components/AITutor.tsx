@@ -3,6 +3,7 @@ import type { MCQOption } from '@/types/question';
 import type { ExamProgramId } from '@/lib/exam-program';
 import { Textarea } from './ui/textarea';
 import { TypewriterContent } from './TypewriterContent';
+import { TutorModeActions } from '@/components/tutor/TutorModeActions';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAuth } from '@/contexts/AuthContext';
 import { 
@@ -277,6 +278,12 @@ export const AITutor = ({
     e.preventDefault();
     if ((!input.trim() && !attachment) || isLoading) return;
     askTutor(input.trim() || (attachment ? `[Attached: ${attachment.name}]` : ''), editingIndex);
+  };
+
+  const handleModePrompt = (prompt: string) => {
+    if (isLoading) return;
+    setEditingIndex(null);
+    void askTutor(prompt, null);
   };
 
   const handleEditMessage = (index: number) => {
@@ -573,6 +580,12 @@ export const AITutor = ({
 
           {/* Input */}
           <form onSubmit={handleSubmit} className="shrink-0 border-t border-white/5 bg-background/30 px-3 py-2.5">
+            <TutorModeActions
+              onPrompt={handleModePrompt}
+              disabled={isLoading}
+              compact
+              className="mb-2"
+            />
             {editingIndex !== null && (
               <div className="mb-2 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs text-muted-foreground">
                 <Pencil className="h-3 w-3 shrink-0" />

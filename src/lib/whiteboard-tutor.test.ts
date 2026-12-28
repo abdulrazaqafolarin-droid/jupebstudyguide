@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { WhiteboardPastQuestion } from "./whiteboard-past-questions";
 import {
   BOARD_TAG_CLOSE,
   BOARD_TAG_OPEN,
@@ -63,6 +64,49 @@ ${BOARD_TAG_CLOSE}
 ${LESSON_TAG_OPEN}
 Let us break this down. First, the vertical and horizontal motions are independent.
 ${LESSON_TAG_CLOSE}`;
+
+const verifiedQueue: WhiteboardPastQuestion[] = [
+  {
+    id: "verified-2024-1",
+    program: "jupeb",
+    subject: "Physics",
+    year: 2024,
+    category: "objective",
+    order: 1,
+    question:
+      "A ball is projected horizontally from a cliff. Which statement describes its vertical and horizontal motions?",
+    options: [
+      { label: "A", text: "Both speed up together" },
+      { label: "B", text: "Vertical speed increases while horizontal speed stays constant" },
+      { label: "C", text: "Both stay constant" },
+      { label: "D", text: "Horizontal speed decreases" },
+    ],
+    answer: "B",
+    answerKind: "bank-key",
+  },
+  {
+    id: "verified-2024-2",
+    program: "jupeb",
+    subject: "Physics",
+    year: 2024,
+    category: "objective",
+    order: 2,
+    question: "A car accelerates uniformly from rest to 20 m/s in 4 s. Find the distance covered.",
+    answer: "40 m",
+    answerKind: "bank-key",
+  },
+  {
+    id: "verified-2022-1",
+    program: "jupeb",
+    subject: "Physics",
+    year: 2022,
+    category: "theory",
+    order: 1,
+    question: "State the principle of conservation of linear momentum.",
+    answer: "Total momentum stays constant when no external force acts.",
+    answerKind: "answer-guide",
+  },
+];
 
 function makeSession(overrides: Partial<WhiteboardSession> = {}): WhiteboardSession {
   return {
@@ -266,6 +310,161 @@ describe("whiteboard tutor prompt", () => {
     expect(complete).toContain("Focus progress complete: all 3 selected");
     expect(complete).not.toContain("CURRENT focus item (");
     expect(complete).not.toContain("[CURRENT]");
+  });
+
+  it("injects the exact verified current question and keeps queue order under the prompt cap", () => {
+    const opening = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      diagnostic: true,
+      syllabusTopics: ["Particle Kinetics"],
+      pastQuestionYears: [2024, 2022],
+      pastQuestionQueue: verifiedQueue,
+      focusCompleted: 1,
+    });
+    expect(opening.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(opening).toContain("--- STUDENT SUBJECT FOCUS ---");
+    expect(opening).toContain("[CURRENT] 2024 Q1");
+    expect(opening).toContain("[UPCOMING] 2024 Q2");
+    expect(opening).toContain("[UPCOMING] 2022 Q1");
+    expect(opening).toContain("CURRENT focus item (2 of 4): Verified 2024 past question 1 of 2");
+    expect(opening).toContain("A ball is projected horizontally from a cliff.");
+    expect(opening).toContain("Vertical speed increases while horizontal speed stays constant");
+    expect(opening).toMatch(/Rutex (bank|question-bank) key/i);
+    expect(opening).toMatch(/DONE or UPCOMING items yet/i);
+
+    const notes = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "notes",
+      syllabusTopics: ["Particle Kinetics"],
+      pastQuestionYears: [2024, 2022],
+      pastQuestionQueue: verifiedQueue,
+      focusCompleted: 1,
+    });
+    expect(notes.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(notes).toContain(
+      "Verified question-bank supply: 2024: 2 verified questions; 2022: 1 verified question",
+    );
+    expect(notes).toMatch(/never call it an official JUPEB answer key/i);
+
+    const second = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      syllabusTopics: ["Particle Kinetics"],
+      pastQuestionYears: [2024, 2022],
+      pastQuestionQueue: verifiedQueue,
+      focusCompleted: 2,
+      context: {
+        board: parseBoardLesson(validBoard),
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "continue",
+      },
+    });
+    expect(second).toContain("Focus 3/4: Verified 2024 past question 2 of 2");
+    expect(second).toContain("A car accelerates uniformly from rest to 20 m/s in 4 s.");
+    expect(second).not.toContain("A ball is projected horizontally from a cliff.");
+    expect(second).toMatch(/do not cover later items yet/i);
+
+    const jamb = buildWhiteboardSystemPrompt({
+      program: "jamb",
+      subject: "Physics",
+      mode: "live",
+      pastQuestionYears: [2024],
+      pastQuestionQueue: [
+        {
+          id: "jamb-2024-1",
+          program: "jamb",
+          subject: "Physics",
+          year: 2024,
+          category: "objective",
+          order: 1,
+          question: "Which quantity is a vector?",
+          answer: "Velocity",
+          answerKind: "verified-source",
+        },
+      ],
+      focusCompleted: 0,
+    });
+    expect(jamb).toContain("CURRENT focus item (1 of 1): Verified 2024 past question 1 of 1");
+    expect(jamb).toContain("Reviewed Rutex question-bank key (verified source; not an official exam-board key)");
+  });
+
+  it("keeps the exact verified question inside the voice-call cap during a full follow-up", () => {
+    const board = parseBoardLesson(validBoard);
+    const prompt = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      diagnostic: true,
+      confidence: "shaky",
+      priorKnowledge: "I know basic motion and vectors.",
+      learnerContext:
+        "Checkpoint record: Projectile components (Physics): 0/2 correct, not yet correct; Resolving vectors (Physics): 1/3 correct, needs reinforcement.\nRecheck with a fresh example when relevant: Projectile components; Resolving vectors.",
+      masteryContext:
+        "Weighted evidence flags these for verification before assuming mastery (not a diagnosis): Projectile motion; Resolving forces.\n2 spaced-review questions are due now.",
+      sourceContext: "Projectile motion notes. ".repeat(300),
+      syllabusTopics: ["Particle Kinetics", "Waves"],
+      pastQuestionYears: [2024, 2022],
+      pastQuestionQueue: verifiedQueue,
+      focusCompleted: 3,
+      voiceCall: true,
+      context: {
+        board,
+        mode: "live",
+        revealedCount: 2,
+        answers: {},
+        checkpointState: {},
+        intent: "follow_up",
+      },
+    });
+    expect(prompt.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(prompt).toContain("CURRENT focus item (3 of 5): Verified 2024 past question 1 of 2");
+    expect(prompt).toContain("A ball is projected horizontally from a cliff.");
+    expect(prompt).toMatch(/Rutex (bank|question-bank) key/i);
+    expect(prompt).toMatch(/never call it an official/i);
+    expect(prompt).toContain(BOARD_TAG_OPEN);
+    expect(prompt).toContain(LESSON_TAG_CLOSE);
+  });
+
+  it("persists the verified past-question queue through session normalization", () => {
+    const session = normalizeSession({
+      ...makeSession(),
+      settings: {
+        syllabusTopics: ["Particle Kinetics"],
+        pastQuestionYears: [2022, 2024],
+        pastQuestionQueue: [
+          verifiedQueue[2],
+          verifiedQueue[1],
+          verifiedQueue[0],
+          { ...verifiedQueue[0], id: "unselected-year", year: 2020 },
+        ],
+        focusCompleted: 2,
+      },
+    });
+    expect(session.settings?.pastQuestionYears).toEqual([2024, 2022]);
+    expect(session.settings?.pastQuestionQueue?.map((question) => question.id)).toEqual([
+      "verified-2024-1",
+      "verified-2024-2",
+      "verified-2022-1",
+    ]);
+    expect(session.settings?.focusCompleted).toBe(2);
+
+    const complete = normalizeSession({
+      ...makeSession(),
+      settings: {
+        ...makeSession().settings,
+        pastQuestionYears: [2024],
+        pastQuestionQueue: [verifiedQueue[0]],
+        focusCompleted: 99,
+      },
+    });
+    expect(complete.settings?.focusCompleted).toBe(1);
   });
 
   it("builds a launcher prompt for the active programme", () => {

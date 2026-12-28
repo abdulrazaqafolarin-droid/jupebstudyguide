@@ -693,7 +693,7 @@ describe("whiteboard narration flow", () => {
     await startSubjectLesson("Physics");
 
     expect(
-      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 8000 }),
+      await screen.findByText("Vertical motion decides the flight.", undefined, { timeout: 15000 }),
     ).toBeInTheDocument();
     expect(mocks.streamChat).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Wrong draft should not stay.")).not.toBeInTheDocument();

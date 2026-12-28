@@ -278,6 +278,16 @@ Please teach me this topic thoroughly, step by step. Start from the fundamentals
     void sendMessage(text);
   }, [isStreaming, activeChatId, sendMessage]);
 
+  const handleModePrompt = useCallback(async (text: string) => {
+    if (isStreaming) return;
+    setEditingIndex(null);
+    if (!activeChatId) {
+      const id = await createChat();
+      if (!id) return;
+    }
+    void sendMessage(text);
+  }, [isStreaming, activeChatId, createChat, sendMessage]);
+
   const handleEdit = useCallback((index: number, text: string) => {
     setEditingIndex(index);
     setInput(text);
@@ -453,6 +463,7 @@ Please teach me this topic thoroughly, step by step. Start from the fundamentals
           }
           editing={editingIndex !== null}
           onCancelEdit={handleCancelEdit}
+          onModePrompt={(prompt) => { void handleModePrompt(prompt); }}
         />
       )}
     </StudyChatShell>

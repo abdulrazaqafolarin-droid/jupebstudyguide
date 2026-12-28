@@ -87,6 +87,30 @@ Deno.test("Fish TTS sends the documented request and returns audio", async () =>
       body.reference_id === FISH_DEFAULT_REFERENCE_ID,
       "The teaching voice should be selected.",
     );
+    assert(body.latency === "balanced", "Balanced latency should remain the default.");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+Deno.test("Fish TTS forwards low latency for live voice calls", async () => {
+  const calls = mockFetch(() =>
+    Promise.resolve(
+      new Response(new Uint8Array([0x49, 0x44, 0x33]), {
+        status: 200,
+        headers: { "content-type": "audio/mpeg" },
+      }),
+    )
+  );
+
+  try {
+    await synthesizeFishSpeech("sk-fish-test", "Hello class.", {
+      model: FISH_DEFAULT_MODEL,
+      referenceId: FISH_DEFAULT_REFERENCE_ID,
+      latency: "low",
+    });
+    const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
+    assert(body.latency === "low", "Low latency should be forwarded to Fish.");
   } finally {
     globalThis.fetch = originalFetch;
   }

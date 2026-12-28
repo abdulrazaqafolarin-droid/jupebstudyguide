@@ -81,6 +81,114 @@ describe("whiteboard focus progress", () => {
     expect(progress.next).toBeNull();
   });
 
+  it("expands verified past-question years into ordered question queue items", () => {
+    const focus = {
+      syllabusTopics: ["Particle Kinetics"],
+      pastQuestionYears: [2024, 2022],
+      verifiedQuestions: [
+        { id: "q-2024-2", year: 2024, order: 2 },
+        { id: "q-2022-1", year: 2022, order: 1 },
+        { id: "q-2024-1", year: 2024, order: 1 },
+      ],
+    };
+    const opening = resolveWhiteboardFocusProgress(focus, 0, {
+      advancing: true,
+      hasBoard: false,
+    });
+    expect(opening.total).toBe(4);
+    expect(opening.items.map((item) => item.kind)).toEqual([
+      "topic",
+      "question",
+      "question",
+      "question",
+    ]);
+    expect(opening.items[1]).toMatchObject({
+      questionId: "q-2024-1",
+      year: 2024,
+      questionNumber: 1,
+      questionCount: 2,
+      position: 2,
+    });
+    expect(opening.items[2]).toMatchObject({
+      questionId: "q-2024-2",
+      questionNumber: 2,
+      questionCount: 2,
+    });
+    expect(opening.active).toMatchObject({
+      kind: "topic",
+      title: "Particle Kinetics",
+      status: "current",
+    });
+    expect(focusItemLabel(opening.items[1])).toBe("Verified 2024 past question 1 of 2");
+    expect(focusItemLabel(opening.items[3])).toBe("Verified 2022 past question 1 of 1");
+
+    const nextQuestion = resolveWhiteboardFocusProgress(focus, 1, {
+      advancing: true,
+      hasBoard: true,
+    });
+    expect(nextQuestion.active).toMatchObject({
+      kind: "question",
+      questionId: "q-2024-1",
+      status: "current",
+    });
+    expect(nextQuestion.entries.map((entry) => entry.status)).toEqual([
+      "done",
+      "current",
+      "upcoming",
+      "upcoming",
+    ]);
+    expect(nextQuestion.afterAdvance).toBe(2);
+
+    const followUp = resolveWhiteboardFocusProgress(focus, 2, {
+      advancing: false,
+      hasBoard: true,
+    });
+    expect(followUp.active).toMatchObject({
+      kind: "question",
+      questionId: "q-2024-1",
+      status: "current",
+    });
+    expect(followUp.canAdvance).toBe(false);
+    expect(followUp.next).toMatchObject({ questionId: "q-2024-2" });
+
+    const secondQuestion = resolveWhiteboardFocusProgress(focus, 2, {
+      advancing: true,
+      hasBoard: true,
+    });
+    expect(secondQuestion.active).toMatchObject({
+      kind: "question",
+      questionId: "q-2024-2",
+      questionNumber: 2,
+    });
+    expect(focusItemLabel(secondQuestion.next!)).toBe("Verified 2024 past question 2 of 2");
+    const thirdQuestion = resolveWhiteboardFocusProgress(focus, 3, {
+      advancing: true,
+      hasBoard: true,
+    });
+    expect(thirdQuestion.active).toMatchObject({
+      kind: "question",
+      questionId: "q-2022-1",
+      questionNumber: 1,
+      questionCount: 1,
+    });
+    expect(focusItemLabel(thirdQuestion.next!)).toBe("Verified 2022 past question 1 of 1");
+  });
+
+  it("keeps a year fallback item only for selected years with no verified record", () => {
+    const progress = resolveWhiteboardFocusProgress(
+      {
+        syllabusTopics: [],
+        pastQuestionYears: [2024, 2022],
+        verifiedQuestions: [{ id: "q-2024-1", year: 2024, order: 1 }],
+      },
+      1,
+      { advancing: true, hasBoard: true },
+    );
+    expect(progress.items.map((item) => item.kind)).toEqual(["question", "year"]);
+    expect(progress.active).toMatchObject({ kind: "year", year: 2022 });
+    expect(focusItemLabel(progress.items[1])).toBe("Past-question year 2022");
+  });
+
   it("falls back sensibly for legacy sessions and clamps corrupt progress", () => {
     const legacy = resolveWhiteboardFocusProgress(
       { syllabusTopics: ["Particle Kinetics", "Waves"] },

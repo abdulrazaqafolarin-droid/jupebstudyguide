@@ -40,4 +40,62 @@ describe("SpokenTranscript guided reveal", () => {
     expect(screen.getByText("Step 2 of 2 · Answer")).toBeInTheDocument();
     expect(screen.queryByText(/more steps? will appear/)).toBeNull();
   });
+
+  it("renders readable headings, bullets and inline styles with aligned word tokens", () => {
+    const text = [
+      "## Key idea",
+      "**Force** equals mass times acceleration.",
+      "",
+      "- First point",
+      "- Second point with *emphasis*",
+      "",
+      "1. Solve one step.",
+      "2. Check the answer.",
+    ].join("\n");
+    render(
+      <SpokenTranscript
+        text={text}
+        activeParagraph={0}
+        active
+        progress={0.55}
+        revealThroughParagraph={null}
+      />,
+    );
+
+    expect(document.querySelectorAll("[data-spoken-transcript] p")).toHaveLength(3);
+    expect(screen.getByText("Key").parentElement).toHaveClass("font-semibold");
+    expect(screen.getByText("Force")).toHaveClass("font-semibold");
+    expect(screen.getByText("emphasis")).toHaveClass("italic");
+    // Bullet glyphs are decoration, not spoken tokens; ordered numbers are.
+    expect(screen.queryByText("-")).toBeNull();
+    expect(screen.getAllByText("•", { exact: true })).toHaveLength(2);
+    expect(screen.getAllByText("1.", { exact: true })).toHaveLength(1);
+    const words = Array.from(document.querySelectorAll("[data-narration-word]")).map(
+      (node) => node.textContent,
+    );
+    expect(words).toEqual([
+      "Key",
+      "idea",
+      "Force",
+      "equals",
+      "mass",
+      "times",
+      "acceleration.",
+      "First",
+      "point",
+      "Second",
+      "point",
+      "with",
+      "emphasis",
+      "1.",
+      "Solve",
+      "one",
+      "step.",
+      "2.",
+      "Check",
+      "the",
+      "answer.",
+    ]);
+    expect(document.querySelectorAll("[data-narration-active='true']")).toHaveLength(1);
+  });
 });

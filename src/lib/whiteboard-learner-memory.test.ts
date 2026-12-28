@@ -227,4 +227,84 @@ describe("whiteboard learner memory", () => {
       'then continue with the next selected syllabus topic ONLY: "Waves".',
     );
   });
+
+  it("continues with the exact next verified question in queue order", () => {
+    const queue = [
+      {
+        id: "q-2024-1",
+        program: "jupeb" as const,
+        subject: "Physics",
+        year: 2024,
+        category: "objective" as const,
+        order: 1,
+        question: "First 2024 question",
+        answer: "B",
+        answerKind: "bank-key" as const,
+      },
+      {
+        id: "q-2024-2",
+        program: "jupeb" as const,
+        subject: "Physics",
+        year: 2024,
+        category: "objective" as const,
+        order: 2,
+        question: "Second 2024 question",
+        answer: "C",
+        answerKind: "bank-key" as const,
+      },
+      {
+        id: "q-2022-1",
+        program: "jupeb" as const,
+        subject: "Physics",
+        year: 2022,
+        category: "objective" as const,
+        order: 1,
+        question: "First 2022 question",
+      },
+    ];
+    const nextQuestion = buildContinueLessonPrompt(
+      sessionWith({
+        settings: {
+          syllabusTopics: ["Particle Kinetics"],
+          pastQuestionYears: [2024, 2022],
+          pastQuestionQueue: queue,
+          focusCompleted: 2,
+        },
+      }),
+    );
+    expect(nextQuestion).toContain(
+      "Continue with the next verified 2024 past question ONLY (question 2 of 2)",
+    );
+    expect(nextQuestion).toContain(
+      "Teach that exact question-bank record from the current focus block",
+    );
+    expect(nextQuestion).not.toContain("next selected past-question year ONLY");
+    expect(nextQuestion).not.toContain("2022");
+
+    const nextYearQuestion = buildContinueLessonPrompt(
+      sessionWith({
+        settings: {
+          syllabusTopics: ["Particle Kinetics"],
+          pastQuestionYears: [2024, 2022],
+          pastQuestionQueue: queue,
+          focusCompleted: 3,
+        },
+      }),
+    );
+    expect(nextYearQuestion).toContain(
+      "Continue with the next verified 2022 past question ONLY (question 1 of 1)",
+    );
+
+    const complete = buildContinueLessonPrompt(
+      sessionWith({
+        settings: {
+          syllabusTopics: ["Particle Kinetics"],
+          pastQuestionYears: [2024, 2022],
+          pastQuestionQueue: queue,
+          focusCompleted: 4,
+        },
+      }),
+    );
+    expect(complete).toContain("All selected focus items have been taught; do not repeat them.");
+  });
 });

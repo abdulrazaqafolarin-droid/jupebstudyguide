@@ -68,7 +68,26 @@ export interface FocusYearItem {
   position: number;
 }
 
-export type FocusItem = FocusTopicItem | FocusYearItem;
+export interface FocusQuestionItem {
+  kind: "question";
+  questionId: string;
+  year: number;
+  /** 1-based position inside the verified questions for this year. */
+  questionNumber: number;
+  /** Number of verified questions for this year. */
+  questionCount: number;
+  /** 1-based position in the combined queue. */
+  position: number;
+}
+
+/** Minimal structural shape accepted from the verified question queue. */
+export interface VerifiedFocusQuestion {
+  id: string;
+  year: number;
+  order?: number;
+}
+
+export type FocusItem = FocusTopicItem | FocusYearItem | FocusQuestionItem;
 
 export type FocusStatus = "done" | "current" | "upcoming";
 
@@ -103,19 +122,22 @@ export interface WhiteboardFocusProgress {
 }
 
 export function focusItemLabel(item: FocusItem): string {
-  return item.kind === "topic"
-    ? `Syllabus topic "${item.title}"`
-    : `Past-question year ${item.year}`;
+  if (item.kind === "topic") return `Syllabus topic "${item.title}"`;
+  if (item.kind === "year") return `Past-question year ${item.year}`;
+  return `Verified ${item.year} past question ${item.questionNumber} of ${item.questionCount}`;
 }
 
 export function focusItemShortLabel(item: FocusItem): string {
-  return item.kind === "topic" ? item.title : `${item.year} past-question style`;
+  if (item.kind === "topic") return item.title;
+  if (item.kind === "year") return `${item.year} past-question style`;
+  return `Verified ${item.year} past question ${item.questionNumber}`;
 }
 
 export function resolveWhiteboardFocusProgress(
   focus: {
     syllabusTopics?: readonly unknown[] | null;
     pastQuestionYears?: readonly unknown[] | null;
+    verifiedQuestions?: readonly VerifiedFocusQuestion[] | null;
   },
   completedValue: unknown,
   options: ResolveFocusProgressOptions = {},
@@ -124,6 +146,14 @@ export function resolveWhiteboardFocusProgress(
     focus.syllabusTopics,
     focus.pastQuestionYears,
   );
+  const verified = (Array.isArray(focus.verifiedQuestions) ? focus.verifiedQuestions : [])
+    .filter(
+      (entry): entry is VerifiedFocusQuestion =>
+        Boolean(entry) &&
+        typeof entry.id === "string" &&
+        entry.id.length > 0 &&
+        Number.isInteger(entry.year),
+    );
   const items: FocusItem[] = [
     ...clean.syllabusTopics.map(
       (title, index): FocusTopicItem => ({
@@ -132,14 +162,41 @@ export function resolveWhiteboardFocusProgress(
         position: index + 1,
       }),
     ),
-    ...clean.pastQuestionYears.map(
-      (year, index): FocusYearItem => ({
+  ];
+  for (const year of clean.pastQuestionYears) {
+    const yearQuestions = verified
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => entry.year === year)
+      .sort((a, b) => {
+        const aOrder = typeof a.entry.order === "number" && Number.isFinite(a.entry.order)
+          ? a.entry.order
+          : a.index + 1;
+        const bOrder = typeof b.entry.order === "number" && Number.isFinite(b.entry.order)
+          ? b.entry.order
+          : b.index + 1;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return a.entry.id.localeCompare(b.entry.id);
+      })
+      .map(({ entry }) => entry);
+    if (yearQuestions.length > 0) {
+      yearQuestions.forEach((entry, index) => {
+        items.push({
+          kind: "question",
+          questionId: entry.id,
+          year,
+          questionNumber: index + 1,
+          questionCount: yearQuestions.length,
+          position: items.length + 1,
+        });
+      });
+    } else {
+      items.push({
         kind: "year",
         year,
-        position: clean.syllabusTopics.length + index + 1,
-      }),
-    ),
-  ];
+        position: items.length + 1,
+      });
+    }
+  }
   const total = items.length;
   if (total === 0) {
     return {

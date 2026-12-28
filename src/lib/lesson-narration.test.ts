@@ -564,4 +564,78 @@ describe("synthesizeNarration", () => {
     await expectation;
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("sends low-latency Fish mode for live voice calls", async () => {
+    mocks.getSession.mockResolvedValue({
+      data: { session: { access_token: "token" } },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(["audio"], { type: "audio/mpeg" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await synthesizeNarrationAudio({ text: "Hello class.", latency: "low" });
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body.latency).toBe("low");
+    expect(body.text).toBe("Hello class.");
+  });
+
+  it("keeps readable paragraphs and markdown structure in the spoken transcript", () => {
+    const raw = [
+      "## Key idea",
+      "**Force** equals mass times acceleration. Read [the note](https://example.com) and `F = ma`.",
+      "",
+      "- First point",
+      "- Second point with *emphasis*",
+      "",
+      "> Check the units.",
+      "",
+      "1. Solve one step.",
+      "2. Check the answer.",
+      "",
+      "---",
+    ].join("\n");
+    const transcript = spokenTranscriptFromLesson(raw);
+    expect(transcript).toContain("## Key idea");
+    expect(transcript).toContain("Force equals mass times acceleration.");
+    expect(transcript).not.toContain("**");
+    expect(transcript).toContain("Read the note and");
+    expect(transcript).not.toContain("https://example.com");
+    expect(transcript).not.toContain("`F = ma`");
+    expect(transcript).toContain("\n\n- First point\n- Second point with emphasis");
+    expect(transcript).toContain("> Check the units.");
+    expect(transcript).toContain("1. Solve one step.\n2. Check the answer.");
+    expect(transcript).not.toContain("---");
+    // Paragraph count is stable and the spoken text excludes markdown markers.
+    expect(transcript.split(/\n{2,}/)).toHaveLength(4);
+    const spoken = narrationTextFromLesson(raw);
+    expect(spoken).toContain("Force equals mass times acceleration.");
+    expect(spoken).toContain("the note");
+    expect(spoken).not.toContain("https://example.com");
+    expect(spoken).not.toContain("##");
+    // Dotted words keep their punctuation so karaoke tokens align with speech.
+    expect(narrationWordTokens("Read [the note] and 1. Solve.").map((w) => w.text)).toEqual([
+      "Read",
+      "[the",
+      "note]",
+      "and",
+      "1.",
+      "Solve.",
+    ]);
+  });
+
+  it("splits an overlong first call sentence at a natural clause for faster audio", () => {
+    const opening = "A projectile launched horizontally from a tall cliff keeps a steady horizontal speed because gravity only pulls it downward and this means the vertical and horizontal motions stay independent throughout the flight.";
+    const batch = extractCallSpeechSentences(opening, 0, { first: true });
+    expect(batch.sentences.length).toBeGreaterThan(0);
+    expect(batch.sentences[0].length).toBeLessThanOrEqual(100);
+    expect(batch.sentences[0].length).toBeLessThan(opening.length);
+    expect(batch.sentences[0]).toMatch(/^A projectile launched horizontally/);
+    let cursor = batch.cursor;
+    const rest = extractCallSpeechSentences(opening, cursor, { flush: true });
+    cursor = rest.cursor;
+    expect(cursor).toBe(opening.length);
+    expect([...batch.sentences, ...rest.sentences].join(" ")).toBe(opening);
+  });
 });

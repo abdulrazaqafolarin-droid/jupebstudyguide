@@ -1,3 +1,5 @@
+import { TUTOR_PROCESS_MODES_PROMPT } from "./tutor-modes";
+
 /**
  * The proven teaching methods used by every Rutex tutor. Kept as a shared
  * block so the main chat tutor and the Whiteboard Tutor teach with the same
@@ -108,6 +110,8 @@ $$
 - Brackets: $\\left[\\frac{a}{b}\\right]$
 
 ${CORE_TEACHING_TECHNIQUES}
+
+${TUTOR_PROCESS_MODES_PROMPT}
 
 ## Response Format:
 1. **Quick Answer** - Direct answer first (for MCQ: just the letter)

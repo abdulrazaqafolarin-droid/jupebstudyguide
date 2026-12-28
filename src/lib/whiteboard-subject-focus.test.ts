@@ -6,6 +6,22 @@ import {
   normalizeSubjectFocus,
   subjectSyllabusFor,
 } from "./whiteboard-subject-focus";
+import type { WhiteboardPastQuestion } from "./whiteboard-past-questions";
+
+function verifiedQuestion(overrides: Partial<WhiteboardPastQuestion> = {}): WhiteboardPastQuestion {
+  return {
+    id: "q1",
+    program: "jupeb",
+    subject: "Physics",
+    year: 2024,
+    category: "objective",
+    order: 1,
+    question: "Verified question text.",
+    answer: "B",
+    answerKind: "bank-key",
+    ...overrides,
+  };
+}
 
 describe("whiteboard subject focus", () => {
   it("shows the JUPEB physics syllabus and exam years", () => {
@@ -97,5 +113,46 @@ describe("whiteboard subject focus", () => {
     });
     expect(fallback).toMatch(/high-yield/);
     expect(fallback).toContain("JUPEB");
+  });
+
+  it("uses verified questions in order and replaces fallback year wording", () => {
+    const prompt = buildSubjectFocusPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      topics: ["Particle Kinetics"],
+      years: [2024, 2022],
+      verifiedQuestions: [
+        verifiedQuestion({ id: "q-2024-2", year: 2024, order: 2, question: "Second 2024" }),
+        verifiedQuestion({ id: "q-2022-1", year: 2022, order: 1, question: "First 2022" }),
+        verifiedQuestion({ id: "q-2024-1", year: 2024, order: 1, question: "First 2024" }),
+        verifiedQuestion({ id: "q-2020-1", year: 2020, order: 1, question: "Unselected 2020" }),
+      ],
+    });
+    expect(prompt).toContain('1) syllabus topic "Particle Kinetics"');
+    expect(prompt).toContain("2) 2024 verified past question 1 of 2");
+    expect(prompt).toContain("3) 2024 verified past question 2 of 2");
+    expect(prompt).toContain("4) 2022 verified past question 1 of 1");
+    expect(prompt).not.toContain("2024 exam-style practice");
+    expect(prompt).not.toContain("2020 verified");
+    expect(prompt).toContain("Verified question-bank records loaded in order");
+    expect(prompt).toContain("1) JUPEB Physics 2024 verified question 1 — First 2024");
+    expect(prompt).toContain("2) JUPEB Physics 2024 verified question 2 — Second 2024");
+    expect(prompt).toContain("3) JUPEB Physics 2022 verified question 1 — First 2022");
+    expect(prompt).not.toContain("Selected past-question years for exam-style focus");
+    expect(prompt).toContain("Selected past-question years: 2024, 2022");
+    expect(prompt).toMatch(/Never claim an official board paper or official answer key/i);
+
+    const yearsOnly = buildSubjectFocusPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      years: [2024],
+      verifiedQuestions: [
+        verifiedQuestion({ id: "q-2024-1", order: 1, question: "First 2024" }),
+        verifiedQuestion({ id: "q-2024-2", order: 2, question: "Second 2024" }),
+      ],
+    });
+    expect(yearsOnly).toContain("ONE VERIFIED QUESTION AT A TIME");
+    expect(yearsOnly).toContain("Start with item 1 only: the first verified 2024 question");
+    expect(yearsOnly).not.toContain("ONE YEAR AT A TIME");
   });
 });

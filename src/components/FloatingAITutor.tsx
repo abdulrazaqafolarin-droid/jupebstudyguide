@@ -4,7 +4,6 @@ import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 
 import { TypewriterContent } from './TypewriterContent';
-import { TutorModeActions } from '@/components/tutor/TutorModeActions';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAITutorChats, AIMessage } from '@/hooks/useAITutorChats';
 import { useAuth } from '@/contexts/AuthContext';
@@ -997,12 +996,6 @@ export const FloatingAITutor = () => {
                       <div className="shrink-0 border-t border-white/5 bg-background/30">
                         <StaggerContent delay={0.25}>
                           <form onSubmit={handleSubmit} className="p-3">
-                        <TutorModeActions
-                          onPrompt={handleQuickPrompt}
-                          disabled={isLoading}
-                          compact
-                          className="mb-2"
-                        />
                         {editingIndex !== null && (
                           <div className="flex items-center gap-2 pb-2 text-[11px] text-muted-foreground border-b border-white/5 mb-2">
                             <Pencil className="w-3 h-3 shrink-0" />

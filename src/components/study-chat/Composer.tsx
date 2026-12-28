@@ -1,7 +1,6 @@
 import { useEffect, useRef, type FormEvent } from 'react';
 import { Pencil, Send, Square, X, Plus, FileText } from 'lucide-react';
 import { useAttachment } from '@/hooks/useAttachment';
-import { TutorModeActions } from '@/components/tutor/TutorModeActions';
 import { cn } from '@/lib/utils';
 
 interface ComposerProps {
@@ -15,8 +14,6 @@ interface ComposerProps {
   onCancelEdit: () => void;
   /** Compact control sizing for the floating tutor; default layout is unchanged. */
   compact?: boolean;
-  /** Sends a Discuss / Teach-the-tutor flow prompt as the next student turn. */
-  onModePrompt?: (prompt: string) => void;
 }
 
 /**
@@ -34,7 +31,6 @@ export function Composer({
   editing,
   onCancelEdit,
   compact = false,
-  onModePrompt,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,15 +63,6 @@ export function Composer({
         : 'border-border/60 bg-background/70 px-3 py-3',
     )}>
       <div className={cn('mx-auto w-full', compact ? 'max-w-none' : 'max-w-3xl')}>
-        {onModePrompt && (
-          <div className="mb-2">
-            <TutorModeActions
-              onPrompt={onModePrompt}
-              disabled={isStreaming || isProcessing}
-              compact={compact}
-            />
-          </div>
-        )}
         {editing && (
           <div className={cn(
             'mb-2 flex items-center gap-2 text-muted-foreground',

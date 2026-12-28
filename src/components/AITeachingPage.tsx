@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Textarea } from './ui/textarea';
 import { TypewriterContent } from './TypewriterContent';
-import { TutorModeActions } from '@/components/tutor/TutorModeActions';
 import { useAttachment } from '@/hooks/useAttachment';
 import { useAuth } from '@/contexts/AuthContext';
 import { DailyTask, SyllabusTopic } from '@/types/syllabus';
@@ -184,11 +183,6 @@ Please teach me this topic thoroughly, step by step. Start from the fundamentals
     e.preventDefault();
     if ((!input.trim() && !attachment) || isLoading) return;
     handleStreamChat(input.trim() || (attachment ? `[Attached: ${attachment.name}]` : ''));
-  };
-
-  const handleModePrompt = (prompt: string) => {
-    if (isLoading) return;
-    handleStreamChat(prompt);
   };
 
   /** ChatGPT-style stop: abort the stream, keep whatever already streamed. */
@@ -381,12 +375,6 @@ Please teach me this topic thoroughly, step by step. Start from the fundamentals
       {/* Input Area */}
       <div className="shrink-0 border-t border-white/5 bg-background/30 backdrop-blur-xl">
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto px-3 py-2.5">
-          <TutorModeActions
-            onPrompt={handleModePrompt}
-            disabled={isLoading}
-            compact
-            className="mb-2"
-          />
           <div className="flex gap-2 items-end">
             <input
               ref={fileInputRef}

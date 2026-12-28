@@ -22,7 +22,6 @@ import {
 } from "@/hooks/useWhiteboardSpeech";
 import { useVoiceBargeIn } from "@/hooks/useVoiceBargeIn";
 import type { ExamProgramId } from "@/lib/exam-program";
-import { TutorModeActions } from "@/components/tutor/TutorModeActions";
 import {
   VOICE_CALL_AUTO_LISTEN_DELAY_MS,
   VOICE_CALL_RECONNECT_DELAYS_MS,
@@ -69,10 +68,6 @@ interface TutorComposerProps {
   tutorError?: boolean;
   /** Reports idle/listening/thinking/speaking for the avatar director. */
   onVoiceCallStateChange?: (state: VoiceCallState) => void;
-  /** Sends a Discuss / Teach-the-tutor flow prompt during any active lesson. */
-  onModePrompt?: (prompt: string) => void;
-  /** Topic label used to keep mode prompts relevant. */
-  modeTopicContext?: string | null;
 }
 
 /**
@@ -107,8 +102,6 @@ export function TutorComposer({
   tutorCheckpoint = false,
   tutorError = false,
   onVoiceCallStateChange,
-  onModePrompt,
-  modeTopicContext = null,
 }: TutorComposerProps) {
   const reduceMotion = useReducedMotion();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -661,17 +654,6 @@ export function TutorComposer({
             </motion.div>
           )}
         </AnimatePresence>
-
-        {onModePrompt && (
-          <div className="px-1 pb-1 pt-0.5" data-whiteboard-mode-actions="">
-            <TutorModeActions
-              onPrompt={onModePrompt}
-              disabled={disabled || processing}
-              compact
-              topicContext={modeTopicContext}
-            />
-          </div>
-        )}
 
         <div className="flex items-end gap-1">
           <textarea

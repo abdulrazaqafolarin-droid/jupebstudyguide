@@ -2426,15 +2426,6 @@ export default function WhiteboardTutorPage() {
     [submitPrompt],
   );
 
-  const sendModePrompt = useCallback(
-    (prompt: string) => {
-      // Mode controls stay available during an ongoing lesson; any typed
-      // draft is left untouched.
-      submitPrompt(prompt, { clearDraft: false, subjectOverride: null });
-    },
-    [submitPrompt],
-  );
-
   const patchSource = useCallback(
     (id: string, patch: Partial<SourceMaterial>) => {
       setActive((previous) =>
@@ -3641,8 +3632,6 @@ export default function WhiteboardTutorPage() {
             tutorCheckpoint={checkpointActive}
             tutorError={tutorVoiceError}
             onVoiceCallStateChange={setVoiceCallState}
-            onModePrompt={sendModePrompt}
-            modeTopicContext={active?.title ?? null}
             attachment={attachment}
             processing={isProcessing}
             onPickFile={handlePickFile}

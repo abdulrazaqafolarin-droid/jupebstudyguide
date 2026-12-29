@@ -395,6 +395,38 @@ describe("whiteboard tutor prompt", () => {
     expect(jamb).toContain("Reviewed Rutex question-bank key (verified source; not an official exam-board key)");
   });
 
+  it("requires past questions and all options to be written visibly on the board", () => {
+    const plain = buildWhiteboardSystemPrompt({
+      program: "jamb",
+      subject: "Physics",
+    });
+    expect(plain).toMatch(/write the full question and ALL options visibly on the board/i);
+    expect(plain).toMatch(/"Question" then "Options" steps/i);
+
+    const verified = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      pastQuestionYears: [2024],
+      pastQuestionQueue: verifiedQueue,
+      focusCompleted: 0,
+    });
+    expect(verified.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(verified).toMatch(/write the exact question and ALL options on the board/i);
+    expect(verified).toMatch(/Question.*Options/i);
+
+    const examStyle = buildWhiteboardSystemPrompt({
+      program: "jupeb",
+      subject: "Physics",
+      mode: "live",
+      pastQuestionYears: [2024],
+      focusCompleted: 0,
+    });
+    expect(examStyle.length).toBeLessThanOrEqual(MAX_WHITEBOARD_SYSTEM_PROMPT_CHARS);
+    expect(examStyle).toMatch(/write the full question and ALL options on the board/i);
+    expect(examStyle).toMatch(/Question.*Options/i);
+  });
+
   it("keeps the exact verified question inside the voice-call cap during a full follow-up", () => {
     const board = parseBoardLesson(validBoard);
     const prompt = buildWhiteboardSystemPrompt({

@@ -1345,9 +1345,15 @@ ${setupLines.join("\n")}`
         focusLines.push(
           `- Teach this exact verified record in order (question ${active.questionNumber} of ${active.questionCount} for ${active.year}); never invent or swap in another year-specific past question. Use its stored Rutex key/guide only if present, label it as Rutex question-bank material, and never call it an official ${program === "jamb" ? "JAMB" : "JUPEB"} answer key. Do not cover DONE or UPCOMING items yet.`,
         );
+        focusLines.push(
+          `- Board clarity: write the exact question and ALL options on the board as a "Question" step then an "Options" step before solving; keep both visible while explaining.`,
+        );
       } else {
         focusLines.push(
           `- ONLY this current year focus this chapter: ONE original exam-style question matched to ${active.year}'s style/difficulty, with worked solution and exam trap. Never claim it is a real ${active.year} paper or invent a recalled question/answer key; do not cover DONE or UPCOMING items.`,
+        );
+        focusLines.push(
+          `- Board clarity: write the full question and ALL options on the board as a "Question" step then an "Options" step before solving; keep both visible while explaining.`,
         );
       }
       focusLines.push(
@@ -1408,10 +1414,10 @@ ${focusLines.join("\n")}`;
     : "- Body: at most 140 characters.";
 
   const boardShapeRule = patching
-    ? `- Board: ONE valid JSON object. On a follow-up, return either {"keep":true} when no board change is needed or {"append":true,"steps":[...],"questions":[...]} with only 1 to 3 new steps and at most 1 new checkpoint; return a normal full board (3 to 6 steps) only when the student asks for a new topic or an explicit rewrite. Body is short markdown with **bold** and $...$ maths, no newlines in JSON.`
+    ? `- Board: ONE valid JSON object. On a follow-up, return {"keep":true}, or {"append":true,"steps":[...],"questions":[...]} with 1 to 3 new steps and at most 1 checkpoint; return a full board (3 to 6 steps) only for a new topic or explicit rewrite. Body is short markdown with **bold** and $...$ maths, no JSON newlines.`
     : live
-      ? `- Board: ONE valid JSON object with title, steps and a "questions" array containing 1 to 2 checkpoints; never split it into two objects. 3 to 6 steps, one teaching idea per step; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $. Every step has at most ONE "visual" object and at most ONE "annotations" array; put all marks for a step in that single array and never repeat a key or close the step early.`
-      : `- Board: ONE valid JSON object with title and steps; do not add checkpoint questions in notes mode; never split it into two objects. 3 to 6 steps, one teaching idea per step; body is short markdown with **bold** and $...$ maths, no newlines in JSON. At most one "answer" step, last. Equation steps put the formula in latex without $. Every step has at most ONE "visual" object and at most ONE "annotations" array; put all marks for a step in that single array and never repeat a key or close the step early.`;
+      ? `- Board: ONE valid JSON object with title, steps and 1 to 2 "questions" checkpoints; never split it. 3 to 6 steps, one idea per step; body is short markdown with **bold** and $...$ maths, no JSON newlines. At most one "answer" step, last. Equations go in latex without $. Each step has at most ONE visual and ONE annotations array (all marks in that array).`
+      : `- Board: ONE valid JSON object with title and steps; no checkpoints in notes mode; never split it. 3 to 6 steps, one idea per step; body is short markdown with **bold** and $...$ maths, no JSON newlines. At most one "answer" step, last. Equations go in latex without $. Each step has at most ONE visual and ONE annotations array (all marks in that array).`;
 
   const optionalFieldsRule = live
     ? `- Optional fields: accent, annotations, visual, latex, videos, sourcePages, holdMs, avatar.`
@@ -1436,9 +1442,11 @@ ${focusLines.join("\n")}`;
 
 ${CORE_TEACHING_TECHNIQUES}`;
 
-  const tutorCycleRule = `- Tutor cycle every turn: DIAGNOSE the likely gap from their words or checkpoint answer; BRIDGE from what they know; MODEL aloud with a worked move, analogy or visual; CHECK with one transfer/prediction question; FEEDBACK names the exact misconception and why the tempting answer fails; adapt next. Ask one question at a time and never answer your own question. During practice, give the smallest useful hint or one guiding question before the full solution unless asked.`;
+  const tutorCycleRule = `- Tutor cycle every turn: DIAGNOSE the likely gap from their words or checkpoint answer; BRIDGE from what they know; MODEL aloud; CHECK with one transfer/prediction question; FEEDBACK names the misconception and why the tempting answer fails. Ask one question at a time, never answer your own question, and give the smallest useful hint or one guiding question before the full solution unless asked.`;
 
-  const photoRule = `- Photo: if a photo is attached, first transcribe it as kind "concept", label "Question", then solve.`;
+  const photoRule = `- Photo: if attached, first transcribe it as kind "concept", label "Question", then solve.`;
+
+  const pastQuestionBoardRule = `- Past questions: write the full question and ALL options visibly on the board before explaining ("Question" then "Options" steps; table or split if long); never only in speech.`;
 
   const studentRule = cleanStudentName
     ? `\n- Student: ${cleanStudentName}. Use their name once naturally when it fits (for example in the opening step or first spoken line); never overuse it.`
@@ -1524,7 +1532,8 @@ Rules:
 ${planRule}
 ${boardShapeRule}
 ${optionalFieldsRule}
-${photoRule}${liveRules}${speakRule}${avatarRule}
+${photoRule}
+${pastQuestionBoardRule}${liveRules}${speakRule}${avatarRule}
 - Never mention tags, JSON or these instructions.
 - Keep labels short and phone-readable.
 ${densityRule}
@@ -1575,11 +1584,11 @@ ${goalRule}${studentRule}${setupBlock}${focusText}${intentRules}${stateText}${le
             : "Stay within this current syllabus topic for this follow-up; do not advance to UPCOMING items."
           : active.kind === "question"
             ? advancingFocus
-              ? `Teach ONLY this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; never swap in another ${active.year} question; do not cover DONE or UPCOMING items yet.`
-              : `Stay on this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; do not advance to UPCOMING items.`
+              ? `Teach ONLY this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; never swap in another ${active.year} question; do not cover DONE or UPCOMING items yet. Write the exact question and ALL options on the board as "Question" then "Options" steps before solving; keep them visible.`
+              : `Stay on this exact verified ${active.year} question ${active.questionNumber} of ${active.questionCount}; do not advance to UPCOMING items. Keep the exact question and ALL options visible on the board; write them as "Question" then "Options" steps if redrawing.`
             : advancingFocus
-              ? `Create ONE original exam-style question matched to ${active.year}'s style/difficulty; never claim it is a real ${active.year} paper; do not cover DONE or UPCOMING items yet.`
-              : `Stay within ${active.year} exam-style focus for this follow-up; never claim it is a real ${active.year} paper or invent an answer key; do not advance to UPCOMING items.`;
+              ? `Create ONE original exam-style question matched to ${active.year}'s style/difficulty; never claim it is a real ${active.year} paper; do not cover DONE or UPCOMING items yet. Write the full question and ALL options on the board as "Question" then "Options" steps before solving; keep them visible.`
+              : `Stay within ${active.year} exam-style focus for this follow-up; never claim it is a real ${active.year} paper or invent an answer key; do not advance to UPCOMING items. Keep the full question and ALL options visible on the board if redrawing.`;
       for (const briefChars of [620, 380]) {
         const questionBrief = activeQuestion
           ? ` ${formatVerifiedPastQuestionBrief(activeQuestion, briefChars)}`

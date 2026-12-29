@@ -2,9 +2,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS, guardAiAccess } from "../_shared/ai.ts";
 import { classifyError, loadRouterContext, resolveKeys } from "../_shared/ai-router.ts";
 import { runInBackground } from "../_shared/background.ts";
-import { DEFAULT_FISH_MODEL } from "../_shared/ai-task-routing.ts";
 import {
+  describeFishAudioError,
   FishAudioError,
+  resolveFishModel,
   synthesizeFishSpeech,
   type FishLatencyMode,
 } from "../_shared/fish-audio.ts";
@@ -127,7 +128,7 @@ Deno.serve(async (req) => {
     );
   }
 
-  const model = Deno.env.get("FISH_MODEL") || DEFAULT_FISH_MODEL;
+  const model = resolveFishModel();
   let lastDetail = "Narration failed.";
   const startedAt = Date.now();
   const bookkeeping = (task: () => Promise<void>) => {
@@ -182,13 +183,19 @@ Deno.serve(async (req) => {
     } catch (error) {
       const latencyMs = Math.round(performance.now() - keyStarted);
       const detail = error instanceof FishAudioError
-        ? `[${error.status || "network"}] ${error.detail || error.message}`
+        ? describeFishAudioError(error, model)
         : error instanceof Error
           ? error.message
           : String(error);
       lastDetail = detail;
       const status = error instanceof FishAudioError ? error.status : 0;
-      const kind = classifyError(status, detail);
+      // Fish uses HTTP 429 for per-account concurrency as well as rate/quota
+      // limits. Concurrency is a short transient condition, not an exhausted
+      // key quota, so do not park the key for minutes.
+      const kind = error instanceof FishAudioError &&
+          error.code?.toLowerCase() === "concurrency_exceeded"
+        ? "transient"
+        : classifyError(status, detail);
       console.warn(`[lesson-narration] Key "${key.label}" failed: ${detail}`);
       bookkeeping(async () => {
         if (key.keyId) {

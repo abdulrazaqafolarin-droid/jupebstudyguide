@@ -1,8 +1,8 @@
 import { recordSuccess, recordError, shouldTryProvider } from "./provider-health.ts";
 import { runInBackground } from "./background.ts";
 import { TtlCache, hashCacheKey } from "./ttl-cache.ts";
+import { resolveFishModel } from "./fish-audio.ts";
 import {
-  DEFAULT_FISH_MODEL,
   DEFAULT_GEMINI_CHAT_MODEL,
   DEFAULT_GROQ_MODEL,
   DEFAULT_NVIDIA_MODEL,
@@ -260,7 +260,7 @@ export function modelFor(provider: VaultProvider, opts: RouterOpts): string {
   // used by Groq/NVIDIA. Gemini always uses its own model setting — passing a
   // Groq id to Gemini 404s, so it is deliberately ignored here.
   if (provider === "gemini") return Deno.env.get("GEMINI_MODEL") || DEFAULT_GEMINI_CHAT_MODEL;
-  if (provider === "fish") return Deno.env.get("FISH_MODEL") || DEFAULT_FISH_MODEL;
+  if (provider === "fish") return resolveFishModel();
   // Groq callers may pass a Groq model id (e.g. llama-3.3-70b-versatile).
   if (provider === "groq") return opts.model || Deno.env.get("GROQ_MODEL") || DEFAULT_GROQ_MODEL;
   // NVIDIA must never receive a Groq model id. Task-aware routing selects a

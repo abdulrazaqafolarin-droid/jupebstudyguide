@@ -1,7 +1,10 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { encryptApiKey, decryptApiKey, isVaultProvider, VAULT_PROVIDERS } from "../_shared/keyVault.ts";
 import { validateKey } from "../_shared/ai-router.ts";
-import { validateFishKey } from "../_shared/fish-audio.ts";
+import {
+  normalizeFishApiKey,
+  validateFishKey,
+} from "../_shared/fish-audio.ts";
 
 /// DEPLOYMENT — FIRST-TIME SETUP
 /// ==============================
@@ -234,7 +237,7 @@ async function handleTestKey(
 
   const { data: row, error: fetchError } = await supabase
     .from("ai_api_keys")
-    .select("id, label, api_key, provider")
+    .select("id, label, api_key, provider, token_exhausted, cooldown_until, consecutive_failures, last_error")
     .eq("id", payload.id)
     .maybeSingle();
 
@@ -242,7 +245,16 @@ async function handleTestKey(
     return jsonResponse({ ok: false, error: fetchError?.message || "key not found" });
   }
 
-  const typed = row as { id: string; label: string; api_key: string; provider: string };
+  const typed = row as {
+    id: string;
+    label: string;
+    api_key: string;
+    provider: string;
+    token_exhausted?: boolean | null;
+    cooldown_until?: string | null;
+    consecutive_failures?: number | null;
+    last_error?: string | null;
+  };
   if (!isVaultProvider(typed.provider)) {
     return jsonResponse({ ok: false, error: `unknown provider "${typed.provider}"` });
   }
@@ -257,8 +269,24 @@ async function handleTestKey(
   const requestedModel = typeof payload.model === "string" ? payload.model.trim() : "";
   const modelOverride = requestedModel.length > 0 && requestedModel.length <= 120 ? requestedModel : undefined;
   const validation = typed.provider === "fish"
-    ? await validateFishKey(apiKey)
+    ? await validateFishKey(apiKey, modelOverride ? { model: modelOverride } : {})
     : await validateKey(typed.provider, apiKey, modelOverride);
+
+  // A passing live test proves the key can serve requests. Clear any stale
+  // cooldown/exhaustion park so the next lesson can actually pick it up.
+  if (validation.ok) {
+    const cooldownUntil = typed.cooldown_until ? Date.parse(typed.cooldown_until) : 0;
+    const hasCooldown = Number.isFinite(cooldownUntil) && cooldownUntil > Date.now();
+    const needsReset = typed.token_exhausted === true || hasCooldown ||
+      (typed.consecutive_failures ?? 0) > 0 || Boolean(typed.last_error);
+    if (needsReset) {
+      const { error: resetError } = await supabase.rpc("reset_ai_key", { p_key_id: typed.id });
+      if (!resetError) {
+        return jsonResponse({ ...validation, keyReset: true });
+      }
+      console.warn("[admin-key-manager] Could not reset tested key:", resetError.message);
+    }
+  }
   return jsonResponse(validation);
 }
 
@@ -282,15 +310,12 @@ async function handleAddKey(
     return jsonResponse({ error: "KEY_ENCRYPTION_SECRET not configured" }, 500);
   }
   const label = typeof payload.label === "string" ? payload.label.trim() : "";
-  const rawKey = typeof payload.apiKey === "string" ? payload.apiKey.trim() : "";
-  if (!label || !rawKey) {
+  const rawInput = typeof payload.apiKey === "string" ? payload.apiKey.trim() : "";
+  if (!label || !rawInput) {
     return jsonResponse({ error: "label and apiKey are required" }, 400);
   }
   if (label.length > 80) {
     return jsonResponse({ error: "label must be 80 characters or fewer" }, 400);
-  }
-  if (rawKey.length < 8 || rawKey.length > 500) {
-    return jsonResponse({ error: "apiKey length is invalid" }, 400);
   }
 
   const provider = payload.provider || "gemini";
@@ -299,6 +324,10 @@ async function handleAddKey(
       { error: `provider must be one of: ${VAULT_PROVIDERS.join(", ")} (got "${payload.provider}")` },
       400,
     );
+  }
+  const rawKey = provider === "fish" ? normalizeFishApiKey(rawInput) : rawInput;
+  if (rawKey.length < 8 || rawKey.length > 500) {
+    return jsonResponse({ error: "apiKey length is invalid" }, 400);
   }
 
   let priority: number | null = null;

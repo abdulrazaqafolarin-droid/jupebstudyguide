@@ -36,6 +36,8 @@ import {
 const FISH_MODEL = "s3-pro-free";
 const FISH_VOICE_ID = "933563129e564b19a115bedd57b7406a";
 const FISH_VOICE_URL = `https://fish.audio/m/${FISH_VOICE_ID}/`;
+const FISH_API_KEYS_URL = "https://fish.audio/app/api-keys";
+const FISH_BILLING_URL = "https://fish.audio/app/developers/billing";
 const DIRECTION_TAGS = ["[excited]", "[laughing]", "[whispering]", "[break]"];
 
 interface FishKey {
@@ -71,6 +73,9 @@ interface TestResult {
   model?: string;
   latencyMs?: number;
   error?: string;
+  keyType?: string;
+  scopes?: string[];
+  keyReset?: boolean;
 }
 
 async function callAdminManager<T>(
@@ -98,10 +103,17 @@ async function callAdminManager<T>(
 
 function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  if (message.includes("provider must be one of: gemini, groq, nvidia")) {
-    return "The admin function is still on the old provider list. Redeploy admin-key-manager, then retry.";
+  if (
+    /provider must be one of: gemini, groq, nvidia(?!, fish)/i.test(message) ||
+    /ai_api_keys_provider_check/i.test(message)
+  ) {
+    return "The admin function or database is still on the old provider list. Deploy admin-key-manager and apply the Fish provider migration, then retry.";
   }
   return message;
+}
+
+function openExternal(url: string) {
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 function StudioMetric({
@@ -213,7 +225,7 @@ export default function FishAudioStudio() {
       setLastTest({ id, result });
       if (result.ok) {
         toast.success(
-          `"${label}" works — ${result.provider ?? "Fish Audio"} ${result.model ?? FISH_MODEL} (${result.latencyMs ?? "?"}ms)`,
+          `"${label}" works — ${result.provider ?? "Fish Audio"} ${result.model ?? FISH_MODEL} (${result.latencyMs ?? "?"}ms)${result.keyReset ? " · key re-enabled" : ""}`,
         );
       } else {
         toast.error(`"${label}" failed: ${result.error || "unknown error"}`, { duration: 9000 });
@@ -637,9 +649,30 @@ export default function FishAudioStudio() {
                     </Button>
                   </div>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openExternal(FISH_API_KEYS_URL)}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open fish.audio API keys
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openExternal(FISH_BILLING_URL)}
+                  >
+                    API billing
+                  </Button>
+                </div>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">
-                  Keys are encrypted with AES-256-GCM at rest. The test uses Fish's default voice so
-                  the key is validated independently of the teaching voice.
+                  Create the key on <strong>fish.audio</strong> with the{" "}
+                  <strong>Text to Speech (`tts:write`)</strong> scope. Keys created in the fish.ai
+                  Voice Agents console do not include speech access. Keys are encrypted with
+                  AES-256-GCM at rest; the live test uses Fish&apos;s default voice so it is
+                  validated independently of the teaching voice.
                 </p>
               </motion.div>
             )}
@@ -653,11 +686,21 @@ export default function FishAudioStudio() {
                 <AudioLines className="mx-auto h-10 w-10 text-cyan-500/60" />
                 <h3 className="mt-3 text-sm font-semibold">No Fish Audio keys yet</h3>
                 <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-                  Add at least one key to let the whiteboard tutor speak while it writes.
+                  Add at least one key from fish.audio with the Text to Speech scope to let the
+                  whiteboard tutor speak while it writes.
                 </p>
-                <Button size="sm" className="mt-4" onClick={() => setShowAdd(true)}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Add your first key
-                </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <Button size="sm" onClick={() => setShowAdd(true)}>
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add your first key
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openExternal(FISH_API_KEYS_URL)}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Get a Fish key
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">

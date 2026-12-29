@@ -139,6 +139,18 @@ describe("ActivationGate active-trial banner", () => {
     expect(screen.getByText(/issued specifically for JAMB \/ UTME/)).toBeInTheDocument();
   });
 
+  it("renders the trial status as a compact glass capsule layered above page backdrops", () => {
+    render(
+      <ActivationGate>
+        <div>Protected study content</div>
+      </ActivationGate>,
+    );
+
+    const status = screen.getByRole("group", { name: "Free trial status" });
+    expect(status).toHaveClass("activation-status-glass");
+    expect(status.closest(".activation-status-dock")).toBeInTheDocument();
+  });
+
   it("always displays Activate Now while a one-day trial is active", () => {
     render(
       <ActivationGate>

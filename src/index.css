@@ -2785,6 +2785,43 @@ html.native-android #root .min-h-screen {
   background: hsl(var(--background));
 }
 
+/* The access status dock must sit above page-level fixed glass backdrops
+ * (for example .syllabus-glass-page::before). Those backdrops create their
+ * own stacking contexts below the page header, so an unpositioned banner is
+ * painted over and reads as an empty strip at the top of every screen. */
+.activation-status-dock {
+  position: relative;
+  z-index: 40;
+  width: 100%;
+}
+
+/* Compact liquid-glass status capsule for live trial/subscription access. */
+.activation-status-glass {
+  background:
+    radial-gradient(120% 180% at 0% 0%, hsl(var(--primary) / 0.16), transparent 46%),
+    radial-gradient(110% 180% at 100% 0%, hsl(var(--accent) / 0.13), transparent 52%),
+    linear-gradient(135deg, hsl(var(--card) / 0.86), hsl(var(--card) / 0.56));
+  border: 1px solid hsl(0 0% 100% / 0.55);
+  box-shadow:
+    0 10px 26px -18px hsl(var(--foreground) / 0.35),
+    inset 0 1px 0 hsl(0 0% 100% / 0.7),
+    inset 0 -1px 0 hsl(var(--primary) / 0.08);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+.dark .activation-status-glass {
+  background:
+    radial-gradient(120% 180% at 0% 0%, hsl(var(--primary) / 0.18), transparent 48%),
+    radial-gradient(110% 180% at 100% 0%, hsl(var(--accent) / 0.15), transparent 54%),
+    linear-gradient(135deg, hsl(0 0% 100% / 0.1), hsl(0 0% 100% / 0.045));
+  border-color: hsl(0 0% 100% / 0.14);
+  box-shadow:
+    0 12px 28px -20px hsl(0 0% 0% / 0.8),
+    inset 0 1px 0 hsl(0 0% 100% / 0.22),
+    inset 0 -1px 0 hsl(var(--primary) / 0.1);
+}
+
 
 /* --------------------------------------------------------------------------
  * Subscription benefits: liquid-glass feature theatre.

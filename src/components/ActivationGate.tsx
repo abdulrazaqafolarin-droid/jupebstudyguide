@@ -122,78 +122,107 @@ export const ActivationGate = ({ children, programId = "jupeb" }: ActivationGate
                 height: { duration: 0.22, ease: [0.23, 1, 0.32, 1] },
                 opacity: { duration: 0.16, ease: "easeOut" },
               }}
-              className="w-full overflow-hidden"
+              className="activation-status-dock overflow-hidden"
             >
-              <div
-                role="group"
-                aria-label={subscriptionActive ? "Subscription status" : "Free trial status"}
-                aria-live="off"
-                className="border-b border-primary/20 bg-primary/5 px-4 py-2 text-center text-xs text-primary"
-              >
-                <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2">
-                  <Clock className="h-3.5 w-3.5" />
-                  <strong>{subscriptionActive ? (status.subscription_duration_days ? status.subscription_duration_days + "-day subscription active" : "Paid subscription active") : "1-day free trial active"}</strong>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono tabular-nums" aria-live="off">
-                    {formatTrialCountdown(activeExpiry - clockNow)} remaining
+              <div className="px-2 pb-1 pt-1.5 sm:px-3 sm:pb-1.5 sm:pt-2">
+                <div
+                  role="group"
+                  aria-label={subscriptionActive ? "Subscription status" : "Free trial status"}
+                  aria-live="off"
+                  className="activation-status-glass mx-auto flex w-full max-w-3xl items-center gap-1.5 rounded-[1.35rem] px-2 py-1.5 sm:gap-3 sm:px-3.5 sm:py-2"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="stream-glass-icon flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-primary min-[350px]:h-7 min-[350px]:w-7 sm:h-8 sm:w-8"
+                  >
+                    <Clock className="h-3 w-3 min-[350px]:h-3.5 min-[350px]:w-3.5 sm:h-4 sm:w-4" />
                   </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="ml-1 h-7 shrink-0 px-3 text-xs"
-                    onClick={() => navigate(`${getWorkspacePath("/profile", programId)}#subscription-plans`)}
-                  >
-                    <Sparkles className="mr-1.5 h-3 w-3" />
-                    View plans
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-7 shrink-0 px-3 text-xs"
-                    onClick={() => setShowActivationEntry((open) => !open)}
-                    aria-expanded={showActivationEntry}
-                    aria-controls="trial-activation-entry"
-                  >
-                    <Key className="mr-1.5 h-3 w-3" />
-                    {subscriptionActive ? "Add Time" : "Activate Now"}
-                  </Button>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+                      <span className="sm:hidden">
+                        {subscriptionActive ? "Plan active" : "Trial active"}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {subscriptionActive
+                          ? (status.subscription_duration_days
+                            ? status.subscription_duration_days + "-day subscription active"
+                            : "Paid subscription active")
+                          : "1-day free trial active"}
+                      </span>
+                    </p>
+                    <p className="truncate font-mono text-[10px] font-medium tabular-nums text-foreground/85 min-[350px]:text-[11px] sm:text-xs" aria-live="off">
+                      {formatTrialCountdown(activeExpiry - clockNow)} remaining
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label="View plans"
+                      className="h-8 shrink-0 rounded-full border-white/15 bg-white/[0.06] px-1.5 text-[10px] text-foreground shadow-none hover:translate-y-0 hover:border-white/25 hover:bg-white/[0.12] hover:text-foreground min-[350px]:px-2 min-[350px]:text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs"
+                      onClick={() => navigate(`${getWorkspacePath("/profile", programId)}#subscription-plans`)}
+                    >
+                      <Sparkles className="hidden h-3 w-3 sm:block" />
+                      <span className="sm:hidden">Plans</span>
+                      <span className="hidden sm:inline">View plans</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      aria-label={subscriptionActive ? "Add Time" : "Activate Now"}
+                      className="h-8 shrink-0 rounded-full px-1.5 text-[10px] shadow-[0_6px_16px_-8px_hsl(var(--primary)/0.9)] hover:translate-y-0 min-[350px]:px-2 min-[350px]:text-[11px] sm:gap-1.5 sm:px-3 sm:text-xs"
+                      onClick={() => setShowActivationEntry((open) => !open)}
+                      aria-expanded={showActivationEntry}
+                      aria-controls="trial-activation-entry"
+                    >
+                      <Key className="hidden h-3 w-3 sm:block" />
+                      <span className="sm:hidden">{subscriptionActive ? "Add time" : "Activate"}</span>
+                      <span className="hidden sm:inline">{subscriptionActive ? "Add Time" : "Activate Now"}</span>
+                    </Button>
+                  </div>
                 </div>
+
+                {showActivationEntry && (
+                  <div
+                    id="trial-activation-entry"
+                    className="activation-status-glass mx-auto mt-2 max-w-3xl rounded-2xl p-3 text-left sm:p-4"
+                  >
+                    <form onSubmit={handleTrialActivation} className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-end">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <label htmlFor="trial-activation-code" className="text-xs font-medium text-foreground">
+                          Enter your activation code
+                        </label>
+                        <Input
+                          id="trial-activation-code"
+                          value={activationCode}
+                          onChange={(event) => setActivationCode(event.target.value.toUpperCase())}
+                          placeholder="XXXX-XXXX-XXXX"
+                          maxLength={14}
+                          autoComplete="off"
+                          disabled={validating}
+                          className="h-10 font-mono tracking-widest uppercase"
+                        />
+                        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <Button type="submit" size="sm" className="h-10 rounded-full" disabled={activationCode.trim().length !== 14 || validating}>
+                          {validating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Key className="mr-1.5 h-4 w-4" />}
+                          {validating ? "Checking…" : "Activate Now"}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-10 rounded-full" onClick={() => setShowActivationEntry(false)}>
+                          Later
+                        </Button>
+                      </div>
+                    </form>
+                    <p className="mx-auto mt-2 max-w-2xl text-[11px] text-muted-foreground">
+                      Your current access remains active while you enter a code. You can keep studying if you close this panel.
+                    </p>
+                  </div>
+                )}
               </div>
-              {showActivationEntry && (
-                <div id="trial-activation-entry" className="border-b border-primary/20 bg-card px-4 py-3">
-                  <form onSubmit={handleTrialActivation} className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-end">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <label htmlFor="trial-activation-code" className="text-xs font-medium text-foreground">
-                        Enter your activation code
-                      </label>
-                      <Input
-                        id="trial-activation-code"
-                        value={activationCode}
-                        onChange={(event) => setActivationCode(event.target.value.toUpperCase())}
-                        placeholder="XXXX-XXXX-XXXX"
-                        maxLength={14}
-                        autoComplete="off"
-                        disabled={validating}
-                        className="h-10 font-mono tracking-widest uppercase"
-                      />
-                      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-                    </div>
-                    <div className="flex shrink-0 gap-2">
-                      <Button type="submit" size="sm" className="h-10" disabled={activationCode.trim().length !== 14 || validating}>
-                        {validating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Key className="mr-1.5 h-4 w-4" />}
-                        {validating ? "Checking…" : "Activate Now"}
-                      </Button>
-                      <Button type="button" size="sm" variant="ghost" className="h-10" onClick={() => setShowActivationEntry(false)}>
-                        Later
-                      </Button>
-                    </div>
-                  </form>
-                  <p className="mx-auto mt-2 max-w-2xl text-[11px] text-muted-foreground">
-                    Your current access remains active while you enter a code. You can keep studying if you close this panel.
-                  </p>
-                </div>
-              )}
             </motion.div>
           )}
         </AnimatePresence>

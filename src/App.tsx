@@ -28,6 +28,7 @@ import SWUpdatePrompt from "./components/SWUpdatePrompt";
 import AppUpdatePrompt from "./components/AppUpdatePrompt";
 import { ProfilePhotoViewerProvider } from "@/components/ProfilePhotoViewer";
 import { InAppNotificationBar } from "@/components/InAppNotificationBar";
+import { AdminApiKeyWarningPopup } from "@/components/admin/AdminApiKeyWarningPopup";
 import { PresenceProvider } from "@/contexts/PresenceContext";
 import { ExamProgramProvider, useExamProgram } from "@/contexts/ExamProgramContext";
 
@@ -543,6 +544,7 @@ const App = () => {
                   <NativeSharedQuizDeepLinkBridge />
                   <ExamProgramProvider>
                     <AnimatedRoutes />
+                    <AdminApiKeyWarningPopup />
                     <ProgramAwareFloatingTutor />
                   </ExamProgramProvider>
                 </NotificationsProvider>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Activity, ArrowDownToLine, ArrowLeft, ArrowUpRight, AudioLines, BarChart3,
@@ -68,6 +68,13 @@ type DashboardStats = {
 
 type DashboardSection = "overview" | "apikey" | "voice" | "recovery" | "security";
 type ProgrammeScope = "all" | ExamProgramId;
+
+function sectionFromSearch(search: string): DashboardSection | null {
+  const value = new URLSearchParams(search).get("section");
+  return value === "overview" || value === "apikey" || value === "voice" || value === "recovery" || value === "security"
+    ? value
+    : null;
+}
 
 const EMPTY_STATS: DashboardStats = {
   total_users: 0,
@@ -182,8 +189,9 @@ export default function AdminDashboard() {
   const { status } = useActivation("jupeb");
   const { codes, loading: codesLoading, generateCodes, listCodes } = useAdminCodes();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [section, setSection] = useState<DashboardSection>("overview");
+  const [section, setSection] = useState<DashboardSection>(() => sectionFromSearch(location.search) ?? "overview");
   const [scope, setScope] = useState<ProgrammeScope>("all");
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -238,6 +246,11 @@ export default function AdminDashboard() {
     }, 30_000);
     return () => window.clearInterval(interval);
   }, [loadStats, listCodes]);
+
+  useEffect(() => {
+    const requested = sectionFromSearch(location.search);
+    if (requested) setSection(requested);
+  }, [location.search]);
 
   const handleSignOut = useCallback(async () => {
     await signOut();

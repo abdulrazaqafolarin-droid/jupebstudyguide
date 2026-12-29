@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clampSpeakingEnergy, pickAvatarArm, type AvatarCommand } from "@/lib/avatar-director";
 import { readSpeechPlaybackFrame } from "@/lib/speech-audio-sync";
+import { applyRutexLogoTexture, buildBody } from "./avatar-body";
+import { loadRutexDecalTexture, makeContactShadowTexture } from "./avatar-assets";
+import {
+  ANKLE_REST_Y,
+  AVATAR_HEIGHT,
+  FOREARM,
+  HIP_X,
+  HIP_Y,
+  LOWER_LEG,
+  SHOULDER_X,
+  SHOULDER_Y,
+  UPPER_ARM,
+  UPPER_LEG,
+} from "./avatar-constants";
+import type { ArmRig } from "./avatar-limbs";
+import { makeAvatarMaterials } from "./avatar-materials";
 
-const MODEL_HEIGHT = 1.92;
 const CAMERA_Z = 6;
 const CAMERA_FOV = 30;
 const DOWN = new THREE.Vector3(0, -1, 0);
+const ARM_Y = SHOULDER_Y - HIP_Y;
+const IDLE_HIP_DROP = 0.022;
 
 interface TutorAvatar3DProps {
   command: AvatarCommand;
@@ -15,550 +32,62 @@ interface TutorAvatar3DProps {
   reduceMotion?: boolean;
 }
 
-interface Rig {
-  root: THREE.Group;
-  body: THREE.Group;
-  hips: THREE.Group;
-  torso: THREE.Group;
-  headPivot: THREE.Group;
-  head: THREE.Mesh;
-  eyeGroups: THREE.Group[];
-  irisGroups: THREE.Group[];
-  brows: THREE.Mesh[];
-  mouthOpen: THREE.Mesh;
-  smile: THREE.Mesh;
-  armL: THREE.Group;
-  armR: THREE.Group;
-  elbowL: THREE.Group;
-  elbowR: THREE.Group;
-  handL: THREE.Group;
-  handR: THREE.Group;
-  fingerL: THREE.Group[];
-  fingerR: THREE.Group[];
-  thumbL: THREE.Group;
-  thumbR: THREE.Group;
-  legL: THREE.Group;
-  legR: THREE.Group;
-  kneeL: THREE.Group;
-  kneeR: THREE.Group;
-  ankleL: THREE.Group;
-  ankleR: THREE.Group;
-  shadow: THREE.Mesh;
+type Side = -1 | 1;
+type FingerMode = "point" | "open" | "relaxed" | "curl";
+
+interface ArmGoal {
+  target: THREE.Vector3;
+  pole: THREE.Vector3;
+  roll: number;
+  flex: number;
+  fingers: FingerMode;
 }
 
-function standard(color: number, roughness = 0.72, metalness = 0): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
-}
-
-function makeLogoTexture(): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const cx = 256;
-  const cy = 128;
-  const radius = 82;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = "#173566";
-  ctx.fillRect(cx - radius, cy - radius, radius, radius * 2);
-  ctx.fillStyle = "#1bb7a8";
-  ctx.fillRect(cx, cy - radius, radius, radius * 2);
-  ctx.restore();
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = "rgba(255,255,255,0.88)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius - 4, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.font = "900 104px Arial, Helvetica, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 16;
-  ctx.strokeStyle = "rgba(255,255,255,0.92)";
-  ctx.strokeText("RUTEX", cx, cy + 4);
-  ctx.fillStyle = "#132c58";
-  ctx.fillText("RUTEX", cx, cy + 4);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function addMesh(
-  parent: THREE.Object3D,
-  geometry: THREE.BufferGeometry,
-  material: THREE.Material,
-  position: [number, number, number] = [0, 0, 0],
-  rotation: [number, number, number] = [0, 0, 0],
-  scale: [number, number, number] = [1, 1, 1],
-): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(...position);
-  mesh.rotation.set(...rotation);
-  mesh.scale.set(...scale);
-  parent.add(mesh);
-  return mesh;
-}
-
-function buildRig(): Rig {
-  const skin = standard(0x8f5436, 0.56);
-  const skinWarm = standard(0x9e6142, 0.54);
-  const hair = standard(0x6b4228, 0.82);
-  const hairDark = standard(0x392414, 0.9);
-  const hoodie = standard(0xf5f3ee, 0.88);
-  const hoodieShade = standard(0xe4e0d8, 0.9);
-  const pants = standard(0xefebe4, 0.88);
-  const shoe = standard(0xf7f6f2, 0.72);
-  const sole = standard(0xd5d1c8, 0.72);
-  const eyeWhite = standard(0xfbf7ee, 0.38);
-  const iris = standard(0x5a351e, 0.32);
-  const pupil = standard(0x120b08, 0.2);
-  const brow = standard(0x2c1a11, 0.8);
-  const mouthDark = standard(0x3e2016, 0.72);
-  const mouthInner = standard(0x29100b, 0.86);
-  const highlight = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.5, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x0d1520,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(1.12, 0.56, 1);
-  shadow.position.y = 0.004;
-  root.add(shadow);
-
-  const hips = new THREE.Group();
-  hips.position.y = 0.86;
-  body.add(hips);
-  addMesh(
-    hips,
-    new RoundedBoxGeometry(0.34, 0.19, 0.25, 4, 0.08),
-    pants,
-    [0, 0.015, 0],
-  );
-
-  const makeLeg = (side: "left" | "right") => {
-    const sign = side === "left" ? -1 : 1;
-    const leg = new THREE.Group();
-    leg.position.set(sign * 0.128, 0, 0);
-    hips.add(leg);
-    addMesh(
-      leg,
-      new THREE.CapsuleGeometry(0.102, 0.235, 6, 16),
-      pants,
-      [0, -0.205, 0],
-    );
-    const knee = new THREE.Group();
-    knee.position.y = -0.4;
-    leg.add(knee);
-    addMesh(
-      knee,
-      new THREE.CapsuleGeometry(0.086, 0.23, 6, 16),
-      pants,
-      [0, -0.19, 0],
-    );
-    const ankle = new THREE.Group();
-    ankle.position.y = -0.38;
-    knee.add(ankle);
-    addMesh(
-      ankle,
-      new THREE.CylinderGeometry(0.074, 0.068, 0.075, 16),
-      pants,
-      [0, 0.025, 0],
-    );
-    addMesh(
-      ankle,
-      new RoundedBoxGeometry(0.2, 0.12, 0.36, 5, 0.05),
-      shoe,
-      [0, -0.018, 0.065],
-    );
-    addMesh(
-      ankle,
-      new RoundedBoxGeometry(0.21, 0.04, 0.37, 4, 0.018),
-      sole,
-      [0, -0.067, 0.065],
-    );
-    // Chunky sneaker tongue and laces.
-    addMesh(
-      ankle,
-      new RoundedBoxGeometry(0.105, 0.055, 0.11, 4, 0.02),
-      hoodie,
-      [0, 0.045, 0.025],
-      [-0.24, 0, 0],
-    );
-    for (let i = 0; i < 4; i += 1) {
-      addMesh(
-        ankle,
-        new RoundedBoxGeometry(0.11, 0.012, 0.018, 2, 0.006),
-        hoodieShade,
-        [0, 0.056, 0.045 + i * 0.045],
-        [-0.24, 0, 0],
-      );
-    }
-    return { leg, knee, ankle };
-  };
-  const legLeft = makeLeg("left");
-  const legRight = makeLeg("right");
-
-  const torso = new THREE.Group();
-  torso.position.y = 0.08;
-  hips.add(torso);
-  addMesh(
-    torso,
-    new RoundedBoxGeometry(0.56, 0.58, 0.36, 8, 0.11),
-    hoodie,
-    [0, 0.18, 0],
-  );
-  // Ribbed hoodie hem.
-  addMesh(
-    torso,
-    new THREE.CylinderGeometry(0.262, 0.272, 0.065, 30),
-    hoodieShade,
-    [0, -0.095, 0],
-    [0, 0, 0],
-    [1.06, 1, 0.7],
-  );
-  // Kangaroo pocket with a soft seam.
-  addMesh(
-    torso,
-    new RoundedBoxGeometry(0.32, 0.12, 0.032, 4, 0.015),
-    hoodieShade,
-    [0, 0.045, 0.183],
-  );
-  addMesh(
-    torso,
-    new RoundedBoxGeometry(0.27, 0.012, 0.014, 3, 0.005),
-    hoodie,
-    [0, 0.102, 0.2],
-  );
-  // Hood resting behind the neck and the rolled collar.
-  addMesh(
-    torso,
-    new THREE.SphereGeometry(0.18, 20, 14),
-    hoodieShade,
-    [0, 0.44, -0.125],
-    [0, 0, 0],
-    [1.16, 0.8, 0.86],
-  );
-  addMesh(
-    torso,
-    new THREE.TorusGeometry(0.145, 0.055, 10, 30),
-    hoodie,
-    [0, 0.45, -0.005],
-    [Math.PI / 2, 0, 0],
-    [1.04, 1, 1],
-  );
-  // Drawstrings.
-  for (const sign of [-1, 1]) {
-    addMesh(
-      torso,
-      new THREE.CylinderGeometry(0.0075, 0.0075, 0.18, 8),
-      hoodie,
-      [sign * 0.055, 0.34, 0.185],
-      [0.04, 0, sign * 0.06],
-    );
-    addMesh(
-      torso,
-      new THREE.CylinderGeometry(0.013, 0.013, 0.036, 8),
-      hoodieShade,
-      [sign * 0.061, 0.245, 0.189],
-      [0.04, 0, sign * 0.06],
-    );
-  }
-  // RUTEX chest mark, matching the reference hoodie.
-  const logoTexture = makeLogoTexture();
-  if (logoTexture) {
-    const logo = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.29, 0.145),
-      new THREE.MeshBasicMaterial({
-        map: logoTexture,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    );
-    logo.position.set(0, 0.325, 0.184);
-    torso.add(logo);
-    // Small matching mark on the left trouser leg.
-    const legLogo = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.105, 0.052),
-      new THREE.MeshBasicMaterial({
-        map: logoTexture,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    );
-    legLogo.position.set(0, -0.17, 0.104);
-    legLeft.leg.add(legLogo);
-  }
-  // Neck.
-  addMesh(torso, new THREE.CylinderGeometry(0.078, 0.088, 0.16, 18), skin, [0, 0.48, 0]);
-
-  const headPivot = new THREE.Group();
-  headPivot.position.y = 0.49;
-  torso.add(headPivot);
-
-  const head = addMesh(
-    headPivot,
-    new THREE.SphereGeometry(0.2, 28, 22),
-    skin,
-    [0, 0.12, 0],
-    [0, 0, 0],
-    [0.94, 1.06, 0.92],
-  );
-  // Ears.
-  for (const sign of [-1, 1]) {
-    addMesh(
-      headPivot,
-      new THREE.SphereGeometry(0.045, 12, 10),
-      skinWarm,
-      [sign * 0.186, 0.12, 0],
-      [0, 0, 0],
-      [0.45, 0.92, 0.75],
-    );
-  }
-  // Eyes.
-  const eyeGroups: THREE.Group[] = [];
-  const irisGroups: THREE.Group[] = [];
-  for (const sign of [-1, 1]) {
-    const eye = new THREE.Group();
-    eye.position.set(sign * 0.07, 0.15, 0.164);
-    headPivot.add(eye);
-    eyeGroups.push(eye);
-    addMesh(eye, new THREE.SphereGeometry(0.045, 20, 16), eyeWhite, [0, 0, 0], [0, 0, 0], [0.94, 0.98, 0.48]);
-    const irisGroup = new THREE.Group();
-    irisGroup.position.z = 0.021;
-    eye.add(irisGroup);
-    irisGroups.push(irisGroup);
-    addMesh(irisGroup, new THREE.SphereGeometry(0.028, 16, 14), iris, [0, 0, 0], [0, 0, 0], [1, 1, 0.55]);
-    addMesh(irisGroup, new THREE.SphereGeometry(0.016, 12, 10), pupil, [0, 0, 0.013], [0, 0, 0], [1, 1, 0.5]);
-    addMesh(irisGroup, new THREE.SphereGeometry(0.0065, 8, 6), highlight, [0.009, 0.009, 0.019]);
-    // Upper lid and lash line give the eyes a warmer, more human shape.
-    addMesh(
-      headPivot,
-      new THREE.SphereGeometry(0.048, 16, 10),
-      skinWarm,
-      [sign * 0.07, 0.178, 0.163],
-      [0.2, 0, 0],
-      [0.98, 0.42, 0.5],
-    );
-    addMesh(
-      headPivot,
-      new RoundedBoxGeometry(0.076, 0.008, 0.015, 4, 0.004),
-      brow,
-      [sign * 0.07, 0.183, 0.188],
-      [0, 0, sign * -0.08],
-    );
-  }
-  // Eyebrows.
-  const brows: THREE.Mesh[] = [];
-  for (const sign of [-1, 1]) {
-    brows.push(
-      addMesh(
-        headPivot,
-        new RoundedBoxGeometry(0.084, 0.019, 0.024, 4, 0.009),
-        brow,
-        [sign * 0.071, 0.206, 0.176],
-        [0, 0, sign * -0.1],
-      ),
-    );
-  }
-  // Nose.
-  addMesh(
-    headPivot,
-    new THREE.SphereGeometry(0.031, 14, 12),
-    skinWarm,
-    [0, 0.098, 0.185],
-    [0, 0, 0],
-    [0.88, 1.08, 0.82],
-  );
-  // Smile line and a small speaking mouth.
-  const smile = addMesh(
-    headPivot,
-    new THREE.TorusGeometry(0.06, 0.0085, 8, 24, Math.PI),
-    mouthDark,
-    [0, 0.056, 0.181],
-    [0, 0, Math.PI],
-    [1, 0.66, 0.82],
-  );
-  const mouthOpen = addMesh(
-    headPivot,
-    new THREE.SphereGeometry(0.04, 16, 10),
-    mouthInner,
-    [0, 0.048, 0.178],
-    [0, 0, 0],
-    [0.92, 0.002, 0.2],
-  );
-  // Hair: a dark under-cap and back volume with distinct curls on top so the
-  // silhouette reads as tight curls instead of a smooth helmet.
-  addMesh(
-    headPivot,
-    new THREE.SphereGeometry(0.206, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.4),
-    hairDark,
-    [0, 0.12, 0],
-    [0, 0, 0],
-    [1.01, 1.04, 1.0],
-  );
-  addMesh(
-    headPivot,
-    new THREE.SphereGeometry(0.19, 20, 14),
-    hairDark,
-    [0, 0.21, -0.085],
-    [0, 0, 0],
-    [1.04, 0.86, 0.76],
-  );
-  for (const sign of [-1, 1]) {
-    addMesh(
-      headPivot,
-      new THREE.SphereGeometry(0.052, 12, 10),
-      hairDark,
-      [sign * 0.18, 0.17, 0.0],
-      [0, 0, 0],
-      [0.34, 0.68, 0.6],
-    );
-  }
-  // Short tight curls sit directly on the under-cap so the hairline reads as
-  // a textured curly cut with a lumpy silhouette, not a smooth helmet or tall buns.
-  const curlCount = 58;
-  const curls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 9, 7), hair, curlCount);
-  const dummy = new THREE.Object3D();
-  let placedCurls = 0;
-  for (let attempt = 0; placedCurls < curlCount && attempt < 1400; attempt += 1) {
-    const i = attempt;
-    const polar = Math.acos(1 - ((i * 0.61803398875) % 1) * 0.8);
-    const azimuth = i * 2.399963 + ((i * 17) % 13) * 0.1;
-    const sinPolar = Math.sin(polar);
-    const x = Math.cos(azimuth) * sinPolar * 0.211;
-    const z = Math.sin(azimuth) * sinPolar * 0.204 - 0.006;
-    const y = 0.123 + Math.cos(polar) * 0.219;
-    // Keep curls off the face and leave a clean hairline above the brows.
-    if (z > 0.045 && y < 0.307) continue;
-    const radius = 0.035 + ((i * 19) % 7) * 0.0028;
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(azimuth * 0.6, polar * 0.8, azimuth * 0.3);
-    dummy.scale.set(radius * (0.94 + ((i * 7) % 5) * 0.04), radius, radius * (0.94 + ((i * 11) % 4) * 0.04));
-    dummy.updateMatrix();
-    curls.setMatrixAt(placedCurls, dummy.matrix);
-    placedCurls += 1;
-  }
-  curls.count = placedCurls;
-  curls.instanceMatrix.needsUpdate = true;
-  headPivot.add(curls);
-
-  const makeArm = (side: "left" | "right") => {
-    const sign = side === "left" ? -1 : 1;
-    const arm = new THREE.Group();
-    arm.position.set(sign * 0.305, 0.39, 0);
-    torso.add(arm);
-    addMesh(
-      arm,
-      new THREE.CapsuleGeometry(0.096, 0.19, 6, 16),
-      hoodie,
-      [0, -0.165, 0],
-    );
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.33;
-    arm.add(elbow);
-    addMesh(
-      elbow,
-      new THREE.CapsuleGeometry(0.083, 0.16, 6, 16),
-      hoodie,
-      [0, -0.15, 0],
-    );
-    addMesh(
-      elbow,
-      new THREE.CylinderGeometry(0.086, 0.088, 0.052, 18),
-      hoodieShade,
-      [0, -0.268, 0],
-    );
-    const hand = new THREE.Group();
-    hand.position.y = -0.31;
-    elbow.add(hand);
-    addMesh(
-      hand,
-      new THREE.SphereGeometry(0.07, 16, 14),
-      skin,
-      [0, -0.04, 0],
-      [0, 0, 0],
-      [0.86, 1.0, 0.62],
-    );
-    const fingers: THREE.Group[] = [];
-    const offsets = [-0.034, -0.0115, 0.0115, 0.034];
-    offsets.forEach((x, index) => {
-      const finger = new THREE.Group();
-      finger.position.set(x, -0.094, index === 0 ? 0.012 : 0.004);
-      hand.add(finger);
-      addMesh(
-        finger,
-        new THREE.CapsuleGeometry(index === 0 ? 0.014 : 0.015, index === 0 ? 0.062 : 0.048, 4, 8),
-        skin,
-        [0, -0.038, 0],
-      );
-      fingers.push(finger);
-    });
-    const thumb = new THREE.Group();
-    thumb.position.set(sign * 0.058, -0.045, 0.018);
-    hand.add(thumb);
-    addMesh(thumb, new THREE.CapsuleGeometry(0.016, 0.036, 4, 8), skin, [0, -0.03, 0]);
-    return { arm, elbow, hand, fingers, thumb };
-  };
-  const armLeft = makeArm("left");
-  const armRight = makeArm("right");
-
-  // Resting pose.
-  armLeft.arm.rotation.set(0.04, 0, -0.14);
-  armRight.arm.rotation.set(0.04, 0, 0.14);
-  armLeft.elbow.rotation.set(-0.18, 0, 0);
-  armRight.elbow.rotation.set(-0.18, 0, 0);
-  armLeft.thumb.rotation.z = -0.55;
-  armRight.thumb.rotation.z = 0.55;
-
+function armGoal(
+  target: [number, number, number],
+  pole: [number, number, number],
+  roll = 0,
+  flex = 0,
+  fingers: FingerMode = "relaxed",
+): ArmGoal {
   return {
-    root,
-    body,
-    hips,
-    torso,
-    headPivot,
-    head,
-    eyeGroups,
-    irisGroups,
-    brows,
-    mouthOpen,
-    smile,
-    armL: armLeft.arm,
-    armR: armRight.arm,
-    elbowL: armLeft.elbow,
-    elbowR: armRight.elbow,
-    handL: armLeft.hand,
-    handR: armRight.hand,
-    fingerL: armLeft.fingers,
-    fingerR: armRight.fingers,
-    thumbL: armLeft.thumb,
-    thumbR: armRight.thumb,
-    legL: legLeft.leg,
-    legR: legRight.leg,
-    kneeL: legLeft.knee,
-    kneeR: legRight.knee,
-    ankleL: legLeft.ankle,
-    ankleR: legRight.ankle,
-    shadow,
+    target: new THREE.Vector3(...target),
+    pole: new THREE.Vector3(...pole),
+    roll,
+    flex,
+    fingers,
   };
 }
+
+function copyGoal(dst: ArmGoal, src: ArmGoal): void {
+  dst.target.copy(src.target);
+  dst.pole.copy(src.pole);
+  dst.roll = src.roll;
+  dst.flex = src.flex;
+  dst.fingers = src.fingers;
+}
+
+function blendGoal(dst: ArmGoal, a: ArmGoal, b: ArmGoal, t: number): void {
+  dst.target.lerpVectors(a.target, b.target, t);
+  dst.pole.lerpVectors(a.pole, b.pole, t);
+  dst.roll = a.roll + (b.roll - a.roll) * t;
+  dst.flex = a.flex + (b.flex - a.flex) * t;
+  dst.fingers = t > 0.5 ? b.fingers : a.fingers;
+}
+
+const FINGER_CURLS: Record<FingerMode, [number, number, number, number]> = {
+  point: [0.02, 1.22, 1.28, 1.3],
+  open: [-0.06, -0.05, -0.04, -0.03],
+  relaxed: [0.26, 0.33, 0.39, 0.45],
+  curl: [1.0, 1.12, 1.18, 1.22],
+};
+
+const THUMB_TUCK: Record<FingerMode, number> = {
+  point: 0.55,
+  open: 0.05,
+  relaxed: 0.3,
+  curl: 0.85,
+};
 
 function FallbackAvatar({ command }: { command: AvatarCommand }) {
   return (
@@ -637,27 +166,73 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.02;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 30);
     camera.position.set(0, 0, CAMERA_Z);
     camera.lookAt(0, 0, 0);
 
-    const hemi = new THREE.HemisphereLight(0xfff8ee, 0x52657a, 2.2);
-    scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfff2e2, 3.1);
-    key.position.set(2.4, 3.2, 4.2);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9ad9ff, 1.25);
-    fill.position.set(-2.6, 1.2, 2.4);
-    scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xb69cff, 1.55);
-    rim.position.set(-1.4, 2.4, -3);
-    scene.add(rim);
+    // Soft studio reflections for the glossy eyes, hair and sneaker leather.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnvironment = new RoomEnvironment();
+    const environmentTarget = pmrem.fromScene(roomEnvironment, 0.04);
+    scene.environment = environmentTarget.texture;
+    scene.environmentIntensity = 0.36;
+    roomEnvironment.dispose();
+    pmrem.dispose();
 
-    const rig = buildRig();
+    // Lights: warm key from camera-right / above, cool fill from the left,
+    // and a soft violet rim so the white hoodie keeps modelling on both edges.
+    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x7f8fa6, 0.55);
+    scene.add(hemi);
+    const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.35);
+    keyLight.position.set(-2.0, 3.4, 4.2);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xc9e2ff, 0.75);
+    fillLight.position.set(2.8, 1.4, 2.8);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xcdb8ff, 1.15);
+    rimLight.position.set(1.4, 2.5, -3.0);
+    scene.add(rimLight);
+
+    const materials = makeAvatarMaterials();
+    const rig = buildBody(materials);
     scene.add(rig.root);
+
+    let decalTexture: THREE.CanvasTexture | null = null;
+    let disposed = false;
+    void loadRutexDecalTexture(renderer).then((decal) => {
+      if (!decal) return;
+      if (disposed) {
+        decal.texture.dispose();
+        return;
+      }
+      decalTexture = decal.texture;
+      applyRutexLogoTexture(rig, decal.texture, decal.aspect);
+    });
+
+    // Two layered radial contact shadows ground the sneakers on the page.
+    const shadowTexture = makeContactShadowTexture();
+    const makeShadow = (opacity: number, width: number, depth: number, x: number, z: number) => {
+      const material = new THREE.MeshBasicMaterial({
+        map: shadowTexture ?? undefined,
+        color: shadowTexture ? 0xffffff : 0x0d1520,
+        transparent: true,
+        opacity: shadowTexture ? opacity : opacity * 0.5,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.0025, z);
+      mesh.scale.set(width, depth, 1);
+      mesh.renderOrder = -1;
+      rig.root.add(mesh);
+      return mesh;
+    };
+    const shadowWide = makeShadow(0.72, 0.66, 0.5, 0.025, 0.045);
+    const shadowCore = makeShadow(0.44, 0.44, 0.32, 0.03, 0.07);
 
     // A thin pointer ray connects the tutor's hand to the exact words it is
     // teaching, so pointing stays unambiguous even when the target is far
@@ -720,18 +295,17 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     let lastGreetKey = "";
     let nextBlinkAt = 2.2;
     let blinkUntil = 0;
-    let blinkAmount = 1;
+    let eyeOpen = 1;
     let lastTime = 0;
     let placed = false;
 
+    // Scratch objects, allocated once per mounted avatar.
     const q1 = new THREE.Quaternion();
     const q2 = new THREE.Quaternion();
     const q3 = new THREE.Quaternion();
     const q4 = new THREE.Quaternion();
     const q5 = new THREE.Quaternion();
-    const q6 = new THREE.Quaternion();
     const e1 = new THREE.Euler();
-    const e2 = new THREE.Euler();
     const v1 = new THREE.Vector3();
     const v2 = new THREE.Vector3();
     const v3 = new THREE.Vector3();
@@ -739,100 +313,206 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     const v5 = new THREE.Vector3();
     const v6 = new THREE.Vector3();
     const v7 = new THREE.Vector3();
-    const v8 = new THREE.Vector3();
-    const v9 = new THREE.Vector3();
-    const v10 = new THREE.Vector3();
-    const v11 = new THREE.Vector3();
     const irisTarget = new THREE.Vector2();
 
-    const setArmProcedural = (
-      arm: THREE.Group,
-      elbow: THREE.Group,
-      x: number,
-      z: number,
-      elbowX: number,
-      elbowZ: number,
-      damp: number,
-      extraX = 0,
-    ) => {
-      e1.set(x + extraX, 0, z);
-      q1.setFromEuler(e1);
-      arm.quaternion.slerp(q1, damp);
-      e1.set(elbowX, 0, elbowZ);
-      q1.setFromEuler(e1);
-      elbow.quaternion.slerp(q1, damp);
-    };
+    // ---------------------------------------------------------------- IK
+    const dirTmp = new THREE.Vector3();
+    const perpTmp = new THREE.Vector3();
+    const jointTmp = new THREE.Vector3();
+    const endTmp = new THREE.Vector3();
 
-    const solveArmIK = (
-      side: "left" | "right",
+    const solveLimb = (
+      origin: THREE.Vector3,
       target: THREE.Vector3,
-      damp: number,
-      poleBias = 0.65,
+      pole: THREE.Vector3,
+      l1: number,
+      l2: number,
     ) => {
-      const arm = side === "left" ? rig.armL : rig.armR;
-      const elbow = side === "left" ? rig.elbowL : rig.elbowR;
-      const shoulder = v1.setFromMatrixPosition(arm.matrixWorld);
-      const toTarget = v2.copy(target).sub(shoulder);
-      const L1 = 0.33 * rig.root.scale.x;
-      const L2 = 0.31 * rig.root.scale.x;
-      const maxReach = L1 + L2 - 0.002;
-      const minReach = Math.max(0.05, Math.abs(L1 - L2) + 0.04);
-      let distance = toTarget.length();
-      if (distance < 1e-5) {
-        toTarget.set(0, -1, 0);
-        distance = minReach;
+      dirTmp.subVectors(target, origin);
+      let dist = dirTmp.length();
+      if (dist < 1e-5) {
+        dirTmp.set(0, -1, 0);
+        dist = 1e-5;
       }
-      const dir = v3.copy(toTarget).multiplyScalar(1 / distance);
-      const clamped = Math.min(maxReach, Math.max(minReach, distance));
-      const a = (L1 * L1 - L2 * L2 + clamped * clamped) / (2 * clamped);
-      const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-      const sideSign = side === "left" ? -1 : 1;
-      const pole = v4.set(sideSign * poleBias, -1.0, 0.28);
-      pole.addScaledVector(dir, -pole.dot(dir));
-      if (pole.lengthSq() < 1e-5) pole.set(0, -1, 0);
-      pole.normalize();
-      const elbowPos = v5.copy(shoulder).addScaledVector(dir, a).addScaledVector(pole, h);
-      const end = v6.copy(shoulder).addScaledVector(dir, clamped);
-      const upperDir = v7.copy(elbowPos).sub(shoulder).normalize();
-      const foreDir = v8.copy(end).sub(elbowPos).normalize();
-      rig.torso.getWorldQuaternion(q1);
-      q2.copy(q1).invert();
-      const upperLocal = v9.copy(upperDir).applyQuaternion(q2).normalize();
-      q3.setFromUnitVectors(DOWN, upperLocal);
-      q4.copy(q1).multiply(q3);
-      q5.copy(q4).invert();
-      const foreLocal = v10.copy(foreDir).applyQuaternion(q5).normalize();
-      q6.setFromUnitVectors(DOWN, foreLocal);
-      arm.quaternion.slerp(q3, damp);
-      elbow.quaternion.slerp(q6, damp);
+      dirTmp.multiplyScalar(1 / dist);
+      const d = THREE.MathUtils.clamp(
+        dist,
+        Math.max(0.02, Math.abs(l1 - l2) + 0.02),
+        l1 + l2 - 0.004,
+      );
+      const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      perpTmp.copy(pole).addScaledVector(dirTmp, -pole.dot(dirTmp));
+      if (perpTmp.lengthSq() < 1e-6) {
+        perpTmp.set(0, 0, 1).addScaledVector(dirTmp, -dirTmp.z);
+      }
+      if (perpTmp.lengthSq() < 1e-6) perpTmp.set(1, 0, 0);
+      perpTmp.normalize();
+      jointTmp.copy(origin).addScaledVector(dirTmp, a).addScaledVector(perpTmp, h);
+      endTmp.copy(origin).addScaledVector(dirTmp, d);
     };
 
-    const animateFingers = (
-      side: "left" | "right",
-      mode: "point" | "open" | "relaxed" | "curl",
-      damp: number,
+    const shoulderOrigin = new THREE.Vector3();
+    const upperDir = new THREE.Vector3();
+    const foreDir = new THREE.Vector3();
+    const qUpper = new THREE.Quaternion();
+    const qFore = new THREE.Quaternion();
+    const qInv = new THREE.Quaternion();
+    const solvedShoulder = new THREE.Quaternion();
+    const solvedElbow = new THREE.Quaternion();
+
+    const solveArm = (
+      side: Side,
+      arm: ArmRig,
+      target: THREE.Vector3,
+      pole: THREE.Vector3,
     ) => {
-      const fingers = side === "left" ? rig.fingerL : rig.fingerR;
-      const thumb = side === "left" ? rig.thumbL : rig.thumbR;
-      const sign = side === "left" ? -1 : 1;
-      fingers.forEach((finger, index) => {
-        let rot = -0.14;
-        let scaleY = 1;
-        if (mode === "point") {
-          rot = index === 0 ? -0.02 : 1.02;
-          scaleY = index === 0 ? 1.32 : 0.86;
-        } else if (mode === "open") {
-          rot = 0.02;
-        } else if (mode === "curl") {
-          rot = 0.78;
-          scaleY = 0.92;
-        }
-        finger.rotation.x += (rot - finger.rotation.x) * damp;
-        finger.scale.y += (scaleY - finger.scale.y) * damp;
-      });
-      const thumbRot =
-        mode === "point" ? (sign > 0 ? 0.95 : -0.95) : mode === "open" ? (sign > 0 ? 0.8 : -0.8) : mode === "curl" ? (sign > 0 ? 0.15 : -0.15) : (sign > 0 ? 0.55 : -0.55);
-      thumb.rotation.z += (thumbRot - thumb.rotation.z) * damp;
+      shoulderOrigin.set(side * SHOULDER_X, ARM_Y, 0);
+      solveLimb(shoulderOrigin, target, pole, UPPER_ARM, FOREARM);
+      upperDir.subVectors(jointTmp, shoulderOrigin).normalize();
+      foreDir.subVectors(endTmp, jointTmp).normalize();
+      qUpper.setFromUnitVectors(DOWN, upperDir);
+      solvedShoulder.copy(qUpper);
+      qInv.copy(qUpper).invert();
+      foreDir.applyQuaternion(qInv);
+      qFore.setFromUnitVectors(DOWN, foreDir);
+      solvedElbow.copy(qFore);
+      arm.shoulder.quaternion.copy(solvedShoulder);
+      arm.elbow.quaternion.copy(solvedElbow);
+      arm.wrist.quaternion.identity();
+    };
+
+    const hipsPosRoot = new THREE.Vector3();
+    const hipsQuatRoot = new THREE.Quaternion();
+    const hipJointRoot = new THREE.Vector3();
+    const hipDirRoot = new THREE.Vector3();
+    const shinDirRoot = new THREE.Vector3();
+    const qHip = new THREE.Quaternion();
+    const qKnee = new THREE.Quaternion();
+    const qParent = new THREE.Quaternion();
+    const solvedAnkle = new THREE.Quaternion();
+
+    const solveLeg = (
+      side: Side,
+      targetRoot: THREE.Vector3,
+      footRoot: THREE.Quaternion,
+      poleRoot: THREE.Vector3,
+    ) => {
+      const leg = rig.legs[side === 1 ? "1" : "-1"];
+      hipsPosRoot.copy(rig.hips.position);
+      hipsPosRoot.x += rig.body.position.x;
+      hipsPosRoot.y += rig.body.position.y;
+      hipsQuatRoot.copy(rig.hips.quaternion);
+      hipJointRoot.set(side * HIP_X, 0, 0).applyQuaternion(hipsQuatRoot).add(hipsPosRoot);
+      solveLimb(hipJointRoot, targetRoot, poleRoot, UPPER_LEG, LOWER_LEG);
+      hipDirRoot.subVectors(jointTmp, hipJointRoot).normalize();
+      shinDirRoot.subVectors(endTmp, jointTmp).normalize();
+      hipDirRoot.applyQuaternion(qInv.copy(hipsQuatRoot).invert());
+      qHip.setFromUnitVectors(DOWN, hipDirRoot);
+      qParent.copy(hipsQuatRoot).multiply(qHip);
+      shinDirRoot.applyQuaternion(qInv.copy(qParent).invert());
+      qKnee.setFromUnitVectors(DOWN, shinDirRoot);
+      solvedAnkle.copy(qParent).multiply(qKnee).invert().multiply(footRoot);
+      leg.hip.quaternion.copy(qHip);
+      leg.knee.quaternion.copy(qKnee);
+      leg.ankle.quaternion.copy(solvedAnkle);
+    };
+
+    // ------------------------------------------------------------- poses
+    // All arm goals are expressed in torso space (origin at the hip joint
+    // height), where the shoulder joints sit at (+-SHOULDER_X, ARM_Y, 0).
+    const idleTop = armGoal([-0.095, 0.31, 0.272], [1.0, -0.78, -0.05], -0.25, 0.05, "relaxed");
+    const idleUnder = armGoal([-0.02, 0.246, 0.152], [-1.0, -0.5, 0.06], 0.4, 0.02, "curl");
+    const bellyFold = armGoal([-0.06, 0.205, 0.218], [1.0, -0.58, 0.02], -0.25, 0.05, "relaxed");
+    const walkPlus = armGoal([0.278, 0.052, 0.03], [0.55, -0.15, -0.85], 0, 0, "relaxed");
+    const walkMinus = armGoal([-0.278, 0.052, 0.03], [-0.55, -0.15, -0.85], 0, 0, "relaxed");
+
+    const goalDesired: Record<"1" | "-1", ArmGoal> = {
+      "1": armGoal([0, 0, 0], [0, -1, 0]),
+      "-1": armGoal([0, 0, 0], [0, -1, 0]),
+    };
+    const armSmooth: Record<"1" | "-1", ArmGoal> = {
+      "1": armGoal([0, 0, 0], [0, -1, 0]),
+      "-1": armGoal([0, 0, 0], [0, -1, 0]),
+    };
+    const armInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
+    const fingerInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
+    const handEuler = new THREE.Euler(0, 0, 0, "YXZ");
+
+    // Feet are solved in root space so they stay planted while the hips sway.
+    const idleFootPlusPos = new THREE.Vector3(-0.022, ANKLE_REST_Y, 0.014);
+    const idleFootPlusQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0.0, -0.22, 0.0, "YXZ"),
+    );
+    const idleFootMinusPos = new THREE.Vector3(0.104, ANKLE_REST_Y + 0.072, 0.108);
+    const idleFootMinusQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0.5, 0.55, 0.14, "YXZ"),
+    );
+    const idlePolePlus = new THREE.Vector3(0.18, 0, 1);
+    const idlePoleMinus = new THREE.Vector3(-0.85, 0, 0.6);
+    const legSmoothPos: Record<"1" | "-1", THREE.Vector3> = {
+      "1": new THREE.Vector3(),
+      "-1": new THREE.Vector3(),
+    };
+    const legSmoothQuat: Record<"1" | "-1", THREE.Quaternion> = {
+      "1": new THREE.Quaternion(),
+      "-1": new THREE.Quaternion(),
+    };
+    const legPoleSmooth: Record<"1" | "-1", THREE.Vector3> = {
+      "1": idlePolePlus.clone(),
+      "-1": idlePoleMinus.clone(),
+    };
+    const legInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
+    const desiredLegPos = new THREE.Vector3();
+    const desiredLegQuat = new THREE.Quaternion();
+    const walkFootQuat = new THREE.Quaternion();
+    const desiredPole = new THREE.Vector3();
+    const footEuler = new THREE.Euler(0, 0, 0, "YXZ");
+
+    const buildWave = (goal: ArmGoal, t: number) => {
+      const w = Math.sin(t * 9.5);
+      goal.target.set(-0.41 + w * 0.05, 0.745 + Math.sin(t * 4.75) * 0.016, 0.17);
+      goal.pole.set(-0.72 + w * 0.1, -0.74, 0.2);
+      goal.roll = 0.15;
+      goal.flex = 0.05;
+      goal.fingers = "open";
+    };
+    const buildThink = (goal: ArmGoal) => {
+      goal.target.set(-0.088, 0.56, 0.238);
+      goal.pole.set(-0.95, -0.55, 0.25);
+      goal.roll = 1.05;
+      goal.flex = -0.45;
+      goal.fingers = "curl";
+    };
+    const buildCelebrate = (goal: ArmGoal, side: Side, t: number) => {
+      const bounce = Math.sin(t * 6.5);
+      goal.target.set(side * (0.37 + bounce * 0.02), 0.8 + bounce * 0.03, 0.16);
+      goal.pole.set(side * 0.85, -0.25, 0.2);
+      goal.roll = -0.15;
+      goal.flex = 0.05;
+      goal.fingers = "open";
+    };
+    const buildShrug = (goal: ArmGoal, side: Side, t: number) => {
+      goal.target.set(side * 0.4, 0.335 + Math.sin(t * 3) * 0.008, 0.24);
+      goal.pole.set(side * 0.9, -0.55, 0.05);
+      goal.roll = 1.15;
+      goal.flex = 0;
+      goal.fingers = "open";
+    };
+    const buildExplain = (goal: ArmGoal, side: Side, t: number, energy: number) => {
+      const phase = side > 0 ? 0 : 1.1;
+      const e = 0.45 + 0.55 * energy;
+      const w1 = Math.sin(t * 3.1 + phase);
+      const w2 = Math.cos(t * 2.5 + phase);
+      goal.target.set(
+        side * (0.235 + 0.042 * w1 * e),
+        0.335 + 0.05 * w2 * e,
+        0.305 + 0.022 * w1,
+      );
+      goal.pole.set(side * 0.85, -0.5, 0.06);
+      goal.roll = 0.95;
+      goal.flex = 0.08;
+      goal.fingers = "open";
     };
 
     const update = (dt: number) => {
@@ -852,7 +532,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       }
       const greeting = !reduced && t - greetStart < 2.35;
 
-      const targetScale = (cmd.anchor.height * worldPerPx) / MODEL_HEIGHT;
+      const targetScale = (cmd.anchor.height * worldPerPx) / AVATAR_HEIGHT;
       const targetX = (cmd.anchor.x - width / 2) * worldPerPx;
       const targetY = (height / 2 - cmd.anchor.y) * worldPerPx;
       const dx = targetX - rig.root.position.x;
@@ -864,6 +544,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         // director's mark and only walk for later repositioning.
         rig.root.position.x = targetX;
         rig.root.position.y = targetY;
+        rig.root.scale.setScalar(targetScale);
         placed = true;
       } else if (distance > 1e-5 && maxSpeed > 0) {
         const step = Math.min(distance, maxSpeed * dt);
@@ -874,9 +555,8 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         rig.root.position.y = targetY;
       }
       const scaleBlend = 1 - Math.exp(-dt * 7);
-      rig.root.scale.x += (targetScale - rig.root.scale.x) * scaleBlend;
-      rig.root.scale.y = rig.root.scale.x;
-      rig.root.scale.z = rig.root.scale.x;
+      const fittedScale = rig.root.scale.x + (targetScale - rig.root.scale.x) * scaleBlend;
+      rig.root.scale.setScalar(fittedScale);
 
       const moving = distance > 0.012;
       walkBlend += ((moving ? 1 : 0) - walkBlend) * (1 - Math.exp(-dt * 8));
@@ -920,178 +600,172 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         !isThinking &&
         !isCelebrating &&
         (cmd.behavior === "listening" || cmd.gesture === "listen");
-      const isShrug =
-        !greeting && (cmd.gesture === "shrug" || cmd.behavior === "error");
+      const isShrug = !greeting && (cmd.gesture === "shrug" || cmd.behavior === "error");
       const isExplaining =
         !greeting &&
         !isThinking &&
         !isCelebrating &&
         !isShrug &&
+        !isPointing &&
         (cmd.behavior === "explaining" ||
           cmd.gesture === "explain" ||
-          (speakEnergy > 0.12 && !isPointing));
+          (speakEnergy > 0.12 && !reduced));
 
-      // Base body life: breathing, weight shift, walk bounce.
-      const bob = moving ? Math.abs(Math.sin(walkPhase)) * 0.018 * walkBlend : 0;
-      rig.body.position.y = bob + Math.sin(t * 1.7) * 0.005;
-      rig.body.rotation.x = 0;
-      rig.body.rotation.z = 0;
-      rig.hips.position.x = reduced ? 0 : Math.sin(t * 0.62) * 0.014;
-      rig.hips.rotation.y = reduced ? 0 : Math.sin(t * 0.5) * 0.035;
-      rig.torso.position.y = 0.08;
-      rig.torso.rotation.x = 0.02 + pointBlend * 0.05 + (isExplaining ? 0.02 : 0);
-      rig.torso.rotation.z = reduced ? 0 : Math.sin(t * 0.78) * 0.018 + pointBlend * 0.025 * (cmd.anchor.side === "left" ? -1 : 1);
-      rig.torso.rotation.y = reduced ? 0 : Math.sin(t * 0.54) * 0.03;
-      rig.torso.scale.y = 1 + Math.sin(t * 1.55) * 0.006;
-      if (isCelebrating) {
-        rig.body.position.y += Math.abs(Math.sin(t * 6.5)) * 0.035;
-      }
-
-      // Legs: planted idle stance, or a lively walk cycle.
-      const swing = Math.sin(walkPhase);
-      const liftL = Math.max(0, Math.sin(walkPhase + 0.55));
-      const liftR = Math.max(0, Math.sin(walkPhase + Math.PI + 0.55));
-      rig.legL.rotation.x = reduced ? 0 : -swing * 0.58 * walkBlend;
-      rig.legR.rotation.x = reduced ? 0 : swing * 0.58 * walkBlend;
-      rig.kneeL.rotation.x = reduced ? 0 : liftL * 0.62 * walkBlend;
-      rig.kneeR.rotation.x = reduced ? 0 : liftR * 0.62 * walkBlend;
-      rig.ankleL.rotation.x = reduced ? 0 : -Math.max(0, -swing) * 0.18 * walkBlend;
-      rig.ankleR.rotation.x = reduced ? 0 : -Math.max(0, swing) * 0.18 * walkBlend;
-      rig.legL.rotation.z = 0.025;
-      rig.legR.rotation.z = -0.025;
-      rig.shadow.scale.set(
-        1.12 - walkBlend * 0.18,
-        0.56 - walkBlend * 0.08,
-        1,
+      // Base body life: breathing, weight shift, walk bounce and the slouch
+      // of the reference stance (weight on the supporting leg).
+      const idleWeight = 1 - walkBlend;
+      const bob = moving ? Math.abs(Math.sin(walkPhase)) * 0.012 * walkBlend : 0;
+      const swayX = reduced ? 0 : Math.sin(t * 0.62) * 0.008 * idleWeight;
+      rig.body.position.set(0, bob + Math.sin(t * 1.7) * 0.0022, 0);
+      rig.hips.position.set(0.016 * idleWeight + swayX, HIP_Y - IDLE_HIP_DROP, 0);
+      rig.hips.rotation.set(
+        0,
+        reduced ? 0 : Math.sin(t * 0.5) * 0.032 * idleWeight,
+        0,
       );
+      rig.torso.position.set(0, 0, 0);
+      rig.torso.rotation.set(
+        0.018 + pointBlend * 0.045 + (isExplaining ? 0.015 : 0) - walkBlend * 0.02,
+        (reduced ? 0 : Math.sin(t * 0.54) * 0.028) - (isExplaining ? 0.035 : 0),
+        0.024 * idleWeight +
+          (reduced ? 0 : Math.sin(t * 0.78) * 0.012) +
+          pointBlend * 0.02 * (cmd.anchor.side === "left" ? -1 : 1),
+      );
+      rig.torso.scale.set(1, 1 + Math.sin(t * 1.6) * 0.0045, 1);
+      if (isCelebrating) {
+        rig.body.position.y += Math.abs(Math.sin(t * 6.5)) * 0.028;
+      }
 
       rig.root.updateMatrixWorld(true);
 
-      const damp = 1 - Math.exp(-dt * 11);
-      const armSwing = reduced ? 0 : Math.sin(walkPhase) * 0.34 * walkBlend;
-
-      // Default relaxed arms, with a gentle walk swing.
-      const leftRestX = 0.04 - armSwing;
-      const rightRestX = 0.04 + armSwing;
-      setArmProcedural(rig.armL, rig.elbowL, leftRestX, -0.14, -0.18 - Math.sin(t * 1.25) * 0.025, 0, damp);
-      setArmProcedural(rig.armR, rig.elbowR, rightRestX, 0.14, -0.18 + Math.sin(t * 1.25 + 0.8) * 0.025, 0, damp);
-      animateFingers("left", "relaxed", damp);
-      animateFingers("right", "relaxed", damp);
-
-      if (isWaving) {
-        const waveT = t * 9.5;
-        e1.set(-0.16, 0.06, 2.02 + Math.sin(waveT * 0.22) * 0.07);
-        q1.setFromEuler(e1);
-        rig.armR.quaternion.slerp(q1, damp);
-        e1.set(-0.1, 0, -0.38 + Math.sin(waveT) * 0.46);
-        q1.setFromEuler(e1);
-        rig.elbowR.quaternion.slerp(q1, damp);
-        animateFingers("right", "open", damp);
-      } else if (isCelebrating) {
-        const bounce = Math.sin(t * 6.5);
-        e1.set(-0.18, 0, -2.05 - bounce * 0.1);
-        q1.setFromEuler(e1);
-        rig.armL.quaternion.slerp(q1, damp);
-        e1.set(-0.18, 0, 2.05 + bounce * 0.1);
-        q1.setFromEuler(e1);
-        rig.armR.quaternion.slerp(q1, damp);
-        e1.set(-0.25, 0, -0.5 + bounce * 0.16);
-        q1.setFromEuler(e1);
-        rig.elbowL.quaternion.slerp(q1, damp);
-        e1.set(-0.25, 0, 0.5 - bounce * 0.16);
-        q1.setFromEuler(e1);
-        rig.elbowR.quaternion.slerp(q1, damp);
-        animateFingers("left", "open", damp);
-        animateFingers("right", "open", damp);
-      } else if (isShrug) {
-        e1.set(-0.16, 0, -0.92);
-        q1.setFromEuler(e1);
-        rig.armL.quaternion.slerp(q1, damp);
-        e1.set(-0.16, 0, 0.92);
-        q1.setFromEuler(e1);
-        rig.armR.quaternion.slerp(q1, damp);
-        e1.set(-1.05, 0, -0.18);
-        q1.setFromEuler(e1);
-        rig.elbowL.quaternion.slerp(q1, damp);
-        e1.set(-1.05, 0, 0.18);
-        q1.setFromEuler(e1);
-        rig.elbowR.quaternion.slerp(q1, damp);
-        animateFingers("left", "open", damp);
-        animateFingers("right", "open", damp);
-      } else if (isThinking) {
-        // Hand to chin, eyes thinking upward.
-        rig.head.getWorldPosition(v11);
-        const s = rig.root.scale.x;
-        v11.x += 0.075 * s;
-        v11.y -= 0.005 * s;
-        v11.z += 0.19 * s;
-        solveArmIK("right", v11, damp, 0.5);
-        animateFingers("right", "curl", damp);
-      } else if (isExplaining && !isPointing) {
-        const energy = 0.4 + speakEnergy * 0.6;
-        const waveL = Math.sin(t * 2.7) * energy;
-        const waveR = Math.sin(t * 2.7 + 1.4) * energy;
-        const bendL = Math.sin(t * 3.25 + 0.4) * energy;
-        const bendR = Math.sin(t * 3.25 + 1.9) * energy;
-        setArmProcedural(
-          rig.armL,
-          rig.elbowL,
-          -0.34 - 0.13 * waveL,
-          -0.28 - 0.1 * waveR,
-          -0.98 - 0.28 * bendL,
-          -0.06 * bendL,
-          damp,
-        );
-        setArmProcedural(
-          rig.armR,
-          rig.elbowR,
-          -0.34 + 0.13 * waveR,
-          0.28 + 0.1 * waveL,
-          -0.98 - 0.28 * bendR,
-          0.06 * bendR,
-          damp,
-        );
-        animateFingers("left", "open", damp);
-        animateFingers("right", "open", damp);
-      }
-
-      if (isPointing && targetWorld) {
-        const armSide = pickAvatarArm(cmd.anchor, cmd.target);
-        solveArmIK(armSide, targetWorld, damp, isResizing ? 0.5 : 0.7);
-        const other = armSide === "left" ? "right" : "left";
-        if (other === "left") {
-          setArmProcedural(rig.armL, rig.elbowL, 0.06 - armSwing, -0.18, -0.48, 0, damp);
-          animateFingers("left", "relaxed", damp);
+      // ------------------------------------------------------------ legs
+      const legAlpha = 1 - Math.exp(-dt * 13);
+      for (const side of [1, -1] as Side[]) {
+        const key = side === 1 ? "1" : "-1";
+        const idlePos = side === 1 ? idleFootPlusPos : idleFootMinusPos;
+        const idleQuat = side === 1 ? idleFootPlusQuat : idleFootMinusQuat;
+        const idlePole = side === 1 ? idlePolePlus : idlePoleMinus;
+        const swing = Math.sin(walkPhase + (side === 1 ? 0 : Math.PI));
+        const lift = Math.max(0, Math.sin(walkPhase + (side === 1 ? 0.5 : Math.PI + 0.5)));
+        const wb = walkBlend;
+        if (wb > 0.001) {
+          const walkPosX = side * 0.085;
+          const walkPosY = ANKLE_REST_Y + lift * 0.085 * wb;
+          const walkPosZ = swing * 0.15 * wb;
+          desiredLegPos.set(walkPosX, walkPosY, walkPosZ).lerp(idlePos, 1 - wb);
+          const pitch = (-0.18 * swing - 0.22 * Math.max(0, -swing)) * wb;
+          footEuler.set(pitch, side * 0.06, 0, "YXZ");
+          walkFootQuat.setFromEuler(footEuler);
+          desiredLegQuat.slerpQuaternions(idleQuat, walkFootQuat, wb);
+          desiredPole.lerpVectors(idlePole, v5.set(side * 0.12, 0, 1), wb).normalize();
         } else {
-          setArmProcedural(rig.armR, rig.elbowR, 0.06 + armSwing, 0.18, -0.48, 0, damp);
-          animateFingers("right", "relaxed", damp);
+          desiredLegPos.copy(idlePos);
+          desiredLegQuat.copy(idleQuat);
+          desiredPole.copy(idlePole);
         }
-        animateFingers(armSide, isResizing ? "open" : "point", damp);
-        rig.root.updateMatrixWorld(true);
-        const hand = armSide === "left" ? rig.handL : rig.handR;
-        hand.getWorldPosition(v11);
-        pointerPositions[0] = v11.x;
-        pointerPositions[1] = v11.y;
-        pointerPositions[2] = v11.z;
-        pointerPositions[3] = targetWorld.x;
-        pointerPositions[4] = targetWorld.y;
-        pointerPositions[5] = targetWorld.z;
-        pointerGeometry.attributes.position.needsUpdate = true;
-        pointerRay.visible = pointBlend > 0.04;
-        pointerMaterial.opacity = pointBlend * (0.36 + 0.12 * Math.sin(t * 6.5));
-      } else {
-        pointerRay.visible = false;
-        pointerMaterial.opacity = 0;
+        if (!legInit[key]) {
+          legSmoothPos[key].copy(desiredLegPos);
+          legSmoothQuat[key].copy(desiredLegQuat);
+          legPoleSmooth[key].copy(desiredPole);
+          legInit[key] = true;
+        } else {
+          legSmoothPos[key].lerp(desiredLegPos, legAlpha);
+          legSmoothQuat[key].slerp(desiredLegQuat, legAlpha);
+          legPoleSmooth[key].lerp(desiredPole, legAlpha).normalize();
+        }
+        solveLeg(side, legSmoothPos[key], legSmoothQuat[key], legPoleSmooth[key]);
       }
 
-      if (!(isPointing && targetWorld) && isThinking) {
-        // Left arm rests while the right hand thinks.
-        setArmProcedural(rig.armL, rig.elbowL, 0.05 - armSwing, -0.16, -0.28, 0, damp);
-        animateFingers("left", "relaxed", damp);
+      // ------------------------------------------------------------ arms
+      const walkSwing = Math.sin(walkPhase) * walkBlend * 0.13;
+      const walkPlusGoal = armGoal(
+        [0.278, 0.052 + Math.abs(walkSwing) * 0.1, 0.03 + walkSwing],
+        [0.55, -0.15, -0.85],
+        0,
+        0,
+        "relaxed",
+      );
+      const walkMinusGoal = armGoal(
+        [-0.278, 0.052 + Math.abs(walkSwing) * 0.1, 0.03 - walkSwing],
+        [-0.55, -0.15, -0.85],
+        0,
+        0,
+        "relaxed",
+      );
+      const pointSide: Side =
+        pickAvatarArm(cmd.anchor, cmd.target) === "left" ? -1 : 1;
+      const gestureAlpha = 1 - Math.exp(-dt * 12);
+      const fingerAlpha = 1 - Math.exp(-dt * 16);
+
+      for (const side of [1, -1] as Side[]) {
+        const key = side === 1 ? "1" : "-1";
+        const goal = goalDesired[key];
+        const arm = rig.arms[key];
+        if (side === 1) {
+          copyGoal(goal, idleTop);
+          if (walkBlend > 0.001) blendGoal(goal, idleTop, walkPlusGoal, walkBlend);
+        } else {
+          copyGoal(goal, idleUnder);
+          if (walkBlend > 0.001) blendGoal(goal, idleUnder, walkMinusGoal, walkBlend);
+        }
+
+        if (isWaving) {
+          if (side === 1) copyGoal(goal, bellyFold);
+          else buildWave(goal, t);
+        } else if (isCelebrating) {
+          buildCelebrate(goal, side, t);
+        } else if (isShrug) {
+          buildShrug(goal, side, t);
+        } else if (isThinking) {
+          if (side === 1) copyGoal(goal, bellyFold);
+          else buildThink(goal);
+        } else if (isPointing && targetWorld && side === pointSide) {
+          v1.copy(targetWorld);
+          rig.torso.worldToLocal(v1);
+          goal.target.copy(v1);
+          goal.pole.set(side * 0.6, -0.85, 0.12);
+          goal.roll = 0;
+          goal.flex = 0;
+          goal.fingers = isResizing ? "open" : "point";
+        } else if (isExplaining) {
+          buildExplain(goal, side, t, speakEnergy);
+        }
+
+        const smooth = armSmooth[key];
+        if (!armInit[key]) {
+          copyGoal(smooth, goal);
+          armInit[key] = true;
+        } else {
+          smooth.target.lerp(goal.target, gestureAlpha);
+          smooth.pole.lerp(goal.pole, gestureAlpha);
+          if (smooth.pole.lengthSq() < 1e-6) smooth.pole.copy(goal.pole);
+          smooth.roll += (goal.roll - smooth.roll) * gestureAlpha;
+          smooth.flex += (goal.flex - smooth.flex) * gestureAlpha;
+        }
+        solveArm(side, arm, smooth.target, smooth.pole);
+        handEuler.set(smooth.flex, smooth.roll, 0, "YXZ");
+        arm.hand.quaternion.setFromEuler(handEuler);
+
+        const curls = FINGER_CURLS[goal.fingers];
+        if (!fingerInit[key]) {
+          arm.fingers.forEach((finger, index) => {
+            finger.rotation.x = curls[index];
+            finger.rotation.z = 0;
+          });
+          arm.thumb.rotation.z = side * THUMB_TUCK[goal.fingers];
+          fingerInit[key] = true;
+        } else {
+          arm.fingers.forEach((finger, index) => {
+            finger.rotation.x += (curls[index] - finger.rotation.x) * fingerAlpha;
+            finger.rotation.z += (0 - finger.rotation.z) * fingerAlpha;
+          });
+          const thumbTarget = side * THUMB_TUCK[goal.fingers];
+          arm.thumb.rotation.z += (thumbTarget - arm.thumb.rotation.z) * fingerAlpha;
+        }
       }
 
-      // Head look: follow the target, the student, or a thoughtful gaze.
-      rig.headPivot.getWorldPosition(v1);
+      // ------------------------------------------------------------ head
+      rig.head.root.getWorldPosition(v1);
       const look = targetWorld
         ? v2.copy(targetWorld)
         : isThinking
@@ -1102,20 +776,31 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
               2.6,
             );
       if (isResizing && targetWorld) look.copy(targetWorld);
-      const toLook = v3.copy(look).sub(v1);
+      if (isWaving) {
+        look.x += -0.25 * (1 - pointBlend);
+      }
+      const toLook = v3.copy(look).sub(v1).normalize();
       rig.torso.getWorldQuaternion(q1);
       q2.copy(q1).invert();
       const localLook = v4.copy(toLook).applyQuaternion(q2).normalize();
-      let yaw = THREE.MathUtils.clamp(Math.atan2(localLook.x, Math.max(0.2, localLook.z)), -0.55, 0.55);
-      let pitch = THREE.MathUtils.clamp(-Math.atan2(localLook.y, Math.hypot(localLook.x, localLook.z)), -0.36, 0.42);
+      let yaw = THREE.MathUtils.clamp(
+        Math.atan2(localLook.x, Math.max(0.2, localLook.z)),
+        -0.55,
+        0.55,
+      );
+      let pitch = THREE.MathUtils.clamp(
+        -Math.atan2(localLook.y, Math.hypot(localLook.x, localLook.z)),
+        -0.36,
+        0.42,
+      );
       if (isThinking) {
         pitch = -0.24;
         yaw = -0.28;
       }
       if (isWaving) yaw += 0.06;
       if (!reduced) {
-        pitch += Math.sin(t * 1.25) * 0.018;
-        yaw += Math.sin(t * 0.72) * 0.02;
+        pitch += Math.sin(t * 1.25) * 0.016;
+        yaw += Math.sin(t * 0.72) * 0.018;
         if (isListening) {
           // Attentive tilt and a soft, slow listening nod.
           pitch += 0.02 + Math.sin(t * 1.45) * 0.012;
@@ -1123,65 +808,79 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         }
         if (speechFrame.active) {
           // Tiny head accents driven by the actual vowel shape/loudness.
-          pitch += (speechFrame.openness - 0.35) * 0.028;
-          yaw += (speechFrame.width - 0.45) * 0.022;
+          pitch += (speechFrame.openness - 0.35) * 0.026;
+          yaw += (speechFrame.width - 0.45) * 0.02;
         }
       }
+      const baseTilt = 0.032 * (1 - walkBlend);
       const roll = reduced
-        ? 0
+        ? baseTilt
         : isWaving
           ? 0.075
           : isThinking
-            ? 0.09
+            ? 0.07
             : isShrug
-              ? 0.07
+              ? 0.06
               : isListening
-                ? 0.045
-                : Math.sin(t * 0.84) * 0.018;
+                ? baseTilt + 0.03
+                : baseTilt + Math.sin(t * 0.84) * 0.016;
       e1.set(pitch, yaw, roll);
       q1.setFromEuler(e1);
-      rig.headPivot.quaternion.slerp(q1, 1 - Math.exp(-dt * 7));
+      rig.head.root.quaternion.slerp(q1, 1 - Math.exp(-dt * 7));
 
-      // Iris tracking and blinking.
-      irisTarget.set(
-        THREE.MathUtils.clamp(localLook.x * 0.04, -0.012, 0.012),
-        THREE.MathUtils.clamp(localLook.y * 0.04, -0.008, 0.008),
+      // Irises follow the residual gaze in head space; eyelids blink on a
+      // relaxed natural cadence.
+      q2.copy(rig.head.root.quaternion).invert();
+      const residual = v5.copy(localLook).applyQuaternion(q2).normalize();
+      const gazeYaw = THREE.MathUtils.clamp(
+        Math.atan2(residual.x, Math.max(0.15, residual.z)),
+        -0.6,
+        0.6,
       );
-      rig.irisGroups.forEach((irisGroup) => {
-        irisGroup.position.x += (irisTarget.x - irisGroup.position.x) * damp;
-        irisGroup.position.y += (irisTarget.y - irisGroup.position.y) * damp;
-      });
+      const gazePitch = THREE.MathUtils.clamp(
+        Math.atan2(residual.y, Math.hypot(residual.x, residual.z)),
+        -0.5,
+        0.5,
+      );
+      const irisDamp = 1 - Math.exp(-dt * 14);
+      irisTarget.set(gazeYaw * 0.52, -gazePitch * 0.42);
+      for (const eye of rig.head.eyes) {
+        eye.iris.rotation.y += (irisTarget.x - eye.iris.rotation.y) * irisDamp;
+        eye.iris.rotation.x += (irisTarget.y - eye.iris.rotation.x) * irisDamp;
+      }
       if (!reduced) {
         if (t > nextBlinkAt) {
           blinkUntil = t + 0.13;
           nextBlinkAt = t + 3.1 + Math.random() * 2.6;
         }
         const blinking = t < blinkUntil;
-        blinkAmount += ((blinking ? 0.12 : 1) - blinkAmount) * (1 - Math.exp(-dt * 30));
+        eyeOpen += ((blinking ? 0.06 : 1) - eyeOpen) * (1 - Math.exp(-dt * 30));
       } else {
-        blinkAmount = 1;
+        eyeOpen = 1;
       }
-      rig.eyeGroups.forEach((eye) => {
-        eye.scale.y = blinkAmount;
-      });
+      const eyeClose = 1 - eyeOpen;
+      for (const eye of rig.head.eyes) {
+        eye.upperLid.rotation.x = eyeClose * 1.05;
+        eye.lowerLid.rotation.x = -eyeClose * 0.32;
+      }
 
       // Brows carry the expression: attentively raised while listening, one
       // lifted in thought, and moving gently with real speech accents.
       const browLift = isListening
-        ? 0.009
+        ? 0.007
         : isWaving || isCelebrating
-          ? 0.006
+          ? 0.005
           : isShrug
             ? 0.008
             : speechFrame.active
               ? 0.0015 + speechFrame.energy * 0.005
               : 0;
       const browDamp = 1 - Math.exp(-dt * 11);
-      rig.brows.forEach((brow, index) => {
-        const sign = index === 0 ? -1 : 1;
-        const thinkingLift = isThinking ? (sign > 0 ? 0.009 : 0.002) : 0;
-        const targetY = 0.206 + (isThinking ? thinkingLift : browLift);
-        brow.position.y += (targetY - brow.position.y) * browDamp;
+      rig.head.brows.forEach((brow, index) => {
+        const side = index === 0 ? -1 : 1;
+        const thinkingLift = isThinking ? (side > 0 ? 0.009 : 0.002) : 0;
+        const targetY = brow.baseY + (isThinking ? thinkingLift : browLift);
+        brow.pivot.position.y += (targetY - brow.pivot.position.y) * browDamp;
         const tilt = isListening
           ? -0.02
           : isThinking
@@ -1193,14 +892,11 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
                 : speechFrame.active
                   ? (speechFrame.width - 0.45) * 0.025
                   : 0;
-        const targetTilt = sign * (-0.1 + tilt);
-        brow.rotation.z += (targetTilt - brow.rotation.z) * browDamp;
+        const targetTilt = brow.baseRotationZ + side * tilt;
+        brow.pivot.rotation.z += (targetTilt - brow.pivot.rotation.z) * browDamp;
       });
 
-      // Mouth: video-accurate to the tutor's generated voice. Openness comes
-      // from voiced RMS, width from spectral shape (wide vs rounded vowels).
-      // There is deliberately no timer or oscillator: any pause/interrupt
-      // yields a rest frame and snaps the mouth closed immediately.
+      // Mouth: driven only by actual TTS playback frames (never a timer).
       const mouthActive = speechFrame.active && speechFrame.openness > 0.02;
       if (mouthActive) {
         const openRate = speechFrame.openness > speechOpen ? 44 : 27;
@@ -1210,37 +906,68 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         speechOpen = 0;
         speechWidth = 0.5;
       }
-      const mouthDamp = mouthActive ? 1 - Math.exp(-dt * 42) : 1;
-      rig.mouthOpen.scale.y += (0.002 + speechOpen * 0.03 - rig.mouthOpen.scale.y) * mouthDamp;
-      rig.mouthOpen.scale.x += (0.79 + speechWidth * 0.26 - rig.mouthOpen.scale.x) * mouthDamp;
-      rig.mouthOpen.scale.z += (0.17 + speechWidth * 0.05 - rig.mouthOpen.scale.z) * mouthDamp;
-      rig.mouthOpen.position.y += (0.048 - speechOpen * 0.009 - rig.mouthOpen.position.y) * mouthDamp;
+      const mouth = rig.head.mouth;
+      const mouthDamp = mouthActive ? 1 - Math.exp(-dt * 40) : 1;
+      const lerpTo = (current: number, target: number) =>
+        current + (target - current) * mouthDamp;
+      mouth.upperLip.position.y = lerpTo(mouth.upperLip.position.y, speechOpen * 0.0068);
+      mouth.lowerLip.position.y = lerpTo(mouth.lowerLip.position.y, -speechOpen * 0.0128);
+      mouth.interior.scale.y = lerpTo(mouth.interior.scale.y, 0.0003 + speechOpen * 0.017);
+      mouth.interior.position.y = lerpTo(mouth.interior.position.y, -0.0006 - speechOpen * 0.0034);
+      mouth.interior.scale.x = mouth.width * 0.78 * (0.86 + 0.24 * speechWidth);
+      mouth.tongue.scale.y = lerpTo(mouth.tongue.scale.y, 0.0002 + speechOpen * 0.007);
+      mouth.tongue.position.y = lerpTo(mouth.tongue.position.y, -0.0008 - speechOpen * 0.0056);
+      mouth.tongue.scale.x = mouth.width * 0.5 * (0.86 + 0.2 * speechWidth);
+      mouth.teeth.scale.y = lerpTo(mouth.teeth.scale.y, 0.0002 + speechOpen * 0.0032);
+      mouth.teeth.position.y = lerpTo(mouth.teeth.position.y, 0.0006 + speechOpen * 0.002);
+      mouth.teeth.scale.x = mouth.width * 0.6 * (0.8 + 0.28 * speechWidth);
       const baseSmile =
         isWaving || isCelebrating
-          ? 1.14
+          ? 1.1
           : isListening
-            ? 1.08
+            ? 1.06
             : isThinking
-              ? 0.86
+              ? 0.92
               : isShrug
-                ? 0.88
+                ? 0.94
                 : 1;
       const smileDamp = 1 - Math.exp(-dt * 14);
-      rig.smile.scale.x += (baseSmile * (1 - speechOpen * 0.36) - rig.smile.scale.x) * smileDamp;
-      rig.smile.scale.y += (0.66 * (1 - speechOpen * 0.2) - rig.smile.scale.y) * smileDamp;
-      rig.smile.position.y += (0.056 - speechOpen * 0.006 - rig.smile.position.y) * smileDamp;
+      const smileTarget = baseSmile * (1 - speechOpen * 0.16);
+      mouth.group.scale.x += (smileTarget - mouth.group.scale.x) * smileDamp;
+
+      // -------------------------------------------------- pointer & shadow
+      if (isPointing && targetWorld) {
+        rig.root.updateMatrixWorld(true);
+        const arm = rig.arms[pointSide === 1 ? "1" : "-1"];
+        arm.hand.localToWorld(v1.set(0, -0.12, 0));
+        pointerPositions[0] = v1.x;
+        pointerPositions[1] = v1.y;
+        pointerPositions[2] = v1.z;
+        pointerPositions[3] = targetWorld.x;
+        pointerPositions[4] = targetWorld.y;
+        pointerPositions[5] = targetWorld.z;
+        pointerGeometry.attributes.position.needsUpdate = true;
+        pointerRay.visible = pointBlend > 0.04;
+        pointerMaterial.opacity = pointBlend * (0.36 + 0.12 * Math.sin(t * 6.5));
+      } else {
+        pointerRay.visible = false;
+        pointerMaterial.opacity = 0;
+      }
+      shadowWide.scale.set(0.66 * (1 - walkBlend * 0.1), 0.5 * (1 - walkBlend * 0.08), 1);
+      shadowCore.scale.set(0.44 * (1 - walkBlend * 0.08), 0.32 * (1 - walkBlend * 0.06), 1);
+      lastTime = elapsed;
     };
 
     const loop = () => {
       raf = window.requestAnimationFrame(loop);
       const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
-      lastTime = elapsed;
       update(dt);
       renderer.render(scene, camera);
     };
     loop();
 
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       resizeObserver?.disconnect();
@@ -1251,14 +978,20 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
           object instanceof THREE.Line
         ) {
           object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          for (const material of materials) {
-            const record = material as THREE.MeshStandardMaterial & { map?: THREE.Texture | null };
+          const list = Array.isArray(object.material) ? object.material : [object.material];
+          for (const material of list) {
+            const record = material as THREE.MeshStandardMaterial;
             record.map?.dispose();
+            record.bumpMap?.dispose();
             material.dispose();
           }
         }
       });
+      for (const skeleton of rig.skeletons) skeleton.dispose();
+      decalTexture?.dispose();
+      for (const material of Object.values(materials)) material.dispose();
+      environmentTarget.dispose();
+      scene.environment = null;
       renderer.dispose();
     };
   }, [active]);

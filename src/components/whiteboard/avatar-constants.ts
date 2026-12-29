@@ -1,0 +1,12 @@
+export const AVATAR_HEIGHT = 1.97;
+export const HIP_Y = 0.9;
+export const HEAD_CENTER_Y = 1.672;
+export const SHOULDER_Y = 1.405;
+export const SHOULDER_X = 0.236;
+export const UPPER_ARM = 0.3;
+export const FOREARM = 0.28;
+export const HIP_X = 0.102;
+export const UPPER_LEG = 0.36;
+export const LOWER_LEG = 0.36;
+export const ANKLE_REST_Y = HIP_Y - UPPER_LEG - LOWER_LEG;
+export const LOGO_ASPECT = 1.353;

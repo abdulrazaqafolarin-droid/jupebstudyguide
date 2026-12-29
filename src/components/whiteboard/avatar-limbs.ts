@@ -1,0 +1,352 @@
+import * as THREE from "three";
+import {
+  addSkinWeights,
+  createProfile,
+  makeLoftGeometry,
+  makeRibbedBandGeometry,
+  makeSweepGeometry,
+  sampleCatmullRom,
+  smoothstep,
+  type LoftStation,
+  type Vec3,
+} from "./avatar-geometry";
+import type { AvatarMaterials } from "./avatar-materials";
+import { buildShoe } from "./avatar-shoe";
+import {
+  FOREARM,
+  HIP_X,
+  HIP_Y,
+  LOWER_LEG,
+  SHOULDER_X,
+  SHOULDER_Y,
+  UPPER_ARM,
+  UPPER_LEG,
+} from "./avatar-constants";
+
+export interface ArmRig {
+  side: -1 | 1;
+  shoulder: THREE.Bone;
+  elbow: THREE.Bone;
+  wrist: THREE.Bone;
+  mesh: THREE.SkinnedMesh;
+  hand: THREE.Group;
+  fingers: THREE.Group[];
+  thumb: THREE.Group;
+  cuff: THREE.Mesh;
+}
+
+export interface LegRig {
+  side: -1 | 1;
+  hip: THREE.Bone;
+  knee: THREE.Bone;
+  ankle: THREE.Bone;
+  mesh: THREE.SkinnedMesh;
+  shoe: THREE.Group;
+  cuff: THREE.Mesh;
+}
+
+const armCenterX = createProfile([
+  [0.832, 0.233],
+  [0.87, 0.236],
+  [0.92, 0.24],
+  [0.98, 0.243],
+  [1.045, 0.246],
+  [1.105, 0.249],
+  [1.16, 0.251],
+  [1.23, 0.253],
+  [1.3, 0.25],
+  [1.355, 0.247],
+  [1.395, 0.246],
+  [1.42, 0.241],
+  [1.437, 0.231],
+  [1.445, 0.22],
+]);
+
+const armRX = createProfile([
+  [0.832, 0.043],
+  [0.87, 0.048],
+  [0.92, 0.054],
+  [0.98, 0.059],
+  [1.045, 0.063],
+  [1.105, 0.062],
+  [1.16, 0.061],
+  [1.23, 0.063],
+  [1.3, 0.067],
+  [1.355, 0.071],
+  [1.395, 0.073],
+  [1.42, 0.064],
+  [1.437, 0.047],
+  [1.445, 0.025],
+]);
+
+const armRZ = createProfile([
+  [0.832, 0.045],
+  [0.87, 0.051],
+  [0.92, 0.057],
+  [0.98, 0.063],
+  [1.045, 0.067],
+  [1.105, 0.068],
+  [1.16, 0.067],
+  [1.23, 0.069],
+  [1.3, 0.073],
+  [1.355, 0.077],
+  [1.395, 0.079],
+  [1.42, 0.069],
+  [1.437, 0.051],
+  [1.445, 0.028],
+]);
+
+const legRX = createProfile([
+  [0.15, 0.049],
+  [0.17, 0.051],
+  [0.22, 0.055],
+  [0.28, 0.061],
+  [0.35, 0.067],
+  [0.42, 0.072],
+  [0.48, 0.074],
+  [0.54, 0.075],
+  [0.58, 0.0765],
+  [0.64, 0.0815],
+  [0.71, 0.0885],
+  [0.78, 0.095],
+  [0.84, 0.0995],
+  [0.9, 0.102],
+  [0.95, 0.102],
+]);
+
+const legRZ = createProfile([
+  [0.15, 0.051],
+  [0.17, 0.054],
+  [0.22, 0.058],
+  [0.28, 0.065],
+  [0.35, 0.072],
+  [0.42, 0.078],
+  [0.48, 0.08],
+  [0.54, 0.079],
+  [0.58, 0.081],
+  [0.64, 0.087],
+  [0.71, 0.094],
+  [0.78, 0.1],
+  [0.84, 0.105],
+  [0.9, 0.108],
+  [0.95, 0.107],
+]);
+
+export const LEG_CENTER_Z = 0.003;
+
+export function getLegRadii(worldY: number): { rx: number; rz: number } {
+  return { rx: legRX(worldY), rz: legRZ(worldY) };
+}
+
+function makeFingerGeometry(length: number, radius: number): THREE.BufferGeometry {
+  const pts = sampleCatmullRom(
+    [
+      [0, 0, 0],
+      [0, -length * 0.52, 0.002],
+      [0, -length, 0.004],
+    ],
+    10,
+  );
+  const ra = pts.map((_, i) => {
+    const t = i / (pts.length - 1);
+    return radius * (1.02 - 0.26 * t * t - 0.08 * t);
+  });
+  return makeSweepGeometry(pts, ra, ra, {
+    radialSegments: 8,
+    initialAxis: new THREE.Vector3(1, 0, 0),
+  });
+}
+
+function buildHand(
+  side: -1 | 1,
+  materials: AvatarMaterials,
+): { hand: THREE.Group; fingers: THREE.Group[]; thumb: THREE.Group } {
+  const hand = new THREE.Group();
+  hand.name = side > 0 ? "rutex-hand-left" : "rutex-hand-right";
+  const palmStations: LoftStation[] = [
+    { y: -0.085, rx: 0.03, rzFront: 0.012, rzBack: 0.011 },
+    { y: -0.071, rx: 0.041, rzFront: 0.016, rzBack: 0.014 },
+    { y: -0.045, rx: 0.045, rzFront: 0.017, rzBack: 0.016 },
+    { y: -0.015, rx: 0.041, rzFront: 0.017, rzBack: 0.017 },
+    { y: 0.008, rx: 0.031, rzFront: 0.016, rzBack: 0.016 },
+    { y: 0.017, rx: 0.026, rzFront: 0.015, rzBack: 0.015 },
+  ];
+  const palm = new THREE.Mesh(
+    makeLoftGeometry(palmStations, { radialSegments: 22, ySegments: 14, capBottom: true, capTop: true }),
+    materials.skin,
+  );
+  hand.add(palm);
+  const innerSign = side === 1 ? -1 : 1;
+  const defs = [
+    { x: innerSign * 0.03, length: 0.066, radius: 0.0108 },
+    { x: innerSign * 0.0105, length: 0.073, radius: 0.0112 },
+    { x: -innerSign * 0.0105, length: 0.067, radius: 0.0106 },
+    { x: -innerSign * 0.03, length: 0.052, radius: 0.0095 },
+  ];
+  const fingers: THREE.Group[] = [];
+  for (const def of defs) {
+    const pivot = new THREE.Group();
+    pivot.position.set(def.x, -0.073, 0.002);
+    pivot.add(new THREE.Mesh(makeFingerGeometry(def.length, def.radius), materials.skin));
+    pivot.rotation.x = -0.1;
+    hand.add(pivot);
+    fingers.push(pivot);
+  }
+  const thumb = new THREE.Group();
+  thumb.position.set(innerSign * 0.04, -0.032, 0.004);
+  const thumbPts = sampleCatmullRom(
+    [
+      [0, 0, 0],
+      [innerSign * 0.01, -0.018, 0.007],
+      [innerSign * 0.019, -0.041, 0.011],
+    ],
+    8,
+  );
+  const thumbRadii = thumbPts.map((_, i) => 0.0135 - 0.0048 * (i / (thumbPts.length - 1)));
+  thumb.add(
+    new THREE.Mesh(
+      makeSweepGeometry(thumbPts, thumbRadii, thumbRadii, {
+        radialSegments: 10,
+        initialAxis: new THREE.Vector3(0, 0, 1),
+      }),
+      materials.skin,
+    ),
+  );
+  hand.add(thumb);
+  return { hand, fingers, thumb };
+}
+
+export function buildArm(
+  side: -1 | 1,
+  materials: AvatarMaterials,
+  parent: THREE.Object3D,
+): ArmRig {
+  const shoulderLocalY = SHOULDER_Y - HIP_Y;
+  const points: THREE.Vector3[] = [];
+  const rxs: number[] = [];
+  const rzs: number[] = [];
+  const rings = 48;
+  for (let i = 0; i < rings; i += 1) {
+    const t = i / (rings - 1);
+    const worldY = 1.445 - t * (1.445 - 0.832);
+    points.push(new THREE.Vector3(side * armCenterX(worldY), worldY - HIP_Y, 0.002));
+    const fold =
+      1 +
+      0.007 * Math.exp(-Math.pow((worldY - 1.08) / 0.06, 2)) * Math.sin(i * 1.35 + (side > 0 ? 0 : 1.1)) +
+      0.004 * Math.exp(-Math.pow((worldY - 1.38) / 0.06, 2)) * Math.sin(i * 1.1);
+    rxs.push(armRX(worldY) * fold);
+    rzs.push(armRZ(worldY) * fold);
+  }
+  const geometry = makeSweepGeometry(points, rxs, rzs, {
+    radialSegments: 26,
+    initialAxis: new THREE.Vector3(1, 0, 0),
+  });
+  addSkinWeights(geometry, (p) => {
+    const s = shoulderLocalY - p.y;
+    const w1 = smoothstep(UPPER_ARM - 0.07, UPPER_ARM + 0.07, s);
+    const w2 = smoothstep(UPPER_ARM + FOREARM - 0.04, UPPER_ARM + FOREARM + 0.006, s) * 0.65;
+    const w0 = 1 - w1;
+    return [w0 * (1 - w2), w1 * (1 - w2), w2];
+  });
+
+  const shoulder = new THREE.Bone();
+  shoulder.position.set(side * SHOULDER_X, shoulderLocalY, 0);
+  const elbow = new THREE.Bone();
+  elbow.position.set(0, -UPPER_ARM, 0);
+  shoulder.add(elbow);
+  const wrist = new THREE.Bone();
+  wrist.position.set(0, -FOREARM, 0);
+  elbow.add(wrist);
+  parent.add(shoulder);
+
+  const mesh = new THREE.SkinnedMesh(geometry, materials.hoodie);
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+
+  const cuff = new THREE.Mesh(
+    makeRibbedBandGeometry(
+      [
+        { y: -0.008, rx: 0.041, rzFront: 0.043, rzBack: 0.043 },
+        { y: 0.012, rx: 0.045, rzFront: 0.048, rzBack: 0.048 },
+        { y: 0.044, rx: 0.049, rzFront: 0.052, rzBack: 0.052 },
+      ],
+      { radialSegments: 136, ySegments: 12, ribs: 34, ribDepth: 0.007, capBottom: false, capTop: false },
+    ),
+    materials.ribbed,
+  );
+  cuff.position.set(side * 0.007, 0, 0.002);
+  wrist.add(cuff);
+
+  const { hand, fingers, thumb } = buildHand(side, materials);
+  wrist.add(hand);
+
+  return { side, shoulder, elbow, wrist, mesh, hand, fingers, thumb, cuff };
+}
+
+export function buildLeg(
+  side: -1 | 1,
+  materials: AvatarMaterials,
+  parent: THREE.Object3D,
+): LegRig {
+  const points: THREE.Vector3[] = [];
+  const rxs: number[] = [];
+  const rzs: number[] = [];
+  const rings = 50;
+  for (let i = 0; i < rings; i += 1) {
+    const t = i / (rings - 1);
+    const worldY = 0.95 - t * (0.95 - 0.15);
+    points.push(new THREE.Vector3(side * HIP_X, worldY - HIP_Y, LEG_CENTER_Z));
+    const fold =
+      1 +
+      0.006 * Math.exp(-Math.pow((worldY - 0.53) / 0.07, 2)) * Math.sin(i * 1.4 + (side > 0 ? 0.4 : 1.5)) +
+      0.005 * Math.exp(-Math.pow((worldY - 0.24) / 0.045, 2)) * Math.sin(i * 1.2);
+    rxs.push(legRX(worldY) * fold);
+    rzs.push(legRZ(worldY) * fold);
+  }
+  const geometry = makeSweepGeometry(points, rxs, rzs, {
+    radialSegments: 28,
+    initialAxis: new THREE.Vector3(1, 0, 0),
+  });
+  addSkinWeights(geometry, (p) => {
+    const s = -p.y;
+    const w1 = smoothstep(UPPER_LEG - 0.07, UPPER_LEG + 0.07, s);
+    const w2 = smoothstep(UPPER_LEG + LOWER_LEG - 0.05, UPPER_LEG + LOWER_LEG + 0.02, s) * 0.85;
+    const w0 = 1 - w1;
+    return [w0 * (1 - w2), w1 * (1 - w2), w2];
+  });
+
+  const hip = new THREE.Bone();
+  hip.position.set(side * HIP_X, 0, 0);
+  const knee = new THREE.Bone();
+  knee.position.set(0, -UPPER_LEG, 0);
+  hip.add(knee);
+  const ankle = new THREE.Bone();
+  ankle.position.set(0, -LOWER_LEG, 0);
+  knee.add(ankle);
+  parent.add(hip);
+
+  const mesh = new THREE.SkinnedMesh(geometry, materials.pants);
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+
+  const cuff = new THREE.Mesh(
+    makeRibbedBandGeometry(
+      [
+        { y: -0.022, rx: 0.049, rzFront: 0.051, rzBack: 0.051, zCenter: LEG_CENTER_Z },
+        { y: 0.012, rx: 0.052, rzFront: 0.055, rzBack: 0.055, zCenter: LEG_CENTER_Z },
+        { y: 0.055, rx: 0.054, rzFront: 0.058, rzBack: 0.058, zCenter: LEG_CENTER_Z },
+        { y: 0.086, rx: 0.051, rzFront: 0.054, rzBack: 0.054, zCenter: LEG_CENTER_Z },
+      ],
+      { radialSegments: 112, ySegments: 10, ribs: 28, ribDepth: 0.008, capBottom: false, capTop: false },
+    ),
+    materials.ribbed,
+  );
+  ankle.add(cuff);
+
+  const shoe = buildShoe(materials, side);
+  ankle.add(shoe);
+
+  return { side, hip, knee, ankle, mesh, shoe, cuff };
+}
+
+

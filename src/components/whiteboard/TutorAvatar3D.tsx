@@ -421,7 +421,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     // ------------------------------------------------------------- poses
     // All arm goals are expressed in torso space (origin at the hip joint
     // height), where the shoulder joints sit at (+-SHOULDER_X, ARM_Y, 0).
-    const idleTop = armGoal([0.052, 0.262, 0.25], [-1.0, -0.85, 0.14], -1.35, 0.15, "curl");
+    const idleTop = armGoal([0.05, 0.262, 0.248], [-1.0, -0.85, 0.14], -1.35, 0.06, "curl");
     const idleUnder = armGoal([-0.115, 0.298, 0.16], [1.0, -0.82, -0.22], -0.5, 0.08, "relaxed");
     const bellyFold = armGoal([0.01, 0.2, 0.23], [1.0, -0.6, 0.05], -0.3, 0.04, "relaxed");
     const walkPlus = armGoal([0.278, 0.052, 0.03], [0.55, -0.15, -0.85], 0, 0, "relaxed");
@@ -769,10 +769,10 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       const look = targetWorld
         ? v2.copy(targetWorld)
         : isThinking
-          ? v2.set(rig.root.position.x - 0.35, rig.root.position.y + 0.7, 2.2)
+          ? v2.set(v1.x - 0.35, v1.y + 0.12, 2.2)
           : v2.set(
-              rig.root.position.x + (reduced ? 0 : Math.sin(t * 0.28) * 0.25),
-              rig.root.position.y + 0.62,
+              v1.x + (reduced ? 0 : Math.sin(t * 0.28) * 0.25),
+              v1.y - 0.02,
               2.6,
             );
       if (isResizing && targetWorld) look.copy(targetWorld);

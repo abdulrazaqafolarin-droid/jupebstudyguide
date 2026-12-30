@@ -408,33 +408,33 @@ export function makeRibbedBandGeometry(
 
 /** Spiral strand ridge sculpted over the solid coil bun of a hair curl. */
 export function makeCurlGeometry(variant = 0): THREE.BufferGeometry {
-  const turns = 0.85 + (variant % 4) * 0.08;
+  const turns = 1.12 + (variant % 4) * 0.1;
   const direction = variant % 2 === 0 ? 1 : -1;
   const points: Vec3[] = [];
-  const count = 20;
+  const count = 28;
   for (let i = 0; i <= count; i += 1) {
     const t = i / count;
     const angle = direction * (t * turns * Math.PI * 2 + variant * 0.9);
-    const radius = 0.07 + 0.5 * Math.pow(t, 0.86);
-    const dome = 0.22 + 0.68 * Math.sqrt(Math.max(0, 1 - Math.pow(radius / 0.8, 2)));
-    const y = dome + (variant % 3) * 0.01;
+    const radius = 0.05 + 0.52 * Math.pow(t, 0.86);
+    const dome = 0.24 + 0.68 * Math.sqrt(Math.max(0, 1 - Math.pow(radius / 0.8, 2)));
+    const y = dome + (variant % 3) * 0.012;
     points.push([Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
   }
-  const sampled = sampleCatmullRom(points, 30);
+  const sampled = sampleCatmullRom(points, 40);
   const radii = sampled.map((_, i) => {
     const t = i / (sampled.length - 1);
-    const taper = 0.7 + 0.34 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 0.88 + 0.07)));
-    return 0.125 * taper;
+    const taper = 0.62 + 0.42 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 0.88 + 0.07)));
+    return 0.074 * taper;
   });
-  const root = new THREE.Color(0x1f130c);
-  const mid = new THREE.Color(0x46301f);
-  const tip = new THREE.Color(0x7a5a3c);
+  const root = new THREE.Color(0x2e1d12);
+  const mid = new THREE.Color(0x5a3d26);
+  const tip = new THREE.Color(0x8d6843);
   return makeSweepGeometry(sampled, radii, radii, {
-    radialSegments: 8,
+    radialSegments: 7,
     initialAxis: new THREE.Vector3(0, 1, 0),
     colorAt: (u) => {
       const c = root.clone().lerp(mid, smoothHermite(Math.min(1, u * 1.5)));
-      return c.lerp(tip, smoothHermite(Math.max(0, (u - 0.38) / 0.62)) * 0.92);
+      return c.lerp(tip, smoothHermite(Math.max(0, (u - 0.34) / 0.66)) * 0.95);
     },
   });
 }

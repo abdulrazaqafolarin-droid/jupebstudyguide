@@ -23,11 +23,11 @@ const TORSO_STATIONS: LoftStation[] = [
   { y: 1.22, rx: 0.223, rzFront: 0.166, rzBack: 0.15 },
   { y: 1.32, rx: 0.226, rzFront: 0.161, rzBack: 0.148 },
   { y: 1.4, rx: 0.228, rzFront: 0.149, rzBack: 0.144 },
-  { y: 1.43, rx: 0.207, rzFront: 0.138, rzBack: 0.136 },
-  { y: 1.452, rx: 0.178, rzFront: 0.123, rzBack: 0.126 },
-  { y: 1.472, rx: 0.14, rzFront: 0.104, rzBack: 0.11 },
-  { y: 1.488, rx: 0.1, rzFront: 0.086, rzBack: 0.093 },
-  { y: 1.5, rx: 0.078, rzFront: 0.072, rzBack: 0.08 },
+  { y: 1.43, rx: 0.186, rzFront: 0.138, rzBack: 0.136 },
+  { y: 1.452, rx: 0.148, rzFront: 0.123, rzBack: 0.126 },
+  { y: 1.47, rx: 0.116, rzFront: 0.104, rzBack: 0.11 },
+  { y: 1.486, rx: 0.09, rzFront: 0.086, rzBack: 0.093 },
+  { y: 1.5, rx: 0.072, rzFront: 0.072, rzBack: 0.08 },
 ];
 
 function radiiAlong(control: number[], samples: number): number[] {
@@ -85,8 +85,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   // Kangaroo pocket panel conforming to the torso front.
   const pocket = new THREE.Mesh(
     makeParametricGeometry(28, 18, (u, v) => {
-      const y = 0.892 + v * (1.07 - 0.892);
-      const halfW = 0.156 - 0.046 * v;
+      const y = 0.888 + v * (1.062 - 0.888);
+      const halfW = 0.146 - 0.042 * v;
       const x = (u * 2 - 1) * halfW;
       return [x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.007];
     }),
@@ -97,8 +97,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
     const path: Vec3[] = [];
     for (let i = 0; i <= 14; i += 1) {
       const t = i / 14;
-      const y = 0.895 + t * (1.066 - 0.895);
-      const halfW = 0.156 - 0.046 * t;
+      const y = 0.891 + t * (1.058 - 0.891);
+      const halfW = 0.146 - 0.042 * t;
       const x = s * halfW;
       path.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
     }
@@ -111,8 +111,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   }
   const topPath: Vec3[] = [];
   for (let i = 0; i <= 12; i += 1) {
-    const x = -0.11 + (i / 12) * 0.22;
-    const y = 1.068;
+    const x = -0.104 + (i / 12) * 0.208;
+    const y = 1.06;
     topPath.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
   }
   parent.add(
@@ -130,8 +130,8 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
       { y: 1.35, rx: 0.148, rzFront: 0.05, rzBack: 0.056, zCenter: -0.088 },
       { y: 1.42, rx: 0.172, rzFront: 0.062, rzBack: 0.082, zCenter: -0.072 },
       { y: 1.49, rx: 0.164, rzFront: 0.056, rzBack: 0.092, zCenter: -0.058 },
-      { y: 1.55, rx: 0.138, rzFront: 0.042, rzBack: 0.086, zCenter: -0.05 },
-      { y: 1.6, rx: 0.092, rzFront: 0.028, rzBack: 0.06, zCenter: -0.042 },
+      { y: 1.53, rx: 0.142, rzFront: 0.04, rzBack: 0.084, zCenter: -0.052 },
+      { y: 1.556, rx: 0.1, rzFront: 0.026, rzBack: 0.064, zCenter: -0.048 },
     ],
     { radialSegments: 36, ySegments: 26, capBottom: true, capTop: true },
   );
@@ -143,21 +143,21 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
   parent.add(
     makeRoll(
       [
-        [-0.026, 1.432, 0.15],
-        [-0.06, 1.45, 0.143],
-        [-0.1, 1.482, 0.112],
-        [-0.132, 1.522, 0.048],
-        [-0.145, 1.552, -0.02],
-        [-0.11, 1.566, -0.08],
-        [0, 1.572, -0.108],
-        [0.11, 1.566, -0.08],
-        [0.145, 1.552, -0.02],
-        [0.132, 1.522, 0.048],
-        [0.1, 1.482, 0.112],
-        [0.06, 1.45, 0.143],
-        [0.026, 1.432, 0.15],
+        [-0.026, 1.428, 0.152],
+        [-0.06, 1.446, 0.146],
+        [-0.104, 1.478, 0.114],
+        [-0.14, 1.518, 0.048],
+        [-0.155, 1.548, -0.022],
+        [-0.115, 1.562, -0.084],
+        [0, 1.568, -0.112],
+        [0.115, 1.562, -0.084],
+        [0.155, 1.548, -0.022],
+        [0.14, 1.518, 0.048],
+        [0.104, 1.478, 0.114],
+        [0.06, 1.446, 0.146],
+        [0.026, 1.428, 0.152],
       ],
-      [0.009, 0.013, 0.017, 0.02, 0.022, 0.023, 0.024, 0.023, 0.022, 0.02, 0.017, 0.013, 0.009],
+      [0.011, 0.015, 0.019, 0.023, 0.025, 0.026, 0.027, 0.026, 0.025, 0.023, 0.019, 0.015, 0.011],
       materials.hoodie,
     ),
   );
@@ -165,21 +165,21 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
   parent.add(
     makeRoll(
       [
-        [-0.018, 1.421, 0.146],
-        [-0.048, 1.439, 0.139],
-        [-0.086, 1.47, 0.106],
-        [-0.12, 1.512, 0.04],
-        [-0.133, 1.543, -0.024],
-        [-0.1, 1.556, -0.078],
-        [0, 1.56, -0.1],
-        [0.1, 1.556, -0.078],
-        [0.133, 1.543, -0.024],
-        [0.12, 1.512, 0.04],
-        [0.086, 1.47, 0.106],
-        [0.048, 1.439, 0.139],
-        [0.018, 1.421, 0.146],
+        [-0.018, 1.417, 0.148],
+        [-0.048, 1.435, 0.142],
+        [-0.09, 1.466, 0.108],
+        [-0.127, 1.508, 0.04],
+        [-0.142, 1.539, -0.026],
+        [-0.105, 1.552, -0.082],
+        [0, 1.556, -0.104],
+        [0.105, 1.552, -0.082],
+        [0.142, 1.539, -0.026],
+        [0.127, 1.508, 0.04],
+        [0.09, 1.466, 0.108],
+        [0.048, 1.435, 0.142],
+        [0.018, 1.417, 0.148],
       ],
-      [0.006, 0.009, 0.012, 0.015, 0.017, 0.018, 0.018, 0.018, 0.017, 0.015, 0.012, 0.009, 0.006],
+      [0.007, 0.01, 0.013, 0.016, 0.018, 0.019, 0.019, 0.019, 0.018, 0.016, 0.013, 0.01, 0.007],
       materials.hoodieShade,
     ),
   );

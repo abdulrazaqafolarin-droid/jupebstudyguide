@@ -54,10 +54,10 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
   const outer = ctx.createRadialGradient(c - 10, c - 12, 10, c, c, c);
-  outer.addColorStop(0, "#7a4a26");
-  outer.addColorStop(0.4, "#5a3419");
-  outer.addColorStop(0.72, "#3d2211");
-  outer.addColorStop(0.9, "#22130a");
+  outer.addColorStop(0, "#8a5a2f");
+  outer.addColorStop(0.38, "#6b4220");
+  outer.addColorStop(0.68, "#44260f");
+  outer.addColorStop(0.88, "#24140a");
   outer.addColorStop(1, "#120a06");
   ctx.fillStyle = outer;
   ctx.beginPath();
@@ -99,11 +99,11 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   pupil.addColorStop(1, "rgba(6,4,4,0)");
   ctx.fillStyle = pupil;
   ctx.beginPath();
-  ctx.arc(c, c, 68, 0, Math.PI * 2);
+  ctx.arc(c, c, 66, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#050404";
   ctx.beginPath();
-  ctx.arc(c, c, 56, 0, Math.PI * 2);
+  ctx.arc(c, c, 52, 0, Math.PI * 2);
   ctx.fill();
 
   const texture = new THREE.CanvasTexture(canvas);

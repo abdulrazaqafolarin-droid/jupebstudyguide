@@ -46,20 +46,20 @@ export interface LegRig {
 }
 
 const armCenterX = createProfile([
-  [0.832, 0.233],
-  [0.87, 0.236],
-  [0.92, 0.24],
-  [0.98, 0.243],
-  [1.045, 0.246],
-  [1.105, 0.249],
-  [1.16, 0.251],
-  [1.23, 0.253],
-  [1.3, 0.25],
-  [1.355, 0.247],
-  [1.395, 0.246],
-  [1.42, 0.241],
-  [1.437, 0.231],
-  [1.445, 0.22],
+  [0.832, 0.222],
+  [0.87, 0.225],
+  [0.92, 0.229],
+  [0.98, 0.232],
+  [1.045, 0.235],
+  [1.105, 0.238],
+  [1.16, 0.24],
+  [1.23, 0.241],
+  [1.3, 0.241],
+  [1.355, 0.24],
+  [1.39, 0.234],
+  [1.41, 0.218],
+  [1.428, 0.19],
+  [1.44, 0.168],
 ]);
 
 const armRX = createProfile([
@@ -73,10 +73,10 @@ const armRX = createProfile([
   [1.23, 0.063],
   [1.3, 0.067],
   [1.355, 0.071],
-  [1.395, 0.073],
-  [1.42, 0.064],
-  [1.437, 0.047],
-  [1.445, 0.025],
+  [1.39, 0.068],
+  [1.41, 0.057],
+  [1.428, 0.032],
+  [1.44, 0.015],
 ]);
 
 const armRZ = createProfile([
@@ -90,46 +90,46 @@ const armRZ = createProfile([
   [1.23, 0.069],
   [1.3, 0.073],
   [1.355, 0.077],
-  [1.395, 0.079],
-  [1.42, 0.069],
-  [1.437, 0.051],
-  [1.445, 0.028],
+  [1.39, 0.074],
+  [1.41, 0.062],
+  [1.428, 0.036],
+  [1.44, 0.017],
 ]);
 
 const legRX = createProfile([
-  [0.15, 0.049],
-  [0.17, 0.051],
-  [0.22, 0.055],
-  [0.28, 0.061],
-  [0.35, 0.067],
-  [0.42, 0.072],
-  [0.48, 0.074],
-  [0.54, 0.075],
-  [0.58, 0.0765],
-  [0.64, 0.0815],
-  [0.71, 0.0885],
-  [0.78, 0.095],
-  [0.84, 0.0995],
-  [0.9, 0.102],
-  [0.95, 0.102],
+  [0.15, 0.044],
+  [0.17, 0.046],
+  [0.22, 0.05],
+  [0.28, 0.055],
+  [0.35, 0.06],
+  [0.42, 0.064],
+  [0.48, 0.066],
+  [0.54, 0.067],
+  [0.58, 0.068],
+  [0.64, 0.073],
+  [0.71, 0.08],
+  [0.78, 0.086],
+  [0.84, 0.09],
+  [0.9, 0.093],
+  [0.95, 0.094],
 ]);
 
 const legRZ = createProfile([
-  [0.15, 0.051],
-  [0.17, 0.054],
-  [0.22, 0.058],
-  [0.28, 0.065],
-  [0.35, 0.072],
-  [0.42, 0.078],
-  [0.48, 0.08],
-  [0.54, 0.079],
-  [0.58, 0.081],
-  [0.64, 0.087],
-  [0.71, 0.094],
-  [0.78, 0.1],
-  [0.84, 0.105],
-  [0.9, 0.108],
-  [0.95, 0.107],
+  [0.15, 0.046],
+  [0.17, 0.049],
+  [0.22, 0.053],
+  [0.28, 0.059],
+  [0.35, 0.065],
+  [0.42, 0.07],
+  [0.48, 0.072],
+  [0.54, 0.071],
+  [0.58, 0.073],
+  [0.64, 0.079],
+  [0.71, 0.086],
+  [0.78, 0.093],
+  [0.84, 0.098],
+  [0.9, 0.101],
+  [0.95, 0.1],
 ]);
 
 export const LEG_CENTER_Z = 0.003;
@@ -213,6 +213,7 @@ function buildHand(
     ),
   );
   hand.add(thumb);
+  hand.scale.setScalar(0.86);
   return { hand, fingers, thumb };
 }
 
@@ -228,14 +229,16 @@ export function buildArm(
   const rings = 48;
   for (let i = 0; i < rings; i += 1) {
     const t = i / (rings - 1);
-    const worldY = 1.445 - t * (1.445 - 0.832);
+    const worldY = 1.44 - t * (1.44 - 0.832);
     points.push(new THREE.Vector3(side * armCenterX(worldY), worldY - HIP_Y, 0.002));
     const fold =
       1 +
-      0.007 * Math.exp(-Math.pow((worldY - 1.08) / 0.06, 2)) * Math.sin(i * 1.35 + (side > 0 ? 0 : 1.1)) +
-      0.004 * Math.exp(-Math.pow((worldY - 1.38) / 0.06, 2)) * Math.sin(i * 1.1);
-    rxs.push(armRX(worldY) * fold);
-    rzs.push(armRZ(worldY) * fold);
+      0.07 * Math.exp(-Math.pow((worldY - 1.08) / 0.065, 2)) * Math.sin(i * 0.58 + (side > 0 ? 0 : 1.1)) +
+      0.045 * Math.exp(-Math.pow((worldY - 1.37) / 0.06, 2)) * Math.sin(i * 0.62 + 0.4) +
+      0.025 * Math.exp(-Math.pow((worldY - 0.9) / 0.05, 2)) * Math.sin(i * 0.8 + 0.7);
+    const asym = 1 + 0.035 * Math.exp(-Math.pow((worldY - 1.1) / 0.09, 2)) * Math.cos(i * 0.35 + side);
+    rxs.push(armRX(worldY) * fold * asym);
+    rzs.push(armRZ(worldY) * fold / asym);
   }
   const geometry = makeSweepGeometry(points, rxs, rzs, {
     radialSegments: 26,
@@ -266,9 +269,9 @@ export function buildArm(
   const cuff = new THREE.Mesh(
     makeRibbedBandGeometry(
       [
-        { y: -0.008, rx: 0.041, rzFront: 0.043, rzBack: 0.043 },
-        { y: 0.012, rx: 0.045, rzFront: 0.048, rzBack: 0.048 },
-        { y: 0.044, rx: 0.049, rzFront: 0.052, rzBack: 0.052 },
+        { y: -0.012, rx: 0.045, rzFront: 0.047, rzBack: 0.047 },
+        { y: 0.012, rx: 0.049, rzFront: 0.052, rzBack: 0.052 },
+        { y: 0.046, rx: 0.053, rzFront: 0.057, rzBack: 0.057 },
       ],
       { radialSegments: 136, ySegments: 12, ribs: 34, ribDepth: 0.007, capBottom: false, capTop: false },
     ),
@@ -298,10 +301,13 @@ export function buildLeg(
     points.push(new THREE.Vector3(side * HIP_X, worldY - HIP_Y, LEG_CENTER_Z));
     const fold =
       1 +
-      0.006 * Math.exp(-Math.pow((worldY - 0.53) / 0.07, 2)) * Math.sin(i * 1.4 + (side > 0 ? 0.4 : 1.5)) +
-      0.005 * Math.exp(-Math.pow((worldY - 0.24) / 0.045, 2)) * Math.sin(i * 1.2);
-    rxs.push(legRX(worldY) * fold);
-    rzs.push(legRZ(worldY) * fold);
+      0.1 * Math.exp(-Math.pow((worldY - 0.53) / 0.07, 2)) * Math.sin(i * 0.55 + (side > 0 ? 0.4 : 1.5)) +
+      0.13 * Math.exp(-Math.pow((worldY - 0.26) / 0.06, 2)) * Math.sin(i * 0.62 + 0.4) +
+      0.055 * Math.exp(-Math.pow((worldY - 0.76) / 0.09, 2)) * Math.sin(i * 0.45 + 1.3) +
+      0.065 * Math.exp(-Math.pow((worldY - 0.37) / 0.036, 2)) * Math.sin(i * 0.85);
+    const asym = 1 + 0.055 * Math.exp(-Math.pow((worldY - 0.3) / 0.1, 2)) * Math.cos(i * 0.5 + side * 0.8);
+    rxs.push(legRX(worldY) * fold * asym);
+    rzs.push(legRZ(worldY) * fold / asym);
   }
   const geometry = makeSweepGeometry(points, rxs, rzs, {
     radialSegments: 28,

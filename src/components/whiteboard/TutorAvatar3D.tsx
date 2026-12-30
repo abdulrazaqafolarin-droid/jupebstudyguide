@@ -421,9 +421,9 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     // ------------------------------------------------------------- poses
     // All arm goals are expressed in torso space (origin at the hip joint
     // height), where the shoulder joints sit at (+-SHOULDER_X, ARM_Y, 0).
-    const idleTop = armGoal([-0.095, 0.31, 0.272], [1.0, -0.78, -0.05], -0.25, 0.05, "relaxed");
-    const idleUnder = armGoal([-0.02, 0.246, 0.152], [-1.0, -0.5, 0.06], 0.4, 0.02, "curl");
-    const bellyFold = armGoal([-0.06, 0.205, 0.218], [1.0, -0.58, 0.02], -0.25, 0.05, "relaxed");
+    const idleTop = armGoal([0.052, 0.262, 0.25], [-1.0, -0.85, 0.14], -1.35, 0.15, "curl");
+    const idleUnder = armGoal([-0.115, 0.298, 0.16], [1.0, -0.82, -0.22], -0.5, 0.08, "relaxed");
+    const bellyFold = armGoal([0.01, 0.2, 0.23], [1.0, -0.6, 0.05], -0.3, 0.04, "relaxed");
     const walkPlus = armGoal([0.278, 0.052, 0.03], [0.55, -0.15, -0.85], 0, 0, "relaxed");
     const walkMinus = armGoal([-0.278, 0.052, 0.03], [-0.55, -0.15, -0.85], 0, 0, "relaxed");
 
@@ -444,9 +444,9 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     const idleFootPlusQuat = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(0.0, -0.22, 0.0, "YXZ"),
     );
-    const idleFootMinusPos = new THREE.Vector3(0.104, ANKLE_REST_Y + 0.072, 0.108);
+    const idleFootMinusPos = new THREE.Vector3(0.112, ANKLE_REST_Y + 0.078, 0.104);
     const idleFootMinusQuat = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(0.5, 0.55, 0.14, "YXZ"),
+      new THREE.Euler(0.62, 0.58, 0.14, "YXZ"),
     );
     const idlePolePlus = new THREE.Vector3(0.18, 0, 1);
     const idlePoleMinus = new THREE.Vector3(-0.85, 0, 0.6);
@@ -702,11 +702,11 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         const goal = goalDesired[key];
         const arm = rig.arms[key];
         if (side === 1) {
-          copyGoal(goal, idleTop);
-          if (walkBlend > 0.001) blendGoal(goal, idleTop, walkPlusGoal, walkBlend);
-        } else {
           copyGoal(goal, idleUnder);
-          if (walkBlend > 0.001) blendGoal(goal, idleUnder, walkMinusGoal, walkBlend);
+          if (walkBlend > 0.001) blendGoal(goal, idleUnder, walkPlusGoal, walkBlend);
+        } else {
+          copyGoal(goal, idleTop);
+          if (walkBlend > 0.001) blendGoal(goal, idleTop, walkMinusGoal, walkBlend);
         }
 
         if (isWaving) {

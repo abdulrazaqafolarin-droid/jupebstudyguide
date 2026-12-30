@@ -406,34 +406,35 @@ export function makeRibbedBandGeometry(
   });
 }
 
-/** Rounded rose-coil curl clump with a dark-root to lighter-tip gradient. */
+/** Spiral strand ridge sculpted over the solid coil bun of a hair curl. */
 export function makeCurlGeometry(variant = 0): THREE.BufferGeometry {
-  const turns = 1.5 + (variant % 4) * 0.14;
+  const turns = 0.85 + (variant % 4) * 0.08;
   const direction = variant % 2 === 0 ? 1 : -1;
   const points: Vec3[] = [];
   const count = 20;
   for (let i = 0; i <= count; i += 1) {
     const t = i / count;
-    const angle = direction * (t * turns * Math.PI * 2 + variant * 0.8);
-    const radius = 0.62 * (1 - 0.8 * Math.pow(t, 0.92));
-    const y = 0.34 * Math.sin(t * Math.PI * 0.86) - 0.06 + (variant % 3) * 0.03;
+    const angle = direction * (t * turns * Math.PI * 2 + variant * 0.9);
+    const radius = 0.07 + 0.5 * Math.pow(t, 0.86);
+    const dome = 0.22 + 0.68 * Math.sqrt(Math.max(0, 1 - Math.pow(radius / 0.8, 2)));
+    const y = dome + (variant % 3) * 0.01;
     points.push([Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
   }
-  const sampled = sampleCatmullRom(points, 28);
+  const sampled = sampleCatmullRom(points, 30);
   const radii = sampled.map((_, i) => {
     const t = i / (sampled.length - 1);
-    const taper = 0.72 + 0.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 0.9 + 0.06)));
-    return 0.31 * taper;
+    const taper = 0.7 + 0.34 * Math.sin(Math.PI * Math.min(1, Math.max(0, t * 0.88 + 0.07)));
+    return 0.125 * taper;
   });
-  const dark = new THREE.Color(0x2d1d13);
-  const mid = new THREE.Color(0x4a3220);
-  const tip = new THREE.Color(0x6f4d30);
+  const root = new THREE.Color(0x1f130c);
+  const mid = new THREE.Color(0x46301f);
+  const tip = new THREE.Color(0x7a5a3c);
   return makeSweepGeometry(sampled, radii, radii, {
-    radialSegments: 9,
+    radialSegments: 8,
     initialAxis: new THREE.Vector3(0, 1, 0),
     colorAt: (u) => {
-      const c = dark.clone().lerp(mid, smoothHermite(Math.min(1, u * 1.4)));
-      return c.lerp(tip, smoothHermite(Math.max(0, (u - 0.42) / 0.58)) * 0.9);
+      const c = root.clone().lerp(mid, smoothHermite(Math.min(1, u * 1.5)));
+      return c.lerp(tip, smoothHermite(Math.max(0, (u - 0.38) / 0.62)) * 0.92);
     },
   });
 }

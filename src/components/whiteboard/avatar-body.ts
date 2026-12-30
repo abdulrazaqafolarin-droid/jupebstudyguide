@@ -16,16 +16,18 @@ import { buildArm, buildLeg, getLegRadii, LEG_CENTER_Z, type ArmRig, type LegRig
 import { HEAD_CENTER_Y, HIP_Y, LOGO_ASPECT } from "./avatar-constants";
 
 const TORSO_STATIONS: LoftStation[] = [
-  { y: 0.88, rx: 0.234, rzFront: 0.153, rzBack: 0.145 },
-  { y: 0.94, rx: 0.241, rzFront: 0.164, rzBack: 0.15 },
-  { y: 1.02, rx: 0.248, rzFront: 0.171, rzBack: 0.153 },
-  { y: 1.12, rx: 0.253, rzFront: 0.176, rzBack: 0.155 },
-  { y: 1.22, rx: 0.257, rzFront: 0.181, rzBack: 0.157 },
-  { y: 1.32, rx: 0.261, rzFront: 0.175, rzBack: 0.155 },
-  { y: 1.4, rx: 0.266, rzFront: 0.161, rzBack: 0.151 },
-  { y: 1.44, rx: 0.245, rzFront: 0.141, rzBack: 0.138 },
-  { y: 1.47, rx: 0.192, rzFront: 0.116, rzBack: 0.121 },
-  { y: 1.49, rx: 0.125, rzFront: 0.094, rzBack: 0.102 },
+  { y: 0.88, rx: 0.206, rzFront: 0.143, rzBack: 0.136 },
+  { y: 0.94, rx: 0.212, rzFront: 0.152, rzBack: 0.142 },
+  { y: 1.02, rx: 0.216, rzFront: 0.157, rzBack: 0.146 },
+  { y: 1.12, rx: 0.22, rzFront: 0.163, rzBack: 0.148 },
+  { y: 1.22, rx: 0.223, rzFront: 0.166, rzBack: 0.15 },
+  { y: 1.32, rx: 0.226, rzFront: 0.161, rzBack: 0.148 },
+  { y: 1.4, rx: 0.228, rzFront: 0.149, rzBack: 0.144 },
+  { y: 1.43, rx: 0.207, rzFront: 0.138, rzBack: 0.136 },
+  { y: 1.452, rx: 0.178, rzFront: 0.123, rzBack: 0.126 },
+  { y: 1.472, rx: 0.14, rzFront: 0.104, rzBack: 0.11 },
+  { y: 1.488, rx: 0.1, rzFront: 0.086, rzBack: 0.093 },
+  { y: 1.5, rx: 0.078, rzFront: 0.072, rzBack: 0.08 },
 ];
 
 function radiiAlong(control: number[], samples: number): number[] {
@@ -54,9 +56,9 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
     radialSegments: 56,
     ySegments: 52,
     radialScale: (theta, y) => {
-      const hemFold = 0.009 * Math.exp(-Math.pow((y - 0.965) / 0.06, 2)) * Math.sin(theta * 5 + 0.8);
-      const midFold = 0.006 * Math.exp(-Math.pow((y - 1.12) / 0.14, 2)) * Math.sin(theta * 3 - 0.4);
-      const chestFold = 0.004 * Math.exp(-Math.pow((y - 1.36) / 0.08, 2)) * Math.sin(theta * 4 + 1.7);
+      const hemFold = 0.026 * Math.exp(-Math.pow((y - 0.965) / 0.06, 2)) * Math.sin(theta * 5 + 0.8);
+      const midFold = 0.016 * Math.exp(-Math.pow((y - 1.12) / 0.14, 2)) * Math.sin(theta * 3 - 0.4);
+      const chestFold = 0.01 * Math.exp(-Math.pow((y - 1.36) / 0.08, 2)) * Math.sin(theta * 4 + 1.7);
       return 1 + hemFold + midFold + chestFold;
     },
   });
@@ -67,11 +69,11 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const hem = new THREE.Mesh(
     makeRibbedBandGeometry(
       [
-        { y: 0.79, rx: 0.226, rzFront: 0.148, rzBack: 0.14 },
-        { y: 0.815, rx: 0.235, rzFront: 0.155, rzBack: 0.145 },
-        { y: 0.85, rx: 0.2375, rzFront: 0.157, rzBack: 0.146 },
-        { y: 0.88, rx: 0.2355, rzFront: 0.155, rzBack: 0.144 },
-        { y: 0.9, rx: 0.231, rzFront: 0.15, rzBack: 0.14 },
+        { y: 0.79, rx: 0.198, rzFront: 0.139, rzBack: 0.132 },
+        { y: 0.815, rx: 0.207, rzFront: 0.146, rzBack: 0.138 },
+        { y: 0.85, rx: 0.21, rzFront: 0.148, rzBack: 0.139 },
+        { y: 0.88, rx: 0.208, rzFront: 0.146, rzBack: 0.137 },
+        { y: 0.9, rx: 0.203, rzFront: 0.141, rzBack: 0.133 },
       ],
       { radialSegments: 176, ySegments: 12, ribs: 44, ribDepth: 0.006, capBottom: false, capTop: false },
     ),
@@ -83,8 +85,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   // Kangaroo pocket panel conforming to the torso front.
   const pocket = new THREE.Mesh(
     makeParametricGeometry(28, 18, (u, v) => {
-      const y = 0.892 + v * (1.075 - 0.892);
-      const halfW = 0.174 - 0.052 * v;
+      const y = 0.892 + v * (1.07 - 0.892);
+      const halfW = 0.156 - 0.046 * v;
       const x = (u * 2 - 1) * halfW;
       return [x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.007];
     }),
@@ -95,8 +97,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
     const path: Vec3[] = [];
     for (let i = 0; i <= 14; i += 1) {
       const t = i / 14;
-      const y = 0.895 + t * (1.071 - 0.895);
-      const halfW = 0.174 - 0.052 * t;
+      const y = 0.895 + t * (1.066 - 0.895);
+      const halfW = 0.156 - 0.046 * t;
       const x = s * halfW;
       path.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
     }
@@ -109,8 +111,8 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   }
   const topPath: Vec3[] = [];
   for (let i = 0; i <= 12; i += 1) {
-    const x = -0.122 + (i / 12) * 0.244;
-    const y = 1.073;
+    const x = -0.11 + (i / 12) * 0.22;
+    const y = 1.068;
     topPath.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
   }
   parent.add(
@@ -122,79 +124,86 @@ function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
 }
 
 function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
+  // Folded hood resting behind the neck, rising toward the jawline.
   const back = makeLoftGeometry(
     [
-      { y: 1.33, rx: 0.14, rzFront: 0.055, rzBack: 0.05, zCenter: -0.095 },
-      { y: 1.4, rx: 0.168, rzFront: 0.068, rzBack: 0.068, zCenter: -0.078 },
-      { y: 1.45, rx: 0.152, rzFront: 0.055, rzBack: 0.07, zCenter: -0.07 },
-      { y: 1.49, rx: 0.118, rzFront: 0.036, rzBack: 0.062, zCenter: -0.058 },
-      { y: 1.515, rx: 0.07, rzFront: 0.022, rzBack: 0.042, zCenter: -0.045 },
+      { y: 1.35, rx: 0.148, rzFront: 0.05, rzBack: 0.056, zCenter: -0.088 },
+      { y: 1.42, rx: 0.172, rzFront: 0.062, rzBack: 0.082, zCenter: -0.072 },
+      { y: 1.49, rx: 0.164, rzFront: 0.056, rzBack: 0.092, zCenter: -0.058 },
+      { y: 1.55, rx: 0.138, rzFront: 0.042, rzBack: 0.086, zCenter: -0.05 },
+      { y: 1.6, rx: 0.092, rzFront: 0.028, rzBack: 0.06, zCenter: -0.042 },
     ],
-    { radialSegments: 36, ySegments: 24, capBottom: true, capTop: true },
+    { radialSegments: 36, ySegments: 26, capBottom: true, capTop: true },
   );
   back.translate(0, -HIP_Y, 0);
   parent.add(new THREE.Mesh(back, materials.hoodie));
 
+  // Open collar: thick rolled edge sweeping from the V at the upper chest,
+  // around the sides of the neck and behind it.
   parent.add(
     makeRoll(
       [
-        [-0.086, 1.36, 0.15],
-        [-0.12, 1.398, 0.108],
-        [-0.14, 1.452, 0.05],
-        [-0.146, 1.492, -0.01],
-        [-0.11, 1.514, -0.07],
-        [0, 1.522, -0.102],
-        [0.11, 1.514, -0.07],
-        [0.146, 1.492, -0.01],
-        [0.14, 1.452, 0.05],
-        [0.12, 1.398, 0.108],
-        [0.086, 1.36, 0.15],
+        [-0.026, 1.432, 0.15],
+        [-0.06, 1.45, 0.143],
+        [-0.1, 1.482, 0.112],
+        [-0.132, 1.522, 0.048],
+        [-0.145, 1.552, -0.02],
+        [-0.11, 1.566, -0.08],
+        [0, 1.572, -0.108],
+        [0.11, 1.566, -0.08],
+        [0.145, 1.552, -0.02],
+        [0.132, 1.522, 0.048],
+        [0.1, 1.482, 0.112],
+        [0.06, 1.45, 0.143],
+        [0.026, 1.432, 0.15],
       ],
-      [0.016, 0.024, 0.03, 0.034, 0.037, 0.038, 0.037, 0.034, 0.03, 0.024, 0.016],
+      [0.009, 0.013, 0.017, 0.02, 0.022, 0.023, 0.024, 0.023, 0.022, 0.02, 0.017, 0.013, 0.009],
       materials.hoodie,
     ),
   );
+  // Shaded inner fold peeking beneath the outer roll around the V opening.
   parent.add(
     makeRoll(
       [
-        [-0.088, 1.35, 0.144],
-        [-0.124, 1.39, 0.102],
-        [-0.14, 1.44, 0.042],
-        [-0.142, 1.478, -0.018],
-        [-0.099, 1.5, -0.066],
-        [0, 1.508, -0.088],
-        [0.099, 1.5, -0.066],
-        [0.142, 1.478, -0.018],
-        [0.14, 1.44, 0.042],
-        [0.124, 1.39, 0.102],
-        [0.088, 1.35, 0.144],
+        [-0.018, 1.421, 0.146],
+        [-0.048, 1.439, 0.139],
+        [-0.086, 1.47, 0.106],
+        [-0.12, 1.512, 0.04],
+        [-0.133, 1.543, -0.024],
+        [-0.1, 1.556, -0.078],
+        [0, 1.56, -0.1],
+        [0.1, 1.556, -0.078],
+        [0.133, 1.543, -0.024],
+        [0.12, 1.512, 0.04],
+        [0.086, 1.47, 0.106],
+        [0.048, 1.439, 0.139],
+        [0.018, 1.421, 0.146],
       ],
-      [0.012, 0.017, 0.021, 0.024, 0.026, 0.027, 0.026, 0.024, 0.021, 0.017, 0.012],
+      [0.006, 0.009, 0.012, 0.015, 0.017, 0.018, 0.018, 0.018, 0.017, 0.015, 0.012, 0.009, 0.006],
       materials.hoodieShade,
     ),
   );
 
   for (const s of [-1, 1]) {
+    const xAt = (y: number) => s * (0.03 + (1.432 - y) * 0.055);
+    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.015;
     const stringPath: Vec3[] = [];
-    const ys = [1.398, 1.387, 1.377, 1.368];
-    for (const y of ys) {
-      const x = s * (0.054 + (1.398 - y) * 0.08);
-      stringPath.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.013]);
+    for (const y of [1.432, 1.416, 1.4, 1.386, 1.374]) {
+      stringPath.push([xAt(y), y - HIP_Y, zAt(y)]);
     }
     parent.add(
       new THREE.Mesh(
-        makeTubeAlongPath(stringPath, 0.0048, 12, 8, new THREE.Vector3(0, 0, 1)),
+        makeTubeAlongPath(stringPath, 0.0042, 12, 8, new THREE.Vector3(0, 0, 1)),
         materials.drawstring,
       ),
     );
-    const endX = s * (0.054 + (1.398 - 1.368) * 0.08);
-    const tipPath: Vec3[] = [
-      [endX, 1.37 - HIP_Y, torsoSection(TORSO_STATIONS, endX, 1.37, true) + 0.013],
-      [endX, 1.349 - HIP_Y, torsoSection(TORSO_STATIONS, endX, 1.349, true) + 0.014],
-    ];
+    const tipPath: Vec3[] = [];
+    for (const y of [1.376, 1.364, 1.35]) {
+      tipPath.push([xAt(y), y - HIP_Y, zAt(y) + 0.001]);
+    }
     parent.add(
       new THREE.Mesh(
-        makeTubeAlongPath(tipPath, 0.0068, 6, 10, new THREE.Vector3(0, 0, 1)),
+        makeTubeAlongPath(tipPath, [0.0054, 0.0052, 0.0044], 8, 10, new THREE.Vector3(0, 0, 1)),
         materials.metal,
       ),
     );
@@ -204,12 +213,13 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
 function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(
     [
-      { y: 1.42, rx: 0.078, rzFront: 0.075, rzBack: 0.078, zCenter: -0.008 },
-      { y: 1.47, rx: 0.071, rzFront: 0.069, rzBack: 0.072, zCenter: -0.006 },
-      { y: 1.52, rx: 0.066, rzFront: 0.064, rzBack: 0.067, zCenter: -0.003 },
-      { y: 1.56, rx: 0.066, rzFront: 0.065, rzBack: 0.066, zCenter: 0 },
+      { y: 1.4, rx: 0.078, rzFront: 0.066, rzBack: 0.072, zCenter: -0.014 },
+      { y: 1.44, rx: 0.068, rzFront: 0.06, rzBack: 0.066, zCenter: -0.014 },
+      { y: 1.49, rx: 0.061, rzFront: 0.055, rzBack: 0.062, zCenter: -0.014 },
+      { y: 1.54, rx: 0.058, rzFront: 0.053, rzBack: 0.061, zCenter: -0.016 },
+      { y: 1.6, rx: 0.06, rzFront: 0.055, rzBack: 0.063, zCenter: -0.01 },
     ],
-    { radialSegments: 28, ySegments: 16, capBottom: true, capTop: true },
+    { radialSegments: 28, ySegments: 18, capBottom: true, capTop: true },
   );
   geometry.translate(0, -HIP_Y, 0);
   parent.add(new THREE.Mesh(geometry, materials.skin));
@@ -218,12 +228,12 @@ function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
 function makePelvis(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(
     [
-      { y: 0.852, rx: 0.085, rzFront: 0.095, rzBack: 0.105 },
-      { y: 0.864, rx: 0.142, rzFront: 0.115, rzBack: 0.122 },
-      { y: 0.88, rx: 0.18, rzFront: 0.132, rzBack: 0.138 },
-      { y: 0.9, rx: 0.214, rzFront: 0.145, rzBack: 0.148 },
-      { y: 0.92, rx: 0.22, rzFront: 0.148, rzBack: 0.148 },
-      { y: 0.945, rx: 0.211, rzFront: 0.142, rzBack: 0.142 },
+      { y: 0.852, rx: 0.08, rzFront: 0.09, rzBack: 0.1 },
+      { y: 0.864, rx: 0.132, rzFront: 0.108, rzBack: 0.115 },
+      { y: 0.88, rx: 0.168, rzFront: 0.124, rzBack: 0.13 },
+      { y: 0.9, rx: 0.196, rzFront: 0.136, rzBack: 0.14 },
+      { y: 0.92, rx: 0.202, rzFront: 0.139, rzBack: 0.14 },
+      { y: 0.945, rx: 0.196, rzFront: 0.134, rzBack: 0.135 },
     ],
     { radialSegments: 44, ySegments: 28, capBottom: true, capTop: true },
   );
@@ -261,9 +271,9 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
   makeNeck(materials, torso);
 
   // Chest logo decal conforming to the hoodie chest and preserving aspect.
-  const chestWidth = 0.235;
+  const chestWidth = 0.218;
   const chestHeight = chestWidth / LOGO_ASPECT;
-  const chestCenterY = 1.315;
+  const chestCenterY = 1.305;
   const chestLogo = new THREE.Mesh(
     makeParametricGeometry(26, 18, (u, v) => {
       const x = (u * 2 - 1) * (chestWidth * 0.5);

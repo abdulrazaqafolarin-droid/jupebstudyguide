@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clampSpeakingEnergy, pickAvatarArm, type AvatarCommand } from "@/lib/avatar-director";
 import { readSpeechPlaybackFrame } from "@/lib/speech-audio-sync";
+import { updateCloth } from "./avatar-cloth";
 import { applyRutexLogoTexture, buildBody } from "./avatar-body";
 import { loadRutexDecalTexture, makeContactShadowTexture } from "./avatar-assets";
 import {
@@ -75,17 +76,72 @@ function blendGoal(dst: ArmGoal, a: ArmGoal, b: ArmGoal, t: number): void {
   dst.fingers = t > 0.5 ? b.fingers : a.fingers;
 }
 
+interface DampScalar {
+  v: number;
+}
+
+interface ArmSpring {
+  targetVel: THREE.Vector3;
+  poleVel: THREE.Vector3;
+  rollVel: DampScalar;
+  flexVel: DampScalar;
+}
+
+/** Critically damped scalar spring; settles with inertia but never overshoots. */
+function smoothDamp(
+  current: number,
+  target: number,
+  velocity: DampScalar,
+  smoothTime: number,
+  dt: number,
+): number {
+  const omega = 2 / Math.max(1e-4, smoothTime);
+  const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = current - target;
+  const temp = (velocity.v + omega * change) * dt;
+  velocity.v = (velocity.v - omega * temp) * exp;
+  return target + (change + temp) * exp;
+}
+
+/** Critically damped vector spring using the same closed-form integrator. */
+function smoothDampVec3(
+  current: THREE.Vector3,
+  target: THREE.Vector3,
+  velocity: THREE.Vector3,
+  smoothTime: number,
+  dt: number,
+): void {
+  const omega = 2 / Math.max(1e-4, smoothTime);
+  const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const cx = current.x - target.x;
+  const cy = current.y - target.y;
+  const cz = current.z - target.z;
+  const tx = (velocity.x + omega * cx) * dt;
+  const ty = (velocity.y + omega * cy) * dt;
+  const tz = (velocity.z + omega * cz) * dt;
+  velocity.x = (velocity.x - omega * tx) * exp;
+  velocity.y = (velocity.y - omega * ty) * exp;
+  velocity.z = (velocity.z - omega * tz) * exp;
+  current.set(
+    target.x + (cx + tx) * exp,
+    target.y + (cy + ty) * exp,
+    target.z + (cz + tz) * exp,
+  );
+}
+
 const FINGER_CURLS: Record<FingerMode, [number, number, number, number]> = {
   point: [0.02, 1.22, 1.28, 1.3],
   open: [-0.06, -0.05, -0.04, -0.03],
-  relaxed: [0.26, 0.33, 0.39, 0.45],
+  relaxed: [0.24, 0.3, 0.36, 0.42],
   curl: [1.0, 1.12, 1.18, 1.22],
 };
 
 const THUMB_TUCK: Record<FingerMode, number> = {
   point: 0.55,
   open: 0.05,
-  relaxed: 0.3,
+  relaxed: 0.42,
   curl: 0.85,
 };
 
@@ -184,13 +240,13 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
 
     // Lights: warm key from camera-right / above, cool fill from the left,
     // and a soft violet rim so the white hoodie keeps modelling on both edges.
-    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x7f8fa6, 0.55);
+    const hemi = new THREE.HemisphereLight(0xfff5e8, 0x8794a8, 0.6);
     scene.add(hemi);
-    const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.35);
-    keyLight.position.set(-2.0, 3.4, 4.2);
+    const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.2);
+    keyLight.position.set(2.0, 3.4, 4.2);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xc9e2ff, 0.75);
-    fillLight.position.set(2.8, 1.4, 2.8);
+    const fillLight = new THREE.DirectionalLight(0xd7e4f2, 0.85);
+    fillLight.position.set(-2.8, 1.4, 2.8);
     scene.add(fillLight);
     const rimLight = new THREE.DirectionalLight(0xcdb8ff, 1.15);
     rimLight.position.set(1.4, 2.5, -3.0);
@@ -273,9 +329,14 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     resizeObserver?.observe(canvas);
 
-    const screenToWorld = (px: number, py: number, z = 0): THREE.Vector3 => {
+    const screenToWorld = (
+      px: number,
+      py: number,
+      z = 0,
+      out = new THREE.Vector3(),
+    ): THREE.Vector3 => {
       const factor = (CAMERA_Z - z) / CAMERA_Z;
-      return new THREE.Vector3(
+      return out.set(
         (px - width / 2) * worldPerPx * factor,
         (height / 2 - py) * worldPerPx * factor,
         z,
@@ -296,7 +357,10 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     let nextBlinkAt = 2.2;
     let blinkUntil = 0;
     let eyeOpen = 1;
-    let lastTime = 0;
+    let feetPlanted = false;
+    let lastPlantX = 0;
+    let lastPlantY = 0;
+    let lastPlantScale = 1;
     let placed = false;
 
     // Scratch objects, allocated once per mounted avatar.
@@ -313,6 +377,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     const v5 = new THREE.Vector3();
     const v6 = new THREE.Vector3();
     const v7 = new THREE.Vector3();
+    const targetWorldVec = new THREE.Vector3();
     const irisTarget = new THREE.Vector2();
 
     // ---------------------------------------------------------------- IK
@@ -421,11 +486,13 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
     // ------------------------------------------------------------- poses
     // All arm goals are expressed in torso space (origin at the hip joint
     // height), where the shoulder joints sit at (+-SHOULDER_X, ARM_Y, 0).
-    const idleTop = armGoal([0.05, 0.262, 0.248], [-1.0, -0.85, 0.14], -1.35, 0.06, "curl");
-    const idleUnder = armGoal([-0.115, 0.298, 0.16], [1.0, -0.82, -0.22], -0.5, 0.08, "relaxed");
+    // Reference cross: the right arm (screen left) folds on top toward screen
+    // right, while the left arm tucks beneath it toward screen left.
+    const idleTop = armGoal([0.051, 0.309, 0.256], [-1.0, -0.82, 0.12], -0.14, 0.0, "curl");
+    const idleUnder = armGoal([-0.103, 0.351, 0.192], [1.0, -0.82, 0.1], -0.12, 0.0, "relaxed");
     const bellyFold = armGoal([0.01, 0.2, 0.23], [1.0, -0.6, 0.05], -0.3, 0.04, "relaxed");
-    const walkPlus = armGoal([0.278, 0.052, 0.03], [0.55, -0.15, -0.85], 0, 0, "relaxed");
-    const walkMinus = armGoal([-0.278, 0.052, 0.03], [-0.55, -0.15, -0.85], 0, 0, "relaxed");
+    const walkPlusGoal = armGoal([0.265, -0.015, 0.03], [0.55, -0.15, -0.85], 0, 0, "relaxed");
+    const walkMinusGoal = armGoal([-0.265, -0.015, 0.03], [-0.55, -0.15, -0.85], 0, 0, "relaxed");
 
     const goalDesired: Record<"1" | "-1", ArmGoal> = {
       "1": armGoal([0, 0, 0], [0, -1, 0]),
@@ -435,18 +502,32 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       "1": armGoal([0, 0, 0], [0, -1, 0]),
       "-1": armGoal([0, 0, 0], [0, -1, 0]),
     };
+    const armSpring: Record<"1" | "-1", ArmSpring> = {
+      "1": {
+        targetVel: new THREE.Vector3(),
+        poleVel: new THREE.Vector3(),
+        rollVel: { v: 0 },
+        flexVel: { v: 0 },
+      },
+      "-1": {
+        targetVel: new THREE.Vector3(),
+        poleVel: new THREE.Vector3(),
+        rollVel: { v: 0 },
+        flexVel: { v: 0 },
+      },
+    };
     const armInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
     const fingerInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
     const handEuler = new THREE.Euler(0, 0, 0, "YXZ");
 
     // Feet are solved in root space so they stay planted while the hips sway.
-    const idleFootPlusPos = new THREE.Vector3(-0.022, ANKLE_REST_Y, 0.014);
+    const idleFootPlusPos = new THREE.Vector3(0.155, ANKLE_REST_Y + 0.078, 0.104);
     const idleFootPlusQuat = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(0.0, -0.22, 0.0, "YXZ"),
-    );
-    const idleFootMinusPos = new THREE.Vector3(0.112, ANKLE_REST_Y + 0.078, 0.104);
-    const idleFootMinusQuat = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(0.62, 0.58, 0.14, "YXZ"),
+    );
+    const idleFootMinusPos = new THREE.Vector3(0.015, ANKLE_REST_Y, 0.014);
+    const idleFootMinusQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(0.0, -0.22, 0.0, "YXZ"),
     );
     const idlePolePlus = new THREE.Vector3(0.18, 0, 1);
     const idlePoleMinus = new THREE.Vector3(-0.85, 0, 0.6);
@@ -463,6 +544,14 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       "-1": idlePoleMinus.clone(),
     };
     const legInit: Record<"1" | "-1", boolean> = { "1": false, "-1": false };
+    const plantedFootPos: Record<"1" | "-1", THREE.Vector3> = {
+      "1": new THREE.Vector3(),
+      "-1": new THREE.Vector3(),
+    };
+    const plantedFootQuat: Record<"1" | "-1", THREE.Quaternion> = {
+      "1": new THREE.Quaternion(),
+      "-1": new THREE.Quaternion(),
+    };
     const desiredLegPos = new THREE.Vector3();
     const desiredLegQuat = new THREE.Quaternion();
     const walkFootQuat = new THREE.Quaternion();
@@ -539,6 +628,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       const dy = targetY - rig.root.position.y;
       const distance = Math.hypot(dx, dy);
       const maxSpeed = reduced ? 0 : cmd.behavior === "resizing" ? 6 : 1.35;
+      let movedSpeed = 0;
       if (!placed) {
         // Never walk in from the centre of the screen on mount; appear at the
         // director's mark and only walk for later repositioning.
@@ -547,9 +637,13 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         rig.root.scale.setScalar(targetScale);
         placed = true;
       } else if (distance > 1e-5 && maxSpeed > 0) {
-        const step = Math.min(distance, maxSpeed * dt);
+        // Ease out of the last stride instead of stamping the brakes at speed.
+        const arrive = THREE.MathUtils.smoothstep(distance, 0, 0.2);
+        const speed = maxSpeed * (0.3 + 0.7 * arrive);
+        const step = Math.min(distance, speed * dt);
         rig.root.position.x += (dx / distance) * step;
         rig.root.position.y += (dy / distance) * step;
+        movedSpeed = step / dt;
       } else if (reduced) {
         rig.root.position.x = targetX;
         rig.root.position.y = targetY;
@@ -558,12 +652,22 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       const fittedScale = rig.root.scale.x + (targetScale - rig.root.scale.x) * scaleBlend;
       rig.root.scale.setScalar(fittedScale);
 
-      const moving = distance > 0.012;
+      const moving = movedSpeed > 0.02;
       walkBlend += ((moving ? 1 : 0) - walkBlend) * (1 - Math.exp(-dt * 8));
-      if (moving && !reduced) walkPhase += dt * (7.2 + walkBlend * 2.4);
+      if (moving && !reduced) {
+        // Match stride cadence to ground speed so the feet stop skating:
+        // one stance covers two step amplitudes (0.30 root units) per half cycle.
+        const strideLength = 0.3 * Math.max(0.2, fittedScale);
+        const cadence = THREE.MathUtils.clamp(
+          (Math.PI * movedSpeed) / strideLength,
+          3.0,
+          16.5,
+        );
+        walkPhase += dt * cadence;
+      }
 
       const targetWorld = cmd.target
-        ? screenToWorld(cmd.target.x, cmd.target.y, 0.25)
+        ? screenToWorld(cmd.target.x, cmd.target.y, 0.25, targetWorldVec)
         : null;
       let yawTarget = 0;
       if (targetWorld) {
@@ -614,39 +718,103 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       // Base body life: breathing, weight shift, walk bounce and the slouch
       // of the reference stance (weight on the supporting leg).
       const idleWeight = 1 - walkBlend;
-      const bob = moving ? Math.abs(Math.sin(walkPhase)) * 0.012 * walkBlend : 0;
+      const breathe = reduced ? 0 : Math.sin(t * 1.6);
+      // Walking rises over the planted stance leg and sinks in double support.
+      const bob = (1 - Math.abs(Math.sin(walkPhase))) * 0.014 * walkBlend;
       const swayX = reduced ? 0 : Math.sin(t * 0.62) * 0.008 * idleWeight;
-      rig.body.position.set(0, bob + Math.sin(t * 1.7) * 0.0022, 0);
-      rig.hips.position.set(0.016 * idleWeight + swayX, HIP_Y - IDLE_HIP_DROP, 0);
-      rig.hips.rotation.set(
+      const stanceShift = reduced ? 0 : Math.cos(walkPhase) * 0.012 * walkBlend;
+      rig.body.position.set(
         0,
-        reduced ? 0 : Math.sin(t * 0.5) * 0.032 * idleWeight,
+        bob + (reduced ? 0 : Math.sin(t * 1.7) * 0.0022),
         0,
       );
-      rig.torso.position.set(0, 0, 0);
+      rig.hips.position.set(
+        0.038 * idleWeight + swayX + stanceShift,
+        HIP_Y - IDLE_HIP_DROP,
+        0,
+      );
+      const pelvisYaw = reduced
+        ? 0
+        : Math.sin(t * 0.5) * 0.032 * idleWeight + Math.sin(walkPhase) * 0.055 * walkBlend;
+      rig.hips.rotation.set(0, pelvisYaw, 0);
+      rig.torso.position.set(-0.011, 0, 0);
       rig.torso.rotation.set(
         0.018 + pointBlend * 0.045 + (isExplaining ? 0.015 : 0) - walkBlend * 0.02,
-        (reduced ? 0 : Math.sin(t * 0.54) * 0.028) - (isExplaining ? 0.035 : 0),
+        (reduced ? 0 : Math.sin(t * 0.54) * 0.028) -
+          (isExplaining ? 0.035 : 0) -
+          (reduced ? 0 : Math.sin(walkPhase) * 0.045 * walkBlend),
         0.024 * idleWeight +
           (reduced ? 0 : Math.sin(t * 0.78) * 0.012) +
-          pointBlend * 0.02 * (cmd.anchor.side === "left" ? -1 : 1),
+          pointBlend * 0.02 * (cmd.anchor.side === "left" ? -1 : 1) -
+          (reduced ? 0 : Math.cos(walkPhase) * 0.01 * walkBlend),
       );
-      rig.torso.scale.set(1, 1 + Math.sin(t * 1.6) * 0.0045, 1);
+      rig.torso.scale.set(1, 1 + breathe * 0.0045, 1);
       if (isCelebrating) {
         rig.body.position.y += Math.abs(Math.sin(t * 6.5)) * 0.028;
       }
 
       rig.root.updateMatrixWorld(true);
+      updateCloth(rig.torso, rig.cloth, dt, reduced);
+
+      // Feet live on world footprints. While standing, yawing/pivoting the
+      // body does not drag or twist the sneakers across the floor. While
+      // walking, footprints ride along with root translation and scale while
+      // keeping their planted world orientation, then freeze at the new spot.
+      rig.root.getWorldQuaternion(q5);
+      const plantFeet = (worldOrientation: boolean) => {
+        for (const side of [1, -1] as Side[]) {
+          const key = side === 1 ? "1" : "-1";
+          const idlePos = side === 1 ? idleFootPlusPos : idleFootMinusPos;
+          const idleQuat = side === 1 ? idleFootPlusQuat : idleFootMinusQuat;
+          plantedFootPos[key].copy(idlePos).applyMatrix4(rig.root.matrixWorld);
+          if (worldOrientation) {
+            plantedFootQuat[key].copy(q5).multiply(idleQuat);
+          }
+        }
+        feetPlanted = true;
+      };
+      if (!feetPlanted) {
+        plantFeet(true);
+      } else if (reduced) {
+        plantFeet(true);
+      } else {
+        const rootX = rig.root.position.x;
+        const rootY = rig.root.position.y;
+        const rootScale = rig.root.scale.x;
+        const scaleRatio = rootScale / Math.max(1e-4, lastPlantScale);
+        const stepping = moving || walkBlend > 0.001;
+        const rescaled = Math.abs(scaleRatio - 1) > 1e-5;
+        if (stepping || rescaled) {
+          for (const side of [1, -1] as Side[]) {
+            const key = side === 1 ? "1" : "-1";
+            const p = plantedFootPos[key];
+            p.set(
+              rootX + (p.x - (stepping ? lastPlantX : rootX)) * scaleRatio,
+              rootY + (p.y - (stepping ? lastPlantY : rootY)) * scaleRatio,
+              p.z * scaleRatio,
+            );
+          }
+        }
+      }
+      lastPlantX = rig.root.position.x;
+      lastPlantY = rig.root.position.y;
+      lastPlantScale = rig.root.scale.x;
+      const rootWorldInvQuat = q4.copy(q5).invert();
 
       // ------------------------------------------------------------ legs
       const legAlpha = 1 - Math.exp(-dt * 13);
+      const swingFootPole = v7;
       for (const side of [1, -1] as Side[]) {
         const key = side === 1 ? "1" : "-1";
-        const idlePos = side === 1 ? idleFootPlusPos : idleFootMinusPos;
-        const idleQuat = side === 1 ? idleFootPlusQuat : idleFootMinusQuat;
+        const idlePos = v6.copy(plantedFootPos[key]);
+        rig.root.worldToLocal(idlePos);
+        const idleQuat = q3.copy(rootWorldInvQuat).multiply(plantedFootQuat[key]);
         const idlePole = side === 1 ? idlePolePlus : idlePoleMinus;
-        const swing = Math.sin(walkPhase + (side === 1 ? 0 : Math.PI));
-        const lift = Math.max(0, Math.sin(walkPhase + (side === 1 ? 0.5 : Math.PI + 0.5)));
+        // Opposite arm/leg phase: when an arm swings forward, its same-side
+        // leg is in the back half of the stance. Lift only on the forward swing.
+        const legPhase = walkPhase + (side === 1 ? Math.PI : 0);
+        const swing = Math.sin(legPhase);
+        const lift = Math.max(0, Math.sin(legPhase + Math.PI / 2));
         const wb = walkBlend;
         if (wb > 0.001) {
           const walkPosX = side * 0.085;
@@ -657,7 +825,9 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
           footEuler.set(pitch, side * 0.06, 0, "YXZ");
           walkFootQuat.setFromEuler(footEuler);
           desiredLegQuat.slerpQuaternions(idleQuat, walkFootQuat, wb);
-          desiredPole.lerpVectors(idlePole, v5.set(side * 0.12, 0, 1), wb).normalize();
+          desiredPole
+            .lerpVectors(idlePole, swingFootPole.set(side * 0.12, 0, 1), wb)
+            .normalize();
         } else {
           desiredLegPos.copy(idlePos);
           desiredLegQuat.copy(idleQuat);
@@ -678,23 +848,12 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
 
       // ------------------------------------------------------------ arms
       const walkSwing = Math.sin(walkPhase) * walkBlend * 0.13;
-      const walkPlusGoal = armGoal(
-        [0.278, 0.052 + Math.abs(walkSwing) * 0.1, 0.03 + walkSwing],
-        [0.55, -0.15, -0.85],
-        0,
-        0,
-        "relaxed",
-      );
-      const walkMinusGoal = armGoal(
-        [-0.278, 0.052 + Math.abs(walkSwing) * 0.1, 0.03 - walkSwing],
-        [-0.55, -0.15, -0.85],
-        0,
-        0,
-        "relaxed",
-      );
+      if (walkBlend > 0.001) {
+        walkPlusGoal.target.set(0.265, -0.015 + Math.abs(walkSwing) * 0.1, 0.03 + walkSwing);
+        walkMinusGoal.target.set(-0.265, -0.015 + Math.abs(walkSwing) * 0.1, 0.03 - walkSwing);
+      }
       const pointSide: Side =
         pickAvatarArm(cmd.anchor, cmd.target) === "left" ? -1 : 1;
-      const gestureAlpha = 1 - Math.exp(-dt * 12);
       const fingerAlpha = 1 - Math.exp(-dt * 16);
 
       for (const side of [1, -1] as Side[]) {
@@ -732,15 +891,23 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         }
 
         const smooth = armSmooth[key];
+        const spring = armSpring[key];
         if (!armInit[key]) {
           copyGoal(smooth, goal);
+          spring.targetVel.set(0, 0, 0);
+          spring.poleVel.set(0, 0, 0);
+          spring.rollVel.v = 0;
+          spring.flexVel.v = 0;
           armInit[key] = true;
         } else {
-          smooth.target.lerp(goal.target, gestureAlpha);
-          smooth.pole.lerp(goal.pole, gestureAlpha);
+          // Weighted, critically damped pose blending: arms accelerate into a
+          // new gesture and settle without overshooting or snapping.
+          smoothDampVec3(smooth.target, goal.target, spring.targetVel, 0.08, dt);
+          smoothDampVec3(smooth.pole, goal.pole, spring.poleVel, 0.08, dt);
+          smooth.roll = smoothDamp(smooth.roll, goal.roll, spring.rollVel, 0.09, dt);
+          smooth.flex = smoothDamp(smooth.flex, goal.flex, spring.flexVel, 0.09, dt);
           if (smooth.pole.lengthSq() < 1e-6) smooth.pole.copy(goal.pole);
-          smooth.roll += (goal.roll - smooth.roll) * gestureAlpha;
-          smooth.flex += (goal.flex - smooth.flex) * gestureAlpha;
+          smooth.pole.normalize();
         }
         solveArm(side, arm, smooth.target, smooth.pole);
         handEuler.set(smooth.flex, smooth.roll, 0, "YXZ");
@@ -812,7 +979,7 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
           yaw += (speechFrame.width - 0.45) * 0.02;
         }
       }
-      const baseTilt = 0.032 * (1 - walkBlend);
+      const baseTilt = 0.052 * (1 - walkBlend);
       const roll = reduced
         ? baseTilt
         : isWaving
@@ -903,11 +1070,13 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
         speechOpen += (speechFrame.openness - speechOpen) * (1 - Math.exp(-dt * openRate));
         speechWidth += (speechFrame.width - speechWidth) * (1 - Math.exp(-dt * 30));
       } else {
-        speechOpen = 0;
-        speechWidth = 0.5;
+        // Let the lips settle shut instead of popping closed on the last frame.
+        speechOpen += (0 - speechOpen) * (1 - Math.exp(-dt * 24));
+        speechWidth += (0.5 - speechWidth) * (1 - Math.exp(-dt * 16));
+        if (speechOpen < 0.0004) speechOpen = 0;
       }
       const mouth = rig.head.mouth;
-      const mouthDamp = mouthActive ? 1 - Math.exp(-dt * 40) : 1;
+      const mouthDamp = 1 - Math.exp(-dt * (mouthActive ? 40 : 24));
       const lerpTo = (current: number, target: number) =>
         current + (target - current) * mouthDamp;
       mouth.upperLip.position.y = lerpTo(mouth.upperLip.position.y, speechOpen * 0.0068);
@@ -955,7 +1124,6 @@ export function TutorAvatar3D({ command, active, reduceMotion = false }: TutorAv
       }
       shadowWide.scale.set(0.66 * (1 - walkBlend * 0.1), 0.5 * (1 - walkBlend * 0.08), 1);
       shadowCore.scale.set(0.44 * (1 - walkBlend * 0.08), 0.32 * (1 - walkBlend * 0.06), 1);
-      lastTime = elapsed;
     };
 
     const loop = () => {

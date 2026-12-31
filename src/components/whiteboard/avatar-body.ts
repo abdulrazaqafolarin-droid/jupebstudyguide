@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  makeEllipsoidGeometry,
   makeLoftGeometry,
   makeParametricGeometry,
   makeRibbedBandGeometry,
@@ -11,20 +12,24 @@ import {
   type Vec3,
 } from "./avatar-geometry";
 import type { AvatarMaterials } from "./avatar-materials";
+import { createClothPendulum, type ClothRig } from "./avatar-cloth";
 import { buildHead, type HeadRig } from "./avatar-head";
 import { buildArm, buildLeg, getLegRadii, LEG_CENTER_Z, type ArmRig, type LegRig } from "./avatar-limbs";
 import { HEAD_CENTER_Y, HIP_Y, LOGO_ASPECT } from "./avatar-constants";
 
 const TORSO_STATIONS: LoftStation[] = [
-  { y: 0.88, rx: 0.206, rzFront: 0.143, rzBack: 0.136 },
-  { y: 0.94, rx: 0.212, rzFront: 0.152, rzBack: 0.142 },
-  { y: 1.02, rx: 0.216, rzFront: 0.157, rzBack: 0.146 },
-  { y: 1.12, rx: 0.22, rzFront: 0.163, rzBack: 0.148 },
-  { y: 1.22, rx: 0.223, rzFront: 0.166, rzBack: 0.15 },
-  { y: 1.32, rx: 0.226, rzFront: 0.161, rzBack: 0.148 },
-  { y: 1.4, rx: 0.228, rzFront: 0.149, rzBack: 0.144 },
-  { y: 1.43, rx: 0.186, rzFront: 0.138, rzBack: 0.136 },
-  { y: 1.452, rx: 0.148, rzFront: 0.123, rzBack: 0.126 },
+  { y: 0.895, rx: 0.18, rzFront: 0.12, rzBack: 0.116 },
+  { y: 0.915, rx: 0.191, rzFront: 0.135, rzBack: 0.128 },
+  { y: 0.945, rx: 0.2, rzFront: 0.144, rzBack: 0.135 },
+  { y: 0.975, rx: 0.203, rzFront: 0.147, rzBack: 0.137 },
+  { y: 1.01, rx: 0.199, rzFront: 0.147, rzBack: 0.137 },
+  { y: 1.05, rx: 0.197, rzFront: 0.15, rzBack: 0.139 },
+  { y: 1.12, rx: 0.204, rzFront: 0.156, rzBack: 0.143 },
+  { y: 1.2, rx: 0.216, rzFront: 0.163, rzBack: 0.148 },
+  { y: 1.32, rx: 0.228, rzFront: 0.161, rzBack: 0.149 },
+  { y: 1.4, rx: 0.233, rzFront: 0.149, rzBack: 0.145 },
+  { y: 1.43, rx: 0.192, rzFront: 0.138, rzBack: 0.136 },
+  { y: 1.452, rx: 0.15, rzFront: 0.123, rzBack: 0.126 },
   { y: 1.47, rx: 0.116, rzFront: 0.104, rzBack: 0.11 },
   { y: 1.486, rx: 0.09, rzFront: 0.086, rzBack: 0.093 },
   { y: 1.5, rx: 0.072, rzFront: 0.072, rzBack: 0.08 },
@@ -53,111 +58,149 @@ function makeRoll(path: Vec3[], radii: number[], material: THREE.Material): THRE
 
 function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(TORSO_STATIONS, {
-    radialSegments: 56,
-    ySegments: 52,
+    radialSegments: 64,
+    ySegments: 60,
     radialScale: (theta, y) => {
-      const hemFold = 0.026 * Math.exp(-Math.pow((y - 0.965) / 0.06, 2)) * Math.sin(theta * 5 + 0.8);
-      const midFold = 0.016 * Math.exp(-Math.pow((y - 1.12) / 0.14, 2)) * Math.sin(theta * 3 - 0.4);
-      const chestFold = 0.01 * Math.exp(-Math.pow((y - 1.36) / 0.08, 2)) * Math.sin(theta * 4 + 1.7);
-      return 1 + hemFold + midFold + chestFold;
+      // Soft blousing swell above the snug ribbed hem, with slow diagonal
+      // tension folds running down from the armpits and across the chest.
+      const hemGather =
+        0.011 * Math.exp(-Math.pow((y - 0.96) / 0.055, 2)) * Math.sin(theta * 5 + 0.8) +
+        0.007 * Math.exp(-Math.pow((y - 0.935) / 0.04, 2)) * Math.sin(theta * 3 - 0.2);
+      const waistDrape =
+        0.013 * Math.exp(-Math.pow((y - 1.08) / 0.16, 2)) * Math.sin(theta * 3 - 0.4) +
+        0.006 * Math.exp(-Math.pow((y - 1.02) / 0.12, 2)) * Math.cos(theta * 5 + 0.9);
+      const chestFold =
+        0.009 * Math.exp(-Math.pow((y - 1.35) / 0.08, 2)) * Math.sin(theta * 4 + 1.7) +
+        0.007 * Math.exp(-Math.pow((y - 1.26) / 0.12, 2)) * Math.sin(theta * 2 + 0.6);
+      const sideCrease =
+        0.008 * Math.exp(-Math.pow((y - 1.2) / 0.13, 2)) * Math.sin(theta * 2 + 0.2);
+      return 1 + hemGather + waistDrape + chestFold + sideCrease;
     },
   });
   geometry.translate(0, -HIP_Y, 0);
   parent.add(new THREE.Mesh(geometry, materials.hoodie));
 
-  // Ribbed hoodie hem.
+  // Snug ribbed hoodie hem, gathered under the bloused body.
   const hem = new THREE.Mesh(
     makeRibbedBandGeometry(
       [
-        { y: 0.79, rx: 0.198, rzFront: 0.139, rzBack: 0.132 },
-        { y: 0.815, rx: 0.207, rzFront: 0.146, rzBack: 0.138 },
-        { y: 0.85, rx: 0.21, rzFront: 0.148, rzBack: 0.139 },
-        { y: 0.88, rx: 0.208, rzFront: 0.146, rzBack: 0.137 },
-        { y: 0.9, rx: 0.203, rzFront: 0.141, rzBack: 0.133 },
+        { y: 0.854, rx: 0.188, rzFront: 0.128, rzBack: 0.121 },
+        { y: 0.864, rx: 0.192, rzFront: 0.134, rzBack: 0.127 },
+        { y: 0.876, rx: 0.195, rzFront: 0.138, rzBack: 0.130 },
+        { y: 0.89, rx: 0.195, rzFront: 0.139, rzBack: 0.131 },
+        { y: 0.9, rx: 0.195, rzFront: 0.139, rzBack: 0.131 },
+        { y: 0.912, rx: 0.195, rzFront: 0.139, rzBack: 0.131 },
       ],
-      { radialSegments: 176, ySegments: 12, ribs: 44, ribDepth: 0.006, capBottom: false, capTop: false },
+      { radialSegments: 240, ySegments: 14, ribs: 80, ribDepth: 0.0034, capBottom: false, capTop: false },
     ),
     materials.ribbed,
   );
   hem.geometry.translate(0, -HIP_Y, 0);
   parent.add(hem);
 
-  // Kangaroo pocket panel conforming to the torso front.
+  // Kangaroo pocket panel conforming to the torso front, softly bowed out
+  // with rounded lower corners and the side hand openings.
+  const pocketHalfW = (t: number) => {
+    // t: 0 bottom, 1 top opening.
+    const corner = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, t - 0.88) / 0.12, 2))) *
+      Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, 0.2 - t) / 0.2, 2)));
+    return (0.136 - 0.052 * t) * (0.82 + 0.18 * corner);
+  };
   const pocket = new THREE.Mesh(
-    makeParametricGeometry(28, 18, (u, v) => {
-      const y = 0.888 + v * (1.062 - 0.888);
-      const halfW = 0.146 - 0.042 * v;
+    makeParametricGeometry(34, 22, (u, v) => {
+      const y = 0.928 + v * (1.07 - 0.928);
+      const halfW = pocketHalfW(v);
       const x = (u * 2 - 1) * halfW;
-      return [x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.007];
+      const bow = Math.sin(Math.PI * v) * (1 - 0.35 * Math.pow(u * 2 - 1, 2));
+      return [x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0068 + 0.0042 * bow];
     }),
     materials.hoodie,
   );
   parent.add(pocket);
   for (const s of [-1, 1]) {
     const path: Vec3[] = [];
-    for (let i = 0; i <= 14; i += 1) {
-      const t = i / 14;
-      const y = 0.891 + t * (1.058 - 0.891);
-      const halfW = 0.146 - 0.042 * t;
-      const x = s * halfW;
-      path.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
+    for (let i = 0; i <= 18; i += 1) {
+      const t = i / 18;
+      const y = 0.928 + t * (1.07 - 0.928);
+      const x = s * pocketHalfW(t);
+      const bow = Math.sin(Math.PI * t) * (1 - 0.35);
+      path.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0086 + 0.0042 * bow]);
     }
     parent.add(
       new THREE.Mesh(
-        makeTubeAlongPath(path, 0.0022, 24, 6, new THREE.Vector3(0, 0, 1)),
+        makeTubeAlongPath(path, 0.0017, 26, 6, new THREE.Vector3(0, 0, 1)),
         materials.seam,
       ),
     );
   }
   const topPath: Vec3[] = [];
-  for (let i = 0; i <= 12; i += 1) {
-    const x = -0.104 + (i / 12) * 0.208;
-    const y = 1.06;
-    topPath.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0095]);
+  for (let i = 0; i <= 14; i += 1) {
+    const u = i / 14;
+    const x = -0.084 + u * 0.168;
+    const y = 1.07;
+    const bow = Math.sin(Math.PI * 0.99) * (1 - 0.35 * Math.pow(x / 0.1, 2));
+    topPath.push([x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0086 + 0.0042 * bow]);
   }
   parent.add(
     new THREE.Mesh(
-      makeTubeAlongPath(topPath, 0.0022, 22, 6, new THREE.Vector3(0, 0, 1)),
+      makeTubeAlongPath(topPath, 0.0017, 22, 6, new THREE.Vector3(0, 0, 1)),
       materials.seam,
     ),
   );
 }
 
-function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
-  // Folded hood resting behind the neck, rising toward the jawline.
+function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig {
+  // Folded hood resting behind the neck, rising toward the jawline. It pivots
+  // from the collar so body acceleration gives the loose fabric a small lag.
+  const hoodPivot = new THREE.Vector3(0, 1.515 - HIP_Y, -0.07);
+  const hoodGroup = new THREE.Group();
+  hoodGroup.name = "rutex-hood-back";
+  hoodGroup.position.copy(hoodPivot);
   const back = makeLoftGeometry(
     [
-      { y: 1.35, rx: 0.148, rzFront: 0.05, rzBack: 0.056, zCenter: -0.088 },
-      { y: 1.42, rx: 0.172, rzFront: 0.062, rzBack: 0.082, zCenter: -0.072 },
-      { y: 1.49, rx: 0.164, rzFront: 0.056, rzBack: 0.092, zCenter: -0.058 },
-      { y: 1.53, rx: 0.142, rzFront: 0.04, rzBack: 0.084, zCenter: -0.052 },
-      { y: 1.556, rx: 0.1, rzFront: 0.026, rzBack: 0.064, zCenter: -0.048 },
+      { y: 1.335, rx: 0.15, rzFront: 0.05, rzBack: 0.053, zCenter: -0.09 },
+      { y: 1.41, rx: 0.174, rzFront: 0.06, rzBack: 0.08, zCenter: -0.075 },
+      { y: 1.49, rx: 0.154, rzFront: 0.055, rzBack: 0.094, zCenter: -0.064 },
+      { y: 1.54, rx: 0.122, rzFront: 0.045, rzBack: 0.086, zCenter: -0.056 },
+      { y: 1.572, rx: 0.084, rzFront: 0.032, rzBack: 0.064, zCenter: -0.05 },
+      { y: 1.592, rx: 0.044, rzFront: 0.018, rzBack: 0.036, zCenter: -0.048 },
     ],
-    { radialSegments: 36, ySegments: 26, capBottom: true, capTop: true },
+    { radialSegments: 40, ySegments: 28, capBottom: true, capTop: true },
   );
-  back.translate(0, -HIP_Y, 0);
-  parent.add(new THREE.Mesh(back, materials.hoodie));
+  back.translate(-hoodPivot.x, -(hoodPivot.y + HIP_Y), -hoodPivot.z);
+  hoodGroup.add(new THREE.Mesh(back, materials.hoodie));
+  parent.add(hoodGroup);
+  const hoodBack = createClothPendulum(hoodGroup, hoodPivot, 0.115, {
+    gravityFollow: false,
+    damping: 0.48,
+    airDrag: 0.7,
+    minX: -0.018,
+    maxX: 0.04,
+    maxZ: 0.034,
+  });
 
-  // Open collar: thick rolled edge sweeping from the V at the upper chest,
-  // around the sides of the neck and behind it.
+  // Folded hood rim: starts at the V on the upper chest, rests low and plush
+  // along the shoulders, then wraps up behind the neck toward the jawline.
   parent.add(
     makeRoll(
       [
-        [-0.026, 1.428, 0.152],
-        [-0.06, 1.446, 0.146],
-        [-0.104, 1.478, 0.114],
-        [-0.14, 1.518, 0.048],
-        [-0.155, 1.548, -0.022],
-        [-0.115, 1.562, -0.084],
-        [0, 1.568, -0.112],
-        [0.115, 1.562, -0.084],
-        [0.155, 1.548, -0.022],
-        [0.14, 1.518, 0.048],
-        [0.104, 1.478, 0.114],
-        [0.06, 1.446, 0.146],
-        [0.026, 1.428, 0.152],
+        [-0.027, 1.452, 0.158],
+        [-0.055, 1.462, 0.151],
+        [-0.078, 1.476, 0.132],
+        [-0.091, 1.492, 0.1],
+        [-0.088, 1.515, 0.06],
+        [-0.071, 1.548, 0.008],
+        [-0.048, 1.577, -0.05],
+        [0, 1.592, -0.09],
+        [0.048, 1.577, -0.05],
+        [0.071, 1.548, 0.008],
+        [0.088, 1.515, 0.06],
+        [0.091, 1.492, 0.1],
+        [0.078, 1.476, 0.132],
+        [0.055, 1.462, 0.151],
+        [0.027, 1.452, 0.158],
       ],
-      [0.011, 0.015, 0.019, 0.023, 0.025, 0.026, 0.027, 0.026, 0.025, 0.023, 0.019, 0.015, 0.011],
+      [0.006, 0.0075, 0.0092, 0.0102, 0.0102, 0.0102, 0.0102, 0.011, 0.0102, 0.0102, 0.0102, 0.0102, 0.0092, 0.0075, 0.006],
       materials.hoodie,
     ),
   );
@@ -165,59 +208,120 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): void {
   parent.add(
     makeRoll(
       [
-        [-0.018, 1.417, 0.148],
-        [-0.048, 1.435, 0.142],
-        [-0.09, 1.466, 0.108],
-        [-0.127, 1.508, 0.04],
-        [-0.142, 1.539, -0.026],
-        [-0.105, 1.552, -0.082],
-        [0, 1.556, -0.104],
-        [0.105, 1.552, -0.082],
-        [0.142, 1.539, -0.026],
-        [0.127, 1.508, 0.04],
-        [0.09, 1.466, 0.108],
-        [0.048, 1.435, 0.142],
-        [0.018, 1.417, 0.148],
+        [-0.02, 1.443, 0.153],
+        [-0.044, 1.452, 0.146],
+        [-0.064, 1.466, 0.128],
+        [-0.076, 1.482, 0.098],
+        [-0.075, 1.504, 0.06],
+        [-0.06, 1.532, 0.008],
+        [-0.04, 1.56, -0.048],
+        [0, 1.576, -0.088],
+        [0.04, 1.56, -0.048],
+        [0.06, 1.532, 0.008],
+        [0.075, 1.504, 0.06],
+        [0.076, 1.482, 0.098],
+        [0.064, 1.466, 0.128],
+        [0.044, 1.452, 0.146],
+        [0.02, 1.443, 0.153],
       ],
-      [0.007, 0.01, 0.013, 0.016, 0.018, 0.019, 0.019, 0.019, 0.018, 0.016, 0.013, 0.01, 0.007],
+      [0.0042, 0.005, 0.006, 0.0068, 0.0068, 0.0068, 0.0068, 0.0076, 0.0068, 0.0068, 0.0068, 0.0068, 0.006, 0.005, 0.0042],
       materials.hoodieShade,
     ),
   );
-
+  // Soft hood folds spilling from the sides of the rim onto the shoulders and
+  // upper chest, one broad fold with a smaller crease above it per side.
   for (const s of [-1, 1]) {
-    const xAt = (y: number) => s * (0.03 + (1.432 - y) * 0.055);
-    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.015;
-    const stringPath: Vec3[] = [];
-    for (const y of [1.432, 1.416, 1.4, 1.386, 1.374]) {
-      stringPath.push([xAt(y), y - HIP_Y, zAt(y)]);
-    }
     parent.add(
+      makeRoll(
+        [
+          [s * 0.082, 1.485, 0.122],
+          [s * 0.118, 1.466, 0.104],
+          [s * 0.15, 1.432, 0.068],
+          [s * 0.178, 1.388, 0.03],
+        ],
+        [0.004, 0.011, 0.015, 0.0045],
+        materials.hoodie,
+      ),
+    );
+    parent.add(
+      makeRoll(
+        [
+          [s * 0.06, 1.49, 0.134],
+          [s * 0.092, 1.474, 0.121],
+          [s * 0.125, 1.45, 0.095],
+        ],
+        [0.0025, 0.009, 0.005],
+        materials.hoodieShade,
+      ),
+    );
+  }
+
+  const drawstrings: ClothRig["drawstrings"] = [];
+  const anchorY = 1.445;
+  for (const s of [-1, 1]) {
+    const xAt = (y: number) => s * (0.0255 + (anchorY - y) * 0.012);
+    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.016;
+    const anchor = new THREE.Vector3(xAt(anchorY), anchorY - HIP_Y, zAt(anchorY));
+    const pivot = new THREE.Group();
+    pivot.name = s < 0 ? "rutex-drawstring-right" : "rutex-drawstring-left";
+    pivot.position.copy(anchor);
+    const relative = (p: Vec3): Vec3 => [
+      p[0] - anchor.x,
+      p[1] - anchor.y,
+      p[2] - anchor.z,
+    ];
+
+    const stringPath: Vec3[] = [];
+    for (const y of [anchorY, anchorY - 0.014, anchorY - 0.031, anchorY - 0.048, anchorY - 0.062]) {
+      stringPath.push(relative([xAt(y), y - HIP_Y, zAt(y)]));
+    }
+    pivot.add(
       new THREE.Mesh(
-        makeTubeAlongPath(stringPath, 0.0042, 12, 8, new THREE.Vector3(0, 0, 1)),
+        makeTubeAlongPath(stringPath, 0.0043, 16, 8, new THREE.Vector3(0, 0, 1)),
         materials.drawstring,
       ),
     );
     const tipPath: Vec3[] = [];
-    for (const y of [1.376, 1.364, 1.35]) {
-      tipPath.push([xAt(y), y - HIP_Y, zAt(y) + 0.001]);
+    for (const y of [1.38, 1.368, 1.355]) {
+      tipPath.push(relative([xAt(y), y - HIP_Y, zAt(y) + 0.001]));
     }
-    parent.add(
+    pivot.add(
       new THREE.Mesh(
-        makeTubeAlongPath(tipPath, [0.0054, 0.0052, 0.0044], 8, 10, new THREE.Vector3(0, 0, 1)),
+        makeTubeAlongPath(tipPath, [0.0054, 0.005, 0.0042], 8, 10, new THREE.Vector3(0, 0, 1)),
         materials.metal,
       ),
     );
+    // Small stitched eyelet where the cord leaves the collar.
+    const eyeletRing = new THREE.Mesh(
+      makeEllipsoidGeometry(0.006, 0.007, 0.0024, 14, 8),
+      materials.eyelet,
+    );
+    eyeletRing.position.set(0, 0.001, 0.001);
+    eyeletRing.rotation.x = -0.25;
+    pivot.add(eyeletRing);
+    parent.add(pivot);
+    drawstrings.push(
+      createClothPendulum(pivot, anchor, anchorY - 1.355, {
+        gravityFollow: true,
+        damping: 0.26,
+        airDrag: 2.6,
+        minX: -0.26,
+        maxX: 0.016,
+        maxZ: 0.12,
+      }),
+    );
   }
+  return { drawstrings, hoodBack };
 }
 
 function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(
     [
-      { y: 1.4, rx: 0.078, rzFront: 0.066, rzBack: 0.072, zCenter: -0.014 },
-      { y: 1.44, rx: 0.068, rzFront: 0.06, rzBack: 0.066, zCenter: -0.014 },
-      { y: 1.49, rx: 0.061, rzFront: 0.055, rzBack: 0.062, zCenter: -0.014 },
-      { y: 1.54, rx: 0.058, rzFront: 0.053, rzBack: 0.061, zCenter: -0.016 },
-      { y: 1.6, rx: 0.06, rzFront: 0.055, rzBack: 0.063, zCenter: -0.01 },
+      { y: 1.4, rx: 0.08, rzFront: 0.068, rzBack: 0.074, zCenter: -0.014 },
+      { y: 1.44, rx: 0.071, rzFront: 0.062, rzBack: 0.068, zCenter: -0.014 },
+      { y: 1.49, rx: 0.064, rzFront: 0.058, rzBack: 0.064, zCenter: -0.014 },
+      { y: 1.54, rx: 0.061, rzFront: 0.056, rzBack: 0.063, zCenter: -0.016 },
+      { y: 1.6, rx: 0.062, rzFront: 0.057, rzBack: 0.065, zCenter: -0.01 },
     ],
     { radialSegments: 28, ySegments: 18, capBottom: true, capTop: true },
   );
@@ -228,12 +332,14 @@ function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
 function makePelvis(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(
     [
-      { y: 0.852, rx: 0.08, rzFront: 0.09, rzBack: 0.1 },
-      { y: 0.864, rx: 0.132, rzFront: 0.108, rzBack: 0.115 },
-      { y: 0.88, rx: 0.168, rzFront: 0.124, rzBack: 0.13 },
-      { y: 0.9, rx: 0.196, rzFront: 0.136, rzBack: 0.14 },
-      { y: 0.92, rx: 0.202, rzFront: 0.139, rzBack: 0.14 },
-      { y: 0.945, rx: 0.196, rzFront: 0.134, rzBack: 0.135 },
+      { y: 0.812, rx: 0.07, rzFront: 0.074, rzBack: 0.078 },
+      { y: 0.835, rx: 0.118, rzFront: 0.09, rzBack: 0.094 },
+      { y: 0.865, rx: 0.12, rzFront: 0.09, rzBack: 0.095 },
+      { y: 0.878, rx: 0.126, rzFront: 0.092, rzBack: 0.097 },
+      { y: 0.892, rx: 0.14, rzFront: 0.098, rzBack: 0.102 },
+      { y: 0.91, rx: 0.15, rzFront: 0.105, rzBack: 0.108 },
+      { y: 0.93, rx: 0.158, rzFront: 0.108, rzBack: 0.11 },
+      { y: 0.95, rx: 0.15, rzFront: 0.102, rzBack: 0.104 },
     ],
     { radialSegments: 44, ySegments: 28, capBottom: true, capTop: true },
   );
@@ -251,6 +357,7 @@ export interface BodyRig {
   legs: Record<"-1" | "1", LegRig>;
   chestLogo: THREE.Mesh;
   thighLogo: THREE.Mesh;
+  cloth: ClothRig;
   skeletons: THREE.Skeleton[];
 }
 
@@ -267,16 +374,17 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
 
   makePelvis(materials, hips);
   makeTorso(materials, torso);
-  makeHood(materials, torso);
+  const cloth = makeHood(materials, torso);
   makeNeck(materials, torso);
 
   // Chest logo decal conforming to the hoodie chest and preserving aspect.
-  const chestWidth = 0.218;
+  const chestWidth = 0.201;
   const chestHeight = chestWidth / LOGO_ASPECT;
-  const chestCenterY = 1.305;
+  const chestCenterX = 0.002;
+  const chestCenterY = 1.3085;
   const chestLogo = new THREE.Mesh(
     makeParametricGeometry(26, 18, (u, v) => {
-      const x = (u * 2 - 1) * (chestWidth * 0.5);
+      const x = chestCenterX + (u * 2 - 1) * (chestWidth * 0.5);
       const y = chestCenterY + (v * 2 - 1) * (chestHeight * 0.5);
       return [x, y - HIP_Y, torsoSection(TORSO_STATIONS, x, y, true) + 0.0065];
     }),
@@ -287,7 +395,7 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
   torso.add(chestLogo);
 
   const head = buildHead(materials);
-  head.root.position.set(0, HEAD_CENTER_Y - HIP_Y, 0);
+  head.root.position.set(-0.011, HEAD_CENTER_Y - HIP_Y, 0);
   torso.add(head.root);
 
   const armLeft = buildArm(1, materials, torso);
@@ -296,10 +404,10 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
   const legRight = buildLeg(-1, materials, hips);
 
   // Small RUTEX decal on the character's left thigh (viewer's right).
-  const thighWidth = 0.072;
+  const thighWidth = 0.098;
   const thighHeight = thighWidth / LOGO_ASPECT;
-  const thighLocalCenterX = 0.011;
-  const thighLocalCenterY = 0.73 - HIP_Y;
+  const thighLocalCenterX = 0.026;
+  const thighLocalCenterY = 0.648 - HIP_Y;
   const thighLogo = new THREE.Mesh(
     makeParametricGeometry(18, 14, (u, v) => {
       const x = thighLocalCenterX + (u * 2 - 1) * (thighWidth * 0.5);
@@ -307,7 +415,7 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
       const worldY = y + HIP_Y;
       const radii = getLegRadii(worldY);
       const ratio = Math.max(-0.98, Math.min(0.98, x / (radii.rx * 0.96)));
-      const z = LEG_CENTER_Z + radii.rz * Math.sqrt(1 - ratio * ratio) + 0.0028;
+      const z = LEG_CENTER_Z + radii.rz * Math.sqrt(1 - ratio * ratio) + 0.0034;
       return [x, y, z];
     }),
     materials.thighLogo,
@@ -338,6 +446,7 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
     legs: { "-1": legRight, "1": legLeft },
     chestLogo,
     thighLogo,
+    cloth,
     skeletons,
   };
 }

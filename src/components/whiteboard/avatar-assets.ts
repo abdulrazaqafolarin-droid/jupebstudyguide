@@ -54,11 +54,11 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
   const outer = ctx.createRadialGradient(c - 10, c - 12, 10, c, c, c);
-  outer.addColorStop(0, "#8a5a2f");
-  outer.addColorStop(0.38, "#6b4220");
-  outer.addColorStop(0.68, "#44260f");
-  outer.addColorStop(0.88, "#24140a");
-  outer.addColorStop(1, "#120a06");
+  outer.addColorStop(0, "#7c502b");
+  outer.addColorStop(0.36, "#5d3819");
+  outer.addColorStop(0.68, "#3d220e");
+  outer.addColorStop(0.88, "#1e1109");
+  outer.addColorStop(1, "#0e0805");
   ctx.fillStyle = outer;
   ctx.beginPath();
   ctx.arc(c, c, c - 1, 0, Math.PI * 2);
@@ -93,22 +93,91 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   ctx.stroke();
 
   // Large soft pupil.
-  const pupil = ctx.createRadialGradient(c, c, 6, c, c, 68);
+  const pupil = ctx.createRadialGradient(c, c, 6, c, c, 60);
   pupil.addColorStop(0, "#040303");
-  pupil.addColorStop(0.84, "#050404");
+  pupil.addColorStop(0.8, "#050404");
   pupil.addColorStop(1, "rgba(6,4,4,0)");
   ctx.fillStyle = pupil;
   ctx.beginPath();
-  ctx.arc(c, c, 66, 0, Math.PI * 2);
+  ctx.arc(c, c, 58, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#050404";
   ctx.beginPath();
-  ctx.arc(c, c, 52, 0, Math.PI * 2);
+  ctx.arc(c, c, 44, 0, Math.PI * 2);
   ctx.fill();
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  return texture;
+}
+
+/** Small dark leaping-figure emblem screened on the sneaker tongue. */
+export function makeTongueMarkTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = "#17120f";
+  ctx.strokeStyle = "#17120f";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // Ball held in the raised hand.
+  ctx.beginPath();
+  ctx.arc(26, 30, 10, 0, Math.PI * 2);
+  ctx.fill();
+  // Head.
+  ctx.beginPath();
+  ctx.arc(68, 18, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Torso.
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(64, 34);
+  ctx.lineTo(58, 66);
+  ctx.stroke();
+  // Raised arm.
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(64, 40);
+  ctx.lineTo(46, 34);
+  ctx.lineTo(33, 28);
+  ctx.stroke();
+  // Trailing arm.
+  ctx.beginPath();
+  ctx.moveTo(62, 42);
+  ctx.lineTo(82, 52);
+  ctx.lineTo(101, 40);
+  ctx.stroke();
+  // Split legs in mid-air.
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(58, 66);
+  ctx.lineTo(34, 84);
+  ctx.lineTo(22, 108);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(62, 66);
+  ctx.lineTo(82, 86);
+  ctx.lineTo(108, 100);
+  ctx.stroke();
+  // Shoes.
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(22, 108);
+  ctx.lineTo(10, 104);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(108, 100);
+  ctx.lineTo(118, 106);
+  ctx.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 

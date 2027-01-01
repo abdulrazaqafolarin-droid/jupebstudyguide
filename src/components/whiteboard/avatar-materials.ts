@@ -59,7 +59,7 @@ export function makeAvatarMaterials(): AvatarMaterials {
     });
 
   const skin = new THREE.MeshPhysicalMaterial({
-    color: 0x9c6347,
+    color: 0xa76b4b,
     roughness: 0.52,
     metalness: 0,
     clearcoat: 0.04,
@@ -109,10 +109,10 @@ export function makeAvatarMaterials(): AvatarMaterials {
       metalness: 0,
       side: THREE.DoubleSide,
     }),
-    hoodie: clothPhysical(0xe6e3dc, 0.86, 0.42, 0.0011),
-    hoodieShade: clothPhysical(0xd5d1c8, 0.9, 0.3, 0.001),
-    ribbed: clothPhysical(0xd8d4cc, 0.88, 0.34, 0.001),
-    pants: clothPhysical(0xe1ded7, 0.87, 0.38, 0.001),
+    hoodie: clothPhysical(0xeae4da, 0.86, 0.42, 0.0011),
+    hoodieShade: clothPhysical(0xdcd6cb, 0.9, 0.3, 0.001),
+    ribbed: clothPhysical(0xded8cd, 0.88, 0.34, 0.001),
+    pants: clothPhysical(0xe6e1d8, 0.87, 0.38, 0.001),
     seam: new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.9 }),
     shoeWhite: new THREE.MeshPhysicalMaterial({
       color: 0xefeee9,
@@ -141,7 +141,7 @@ export function makeAvatarMaterials(): AvatarMaterials {
     outsole: new THREE.MeshStandardMaterial({ color: 0xcfccc5, roughness: 0.82 }),
     lace: new THREE.MeshStandardMaterial({ color: 0xf1efea, roughness: 0.88 }),
     eyeWhite: new THREE.MeshPhysicalMaterial({
-      color: 0xd6cdc2,
+      color: 0xe6ddd2,
       roughness: 0.32,
       metalness: 0,
       clearcoat: 0.32,

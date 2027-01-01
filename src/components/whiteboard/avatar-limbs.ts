@@ -176,13 +176,13 @@ function buildHand(
   const hand = new THREE.Group();
   hand.name = side > 0 ? "rutex-hand-left" : "rutex-hand-right";
   const palmStations: LoftStation[] = [
-    { y: -0.084, rx: 0.036, rzFront: 0.0115, rzBack: 0.0105 },
-    { y: -0.073, rx: 0.0455, rzFront: 0.0135, rzBack: 0.0125 },
-    { y: -0.064, rx: 0.046, rzFront: 0.0148, rzBack: 0.0135 },
-    { y: -0.048, rx: 0.043, rzFront: 0.0145, rzBack: 0.013 },
-    { y: -0.022, rx: 0.038, rzFront: 0.015, rzBack: 0.015 },
-    { y: 0.004, rx: 0.031, rzFront: 0.015, rzBack: 0.015 },
-    { y: 0.018, rx: 0.026, rzFront: 0.0145, rzBack: 0.0145 },
+    { y: -0.084, rx: 0.036, rzFront: 0.013, rzBack: 0.012 },
+    { y: -0.073, rx: 0.0455, rzFront: 0.0155, rzBack: 0.0142 },
+    { y: -0.064, rx: 0.046, rzFront: 0.017, rzBack: 0.0155 },
+    { y: -0.048, rx: 0.043, rzFront: 0.0166, rzBack: 0.015 },
+    { y: -0.022, rx: 0.038, rzFront: 0.0168, rzBack: 0.0166 },
+    { y: 0.004, rx: 0.031, rzFront: 0.0162, rzBack: 0.016 },
+    { y: 0.018, rx: 0.026, rzFront: 0.0152, rzBack: 0.0152 },
   ];
   const palm = new THREE.Mesh(
     makeLoftGeometry(palmStations, { radialSegments: 26, ySegments: 18, capBottom: true, capTop: true }),
@@ -191,10 +191,10 @@ function buildHand(
   hand.add(palm);
   const innerSign = side === 1 ? -1 : 1;
   const defs = [
-    { x: innerSign * 0.0335, length: 0.068, radius: 0.0094 },
-    { x: innerSign * 0.0112, length: 0.076, radius: 0.0102 },
-    { x: -innerSign * 0.0112, length: 0.07, radius: 0.0098 },
-    { x: -innerSign * 0.0335, length: 0.056, radius: 0.0087 },
+    { x: innerSign * 0.034, length: 0.068, radius: 0.0102 },
+    { x: innerSign * 0.0114, length: 0.076, radius: 0.011 },
+    { x: -innerSign * 0.0114, length: 0.07, radius: 0.0106 },
+    { x: -innerSign * 0.034, length: 0.056, radius: 0.0094 },
   ];
   const fingers: THREE.Group[] = [];
   for (const def of defs) {
@@ -223,7 +223,7 @@ function buildHand(
     ],
     10,
   );
-  const thumbRadii = thumbPts.map((_, i) => 0.0125 - 0.004 * (i / (thumbPts.length - 1)));
+  const thumbRadii = thumbPts.map((_, i) => 0.0135 - 0.0042 * (i / (thumbPts.length - 1)));
   thumb.add(
     new THREE.Mesh(
       makeSweepGeometry(thumbPts, thumbRadii, thumbRadii, {
@@ -261,11 +261,11 @@ export function buildArm(
     points.push(new THREE.Vector3(side * armCenterX(worldY), worldY - HIP_Y, 0.002));
     const fold =
       1 +
-      0.085 * Math.exp(-Math.pow((worldY - 1.08) / 0.065, 2)) * Math.sin(i * 0.58 + (side > 0 ? 0 : 1.1)) +
-      0.052 * Math.exp(-Math.pow((worldY - 1.36) / 0.065, 2)) * Math.sin(i * 0.62 + 0.4) +
-      0.04 * Math.exp(-Math.pow((worldY - 0.9) / 0.052, 2)) * Math.sin(i * 0.82 + 0.7) +
-      0.028 * Math.exp(-Math.pow((worldY - 0.95) / 0.03, 2)) * Math.sin(i * 1.02 + side * 0.6);
-    const asym = 1 + 0.04 * Math.exp(-Math.pow((worldY - 1.1) / 0.09, 2)) * Math.cos(i * 0.35 + side);
+      0.034 * Math.exp(-Math.pow((worldY - 1.08) / 0.065, 2)) * Math.sin(i * 0.58 + (side > 0 ? 0 : 1.1)) +
+      0.022 * Math.exp(-Math.pow((worldY - 1.36) / 0.065, 2)) * Math.sin(i * 0.62 + 0.4) +
+      0.02 * Math.exp(-Math.pow((worldY - 0.9) / 0.052, 2)) * Math.sin(i * 0.82 + 0.7) +
+      0.012 * Math.exp(-Math.pow((worldY - 0.95) / 0.03, 2)) * Math.sin(i * 1.02 + side * 0.6);
+    const asym = 1 + 0.016 * Math.exp(-Math.pow((worldY - 1.1) / 0.09, 2)) * Math.cos(i * 0.35 + side);
     rxs.push(armRX(worldY) * fold * asym);
     rzs.push(armRZ(worldY) * fold / asym);
   }
@@ -331,16 +331,16 @@ export function buildLeg(
     const foldMask = smoothstep(0.245, 0.3, worldY);
     const fold =
       1 + foldMask * (
-      0.062 * Math.exp(-Math.pow((worldY - 0.545) / 0.08, 2)) * Math.sin(i * 0.56 + (side > 0 ? 0.4 : 1.5)) +
-      0.062 * Math.exp(-Math.pow((worldY - 0.335) / 0.075, 2)) * Math.sin(i * 0.72 + 0.4) +
-      0.022 * Math.exp(-Math.pow((worldY - 0.385) / 0.04, 2)) * Math.sin(i * 1.08 + side * 0.7) +
-      0.026 * Math.exp(-Math.pow((worldY - 0.315) / 0.04, 2)) * Math.sin(i * 0.94 + 1.4) +
-      0.035 * Math.exp(-Math.pow((worldY - 0.755) / 0.09, 2)) * Math.sin(i * 0.45 + 1.3) +
-      0.025 * Math.exp(-Math.pow((worldY - 0.86) / 0.06, 2)) * Math.sin(i * 0.68 + side * 0.5));
+      0.022 * Math.exp(-Math.pow((worldY - 0.545) / 0.08, 2)) * Math.sin(i * 0.56 + (side > 0 ? 0.4 : 1.5)) +
+      0.02 * Math.exp(-Math.pow((worldY - 0.335) / 0.075, 2)) * Math.sin(i * 0.72 + 0.4) +
+      0.009 * Math.exp(-Math.pow((worldY - 0.385) / 0.04, 2)) * Math.sin(i * 1.08 + side * 0.7) +
+      0.011 * Math.exp(-Math.pow((worldY - 0.315) / 0.04, 2)) * Math.sin(i * 0.94 + 1.4) +
+      0.015 * Math.exp(-Math.pow((worldY - 0.755) / 0.09, 2)) * Math.sin(i * 0.45 + 1.3) +
+      0.011 * Math.exp(-Math.pow((worldY - 0.86) / 0.06, 2)) * Math.sin(i * 0.68 + side * 0.5));
     const asym =
       1 + foldMask * (
-      0.035 * Math.exp(-Math.pow((worldY - 0.335) / 0.12, 2)) * Math.cos(i * 0.55 + side * 0.8) +
-      0.02 * Math.exp(-Math.pow((worldY - 0.55) / 0.09, 2)) * Math.cos(i * 0.5 + side * 0.4));
+      0.014 * Math.exp(-Math.pow((worldY - 0.335) / 0.12, 2)) * Math.cos(i * 0.55 + side * 0.8) +
+      0.008 * Math.exp(-Math.pow((worldY - 0.55) / 0.09, 2)) * Math.cos(i * 0.5 + side * 0.4));
     rxs.push(legRX(worldY) * fold * asym);
     rzs.push(legRZ(worldY) * fold / asym);
   }

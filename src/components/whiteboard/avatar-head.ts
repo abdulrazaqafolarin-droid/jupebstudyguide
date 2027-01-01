@@ -672,12 +672,14 @@ function makeHairBlobGeometry(variant = 0): THREE.BufferGeometry {
 }
 
 function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
-  const centerY = 0.148;
+  const centerY = 0.15;
   const centerZ = -0.002;
   // High-top silhouette: taller on the crown, tighter on the sides so the
-  // skin fade reads between the coil belt and the ears.
-  const rx = 0.144;
-  const ry = 0.156;
+  // skin fade reads between the coil belt and the ears. The shell sits a
+  // touch wider than the cap so the denser, smaller curls keep their volume.
+  const rx = 0.148;
+  const ry = 0.162;
+  const shell = 0.965;
   // Slightly deeper than the crown ellipsoid so the cap clears the back of
   // the skull all the way down to the coil belt.
   const rz = 0.155;
@@ -709,7 +711,7 @@ function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
   // above the ear line and nape, feathering softly at both lateral ends.
   const fadeStart = 1.4;
   const fadeEnd = Math.PI * 2 - 1.4;
-  const skinTone = new THREE.Color(0x8f553d);
+  const skinTone = new THREE.Color(0x8d5842);
   const stubble = new THREE.Color(0x3a2418);
   const fadeGeo = makeParametricGeometry(64, 18, (u, v) => {
     const theta = fadeStart + (fadeEnd - fadeStart) * u;
@@ -744,20 +746,20 @@ function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
     jitter: number;
     spans: Array<[number, number, number]>;
   }> = [
-    { phi: 0.08, radius: 0.036, jitter: 0, spans: [[0, TAU, 1]] },
-    { phi: 0.3, radius: 0.035, jitter: 0.03, spans: [[0, TAU, 8]] },
-    { phi: 0.55, radius: 0.034, jitter: 0.04, spans: [[0, TAU, 12]] },
-    { phi: 0.8, radius: 0.033, jitter: 0.045, spans: [[0, TAU, 17]] },
-    { phi: 1.03, radius: 0.031, jitter: 0.045, spans: [[0, TAU, 21]] },
-    { phi: 1.24, radius: 0.029, jitter: 0.04, spans: [[0, TAU, 24]] },
+    { phi: 0.08, radius: 0.03, jitter: 0, spans: [[0, TAU, 1]] },
+    { phi: 0.3, radius: 0.029, jitter: 0.03, spans: [[0, TAU, 10]] },
+    { phi: 0.55, radius: 0.028, jitter: 0.04, spans: [[0, TAU, 15]] },
+    { phi: 0.8, radius: 0.027, jitter: 0.045, spans: [[0, TAU, 21]] },
+    { phi: 1.03, radius: 0.026, jitter: 0.045, spans: [[0, TAU, 26]] },
+    { phi: 1.24, radius: 0.0245, jitter: 0.04, spans: [[0, TAU, 30]] },
     // Fringe along the forehead hairline.
-    { phi: 1.4, radius: 0.028, jitter: 0.032, spans: [[-1.8, 1.8, 16]] },
+    { phi: 1.4, radius: 0.0235, jitter: 0.032, spans: [[-1.8, 1.8, 20]] },
     // Coil belt: temples, sides and back, five staggered rings.
-    { phi: 1.56, radius: 0.027, jitter: 0.034, spans: [[-Math.PI, -0.46, 19], [0.46, Math.PI, 19]] },
-    { phi: 1.72, radius: 0.027, jitter: 0.032, spans: [[-Math.PI, -0.72, 19], [0.72, Math.PI, 19]] },
-    { phi: 1.88, radius: 0.026, jitter: 0.03, spans: [[-Math.PI, -0.95, 18], [0.95, Math.PI, 18]] },
-    { phi: 2.04, radius: 0.025, jitter: 0.028, spans: [[-Math.PI, -1.25, 13], [1.25, Math.PI, 13]] },
-    { phi: 2.2, radius: 0.024, jitter: 0.026, spans: [[-Math.PI, -1.55, 10], [1.55, Math.PI, 10]] },
+    { phi: 1.56, radius: 0.023, jitter: 0.034, spans: [[-Math.PI, -0.46, 23], [0.46, Math.PI, 23]] },
+    { phi: 1.72, radius: 0.0225, jitter: 0.032, spans: [[-Math.PI, -0.72, 23], [0.72, Math.PI, 23]] },
+    { phi: 1.88, radius: 0.022, jitter: 0.03, spans: [[-Math.PI, -0.95, 22], [0.95, Math.PI, 22]] },
+    { phi: 2.04, radius: 0.0215, jitter: 0.028, spans: [[-Math.PI, -1.25, 16], [1.25, Math.PI, 16]] },
+    { phi: 2.2, radius: 0.021, jitter: 0.026, spans: [[-Math.PI, -1.55, 12], [1.55, Math.PI, 12]] },
   ];
   let blobIndex = 0;
   for (const tier of TIERS) {
@@ -775,15 +777,15 @@ function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
         while (theta < -Math.PI) theta += TAU;
         const sinPhi = Math.sin(phi);
         const point = new THREE.Vector3(
-          rx * 0.95 * sinPhi * Math.sin(theta),
-          centerY + ry * 0.95 * Math.cos(phi),
-          centerZ + rz * 0.95 * sinPhi * Math.cos(theta),
+          rx * shell * sinPhi * Math.sin(theta),
+          centerY + ry * shell * Math.cos(phi),
+          centerZ + rz * shell * sinPhi * Math.cos(theta),
         );
         const normal = new THREE.Vector3().copy(point).sub(scalpCenter).normalize();
         const quat = new THREE.Quaternion().setFromUnitVectors(up, normal);
         const twist = new THREE.Quaternion().setFromAxisAngle(up, (blobIndex % 13) * 0.57 + theta * 0.4);
         quat.multiply(twist);
-        const radius = tier.radius * (0.74 + 0.48 * (0.5 + 0.5 * Math.sin(seed * 3.7)));
+        const radius = tier.radius * (0.7 + 0.56 * (0.5 + 0.5 * Math.sin(seed * 3.7)));
         // Push each curl a little in or out along the scalp normal so the
         // silhouette breaks into distinct clumps instead of a smooth helmet.
         point.addScaledVector(normal, Math.sin(seed * 5.3) * 0.008);

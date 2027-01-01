@@ -305,16 +305,50 @@ export function buildShoe(materials: AvatarMaterials, side: number): THREE.Group
     }
   }
 
-  // Side quarter panel seams skimming the lower shaft and forefoot.
+  // Side quarter and heel panel seams traced along the shaft surface itself
+  // (ellipse angle `phi` measured from the side apex, negative toward heel)
+  // so the piping hugs the high-top instead of floating off it when the foot
+  // tilts.
+  const shaftAt = (y: number) => {
+    const keys = shaftStations;
+    if (y <= keys[0].y) return keys[0];
+    const last = keys[keys.length - 1];
+    if (y >= last.y) return last;
+    for (let i = 0; i < keys.length - 1; i += 1) {
+      const a = keys[i];
+      const b = keys[i + 1];
+      if (y >= a.y && y <= b.y) {
+        const t = (y - a.y) / (b.y - a.y);
+        return {
+          y,
+          rx: a.rx + (b.rx - a.rx) * t,
+          rzFront: a.rzFront + (b.rzFront - a.rzFront) * t,
+          rzBack: a.rzBack + (b.rzBack - a.rzBack) * t,
+          zCenter: (a.zCenter ?? 0) + ((b.zCenter ?? 0) - (a.zCenter ?? 0)) * t,
+        };
+      }
+    }
+    return last;
+  };
+  const onShaft = (s: number, y: number, phiDeg: number, offset = 0.0012): Vec3 => {
+    const st = shaftAt(y);
+    const phi = (phiDeg * Math.PI) / 180;
+    const rz = Math.sin(phi) >= 0 ? st.rzFront : st.rzBack;
+    return [
+      s * Math.cos(phi) * (st.rx + offset),
+      y,
+      (st.zCenter ?? 0) + Math.sin(phi) * (rz + offset),
+    ];
+  };
   for (const s of [-1, 1]) {
     const quarterPath: Vec3[] = [
-      [s * 0.045, 0.038, -0.018],
-      [s * 0.048, 0.0, -0.02],
-      [s * 0.05, -0.048, -0.008],
-      [s * 0.051, -0.088, 0.026],
-      [s * 0.048, -0.105, 0.064],
-      [s * 0.041, -0.113, 0.098],
-    ];
+      [0.036, 10],
+      [0.014, 8],
+      [-0.016, 6],
+      [-0.05, 8],
+      [-0.08, 14],
+      [-0.1, 20],
+    ].map(([y, phi]) => onShaft(s, y, phi));
     shoe.add(
       new THREE.Mesh(
         makeTubeAlongPath(quarterPath, 0.0013, 30, 6, new THREE.Vector3(0, 0, 1)),
@@ -322,11 +356,12 @@ export function buildShoe(materials: AvatarMaterials, side: number): THREE.Group
       ),
     );
     const heelSeam: Vec3[] = [
-      [s * 0.038, -0.102, -0.068],
-      [s * 0.047, -0.06, -0.067],
-      [s * 0.047, -0.01, -0.064],
-      [s * 0.044, 0.034, -0.06],
-    ];
+      [-0.1, -74],
+      [-0.062, -64],
+      [-0.02, -56],
+      [0.016, -50],
+      [0.034, -46],
+    ].map(([y, phi]) => onShaft(s, y, phi));
     shoe.add(
       new THREE.Mesh(
         makeTubeAlongPath(heelSeam, 0.0013, 22, 6, new THREE.Vector3(0, 0, 1)),

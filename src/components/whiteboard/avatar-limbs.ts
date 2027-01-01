@@ -404,19 +404,25 @@ export function buildLeg(
   mesh.frustumCulled = false;
   parent.add(mesh);
 
+  // Snug jogger cuff gathered over the shoe collar. It hangs from the knee
+  // (shin-aligned) rather than the ankle bone, so a pitched or turned foot
+  // never swings the trouser hem out like a flap; the sneaker collar simply
+  // peeks out beneath it.
   const cuff = new THREE.Mesh(
     makeRibbedBandGeometry(
       [
-        { y: 0.032, rx: 0.047, rzFront: 0.049, rzBack: 0.049, zCenter: LEG_CENTER_Z },
-        { y: 0.054, rx: 0.049, rzFront: 0.051, rzBack: 0.051, zCenter: LEG_CENTER_Z },
-        { y: 0.078, rx: 0.049, rzFront: 0.051, rzBack: 0.051, zCenter: LEG_CENTER_Z },
-        { y: 0.098, rx: 0.047, rzFront: 0.049, rzBack: 0.049, zCenter: LEG_CENTER_Z },
+        { y: 0.036, rx: 0.05, rzFront: 0.054, rzBack: 0.052, zCenter: -0.009 },
+        { y: 0.054, rx: 0.052, rzFront: 0.056, rzBack: 0.054, zCenter: -0.007 },
+        { y: 0.078, rx: 0.051, rzFront: 0.055, rzBack: 0.053, zCenter: -0.004 },
+        { y: 0.102, rx: 0.052, rzFront: 0.056, rzBack: 0.054, zCenter: -0.001 },
+        { y: 0.124, rx: 0.054, rzFront: 0.058, rzBack: 0.056, zCenter: 0.001 },
       ],
-      { radialSegments: 128, ySegments: 10, ribs: 34, ribDepth: 0.0024, capBottom: false, capTop: false },
+      { radialSegments: 120, ySegments: 12, ribs: 30, ribDepth: 0.0055, capBottom: false, capTop: false },
     ),
     materials.ribbed,
   );
-  ankle.add(cuff);
+  cuff.position.set(0, -LOWER_LEG, 0);
+  knee.add(cuff);
 
   const shoe = buildShoe(materials, side);
   ankle.add(shoe);

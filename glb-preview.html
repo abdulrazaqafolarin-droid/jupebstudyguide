@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RUTEX GLB Preview</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #b9c5d3; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+      import {
+        RUTEX_GLB_URL,
+        applyRutexRefinements,
+        addRutexLightRig,
+      } from "/src/components/whiteboard/rutex-glb-materials.ts";
+
+      const params = new URLSearchParams(location.search);
+      const dist = Number(params.get("dist") ?? 3.86);
+      const cy = Number(params.get("cy") ?? 0);
+      const cx = Number(params.get("cx") ?? 0);
+      const yaw = Number(params.get("yaw") ?? 0);
+      const pitch = Number(params.get("pitch") ?? 0);
+      const fov = Number(params.get("fov") ?? 32);
+      const raw = params.get("raw") === "1";
+      const src = RUTEX_GLB_URL + "?v=" + Date.now();
+      const only = (params.get("only") ?? "").split(",").filter(Boolean);
+      const hide = (params.get("hide") ?? "").split(",").filter(Boolean);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(1);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(params.get("bg") ?? "#b9c5d3");
+
+      const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, 0.05, 30);
+      camera.position.set(cx + Math.sin(yaw) * dist, cy + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
+      camera.lookAt(cx, cy, 0);
+
+      addRutexLightRig(scene);
+
+      const loader = new GLTFLoader();
+      loader.load(src, (gltf) => {
+        scene.add(gltf.scene);
+        let applied = 0;
+        gltf.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          if (only.length && !only.includes(o.name)) o.visible = false;
+          if (hide.includes(o.name)) o.visible = false;
+        });
+        if (!raw) applied = applyRutexRefinements(gltf.scene);
+        renderer.render(scene, camera);
+        requestAnimationFrame(() => renderer.render(scene, camera));
+        const names = [];
+        gltf.scene.traverse((o) => { if (o.isMesh) names.push(o.name); });
+        document.title = "LOADED mats=" + applied + " parts=" + names.length;
+      }, undefined, (err) => { document.title = "LOAD ERROR " + err.message; });
+      renderer.render(scene, camera);
+    </script>
+  </body>
+</html>

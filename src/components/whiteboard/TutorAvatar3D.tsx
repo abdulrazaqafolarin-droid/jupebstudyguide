@@ -134,7 +134,7 @@ function smoothDampVec3(
 const FINGER_CURLS: Record<FingerMode, [number, number, number, number]> = {
   point: [0.02, 1.22, 1.28, 1.3],
   open: [-0.06, -0.05, -0.04, -0.03],
-  relaxed: [0.24, 0.3, 0.36, 0.42],
+  relaxed: [0.36, 0.44, 0.52, 0.6],
   curl: [1.0, 1.12, 1.18, 1.22],
 };
 

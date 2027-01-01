@@ -48,11 +48,19 @@ function radiiAlong(control: number[], samples: number): number[] {
   });
 }
 
-function makeRoll(path: Vec3[], radii: number[], material: THREE.Material): THREE.Mesh {
-  const pts = sampleCatmullRom(path, 44);
-  const rr = radiiAlong(radii, pts.length);
-  const geometry = makeSweepGeometry(pts, rr, rr, {
-    radialSegments: 14,
+// Sweep a flattened, plush section along a path: `thickness` runs along the
+// initial axis (body normal at the chest V) and `width` across the fold.
+function makeBand(
+  path: Vec3[],
+  thickness: number[],
+  width: number[],
+  material: THREE.Material,
+): THREE.Mesh {
+  const pts = sampleCatmullRom(path, 56);
+  const ra = radiiAlong(thickness, pts.length);
+  const rb = radiiAlong(width, pts.length);
+  const geometry = makeSweepGeometry(pts, ra, rb, {
+    radialSegments: 18,
     initialAxis: new THREE.Vector3(0, 0, 1),
   });
   geometry.translate(0, -HIP_Y, 0);
@@ -161,17 +169,41 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
   hoodGroup.position.copy(hoodPivot);
   const back = makeLoftGeometry(
     [
-      { y: 1.335, rx: 0.15, rzFront: 0.05, rzBack: 0.053, zCenter: -0.09 },
-      { y: 1.41, rx: 0.174, rzFront: 0.06, rzBack: 0.08, zCenter: -0.075 },
-      { y: 1.49, rx: 0.154, rzFront: 0.055, rzBack: 0.094, zCenter: -0.064 },
-      { y: 1.54, rx: 0.122, rzFront: 0.045, rzBack: 0.086, zCenter: -0.056 },
-      { y: 1.572, rx: 0.084, rzFront: 0.032, rzBack: 0.064, zCenter: -0.05 },
-      { y: 1.592, rx: 0.044, rzFront: 0.018, rzBack: 0.036, zCenter: -0.048 },
+      { y: 1.36, rx: 0.16, rzFront: 0.022, rzBack: 0.036, zCenter: -0.102 },
+      { y: 1.41, rx: 0.174, rzFront: 0.036, rzBack: 0.056, zCenter: -0.09 },
+      { y: 1.46, rx: 0.158, rzFront: 0.042, rzBack: 0.068, zCenter: -0.074 },
+      { y: 1.505, rx: 0.128, rzFront: 0.04, rzBack: 0.064, zCenter: -0.064 },
+      { y: 1.535, rx: 0.092, rzFront: 0.034, rzBack: 0.054, zCenter: -0.068 },
+      { y: 1.552, rx: 0.05, rzFront: 0.022, rzBack: 0.036, zCenter: -0.078 },
     ],
     { radialSegments: 40, ySegments: 28, capBottom: true, capTop: true },
   );
   back.translate(-hoodPivot.x, -(hoodPivot.y + HIP_Y), -hoodPivot.z);
   hoodGroup.add(new THREE.Mesh(back, materials.hoodie));
+  // Rolled hem along the lower edge of the resting hood so the loft base
+  // tucks into the back as a soft folded seam instead of a cut edge.
+  {
+    const hemPath: Vec3[] = [];
+    for (let i = 0; i <= 10; i += 1) {
+      const a = -1.32 + (i / 10) * 2.64;
+      hemPath.push([
+        0.16 * Math.sin(a),
+        1.365 - (hoodPivot.y + HIP_Y),
+        -0.103 - 0.041 * Math.cos(a) - hoodPivot.z,
+      ]);
+    }
+    const hemPts = sampleCatmullRom(hemPath, 30);
+    const hemRadii = hemPts.map((_, i) => 0.0028 + 0.0044 * Math.pow(Math.sin(Math.PI * (i / (hemPts.length - 1))), 0.55));
+    hoodGroup.add(
+      new THREE.Mesh(
+        makeSweepGeometry(hemPts, hemRadii, hemRadii, {
+          radialSegments: 10,
+          initialAxis: new THREE.Vector3(0, 0, 1),
+        }),
+        materials.hoodie,
+      ),
+    );
+  }
   parent.add(hoodGroup);
   const hoodBack = createClothPendulum(hoodGroup, hoodPivot, 0.115, {
     gravityFollow: false,
@@ -182,88 +214,41 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
     maxZ: 0.034,
   });
 
-  // Folded hood rim: starts at the V on the upper chest, rests low and plush
-  // along the shoulders, then wraps up behind the neck toward the jawline.
-  parent.add(
-    makeRoll(
-      [
-        [-0.027, 1.466, 0.146],
-        [-0.055, 1.478, 0.14],
-        [-0.076, 1.494, 0.122],
-        [-0.086, 1.512, 0.09],
-        [-0.08, 1.532, 0.048],
-        [-0.068, 1.552, 0.0],
-        [-0.048, 1.572, -0.048],
-        [0, 1.586, -0.088],
-        [0.048, 1.572, -0.048],
-        [0.068, 1.552, 0.0],
-        [0.08, 1.532, 0.048],
-        [0.086, 1.512, 0.09],
-        [0.076, 1.494, 0.122],
-        [0.055, 1.478, 0.14],
-        [0.027, 1.466, 0.146],
-      ],
-      [0.006, 0.0082, 0.0102, 0.0112, 0.0112, 0.0112, 0.0112, 0.012, 0.0112, 0.0112, 0.0112, 0.0112, 0.0102, 0.0082, 0.006],
-      materials.hoodie,
-    ),
-  );
-  // Shaded inner fold peeking beneath the outer roll around the V opening.
-  parent.add(
-    makeRoll(
-      [
-        [-0.02, 1.457, 0.14],
-        [-0.043, 1.466, 0.134],
-        [-0.06, 1.482, 0.116],
-        [-0.07, 1.498, 0.086],
-        [-0.067, 1.518, 0.046],
-        [-0.055, 1.538, 0.0],
-        [-0.038, 1.556, -0.044],
-        [0, 1.57, -0.084],
-        [0.038, 1.556, -0.044],
-        [0.055, 1.538, 0.0],
-        [0.067, 1.518, 0.046],
-        [0.07, 1.498, 0.086],
-        [0.06, 1.482, 0.116],
-        [0.043, 1.466, 0.134],
-        [0.02, 1.457, 0.14],
-      ],
-      [0.0048, 0.006, 0.0072, 0.008, 0.008, 0.008, 0.008, 0.0088, 0.008, 0.008, 0.008, 0.008, 0.0072, 0.006, 0.0048],
-      materials.hoodieShade,
-    ),
-  );
-  // Soft hood folds spilling from the sides of the rim onto the shoulders and
-  // upper chest, one broad fold with a smaller crease above it per side.
-  for (const s of [-1, 1]) {
-    parent.add(
-      makeRoll(
-        [
-          [s * 0.078, 1.492, 0.114],
-          [s * 0.114, 1.472, 0.096],
-          [s * 0.15, 1.44, 0.06],
-          [s * 0.176, 1.398, 0.026],
-        ],
-        [0.006, 0.014, 0.018, 0.006],
-        materials.hoodie,
-      ),
-    );
-    parent.add(
-      makeRoll(
-        [
-          [s * 0.058, 1.496, 0.122],
-          [s * 0.092, 1.478, 0.106],
-          [s * 0.122, 1.45, 0.082],
-        ],
-        [0.004, 0.011, 0.006],
-        materials.hoodieShade,
-      ),
-    );
-  }
+  // Folded cowl collar: a plush flattened hood edge whose two ends cross at
+  // the V on the upper chest, flare out over the shoulders and sweep up and
+  // around the neck opening before tucking into the resting hood behind.
+  const cowlHalf: Vec3[] = [
+    [0.006, 1.452, 0.137],
+    [-0.026, 1.458, 0.135],
+    [-0.062, 1.467, 0.126],
+    [-0.098, 1.477, 0.106],
+    [-0.12, 1.489, 0.074],
+    [-0.115, 1.501, 0.046],
+    [-0.105, 1.513, 0.016],
+    [-0.094, 1.527, -0.02],
+    [-0.07, 1.539, -0.048],
+    [-0.046, 1.548, -0.07],
+    [-0.02, 1.553, -0.082],
+    [0, 1.555, -0.088],
+  ];
+  const cowlMirror = (point: Vec3): Vec3 => [-point[0], point[1], point[2]];
+  const cowlPath: Vec3[] = [
+    ...cowlHalf,
+    ...cowlHalf
+      .slice(0, -1)
+      .reverse()
+      .map(cowlMirror),
+  ];
+  const cowlThinHalf = [0.006, 0.0085, 0.0105, 0.0118, 0.0122, 0.012, 0.0116, 0.0114, 0.0115, 0.0118, 0.012, 0.012];
+  const cowlWideHalf = [0.007, 0.014, 0.022, 0.03, 0.034, 0.034, 0.032, 0.03, 0.028, 0.026, 0.024, 0.022];
+  const mirrorProfile = (half: number[]) => [...half, ...half.slice(0, -1).reverse()];
+  parent.add(makeBand(cowlPath, mirrorProfile(cowlThinHalf), mirrorProfile(cowlWideHalf), materials.hoodie));
 
   const drawstrings: ClothRig["drawstrings"] = [];
-  const anchorY = 1.445;
+  const anchorY = 1.452;
   for (const s of [-1, 1]) {
-    const xAt = (y: number) => s * (0.0255 + (anchorY - y) * 0.012);
-    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.016;
+    const xAt = (y: number) => s * (0.027 + (anchorY - y) * 0.05);
+    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.012;
     const anchor = new THREE.Vector3(xAt(anchorY), anchorY - HIP_Y, zAt(anchorY));
     const pivot = new THREE.Group();
     pivot.name = s < 0 ? "rutex-drawstring-right" : "rutex-drawstring-left";
@@ -275,7 +260,7 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
     ];
 
     const stringPath: Vec3[] = [];
-    for (const y of [anchorY, anchorY - 0.014, anchorY - 0.031, anchorY - 0.048, anchorY - 0.062]) {
+    for (const y of [anchorY, anchorY - 0.012, anchorY - 0.026, anchorY - 0.04, anchorY - 0.054]) {
       stringPath.push(relative([xAt(y), y - HIP_Y, zAt(y)]));
     }
     pivot.add(
@@ -285,7 +270,7 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
       ),
     );
     const tipPath: Vec3[] = [];
-    for (const y of [1.38, 1.368, 1.355]) {
+    for (const y of [1.406, 1.398, 1.388]) {
       tipPath.push(relative([xAt(y), y - HIP_Y, zAt(y) + 0.001]));
     }
     pivot.add(
@@ -304,7 +289,7 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
     pivot.add(eyeletRing);
     parent.add(pivot);
     drawstrings.push(
-      createClothPendulum(pivot, anchor, anchorY - 1.355, {
+      createClothPendulum(pivot, anchor, anchorY - 1.388, {
         gravityFollow: true,
         damping: 0.26,
         airDrag: 2.6,
@@ -320,11 +305,11 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
 function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
   const geometry = makeLoftGeometry(
     [
-      { y: 1.4, rx: 0.08, rzFront: 0.068, rzBack: 0.074, zCenter: -0.014 },
-      { y: 1.44, rx: 0.071, rzFront: 0.062, rzBack: 0.068, zCenter: -0.014 },
-      { y: 1.49, rx: 0.064, rzFront: 0.058, rzBack: 0.064, zCenter: -0.014 },
-      { y: 1.54, rx: 0.061, rzFront: 0.056, rzBack: 0.063, zCenter: -0.016 },
-      { y: 1.6, rx: 0.062, rzFront: 0.057, rzBack: 0.065, zCenter: -0.01 },
+      { y: 1.4, rx: 0.083, rzFront: 0.07, rzBack: 0.076, zCenter: -0.014 },
+      { y: 1.44, rx: 0.075, rzFront: 0.065, rzBack: 0.07, zCenter: -0.014 },
+      { y: 1.49, rx: 0.068, rzFront: 0.061, rzBack: 0.066, zCenter: -0.014 },
+      { y: 1.54, rx: 0.066, rzFront: 0.06, rzBack: 0.065, zCenter: -0.016 },
+      { y: 1.6, rx: 0.067, rzFront: 0.061, rzBack: 0.067, zCenter: -0.01 },
     ],
     { radialSegments: 28, ySegments: 18, capBottom: true, capTop: true },
   );
@@ -381,10 +366,10 @@ export function buildBody(materials: AvatarMaterials): BodyRig {
   makeNeck(materials, torso);
 
   // Chest logo decal conforming to the hoodie chest and preserving aspect.
-  const chestWidth = 0.201;
+  const chestWidth = 0.19;
   const chestHeight = chestWidth / LOGO_ASPECT;
   const chestCenterX = 0.002;
-  const chestCenterY = 1.3085;
+  const chestCenterY = 1.336;
   const chestLogo = new THREE.Mesh(
     makeParametricGeometry(26, 18, (u, v) => {
       const x = chestCenterX + (u * 2 - 1) * (chestWidth * 0.5);

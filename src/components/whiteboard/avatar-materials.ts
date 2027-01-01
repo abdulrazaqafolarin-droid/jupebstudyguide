@@ -3,6 +3,7 @@ import { makeFabricBumpTexture, makeIrisTexture, makeTongueMarkTexture } from ".
 
 export interface AvatarMaterials {
   skin: THREE.MeshPhysicalMaterial;
+  skinFace: THREE.MeshPhysicalMaterial;
   skinPatch: THREE.MeshPhysicalMaterial;
   skinEarInner: THREE.MeshPhysicalMaterial;
   skinCrease: THREE.MeshStandardMaterial;
@@ -59,18 +60,25 @@ export function makeAvatarMaterials(): AvatarMaterials {
     });
 
   const skin = new THREE.MeshPhysicalMaterial({
-    color: 0xa76b4b,
-    roughness: 0.52,
+    color: 0x8d5842,
+    roughness: 0.58,
     metalness: 0,
-    clearcoat: 0.04,
-    clearcoatRoughness: 0.55,
-    sheen: 0.14,
-    sheenColor: new THREE.Color(0xc98d70),
-    sheenRoughness: 0.82,
+    clearcoat: 0.03,
+    clearcoatRoughness: 0.6,
+    sheen: 0.1,
+    sheenColor: new THREE.Color(0xb2765b),
+    sheenRoughness: 0.84,
   });
+
+  // Face version of the skin material that multiplies per-vertex blush and
+  // shading painted into the head geometry.
+  const skinFace = skin.clone();
+  skinFace.vertexColors = true;
 
   const skinPatch = skin.clone();
   skinPatch.side = THREE.DoubleSide;
+  // Eyelid skin reads a touch deeper and warmer than the cheek plane.
+  skinPatch.color = new THREE.Color(0x875340);
 
   const logoOptions: THREE.MeshStandardMaterialParameters = {
     color: 0xffffff,
@@ -86,34 +94,37 @@ export function makeAvatarMaterials(): AvatarMaterials {
 
   return {
     skin,
+    skinFace,
     skinPatch,
     skinEarInner: new THREE.MeshPhysicalMaterial({
-      color: 0x81503c,
-      roughness: 0.62,
+      color: 0x6e4030,
+      roughness: 0.64,
       metalness: 0,
-      sheen: 0.14,
-      sheenColor: new THREE.Color(0xa26a52),
+      sheen: 0.1,
+      sheenColor: new THREE.Color(0x93604a),
+      side: THREE.DoubleSide,
     }),
-    skinCrease: new THREE.MeshStandardMaterial({ color: 0x784735, roughness: 0.72 }),
+    skinCrease: new THREE.MeshStandardMaterial({ color: 0x6a3d2d, roughness: 0.74 }),
     hairCap: new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.9,
+      roughness: 0.92,
       metalness: 0,
       side: THREE.DoubleSide,
     }),
     curl: new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.78,
+      roughness: 0.94,
       metalness: 0,
+      envMapIntensity: 0.38,
       side: THREE.DoubleSide,
     }),
-    hoodie: clothPhysical(0xeae4da, 0.86, 0.42, 0.0011),
-    hoodieShade: clothPhysical(0xdcd6cb, 0.9, 0.3, 0.001),
-    ribbed: clothPhysical(0xded8cd, 0.88, 0.34, 0.001),
-    pants: clothPhysical(0xe6e1d8, 0.87, 0.38, 0.001),
-    seam: new THREE.MeshStandardMaterial({ color: 0xc8c3ba, roughness: 0.9 }),
+    hoodie: clothPhysical(0xded8ce, 0.86, 0.4, 0.0011),
+    hoodieShade: clothPhysical(0xd1cbc0, 0.9, 0.28, 0.001),
+    ribbed: clothPhysical(0xd4cec3, 0.88, 0.32, 0.001),
+    pants: clothPhysical(0xdcd6cc, 0.87, 0.36, 0.001),
+    seam: new THREE.MeshStandardMaterial({ color: 0xbcb6ac, roughness: 0.9 }),
     shoeWhite: new THREE.MeshPhysicalMaterial({
       color: 0xefeee9,
       roughness: 0.54,
@@ -141,24 +152,24 @@ export function makeAvatarMaterials(): AvatarMaterials {
     outsole: new THREE.MeshStandardMaterial({ color: 0xcfccc5, roughness: 0.82 }),
     lace: new THREE.MeshStandardMaterial({ color: 0xf1efea, roughness: 0.88 }),
     eyeWhite: new THREE.MeshPhysicalMaterial({
-      color: 0xe6ddd2,
-      roughness: 0.32,
+      color: 0x8d7865,
+      roughness: 0.55,
       metalness: 0,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.18,
+      clearcoat: 0.06,
+      clearcoatRoughness: 0.34,
     }),
     iris: new THREE.MeshPhysicalMaterial({
       map: irisMap ?? undefined,
-      color: irisMap ? 0xffffff : 0x5a361e,
-      roughness: 0.22,
+      color: irisMap ? 0xffffff : 0x55331d,
+      roughness: 0.24,
       metalness: 0,
-      clearcoat: 0.34,
-      clearcoatRoughness: 0.12,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.14,
     }),
     catchlight: new THREE.MeshBasicMaterial({ color: 0xfdf6ec, toneMapped: false }),
     brow: new THREE.MeshStandardMaterial({
-      color: 0x1c110b,
-      roughness: 0.8,
+      color: 0x3a2517,
+      roughness: 0.86,
       metalness: 0,
       side: THREE.DoubleSide,
     }),
@@ -168,14 +179,14 @@ export function makeAvatarMaterials(): AvatarMaterials {
       metalness: 0,
     }),
     lipUpper: new THREE.MeshStandardMaterial({
-      color: 0x8f5847,
-      roughness: 0.58,
+      color: 0x743c2f,
+      roughness: 0.68,
       metalness: 0,
       side: THREE.DoubleSide,
     }),
     lipLower: new THREE.MeshStandardMaterial({
-      color: 0x9c6450,
-      roughness: 0.5,
+      color: 0x87483a,
+      roughness: 0.64,
       metalness: 0,
       side: THREE.DoubleSide,
     }),

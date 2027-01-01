@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rutex Avatar Studio</title>
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 35%, #dfe6ee 0%, #b9c5d3 55%, #8e9cae 100%);
+      }
+      #root canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+      }
+      #hud {
+        position: fixed;
+        left: 12px;
+        bottom: 10px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: rgba(16, 22, 32, 0.55);
+        color: #eef2f7;
+        font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+        pointer-events: none;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="hud"></div>
+    <script type="module" src="/src/avatar-studio.tsx"></script>
+  </body>
+</html>

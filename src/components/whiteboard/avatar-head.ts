@@ -12,15 +12,16 @@ const HEAD_TOP = 0.205;
 const HEAD_BOTTOM = 0.149;
 const HEAD_SCALE = 0.98;
 
-// Vertical landmarks of the face, in head-local space. The eyes and brows sit
-// low beneath a tall forehead, leaving the short, rounded lower face and wide
-// cheeks of the reference sculpt.
-const EYE_X = 0.0615;
-const EYE_Y = 0.01;
-const BROW_Y = 0.055;
-const NOSE_Y = -0.045;
-const MOUTH_Y = -0.088;
-const EAR_Y = -0.022;
+// Vertical landmarks of the face, in head-local space. Measured against the
+// reference portrait (as fractions of the hairline-to-chin height): eyes 42%,
+// brow centre ~21%, nose base 65%, mouth line ~73%, which keeps the forehead
+// compact and gives the mouth room above a soft chin.
+const EYE_X = 0.06;
+const EYE_Y = 0.031;
+const BROW_Y = 0.087;
+const NOSE_Y = -0.024;
+const MOUTH_Y = -0.053;
+const EAR_Y = -0.016;
 const HAIRLINE_Y = 0.16;
 
 function headT(y: number): number {
@@ -32,35 +33,41 @@ function faceBump(x: number, y: number): number {
   const gy = (cy: number, sy: number) => Math.exp(-Math.pow((y - cy) / sy, 2));
   let bump = 0;
   // Soft eye sockets below a gentle brow ridge.
-  for (const s of [-1, 1]) bump -= 0.0065 * gx(s * EYE_X, 0.034) * gy(EYE_Y + 0.002, 0.025);
-  for (const s of [-1, 1]) bump += 0.004 * gx(s * 0.06, 0.055) * gy(BROW_Y + 0.008, 0.017);
+  for (const s of [-1, 1]) bump -= 0.0038 * gx(s * EYE_X, 0.035) * gy(EYE_Y + 0.002, 0.022);
+  for (const s of [-1, 1]) bump += 0.0034 * gx(s * 0.058, 0.056) * gy(BROW_Y + 0.012, 0.018);
   // Full round cheeks and soft apples beside the mouth.
-  for (const s of [-1, 1]) bump += 0.0074 * gx(s * 0.095, 0.038) * gy(-0.032, 0.036);
-  for (const s of [-1, 1]) bump += 0.0036 * gx(s * 0.064, 0.038) * gy(MOUTH_Y + 0.011, 0.032);
-  // Nose: narrow bridge, compact button tip, rounded alar wings and nostrils.
-  bump += 0.0115 * gx(0, 0.0135) * gy(NOSE_Y + 0.022, 0.038);
-  bump += 0.044 * gx(0, 0.0235) * gy(NOSE_Y, 0.021);
-  for (const s of [-1, 1]) bump += 0.016 * gx(s * 0.0285, 0.0155) * gy(NOSE_Y - 0.006, 0.0155);
-  bump += 0.009 * gx(0, 0.0088) * gy(NOSE_Y - 0.012, 0.007);
-  for (const s of [-1, 1]) bump -= 0.0044 * gx(s * 0.0175, 0.0078) * gy(NOSE_Y - 0.014, 0.0054);
-  for (const s of [-1, 1]) bump -= 0.0018 * gx(s * 0.024, 0.0063) * gy(NOSE_Y - 0.010, 0.008);
-  bump -= 0.0016 * gx(0, 0.017) * gy(NOSE_Y - 0.026, 0.0075);
-  // Philtrum, lower lip fold, chin pad and faint smile folds.
-  bump += 0.0014 * gx(0, 0.028) * gy(MOUTH_Y - 0.002, 0.011);
-  bump -= 0.0019 * gx(0, 0.03) * gy(MOUTH_Y - 0.024, 0.009);
-  bump += 0.0066 * gx(0, 0.055) * gy(MOUTH_Y - 0.038, 0.025);
-  for (const s of [-1, 1]) bump += 0.0031 * gx(s * 0.066, 0.013) * gy(MOUTH_Y + 0.006, 0.022);
+  for (const s of [-1, 1]) bump += 0.0068 * gx(s * 0.093, 0.04) * gy(-0.024, 0.037);
+  for (const s of [-1, 1]) bump += 0.0025 * gx(s * 0.062, 0.038) * gy(MOUTH_Y + 0.014, 0.032);
+  // Nose: a soft nasion dip between the eyes, a broad gentle dorsum, a
+  // rounded button tip, alar wings and nostrils. The profile stays gentle
+  // rather than beak-like.
+  bump -= 0.003 * gx(0, 0.03) * gy(EYE_Y + 0.013, 0.014);
+  bump += 0.0035 * gx(0, 0.014) * gy(NOSE_Y + 0.015, 0.022);
+  bump += 0.0045 * gx(0, 0.012) * gy(NOSE_Y + 0.008, 0.015);
+  bump += 0.017 * gx(0, 0.0165) * gy(NOSE_Y, 0.021);
+  for (const s of [-1, 1]) bump += 0.0085 * gx(s * 0.0185, 0.0105) * gy(NOSE_Y - 0.004, 0.0125);
+  bump += 0.0035 * gx(0, 0.0068) * gy(NOSE_Y - 0.010, 0.006);
+  for (const s of [-1, 1]) bump -= 0.003 * gx(s * 0.011, 0.0056) * gy(NOSE_Y - 0.0125, 0.0046);
+  for (const s of [-1, 1]) bump -= 0.001 * gx(s * 0.028, 0.007) * gy(NOSE_Y - 0.006, 0.008);
+  bump -= 0.0016 * gx(0, 0.017) * gy(NOSE_Y - 0.0265, 0.0058);
+  // Philtrum, lower lip fold, chin pad and the faintest smile softness.
+  bump += 0.0012 * gx(0, 0.028) * gy(MOUTH_Y - 0.004, 0.01);
+  bump -= 0.0012 * gx(0, 0.03) * gy(MOUTH_Y - 0.027, 0.008);
+  bump += 0.006 * gx(0, 0.055) * gy(MOUTH_Y - 0.05, 0.022);
+  bump += 0.0038 * gx(0, 0.034) * gy(MOUTH_Y - 0.064, 0.018);
+  for (const s of [-1, 1]) bump += 0.0012 * gx(s * 0.07, 0.016) * gy(MOUTH_Y + 0.02, 0.02);
   // Temple planes.
-  for (const s of [-1, 1]) bump -= 0.002 * gx(s * 0.114, 0.019) * gy(0.042, 0.06);
+  for (const s of [-1, 1]) bump -= 0.002 * gx(s * 0.112, 0.019) * gy(0.05, 0.06);
   return bump;
 }
 
 function headRadiusX(t: number): number {
   const lat = Math.pow(Math.max(0, 1 - t * t), 0.3);
-  // Tapered lower face with softly rounded cheeks, matching the reference jaw.
-  const jaw = 1 - 0.2 * smoothstep(0.05, 0.9, -t);
-  const cheek = 1 + 0.024 * Math.exp(-Math.pow((t + 0.28) / 0.36, 2));
-  return 0.136 * lat * jaw * cheek;
+  // Tapered lower face with softly full cheeks under the eyes and a gently
+  // narrower, rounded jaw, matching the reference oval rather than a ball.
+  const jaw = 1 - 0.23 * smoothstep(-0.05, 0.9, -t);
+  const cheek = 1 + 0.013 * Math.exp(-Math.pow((t + 0.16) / 0.3, 2));
+  return 0.128 * lat * jaw * cheek;
 }
 
 function headFrontRadius(t: number): number {
@@ -98,8 +105,10 @@ export function headFrontZ(x: number, y: number): number {
   const rx = Math.max(0.001, headRadiusX(t));
   const front = Math.max(0.001, headFrontRadius(t));
   const ratio = Math.max(-0.999, Math.min(0.999, x / rx));
-  const cosLon = Math.sqrt(1 - ratio * ratio);
-  return front * cosLon + faceBump(x, y) * Math.max(0.35, cosLon);
+  // Exponent below 0.5 flattens the facial plane toward the temples, so the
+  // eyes sit in a broad face rather than bulging off a steeply curved egg.
+  const cosLon = Math.pow(1 - ratio * ratio, 0.34);
+  return front * cosLon + faceBump(x, y) * Math.max(0.35, Math.sqrt(1 - ratio * ratio));
 }
 
 function makeHeadGeometry(): THREE.BufferGeometry {
@@ -147,9 +156,59 @@ function makeHeadGeometry(): THREE.BufferGeometry {
     const next = (c + 1) % cols;
     indices.push(topIndex, lastRing + c, lastRing + next);
   }
+  // Painterly skin tinting: rosy cheeks and nose, a touch of warmth around
+  // the eyes, and slightly lighter forehead/bridge, all multiplied over the
+  // skin material so the face reads alive instead of single-tone plastic.
+  const colors: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i];
+    const y = positions[i + 1];
+    const z = positions[i + 2];
+    const front = smoothstep(0.0, 0.075, z);
+    const g = (cx: number, sx: number, cy: number, sy: number) =>
+      Math.exp(-Math.pow((x - cx) / sx, 2) - Math.pow((y - cy) / sy, 2));
+    let r = 1;
+    let gr = 1;
+    let b = 1;
+    // Warm blush on the apples of the cheeks.
+    const blush =
+      (g(0.082, 0.05, -0.036, 0.036) + g(-0.082, 0.05, -0.036, 0.036)) * front;
+    r += 0.115 * blush;
+    gr -= 0.085 * blush;
+    b -= 0.075 * blush;
+    // Ruddy tip and wings of the nose.
+    const nose = g(0, 0.036, NOSE_Y - 0.002, 0.028) * front;
+    r += 0.04 * nose;
+    gr -= 0.04 * nose;
+    b -= 0.04 * nose;
+    // Soft warmth in the hollows around the eyes.
+    const eyeWarm =
+      (g(EYE_X, 0.042, EYE_Y + 0.004, 0.028) + g(-EYE_X, 0.042, EYE_Y + 0.004, 0.028)) * front;
+    gr -= 0.02 * eyeWarm;
+    b -= 0.025 * eyeWarm;
+    // Slightly brighter forehead and chin highlight planes.
+    const lightPlane =
+      (g(0, 0.075, 0.098, 0.05) +
+        0.9 * g(0, 0.04, -0.105, 0.025) +
+        0.3 * g(0, 0.011, NOSE_Y + 0.007, 0.022)) * front;
+    r += 0.045 * lightPlane;
+    gr += 0.035 * lightPlane;
+    b += 0.02 * lightPlane;
+    // Alar grooves and the shadow beneath the nose tip give the sculpted
+    // nose more front-view definition than geometry alone.
+    const alar =
+      (g(0.031, 0.009, NOSE_Y - 0.006, 0.012) + g(-0.031, 0.009, NOSE_Y - 0.006, 0.012)) * front;
+    const underTip = g(0, 0.019, NOSE_Y - 0.019, 0.0065) * front;
+    // Soft occlusion toward the jaw edge and under the chin.
+    const jawShade = smoothstep(-0.02, -0.07, y) * smoothstep(0.01, 0.07, Math.abs(x)) * 0.45;
+    const underChin = smoothstep(-0.09, -0.16, y);
+    const shade = 1 - 0.06 * jawShade - 0.05 * underChin - 0.14 * alar - 0.13 * underTip;
+    colors.push(r * shade, gr * shade * 0.985, b * shade * 0.975);
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
@@ -226,11 +285,12 @@ function makeIrisCapGeometry(
 function lidEdgeY(u: number, rx: number, ry: number, upper: boolean): number {
   const x = u * rx * 1.06;
   const un = x / (rx * 1.06);
+  const almond = Math.pow(Math.max(0, 1 - un * un), 0.6);
   if (upper) {
-    // Open, alert almond upper lid that leaves most of the iris visible.
-    return ry * (0.8 * (1 - 0.42 * un * un) + 0.012);
+    // Relaxed almond upper lid resting right on the top of the iris.
+    return ry * (0.72 * almond + 0.014 * (1 - un * un));
   }
-  return ry * (-0.6 * (1 - 0.42 * un * un) - 0.012);
+  return ry * (-0.42 * almond - 0.014 * (1 - un * un));
 }
 
 function makeLidGeometry(
@@ -245,7 +305,7 @@ function makeLidGeometry(
     const edgeY = lidEdgeY(un, rx, ry, upper);
     const root = Math.sqrt(Math.max(0.0001, 1 - un * un * 0.97));
     if (upper) {
-      const topY = Math.max(edgeY + 0.0004, ry * 1.02 * root);
+      const topY = Math.max(edgeY + 0.0004, ry * 0.93 * root);
       const y = edgeY + (topY - edgeY) * Math.pow(v, 0.9);
       const z = eyeSurfaceZ(x, y, rx * 1.03, ry * 1.03, rz) + 0.0012 + 0.0005 * v;
       return [x, y, z];
@@ -312,15 +372,18 @@ function buildEye(
   materials: AvatarMaterials,
   headRoot: THREE.Group,
 ): EyeRig {
-  const rx = 0.043;
-  const ry = 0.0305;
-  const rz = 0.0234;
+  const rx = 0.048;
+  const ry = 0.03;
+  const rz = 0.0195;
   const ex = side * EYE_X;
-  const ey = EYE_Y + side * 0.0012;
-  const ez = 0.0922;
+  const ey = EYE_Y + side * 0.0009;
+  const ez = 0.0985;
   const center = new THREE.Group();
   center.position.set(ex, ey, ez);
   center.rotation.z = side * 0.012;
+  // Yaw the eye to follow the curvature of the cheek so the outer corner
+  // never bulges off the temple in profile.
+  center.rotation.y = side * 0.38;
   headRoot.add(center);
 
   const sclera = new THREE.Mesh(makeEllipsoidGeometry(rx, ry, rz, 30, 22), materials.eyeWhite);
@@ -328,49 +391,39 @@ function buildEye(
 
   const iris = new THREE.Group();
   center.add(iris);
-  const irisMesh = new THREE.Mesh(makeIrisCapGeometry(rx, ry, rz, 0.0248), materials.iris);
+  const irisMesh = new THREE.Mesh(makeIrisCapGeometry(rx, ry, rz, 0.0225), materials.iris);
   iris.add(irisMesh);
 
   const glintGeo = makeDiscGeometry(1, 22);
   const mainGlint = new THREE.Mesh(glintGeo, materials.catchlight);
   mainGlint.position.set(
-    -0.0105,
-    0.0088,
-    eyeSurfaceZ(-0.0105, 0.0088, rx, ry, rz) + 0.0018,
+    -0.0086,
+    0.0072,
+    eyeSurfaceZ(-0.0086, 0.0072, rx, ry, rz) + 0.0018,
   );
-  mainGlint.scale.set(0.0034, 0.0027, 1);
+  mainGlint.scale.set(0.003, 0.0024, 1);
   iris.add(mainGlint);
   const smallGlint = new THREE.Mesh(glintGeo, materials.catchlight);
   smallGlint.position.set(
-    0.0072,
-    -0.0072,
-    eyeSurfaceZ(0.0072, -0.0072, rx, ry, rz) + 0.0018,
+    0.0058,
+    -0.0056,
+    eyeSurfaceZ(0.0058, -0.0056, rx, ry, rz) + 0.0018,
   );
-  smallGlint.scale.set(0.0014, 0.0012, 1);
+  smallGlint.scale.set(0.0012, 0.001, 1);
   iris.add(smallGlint);
 
   const upperLid = new THREE.Group();
   center.add(upperLid);
   upperLid.add(new THREE.Mesh(makeLidGeometry(rx, ry, rz, true), materials.skinPatch));
   const upperLash = new THREE.Mesh(
-    makeLidRimGeometry(rx, ry, rz, true, 0, 0.0022),
+    makeLidRimGeometry(rx, ry, rz, true, 0, 0.0019),
     materials.lash,
   );
   upperLid.add(upperLash);
-  const crease = new THREE.Mesh(
-    makeLidRimGeometry(rx, ry, rz, true, 0.0092, 0.00105),
-    materials.skinCrease,
-  );
-  upperLid.add(crease);
 
   const lowerLid = new THREE.Group();
   center.add(lowerLid);
   lowerLid.add(new THREE.Mesh(makeLidGeometry(rx, ry, rz, false), materials.skinPatch));
-  const lowerLash = new THREE.Mesh(
-    makeLidRimGeometry(rx, ry, rz, false, 0, 0.0009),
-    materials.skinCrease,
-  );
-  lowerLid.add(lowerLash);
 
   return { center, iris, upperLid, lowerLid };
 }
@@ -380,12 +433,12 @@ function buildBrow(
   materials: AvatarMaterials,
   headRoot: THREE.Group,
 ): BrowRig {
-  const length = 0.094;
+  const length = 0.09;
   const pivot = new THREE.Group();
-  const pivotX = side * 0.061;
+  const pivotX = side * 0.0625;
   const baseY = BROW_Y + side * 0.0008;
   const pivotZ = headFrontZ(pivotX, baseY);
-  pivot.position.set(pivotX, baseY, pivotZ + 0.0015);
+  pivot.position.set(pivotX, baseY, pivotZ + 0.001);
   const baseRotationZ = 0;
   pivot.rotation.z = baseRotationZ;
   headRoot.add(pivot);
@@ -393,20 +446,20 @@ function buildBrow(
   const geometry = makeParametricGeometry(30, 7, (u, v) => {
     const x = (u - 0.5) * length * side;
     const un = (u - 0.5) * 2; // -1 inner, +1 outer
-    // Full, softly squared brows: thick through the body, tapering only a
-    // little at the ends so they read confident rather than surprised.
-    const taper = 1 - 0.38 * Math.pow(Math.abs(un), 2.2);
-    const thickness = 0.0114 * taper * (1.05 - 0.1 * Math.max(0, un));
-    // Calm, nearly straight brow with a gentle inner lift and a tail that
-    // settles down toward the temple.
+    // Soft natural brows: rounded full inner body, a gentle arch peaking past
+    // the middle, and a slim tail that settles toward the temple.
+    const taper = 1 - (un < 0 ? 0.3 : 0.86) * Math.pow(Math.abs(un), 2.2);
+    const thickness = 0.0132 * taper * (1.02 - 0.1 * Math.max(0, un));
+    // Inner ends sit higher with a soft peak early on, then the tail falls
+    // toward the temple, matching the reference's confident slant.
     const arch =
-      -0.001 +
-      0.0068 * Math.sin(Math.PI * Math.pow(u, 0.8)) -
-      0.0028 * Math.max(0, un) * Math.max(0, un);
+      0.0016 +
+      0.0024 * Math.sin(Math.PI * Math.pow(u, 0.85)) -
+      0.0058 * Math.pow(u, 1.7);
     const y = arch + (v * 2 - 1) * thickness;
     const ratedX = pivotX + x;
     const ratedY = baseY + y;
-    const z = headFrontZ(ratedX, ratedY) - pivotZ + 0.0031 + 0.0042 * (1 - Math.pow(v * 2 - 1, 2));
+    const z = headFrontZ(ratedX, ratedY) - pivotZ + 0.001 + 0.0018 * (1 - Math.pow(v * 2 - 1, 2));
     return [x, y, z];
   });
   const mesh = new THREE.Mesh(geometry, materials.brow);
@@ -415,9 +468,9 @@ function buildBrow(
 }
 
 function buildMouth(materials: AvatarMaterials, headRoot: THREE.Group): MouthRig {
-  const width = 0.074;
+  const width = 0.058;
   const mouthY = MOUTH_Y;
-  const shiftX = 0.006;
+  const shiftX = 0.003;
   const faceZ = headFrontZ(shiftX, mouthY);
   const group = new THREE.Group();
   group.position.set(shiftX, mouthY, faceZ + 0.003);
@@ -426,9 +479,10 @@ function buildMouth(materials: AvatarMaterials, headRoot: THREE.Group): MouthRig
   const localZ = (x: number, y: number) => headFrontZ(x + shiftX, mouthY + y) - faceZ;
   const lineY = (x: number) => {
     const n = x / width;
-    // Warm closed smile: both corners lift, with a faint extra upturn on his
-    // left so the expression still feels like the reference's easy smirk.
-    return -0.0082 + 0.0118 * n * n + 0.0015 * n;
+    // Easy closed smile measured from the reference: the right corner sits
+    // just below centre and the left corner lifts clearly, giving a warm,
+    // slightly lopsided half-smile.
+    return -0.008 + 0.0025 * n + 0.004 * n * n;
   };
   const baseLine = lineY(0);
 
@@ -436,14 +490,14 @@ function buildMouth(materials: AvatarMaterials, headRoot: THREE.Group): MouthRig
     const geo = makeParametricGeometry(30, 8, (u, v) => {
       const x = (u * 2 - 1) * width;
       const nx = Math.abs(x / width);
-      const taper = Math.pow(Math.max(0.001, 1 - nx * nx), 0.52);
+      const taper = Math.pow(Math.max(0.001, 1 - nx * nx), upper ? 0.52 : 0.66);
       const bowDip = upper ? 1 - 0.16 * Math.exp(-Math.pow(nx / 0.34, 2)) : 1;
-      const thickness = (upper ? 0.0068 : 0.0108) * taper * bowDip;
+      const thickness = (upper ? 0.0068 : 0.0124) * taper * bowDip;
       const line = lineY(x);
       const vv = upper ? 1 - v : v;
       const y = upper ? line + vv * thickness : line - vv * thickness;
       const bulge =
-        (upper ? 0.0005 : 0.0028) *
+        (upper ? 0.0005 : 0.003) *
         Math.pow(Math.sin(vv * Math.PI), 0.85) *
         (1 - 0.2 * nx * nx);
       const z = localZ(x, y) + 0.0011 + bulge;
@@ -483,9 +537,9 @@ function buildMouth(materials: AvatarMaterials, headRoot: THREE.Group): MouthRig
   }
   const creaseMat = materials.mouthDark.clone();
   creaseMat.transparent = true;
-  creaseMat.opacity = 0.66;
+  creaseMat.opacity = 0.46;
   const crease = new THREE.Mesh(
-    makeTubeAlongPath(creasePath, 0.0008, 80, 6, new THREE.Vector3(0, 1, 0)),
+    makeTubeAlongPath(creasePath, 0.0005, 80, 6, new THREE.Vector3(0, 1, 0)),
     creaseMat,
   );
   group.add(crease);
@@ -499,47 +553,81 @@ function buildEar(
   headRoot: THREE.Group,
 ): THREE.Group {
   const ear = new THREE.Group();
-  ear.position.set(
-    side * 0.1285,
-    EAR_Y + side * 0.0025,
-    -0.014,
-  );
-  ear.rotation.y = side * 0.14;
-  ear.rotation.z = side * -0.04;
+  ear.position.set(side * 0.129, EAR_Y + side * 0.002, -0.008);
+  ear.rotation.y = side * 0.32;
+  ear.rotation.z = side * -0.06;
+  ear.rotation.x = -0.06;
   headRoot.add(ear);
-  const shellGeo = makeEllipsoidGeometry(0.014, 0.041, 0.0255, 24, 18, (p, lat) => {
-    const taper = 1 - 0.18 * Math.pow(Math.abs(lat) / (Math.PI / 2), 2);
-    p.x *= 0.9 + 0.1 * taper;
+
+  const RX = 0.0135;
+  const RY = 0.048;
+  const RZ = 0.031;
+  // Shell: fuller upper bowl tapering into a soft lobe, top leaning back.
+  const shellGeo = makeEllipsoidGeometry(RX, RY, RZ, 26, 20, (p, lat) => {
+    const ln = Math.max(-1, Math.min(1, lat / (Math.PI / 2)));
+    const bottom = Math.max(0, -ln);
+    const top = Math.max(0, ln);
+    const taper = 1 - 0.26 * Math.pow(bottom, 1.35) + 0.05 * top;
     p.z *= taper;
+    p.x *= 0.86 + 0.14 * (1 - Math.abs(ln));
+    p.z += -0.005 * top + 0.004 * bottom;
   });
   ear.add(new THREE.Mesh(shellGeo, materials.skin));
-  const concha = new THREE.Mesh(
-    makeEllipsoidGeometry(0.0052, 0.021, 0.0135, 16, 12),
-    materials.skinEarInner,
-  );
-  concha.position.set(side * 0.0105, -0.003, 0.003);
-  ear.add(concha);
+
+  // Concha bowl: a soft shaded patch hugging the outer face of the shell.
+  const conchaGeo = makeParametricGeometry(26, 10, (u, v) => {
+    const a = u * Math.PI * 2;
+    const r = Math.sqrt(v);
+    const zc = 0.002 + Math.cos(a) * r * 0.0135;
+    const yc = -0.002 + Math.sin(a) * r * 0.0215;
+    const q = Math.max(0.04, 1 - Math.pow(zc / RZ, 2) - Math.pow(yc / RY, 2));
+    const x = side * (RX * Math.sqrt(q) * 1.012 + 0.0004);
+    return [x, yc, zc];
+  });
+  ear.add(new THREE.Mesh(conchaGeo, materials.skinEarInner));
+
+  // Helix: a soft ridge sweeping from the upper front, over the top, down the
+  // back rim and into the lobe, hugging the shell contour.
   const rimPath: Vec3[] = [];
-  for (let i = 0; i <= 14; i += 1) {
-    const a = (-0.97 + (i / 14) * 1.94) * Math.PI;
+  for (let i = 0; i <= 18; i += 1) {
+    const t = i / 18;
+    const a = (0.02 - 1.1 * t) * Math.PI;
+    const yn = Math.cos(a);
+    const zn = Math.sin(a);
+    const taper = 1 - 0.26 * Math.pow(Math.max(0, -yn), 1.35) + 0.05 * Math.max(0, yn);
+    const ry0 = yn * 0.86;
+    const rz0 = zn * 0.8 * taper;
+    const rx0 = Math.sqrt(Math.max(0.04, 1 - ry0 * ry0 - rz0 * rz0));
     rimPath.push([
-      side * 0.0125,
-      Math.cos(a) * 0.032 + 0.002,
-      Math.sin(a) * 0.021 + 0.0015,
+      side * RX * 0.88 * rx0,
+      ry0 * RY + 0.002,
+      rz0 * RZ - 0.001,
     ]);
   }
+  const rimRadii = rimPath.map((_, i) => {
+    const t = i / (rimPath.length - 1);
+    return 0.0012 + 0.0018 * Math.pow(Math.sin(Math.PI * t), 0.55);
+  });
   const rim = new THREE.Mesh(
-    makeTubeAlongPath(rimPath, 0.0022, 22, 6, new THREE.Vector3(0, 0, 1)),
+    makeTubeAlongPath(rimPath, rimRadii, 26, 7, new THREE.Vector3(0, 0, 1)),
     materials.skin,
   );
   ear.add(rim);
+
+  // Tragus: small bump guarding the canal entrance.
+  const tragus = new THREE.Mesh(
+    makeEllipsoidGeometry(0.0042, 0.0085, 0.0052, 12, 10),
+    materials.skin,
+  );
+  tragus.position.set(side * 0.0102, -0.007, 0.0215);
+  ear.add(tragus);
   return ear;
 }
 
 function makeHairBlobGeometry(variant = 0): THREE.BufferGeometry {
-  const base = new THREE.Color(0x1c110a);
-  const mid = new THREE.Color(0x452a17);
-  const tip = new THREE.Color(0x8a5c34);
+  const base = new THREE.Color(0x150c07);
+  const mid = new THREE.Color(0x311d10);
+  const tip = new THREE.Color(0x5f3b23);
   return makeParametricGeometry(
     26,
     16,
@@ -548,17 +636,24 @@ function makeHairBlobGeometry(variant = 0): THREE.BufferGeometry {
       const phi = v * Math.PI;
       const sinP = Math.sin(phi);
       const y = Math.cos(phi);
-      // Soft, plump coil: broad rounded lobes with one shallow spiral groove,
-      // smoother than a pebbled cluster so nearby curls blend into a mass.
+      // Coiled clump: a plump body cut by a deep spiral strand groove and
+      // gently irregular lobes so each curl catches its own highlight.
       const swirl = Math.sin(phi * 5.8 + az * 2.0 + variant * 1.7);
       const lobe =
         1 +
-        0.055 * Math.sin(az * 3 + phi * 2.4 + variant * 0.8) +
-        0.026 * Math.sin(az * 5 - phi * 3.1 + variant * 1.3) +
-        0.009 * Math.sin(az * 8 + phi * 5.2 + variant * 1.9);
-      const groove = 0.042 * swirl * Math.pow(Math.max(0, sinP), 0.6);
-      const bump = lobe + groove;
-      const navel = 0.05 * Math.exp(-Math.pow(sinP / 0.22, 2)) * Math.exp(-Math.pow(phi / 0.34, 2));
+        0.06 * Math.sin(az * 3 + phi * 2.4 + variant * 0.8) +
+        0.03 * Math.sin(az * 5 - phi * 3.1 + variant * 1.3) +
+        0.008 * Math.sin(az * 8 + phi * 5.2 + variant * 1.9);
+      const groove =
+        0.052 *
+        Math.sign(swirl) *
+        Math.pow(Math.abs(swirl), 0.72) *
+        Math.pow(Math.max(0, sinP), 0.6);
+      // Fine coil strands wound along the same spiral as the main groove.
+      const strand = Math.sin(phi * 15 + az * 5.2 + variant * 2.1);
+      const fiber = 0.034 * strand * Math.pow(Math.max(0, sinP), 0.7);
+      const bump = lobe + groove + fiber;
+      const navel = 0.028 * Math.exp(-Math.pow(sinP / 0.22, 2)) * Math.exp(-Math.pow(phi / 0.34, 2));
       return [
         0.8 * sinP * Math.cos(az) * bump,
         (variant % 2 === 0 ? 0.24 + 0.66 * y : 0.29 + 0.61 * y) - navel,
@@ -568,158 +663,146 @@ function makeHairBlobGeometry(variant = 0): THREE.BufferGeometry {
     (u, v) => {
       const az = u * Math.PI * 2;
       const phi = v * Math.PI;
-      const swirl = Math.sin(phi * 6.6 + az * 2.0 + variant * 1.7);
+      const swirl = Math.sin(phi * 5.8 + az * 2.0 + variant * 1.7);
       const c = base.clone().lerp(mid, smoothstep(1, 0.3, v) * 0.94);
       const colored = c.lerp(tip, smoothstep(0.36, 0, v) * 0.82);
-      return colored.multiplyScalar(0.82 + 0.18 * swirl);
+      return colored.multiplyScalar(0.85 + 0.15 * swirl);
     },
   );
 }
 
 function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
-  const centerY = 0.146;
+  const centerY = 0.148;
   const centerZ = -0.002;
-  const rx = 0.156;
-  const ry = 0.15;
+  // High-top silhouette: taller on the crown, tighter on the sides so the
+  // skin fade reads between the coil belt and the ears.
+  const rx = 0.144;
+  const ry = 0.156;
+  // Slightly deeper than the crown ellipsoid so the cap clears the back of
+  // the skull all the way down to the coil belt.
   const rz = 0.155;
+  const rzBack = 0.166;
 
-  // Dark under-cap following the scalp, with a high clean hairline across the
-  // forehead and descending at the temples toward a short fade.
+  // Dark under-cap hugging the scalp beneath the coil belt. It stops high
+  // enough at the temples, sides and back that its rim is always buried
+  // inside the surrounding clusters.
   const capPoint = (theta: number, v: number): Vec3 => {
     const backness = (1 - Math.cos(theta)) / 2;
-    const maxPhi = 1.48 + 0.76 * Math.pow(backness, 1.2);
+    const maxPhi = 1.56 + 0.62 * backness;
     const phi = Math.max(0.001, v * maxPhi);
     const sinPhi = Math.sin(phi);
+    const backnessZ = Math.max(0, -Math.cos(theta));
     return [
-      rx * 0.97 * sinPhi * Math.sin(theta),
-      centerY + ry * 0.97 * Math.cos(phi),
-      centerZ + rz * 0.97 * sinPhi * Math.cos(theta),
+      rx * 0.95 * sinPhi * Math.sin(theta),
+      centerY + ry * 0.95 * Math.cos(phi),
+      centerZ + (rz + (rzBack - rz) * backnessZ) * 0.95 * sinPhi * Math.cos(theta),
     ];
   };
-  const capColors = [new THREE.Color(0x1d120b), new THREE.Color(0x3a2414)];
+  const capColors = [new THREE.Color(0x150c07), new THREE.Color(0x2c1b11)];
   const capGeo = makeParametricGeometry(64, 26, (u, v) => capPoint(u * Math.PI * 2, v), (_u, v) => {
     return capColors[0].clone().lerp(capColors[1], smoothstep(0.1, 0.9, v));
   });
   headRoot.add(new THREE.Mesh(capGeo, materials.hairCap));
 
-  // Short tapered fade on the sides and back below the hairline.
-  const fadeStart = 1.16;
-  const fadeEnd = Math.PI * 2 - 1.16;
-  const skinTone = new THREE.Color(0x9e664c);
-  const stubble = new THREE.Color(0x352317);
-  const fadeGeo = makeParametricGeometry(58, 10, (u, v) => {
+  // Short skin fade wrapping the sides and nape beneath the coil belt. It
+  // sits as clean stubble tucked under the curls and dissolves into skin just
+  // above the ear line and nape, feathering softly at both lateral ends.
+  const fadeStart = 1.4;
+  const fadeEnd = Math.PI * 2 - 1.4;
+  const skinTone = new THREE.Color(0x8f553d);
+  const stubble = new THREE.Color(0x3a2418);
+  const fadeGeo = makeParametricGeometry(64, 18, (u, v) => {
     const theta = fadeStart + (fadeEnd - fadeStart) * u;
-    const backness = smoothstep(0.2, 0.9, (1 - Math.cos(theta)) / 2);
-    const bottomY = -0.004 + backness * 0.006;
-    const topY = 0.118 + 0.018 * Math.abs(Math.sin(theta));
+    const b = smoothstep(0.35, 0.95, (1 - Math.cos(theta)) / 2);
+    const bottomY = 0.038 - 0.042 * b;
+    const topY = 0.135 - 0.065 * b;
     const y = bottomY + (topY - bottomY) * v;
     const p = headPoint(headT(y), theta);
     const len = Math.hypot(p[0], p[2]) || 1;
-    const bulge = 0.0007;
+    const bulge = 0.0005;
     return [p[0] + (p[0] / len) * bulge, p[1], p[2] + (p[2] / len) * bulge];
-  }, (_u, v) => skinTone.clone().lerp(stubble, smoothstep(0.28, 0.95, v) * 0.92));
+  }, (u, v) => {
+    const side = smoothstep(0, 0.04, u) * smoothstep(0, 0.04, 1 - u);
+    const down = smoothstep(0.0, 0.7, v);
+    return skinTone.clone().lerp(stubble, down * side);
+  });
   headRoot.add(new THREE.Mesh(fadeGeo, materials.hairCap));
 
-  // Dense crown of small, plump coil clusters arranged in overlapping tiers,
-  // from the crown down to the sculpted hairline and the back of the head.
+  // Dense crown of plump coil clusters arranged in overlapping rings, from
+  // the crown down the forehead hairline, temples, sides and nape. Explicit
+  // angular spans keep every ring evenly populated around the head.
   const blobGeos = [0, 1, 2, 3].map((v) => makeHairBlobGeometry(v));
   const blobBuckets: THREE.Matrix4[][] = [[], [], [], []];
   const tintBuckets: number[][] = [[], [], [], []];
   const dummy = new THREE.Object3D();
   const up = new THREE.Vector3(0, 1, 0);
   const scalpCenter = new THREE.Vector3(0, centerY - 0.005, centerZ);
-  const tiers: Array<{
+  const TAU = Math.PI * 2;
+  const TIERS: Array<{
     phi: number;
-    count: number;
     radius: number;
-    phase: number;
     jitter: number;
-    yFilter?: (y: number, frontness: number, backness: number) => boolean;
+    spans: Array<[number, number, number]>;
   }> = [
-    { phi: 0.08, count: 1, radius: 0.04, phase: 0.3, jitter: 0 },
-    { phi: 0.3, count: 6, radius: 0.04, phase: 0.5, jitter: 0.03 },
-    { phi: 0.55, count: 9, radius: 0.039, phase: 0.2, jitter: 0.04 },
-    { phi: 0.8, count: 13, radius: 0.038, phase: 0.55, jitter: 0.045 },
-    { phi: 1.03, count: 16, radius: 0.036, phase: 0.1, jitter: 0.045 },
-    { phi: 1.24, count: 18, radius: 0.034, phase: 0.4, jitter: 0.04 },
-    {
-      phi: 1.4,
-      count: 18,
-      radius: 0.032,
-      phase: 0.18,
-      jitter: 0.038,
-      yFilter: (y, frontness) => y > HAIRLINE_Y - 0.034 + 0.02 * frontness,
-    },
-    {
-      phi: 1.56,
-      count: 18,
-      radius: 0.03,
-      phase: 0.52,
-      jitter: 0.036,
-      yFilter: (y, frontness, backness) =>
-        y > HAIRLINE_Y - 0.032 + 0.02 * frontness - (backness > 0.3 ? 0.055 : 0),
-    },
-    {
-      phi: 1.76,
-      count: 16,
-      radius: 0.028,
-      phase: 0.15,
-      jitter: 0.032,
-      yFilter: (_y, frontness, backness) => backness > 0.26 && frontness < 0.12,
-    },
-    {
-      phi: 1.95,
-      count: 12,
-      radius: 0.026,
-      phase: 0.6,
-      jitter: 0.03,
-      yFilter: (_y, frontness, backness) => backness > 0.46 && frontness < 0.05,
-    },
-    {
-      phi: 2.1,
-      count: 16,
-      radius: 0.024,
-      phase: 0.15,
-      jitter: 0.035,
-      yFilter: (_y, frontness, backness) => backness < 0.28 && frontness < 0.28,
-    },
+    { phi: 0.08, radius: 0.036, jitter: 0, spans: [[0, TAU, 1]] },
+    { phi: 0.3, radius: 0.035, jitter: 0.03, spans: [[0, TAU, 8]] },
+    { phi: 0.55, radius: 0.034, jitter: 0.04, spans: [[0, TAU, 12]] },
+    { phi: 0.8, radius: 0.033, jitter: 0.045, spans: [[0, TAU, 17]] },
+    { phi: 1.03, radius: 0.031, jitter: 0.045, spans: [[0, TAU, 21]] },
+    { phi: 1.24, radius: 0.029, jitter: 0.04, spans: [[0, TAU, 24]] },
+    // Fringe along the forehead hairline.
+    { phi: 1.4, radius: 0.028, jitter: 0.032, spans: [[-1.8, 1.8, 16]] },
+    // Coil belt: temples, sides and back, five staggered rings.
+    { phi: 1.56, radius: 0.027, jitter: 0.034, spans: [[-Math.PI, -0.46, 19], [0.46, Math.PI, 19]] },
+    { phi: 1.72, radius: 0.027, jitter: 0.032, spans: [[-Math.PI, -0.72, 19], [0.72, Math.PI, 19]] },
+    { phi: 1.88, radius: 0.026, jitter: 0.03, spans: [[-Math.PI, -0.95, 18], [0.95, Math.PI, 18]] },
+    { phi: 2.04, radius: 0.025, jitter: 0.028, spans: [[-Math.PI, -1.25, 13], [1.25, Math.PI, 13]] },
+    { phi: 2.2, radius: 0.024, jitter: 0.026, spans: [[-Math.PI, -1.55, 10], [1.55, Math.PI, 10]] },
   ];
   let blobIndex = 0;
-  for (const tier of tiers) {
-    for (let k = 0; k < tier.count; k += 1) {
-      const seed = tier.phi * 17.3 + k * 7.1;
-      const phi = Math.max(
-        0.03,
-        tier.phi + Math.sin(seed * 2.3) * tier.jitter + (tier.count > 1 ? Math.cos(seed) * tier.jitter * 0.5 : 0),
-      );
-      const theta = tier.phase + (k / tier.count) * Math.PI * 2 + Math.sin(seed * 1.7) * (tier.count > 1 ? 0.07 : 0);
-      const sinPhi = Math.sin(phi);
-      const point = new THREE.Vector3(
-        rx * 0.95 * sinPhi * Math.sin(theta),
-        centerY + ry * 0.95 * Math.cos(phi),
-        centerZ + rz * 0.95 * sinPhi * Math.cos(theta),
-      );
-      const frontness = Math.max(0, point.z / rz);
-      const backness = Math.max(0, -point.z / rz);
-      if (tier.yFilter && !tier.yFilter(point.y, frontness, backness)) continue;
-      const normal = new THREE.Vector3().copy(point).sub(scalpCenter).normalize();
-      const quat = new THREE.Quaternion().setFromUnitVectors(up, normal);
-      const twist = new THREE.Quaternion().setFromAxisAngle(up, (blobIndex % 13) * 0.57 + theta * 0.4);
-      quat.multiply(twist);
-      const radius = tier.radius * (0.76 + 0.46 * (0.5 + 0.5 * Math.sin(seed * 3.7)));
-      // Push each curl a little in or out along the scalp normal so the
-      // silhouette breaks into distinct clumps instead of a smooth helmet.
-      point.addScaledVector(normal, (Math.sin(seed * 5.3) * 0.012));
-      dummy.position.copy(point);
-      dummy.quaternion.copy(quat);
-      dummy.scale.set(radius * 1.06, radius * 0.98, radius * 1.06);
-      dummy.updateMatrix();
-      const bucket = blobIndex % 4;
-      blobBuckets[bucket].push(dummy.matrix.clone());
-      // Subtle warm lift on the upper clusters; lower clusters stay deep.
-      const sun = 0.82 + 0.2 * Math.max(0, (point.y - 0.135) / 0.1) + ((blobIndex % 5) - 2) * 0.022;
-      tintBuckets[bucket].push(sun);
-      blobIndex += 1;
+  for (const tier of TIERS) {
+    for (const span of tier.spans) {
+      const [from, to, count] = span;
+      for (let k = 0; k < count; k += 1) {
+        const seed = tier.phi * 17.3 + k * 7.1 + from * 3.7;
+        const u = count > 1 ? (k + 0.5) / count : 0.5;
+        const phi = Math.max(
+          0.03,
+          tier.phi + Math.sin(seed * 2.3) * tier.jitter + (count > 1 ? Math.cos(seed) * tier.jitter * 0.5 : 0),
+        );
+        let theta = from + (to - from) * u + Math.sin(seed * 1.7) * (count > 1 ? 0.05 : 0);
+        while (theta >= Math.PI) theta -= TAU;
+        while (theta < -Math.PI) theta += TAU;
+        const sinPhi = Math.sin(phi);
+        const point = new THREE.Vector3(
+          rx * 0.95 * sinPhi * Math.sin(theta),
+          centerY + ry * 0.95 * Math.cos(phi),
+          centerZ + rz * 0.95 * sinPhi * Math.cos(theta),
+        );
+        const normal = new THREE.Vector3().copy(point).sub(scalpCenter).normalize();
+        const quat = new THREE.Quaternion().setFromUnitVectors(up, normal);
+        const twist = new THREE.Quaternion().setFromAxisAngle(up, (blobIndex % 13) * 0.57 + theta * 0.4);
+        quat.multiply(twist);
+        const radius = tier.radius * (0.74 + 0.48 * (0.5 + 0.5 * Math.sin(seed * 3.7)));
+        // Push each curl a little in or out along the scalp normal so the
+        // silhouette breaks into distinct clumps instead of a smooth helmet.
+        point.addScaledVector(normal, Math.sin(seed * 5.3) * 0.008);
+        dummy.position.copy(point);
+        dummy.quaternion.copy(quat);
+        // Flattened along the scalp normal and slightly irregular per clump so
+        // curls nest together like coiled hair rather than glossy spheres.
+        const sx = radius * (0.98 + 0.1 * Math.sin(seed * 2.1));
+        const sy = radius * (0.86 + 0.08 * Math.cos(seed * 1.3));
+        const sz = radius * (0.96 + 0.1 * Math.cos(seed * 2.9));
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        const bucket = blobIndex % 4;
+        blobBuckets[bucket].push(dummy.matrix.clone());
+        // Subtle warm lift on the upper clusters; lower clusters stay deep.
+        const sun = 0.82 + 0.2 * Math.max(0, (point.y - 0.14) / 0.1) + ((blobIndex % 5) - 2) * 0.02;
+        tintBuckets[bucket].push(sun);
+        blobIndex += 1;
+      }
     }
   }
   blobBuckets.forEach((matrices, index) => {
@@ -728,7 +811,7 @@ function buildHair(materials: AvatarMaterials, headRoot: THREE.Object3D): void {
     matrices.forEach((matrix, i) => {
       blobs.setMatrixAt(i, matrix);
       const tint = tintBuckets[index][i];
-      blobs.setColorAt(i, new THREE.Color(tint, tint * 0.94, tint * 0.86));
+      blobs.setColorAt(i, new THREE.Color(tint, tint * 0.93, tint * 0.85));
     });
     blobs.instanceMatrix.needsUpdate = true;
     if (blobs.instanceColor) blobs.instanceColor.needsUpdate = true;
@@ -741,7 +824,7 @@ export function buildHead(materials: AvatarMaterials): HeadRig {
   root.name = "rutex-head";
   root.scale.setScalar(HEAD_SCALE);
 
-  const headMesh = new THREE.Mesh(makeHeadGeometry(), materials.skin);
+  const headMesh = new THREE.Mesh(makeHeadGeometry(), materials.skinFace);
   root.add(headMesh);
   buildEar(-1, materials, root);
   buildEar(1, materials, root);

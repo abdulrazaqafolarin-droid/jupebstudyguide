@@ -54,11 +54,11 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   const c = size / 2;
   ctx.clearRect(0, 0, size, size);
   const outer = ctx.createRadialGradient(c - 10, c - 12, 10, c, c, c);
-  outer.addColorStop(0, "#7c502b");
-  outer.addColorStop(0.36, "#5d3819");
-  outer.addColorStop(0.68, "#3d220e");
-  outer.addColorStop(0.88, "#1e1109");
-  outer.addColorStop(1, "#0e0805");
+  outer.addColorStop(0, "#9a6a3f");
+  outer.addColorStop(0.36, "#7a4d28");
+  outer.addColorStop(0.68, "#553318");
+  outer.addColorStop(0.88, "#2c190d");
+  outer.addColorStop(1, "#140c07");
   ctx.fillStyle = outer;
   ctx.beginPath();
   ctx.arc(c, c, c - 1, 0, Math.PI * 2);
@@ -93,17 +93,17 @@ export function makeIrisTexture(): THREE.CanvasTexture | null {
   ctx.stroke();
 
   // Large soft pupil.
-  const pupil = ctx.createRadialGradient(c, c, 6, c, c, 60);
+  const pupil = ctx.createRadialGradient(c, c, 6, c, c, 52);
   pupil.addColorStop(0, "#040303");
   pupil.addColorStop(0.8, "#050404");
   pupil.addColorStop(1, "rgba(6,4,4,0)");
   ctx.fillStyle = pupil;
   ctx.beginPath();
-  ctx.arc(c, c, 58, 0, Math.PI * 2);
+  ctx.arc(c, c, 50, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#050404";
   ctx.beginPath();
-  ctx.arc(c, c, 44, 0, Math.PI * 2);
+  ctx.arc(c, c, 37, 0, Math.PI * 2);
   ctx.fill();
 
   const texture = new THREE.CanvasTexture(canvas);

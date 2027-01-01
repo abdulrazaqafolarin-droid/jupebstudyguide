@@ -150,21 +150,36 @@ export function getLegRadii(worldY: number): { rx: number; rz: number } {
   return { rx: legRX(worldY), rz: legRZ(worldY) };
 }
 
+/**
+ * Sample a finger centerline and radius at normalised length `t`. The line
+ * bows gently toward the palm (+z here, since finger curl rotates toward -z)
+ * and the radius swells over both knuckles before doming into the pad. Shared
+ * with nail placement so nails stay seated on the bent fingertip.
+ */
+function fingerAt(length: number, radius: number, t: number) {
+  const y = -length * t;
+  const z = length * (0.045 * t + 0.075 * t * t);
+  const knuckle =
+    1 +
+    0.055 * Math.exp(-Math.pow((t - 0.33) / 0.085, 2)) +
+    0.04 * Math.exp(-Math.pow((t - 0.66) / 0.08, 2));
+  const taper = 1.03 - 0.27 * t * t - 0.1 * t;
+  const dome = 1 - 0.85 * Math.pow(smoothstep(0.87, 1, t), 1.5);
+  return { y, z, r: radius * taper * knuckle * dome };
+}
+
 function makeFingerGeometry(length: number, radius: number): THREE.BufferGeometry {
-  const pts = sampleCatmullRom(
-    [
-      [0, 0, 0],
-      [0, -length * 0.52, 0.002],
-      [0, -length, 0.004],
-    ],
-    10,
-  );
-  const ra = pts.map((_, i) => {
-    const t = i / (pts.length - 1);
-    return radius * (1.03 - 0.3 * t * t - 0.12 * t);
-  });
+  const samples = 16;
+  const pts: THREE.Vector3[] = [];
+  const ra: number[] = [];
+  for (let i = 0; i < samples; i += 1) {
+    const t = i / (samples - 1);
+    const { y, z, r } = fingerAt(length, radius, t);
+    pts.push(new THREE.Vector3(0, y, z));
+    ra.push(r);
+  }
   return makeSweepGeometry(pts, ra, ra, {
-    radialSegments: 8,
+    radialSegments: 14,
     initialAxis: new THREE.Vector3(1, 0, 0),
   });
 }
@@ -190,6 +205,16 @@ function buildHand(
   );
   hand.add(palm);
   const innerSign = side === 1 ? -1 : 1;
+  // Thenar and hypothenar pads fill the palm hollow so the hand reads as a
+  // soft anatomical volume instead of a flat paddle.
+  const thenar = new THREE.Mesh(makeEllipsoidGeometry(0.021, 0.03, 0.0115, 18, 12), materials.skin);
+  thenar.position.set(innerSign * 0.024, -0.049, -0.0065);
+  thenar.rotation.z = -innerSign * 0.3;
+  hand.add(thenar);
+  const hypothenar = new THREE.Mesh(makeEllipsoidGeometry(0.015, 0.026, 0.0105, 16, 10), materials.skin);
+  hypothenar.position.set(-innerSign * 0.027, -0.055, -0.004);
+  hypothenar.rotation.z = innerSign * 0.16;
+  hand.add(hypothenar);
   const defs = [
     { x: innerSign * 0.034, length: 0.068, radius: 0.0102 },
     { x: innerSign * 0.0114, length: 0.076, radius: 0.011 },
@@ -201,13 +226,16 @@ function buildHand(
     const pivot = new THREE.Group();
     pivot.position.set(def.x, -0.064, 0.002);
     pivot.add(new THREE.Mesh(makeFingerGeometry(def.length, def.radius), materials.skin));
-    // Subtle nail on the back of each fingertip.
+    // Subtle nail on the back of each fingertip, following the bent pad.
+    const nailT = 0.85;
+    const tip = fingerAt(def.length, def.radius, nailT);
+    const tilt = Math.atan(0.045 + 0.15 * nailT);
     const nail = new THREE.Mesh(
-      makeEllipsoidGeometry(def.radius * 0.5, def.length * 0.125, def.radius * 0.2, 12, 8),
+      makeEllipsoidGeometry(def.radius * 0.52, def.length * 0.12, def.radius * 0.19, 12, 8),
       materials.nail,
     );
-    nail.position.set(0, -def.length * 0.84, 0.0034 + def.radius * 0.52);
-    nail.rotation.x = -0.12;
+    nail.position.set(0, tip.y, tip.z + tip.r * 0.92);
+    nail.rotation.x = -tilt;
     pivot.add(nail);
     pivot.rotation.x = -0.1;
     hand.add(pivot);
@@ -218,26 +246,32 @@ function buildHand(
   const thumbPts = sampleCatmullRom(
     [
       [0, 0, 0],
-      [innerSign * 0.008, -0.015, 0.006],
-      [innerSign * 0.017, -0.035, 0.01],
+      [innerSign * 0.006, -0.014, 0.0045],
+      [innerSign * 0.013, -0.026, 0.008],
+      [innerSign * 0.019, -0.036, 0.0098],
     ],
-    10,
+    14,
   );
-  const thumbRadii = thumbPts.map((_, i) => 0.0135 - 0.0042 * (i / (thumbPts.length - 1)));
+  const thumbRadii = thumbPts.map((_, i) => {
+    const t = i / (thumbPts.length - 1);
+    const knuckle = 1 + 0.055 * Math.exp(-Math.pow((t - 0.48) / 0.14, 2));
+    const dome = 1 - 0.78 * Math.pow(smoothstep(0.85, 1, t), 1.4);
+    return (0.0142 - 0.0044 * t) * knuckle * dome;
+  });
   thumb.add(
     new THREE.Mesh(
       makeSweepGeometry(thumbPts, thumbRadii, thumbRadii, {
-        radialSegments: 12,
+        radialSegments: 14,
         initialAxis: new THREE.Vector3(0, 0, 1),
       }),
       materials.skin,
     ),
   );
   const thumbNail = new THREE.Mesh(
-    makeEllipsoidGeometry(0.0048, 0.0072, 0.0021, 12, 8),
+    makeEllipsoidGeometry(0.005, 0.0076, 0.0022, 12, 8),
     materials.nail,
   );
-  thumbNail.position.set(innerSign * 0.016, -0.032, 0.0155);
+  thumbNail.position.set(innerSign * 0.0138, -0.0272, 0.0162);
   thumbNail.rotation.z = innerSign * 0.45;
   thumb.add(thumbNail);
   hand.add(thumb);

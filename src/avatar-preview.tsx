@@ -5,6 +5,7 @@ import type {
   AvatarGesture,
 } from "@/lib/avatar-director";
 import { TutorAvatar3D } from "@/components/whiteboard/TutorAvatar3D";
+import { RutexAvatarGLB } from "@/components/whiteboard/RutexAvatarGLB";
 
 const params = new URLSearchParams(window.location.search);
 const width = window.innerWidth;
@@ -20,6 +21,8 @@ const speaking = Number(params.get("speak") ?? 0);
 const greetKey = params.get("greet") ?? "";
 const bg = params.get("bg") ?? "studio";
 const side = (params.get("side") ?? "right") as "left" | "right";
+const useGlb = params.get("avatar") === "glb";
+const showPost = params.get("post") === "1";
 
 if (bg === "dark") {
   document.body.style.background = "#1b1f27";
@@ -63,11 +66,20 @@ const command: AvatarCommand = {
 const root = createRoot(document.getElementById("root")!);
 const render = () =>
   root.render(
-    <TutorAvatar3D
-      command={command}
-      active
-      reduceMotion={params.get("reduced") === "1"}
-    />,
+    useGlb ? (
+      <RutexAvatarGLB
+        command={command}
+        active
+        reduceMotion={params.get("reduced") === "1"}
+        showPost={showPost}
+      />
+    ) : (
+      <TutorAvatar3D
+        command={command}
+        active
+        reduceMotion={params.get("reduced") === "1"}
+      />
+    ),
   );
 render();
 if (params.get("walk") === "1") {

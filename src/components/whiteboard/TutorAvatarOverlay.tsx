@@ -33,7 +33,7 @@ import {
   findPhraseRect,
   visibleElementsWithin,
 } from "@/lib/avatar-dom";
-import { TutorAvatar3D } from "./TutorAvatar3D";
+import { RutexAvatarGLB } from "./RutexAvatarGLB";
 
 type NarrationStatus = "idle" | "loading" | "playing" | "paused" | "blocked" | "error";
 
@@ -1132,7 +1132,7 @@ export function TutorAvatarOverlay(props: TutorAvatarOverlayProps) {
         style={ringStyle}
       />
 
-      <TutorAvatar3D
+      <RutexAvatarGLB
         command={command}
         active={props.active && props.visible}
         reduceMotion={props.reduceMotion}

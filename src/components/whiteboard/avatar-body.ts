@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {
+  createProfile,
   makeEllipsoidGeometry,
   makeLoftGeometry,
   makeParametricGeometry,
@@ -7,6 +8,7 @@ import {
   makeSweepGeometry,
   makeTubeAlongPath,
   sampleCatmullRom,
+  torsoHalfWidth,
   torsoSection,
   type LoftStation,
   type Vec3,
@@ -38,6 +40,87 @@ const TORSO_STATIONS: LoftStation[] = [
   { y: 1.54, rx: 0.076, rzFront: 0.074, rzBack: 0.082 },
 ];
 
+// Open V-neckline cut into the front of the torso loft. `theta` is measured
+// from the front centre (0) around to the back (PI); inside the V the fabric
+// top edge dips to the chest point, outside it stays at the neck opening.
+const NECKLINE_V_BOTTOM = 1.448;
+const NECKLINE_TOP = 1.54;
+const NECKLINE_V_HALF_ANGLE = 1.12;
+
+function torsoNecklineY(theta: number): number {
+  const ang = Math.acos(Math.max(-1, Math.min(1, Math.cos(theta))));
+  if (ang >= NECKLINE_V_HALF_ANGLE) return NECKLINE_TOP;
+  // Slightly convex power: a crisp narrow point low on the chest that flares
+  // open into a broad, shawl-like opening across the collarbones.
+  const k = ang / NECKLINE_V_HALF_ANGLE;
+  return NECKLINE_V_BOTTOM + (NECKLINE_TOP - NECKLINE_V_BOTTOM) * Math.pow(k, 1.2);
+}
+
+// Soft blousing swell above the snug ribbed hem, with slow diagonal tension
+// folds running down from the armpits and across the chest.
+function torsoFoldScale(theta: number, y: number): number {
+  const hemGather =
+    0.011 * Math.exp(-Math.pow((y - 0.96) / 0.055, 2)) * Math.sin(theta * 5 + 0.8) +
+    0.007 * Math.exp(-Math.pow((y - 0.935) / 0.04, 2)) * Math.sin(theta * 3 - 0.2);
+  const waistDrape =
+    0.013 * Math.exp(-Math.pow((y - 1.08) / 0.16, 2)) * Math.sin(theta * 3 - 0.4) +
+    0.006 * Math.exp(-Math.pow((y - 1.02) / 0.12, 2)) * Math.cos(theta * 5 + 0.9);
+  const chestFold =
+    0.009 * Math.exp(-Math.pow((y - 1.35) / 0.08, 2)) * Math.sin(theta * 4 + 1.7) +
+    0.007 * Math.exp(-Math.pow((y - 1.26) / 0.12, 2)) * Math.sin(theta * 2 + 0.6);
+  const sideCrease =
+    0.008 * Math.exp(-Math.pow((y - 1.2) / 0.13, 2)) * Math.sin(theta * 2 + 0.2);
+  return 1 + hemGather + waistDrape + chestFold + sideCrease;
+}
+
+/**
+ * Torso shell lofted like makeLoftGeometry, but each column of vertices stops
+ * at the neckline contour, cutting the V opening in front while keeping the
+ * closed neck ring around the sides and back.
+ */
+function makeTorsoGeometry(): THREE.BufferGeometry {
+  const radial = 96;
+  const rings = 64;
+  const yBottom = TORSO_STATIONS[0].y;
+  const rxAt = createProfile(TORSO_STATIONS.map((s) => [s.y, s.rx] as const));
+  const rzFAt = createProfile(TORSO_STATIONS.map((s) => [s.y, s.rzFront] as const));
+  const rzBAt = createProfile(TORSO_STATIONS.map((s) => [s.y, s.rzBack] as const));
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let r = 0; r <= rings; r += 1) {
+    const t = r / rings;
+    for (let j = 0; j < radial; j += 1) {
+      const theta = (j / radial) * Math.PI * 2;
+      const y = yBottom + (torsoNecklineY(theta) - yBottom) * t;
+      const rx = Math.max(0.001, rxAt(y));
+      const rzF = Math.max(0.001, rzFAt(y));
+      const rzB = Math.max(0.001, rzBAt(y));
+      const scale = torsoFoldScale(theta, y);
+      const cos = Math.cos(theta);
+      positions.push(Math.sin(theta) * rx * scale, y, (cos >= 0 ? rzF : rzB) * cos * scale);
+      uvs.push(j / radial, t);
+    }
+  }
+  for (let r = 0; r < rings; r += 1) {
+    for (let j = 0; j < radial; j += 1) {
+      const next = (j + 1) % radial;
+      const a = r * radial + j;
+      const b = r * radial + next;
+      const c = (r + 1) * radial + j;
+      const d = (r + 1) * radial + next;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
 function radiiAlong(control: number[], samples: number): number[] {
   return Array.from({ length: samples }, (_, i) => {
     const t = i / Math.max(1, samples - 1);
@@ -68,26 +151,7 @@ function makeBand(
 }
 
 function makeTorso(materials: AvatarMaterials, parent: THREE.Object3D): void {
-  const geometry = makeLoftGeometry(TORSO_STATIONS, {
-    radialSegments: 64,
-    ySegments: 60,
-    radialScale: (theta, y) => {
-      // Soft blousing swell above the snug ribbed hem, with slow diagonal
-      // tension folds running down from the armpits and across the chest.
-      const hemGather =
-        0.011 * Math.exp(-Math.pow((y - 0.96) / 0.055, 2)) * Math.sin(theta * 5 + 0.8) +
-        0.007 * Math.exp(-Math.pow((y - 0.935) / 0.04, 2)) * Math.sin(theta * 3 - 0.2);
-      const waistDrape =
-        0.013 * Math.exp(-Math.pow((y - 1.08) / 0.16, 2)) * Math.sin(theta * 3 - 0.4) +
-        0.006 * Math.exp(-Math.pow((y - 1.02) / 0.12, 2)) * Math.cos(theta * 5 + 0.9);
-      const chestFold =
-        0.009 * Math.exp(-Math.pow((y - 1.35) / 0.08, 2)) * Math.sin(theta * 4 + 1.7) +
-        0.007 * Math.exp(-Math.pow((y - 1.26) / 0.12, 2)) * Math.sin(theta * 2 + 0.6);
-      const sideCrease =
-        0.008 * Math.exp(-Math.pow((y - 1.2) / 0.13, 2)) * Math.sin(theta * 2 + 0.2);
-      return 1 + hemGather + waistDrape + chestFold + sideCrease;
-    },
-  });
+  const geometry = makeTorsoGeometry();
   geometry.translate(0, -HIP_Y, 0);
   parent.add(new THREE.Mesh(geometry, materials.hoodie));
 
@@ -169,41 +233,22 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
   hoodGroup.position.copy(hoodPivot);
   const back = makeLoftGeometry(
     [
-      { y: 1.36, rx: 0.16, rzFront: 0.022, rzBack: 0.036, zCenter: -0.102 },
-      { y: 1.41, rx: 0.174, rzFront: 0.036, rzBack: 0.056, zCenter: -0.09 },
-      { y: 1.46, rx: 0.158, rzFront: 0.042, rzBack: 0.068, zCenter: -0.074 },
-      { y: 1.505, rx: 0.128, rzFront: 0.04, rzBack: 0.064, zCenter: -0.064 },
-      { y: 1.535, rx: 0.092, rzFront: 0.034, rzBack: 0.054, zCenter: -0.068 },
-      { y: 1.552, rx: 0.05, rzFront: 0.022, rzBack: 0.036, zCenter: -0.078 },
+      // The base tucks inside the torso shell and the bag swells smoothly out
+      // of the back between the shoulder blades, so its silhouette is a soft
+      // draped fold rather than a perched bulge with a protruding hem.
+      { y: 1.355, rx: 0.128, rzFront: 0.02, rzBack: 0.026, zCenter: -0.082 },
+      { y: 1.385, rx: 0.154, rzFront: 0.03, rzBack: 0.044, zCenter: -0.092 },
+      { y: 1.415, rx: 0.17, rzFront: 0.038, rzBack: 0.058, zCenter: -0.086 },
+      { y: 1.45, rx: 0.166, rzFront: 0.042, rzBack: 0.068, zCenter: -0.076 },
+      { y: 1.48, rx: 0.148, rzFront: 0.041, rzBack: 0.07, zCenter: -0.068 },
+      { y: 1.51, rx: 0.12, rzFront: 0.038, rzBack: 0.064, zCenter: -0.064 },
+      { y: 1.537, rx: 0.088, rzFront: 0.032, rzBack: 0.054, zCenter: -0.068 },
+      { y: 1.553, rx: 0.05, rzFront: 0.022, rzBack: 0.036, zCenter: -0.078 },
     ],
-    { radialSegments: 40, ySegments: 28, capBottom: true, capTop: true },
+    { radialSegments: 40, ySegments: 32, capBottom: true, capTop: true },
   );
   back.translate(-hoodPivot.x, -(hoodPivot.y + HIP_Y), -hoodPivot.z);
   hoodGroup.add(new THREE.Mesh(back, materials.hoodie));
-  // Rolled hem along the lower edge of the resting hood so the loft base
-  // tucks into the back as a soft folded seam instead of a cut edge.
-  {
-    const hemPath: Vec3[] = [];
-    for (let i = 0; i <= 10; i += 1) {
-      const a = -1.32 + (i / 10) * 2.64;
-      hemPath.push([
-        0.16 * Math.sin(a),
-        1.365 - (hoodPivot.y + HIP_Y),
-        -0.103 - 0.041 * Math.cos(a) - hoodPivot.z,
-      ]);
-    }
-    const hemPts = sampleCatmullRom(hemPath, 30);
-    const hemRadii = hemPts.map((_, i) => 0.0028 + 0.0044 * Math.pow(Math.sin(Math.PI * (i / (hemPts.length - 1))), 0.55));
-    hoodGroup.add(
-      new THREE.Mesh(
-        makeSweepGeometry(hemPts, hemRadii, hemRadii, {
-          radialSegments: 10,
-          initialAxis: new THREE.Vector3(0, 0, 1),
-        }),
-        materials.hoodie,
-      ),
-    );
-  }
   parent.add(hoodGroup);
   const hoodBack = createClothPendulum(hoodGroup, hoodPivot, 0.115, {
     gravityFollow: false,
@@ -214,41 +259,76 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
     maxZ: 0.034,
   });
 
-  // Folded cowl collar: a plush flattened hood edge whose two ends cross at
-  // the V on the upper chest, flare out over the shoulders and sweep up and
-  // around the neck opening before tucking into the resting hood behind.
-  const cowlHalf: Vec3[] = [
-    [0.006, 1.452, 0.137],
-    [-0.026, 1.458, 0.135],
-    [-0.062, 1.467, 0.126],
-    [-0.098, 1.477, 0.106],
-    [-0.12, 1.489, 0.074],
-    [-0.115, 1.501, 0.046],
-    [-0.105, 1.513, 0.016],
-    [-0.094, 1.527, -0.02],
-    [-0.07, 1.539, -0.048],
-    [-0.046, 1.548, -0.07],
-    [-0.02, 1.553, -0.082],
-    [0, 1.555, -0.088],
+  // Open hood rim: two plush rolled edges follow the V neckline cut from the
+  // crossing point on the chest up to the collar bones, sweep around the base
+  // of the neck as a soft cowl and tuck into the resting hood behind. The roll
+  // sits on the cut fabric edge, binding it and framing the exposed throat.
+  const vRimAngles = [0, 0.14, 0.3, 0.46, 0.62, 0.78, 0.94, 1.12];
+  const vRimPoint = (theta: number, zBias: number): Vec3 => {
+    const y = torsoNecklineY(theta);
+    const rx = torsoHalfWidth(TORSO_STATIONS, y);
+    const rzFront = torsoSection(TORSO_STATIONS, 0, y, true);
+    return [rx * Math.sin(theta), y, rzFront * Math.cos(theta) + 0.003 + zBias];
+  };
+  const neckRestHalf: Vec3[] = [
+    [0.082, 1.536, 0.026],
+    [0.097, 1.533, -0.004],
+    [0.094, 1.538, -0.034],
+    [0.076, 1.547, -0.06],
+    [0.042, 1.556, -0.081],
   ];
-  const cowlMirror = (point: Vec3): Vec3 => [-point[0], point[1], point[2]];
-  const cowlPath: Vec3[] = [
-    ...cowlHalf,
-    ...cowlHalf
-      .slice(0, -1)
+  // Top layer (+x rim) runs from the rounded V point all the way around the
+  // neck opening to the centre back of the hood.
+  const overHalf: Vec3[] = [
+    ...vRimAngles.map((theta) => vRimPoint(theta, 0.0015)),
+    ...neckRestHalf,
+    [0, 1.56, -0.09],
+  ];
+  // Under layer (-x rim) climbs back up from a short blunt tip that slips
+  // beneath the top edge at the V point, so the two rims overlap like a
+  // crossed hem instead of bumping cap-to-cap in the middle.
+  const underPath: Vec3[] = [
+    ...neckRestHalf
+      .slice()
       .reverse()
-      .map(cowlMirror),
+      .map(([x, y, z]): Vec3 => [-x, y, z - 0.0008]),
+    ...vRimAngles
+      .slice(1)
+      .reverse()
+      .map((theta) => {
+        const [x, y, z] = vRimPoint(theta, -0.0022);
+        return [-x, y, z];
+      }),
+    [0.014, 1.4468, torsoSection(TORSO_STATIONS, 0, torsoNecklineY(0), true) - 0.0005],
   ];
-  const cowlThinHalf = [0.006, 0.0085, 0.0105, 0.0118, 0.0122, 0.012, 0.0116, 0.0114, 0.0115, 0.0118, 0.012, 0.012];
-  const cowlWideHalf = [0.007, 0.014, 0.022, 0.03, 0.034, 0.034, 0.032, 0.03, 0.028, 0.026, 0.024, 0.022];
-  const mirrorProfile = (half: number[]) => [...half, ...half.slice(0, -1).reverse()];
-  parent.add(makeBand(cowlPath, mirrorProfile(cowlThinHalf), mirrorProfile(cowlWideHalf), materials.hoodie));
+  const cowlPath: Vec3[] = [...overHalf, ...underPath];
+  const cowlThin = [
+    // Over layer: hairline at the V point, a flatter plush fold over the collar bone.
+    0.0048, 0.0062, 0.0082, 0.0096, 0.0106, 0.0112, 0.0116, 0.0118,
+    // Around the neck opening and into the hood.
+    0.012, 0.0122, 0.0118, 0.0116, 0.0118, 0.012,
+    // Under layer back down the far rim to its tucked tip.
+    0.0118, 0.0116, 0.0118, 0.0122, 0.012,
+    0.0118, 0.0116, 0.0112, 0.0106, 0.0096, 0.0082, 0.0062,
+    0.004,
+  ];
+  const cowlWide = [
+    // Over layer: narrow fold widening into a broad shawl drape off the chest.
+    0.0062, 0.0115, 0.019, 0.026, 0.031, 0.0345, 0.036, 0.036,
+    // Around the neck opening and into the hood.
+    0.035, 0.035, 0.034, 0.03, 0.026, 0.022,
+    // Under layer back down the far rim to its tucked tip.
+    0.026, 0.03, 0.034, 0.035, 0.035,
+    0.036, 0.036, 0.0345, 0.031, 0.026, 0.019, 0.0115,
+    0.006,
+  ];
+  parent.add(makeBand(cowlPath, cowlThin, cowlWide, materials.hoodie));
 
   const drawstrings: ClothRig["drawstrings"] = [];
   const anchorY = 1.452;
   for (const s of [-1, 1]) {
     const xAt = (y: number) => s * (0.027 + (anchorY - y) * 0.05);
-    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.012;
+    const zAt = (y: number) => torsoSection(TORSO_STATIONS, xAt(y), y, true) + 0.006;
     const anchor = new THREE.Vector3(xAt(anchorY), anchorY - HIP_Y, zAt(anchorY));
     const pivot = new THREE.Group();
     pivot.name = s < 0 ? "rutex-drawstring-right" : "rutex-drawstring-left";
@@ -303,15 +383,22 @@ function makeHood(materials: AvatarMaterials, parent: THREE.Object3D): ClothRig 
 }
 
 function makeNeck(materials: AvatarMaterials, parent: THREE.Object3D): void {
+  // One continuous skin loft from the upper chest through the throat to the
+  // jaw. Below the collar bone the front swells forward to fill the V opening
+  // just behind the hoodie fabric, so the open V reveals real chest volume
+  // recessed under the rolled hood rim instead of a hole.
   const geometry = makeLoftGeometry(
     [
-      { y: 1.4, rx: 0.083, rzFront: 0.07, rzBack: 0.076, zCenter: -0.014 },
-      { y: 1.44, rx: 0.075, rzFront: 0.065, rzBack: 0.07, zCenter: -0.014 },
-      { y: 1.49, rx: 0.068, rzFront: 0.061, rzBack: 0.066, zCenter: -0.014 },
-      { y: 1.54, rx: 0.066, rzFront: 0.06, rzBack: 0.065, zCenter: -0.016 },
+      { y: 1.36, rx: 0.124, rzFront: 0.13, rzBack: 0.082, zCenter: -0.016 },
+      { y: 1.4, rx: 0.12, rzFront: 0.142, rzBack: 0.078, zCenter: -0.016 },
+      { y: 1.44, rx: 0.11, rzFront: 0.137, rzBack: 0.073, zCenter: -0.016 },
+      { y: 1.47, rx: 0.101, rzFront: 0.126, rzBack: 0.071, zCenter: -0.015 },
+      { y: 1.5, rx: 0.094, rzFront: 0.108, rzBack: 0.068, zCenter: -0.015 },
+      { y: 1.525, rx: 0.08, rzFront: 0.085, rzBack: 0.066, zCenter: -0.015 },
+      { y: 1.545, rx: 0.068, rzFront: 0.064, rzBack: 0.065, zCenter: -0.016 },
       { y: 1.6, rx: 0.067, rzFront: 0.061, rzBack: 0.067, zCenter: -0.01 },
     ],
-    { radialSegments: 28, ySegments: 18, capBottom: true, capTop: true },
+    { radialSegments: 36, ySegments: 28, capBottom: true, capTop: true },
   );
   geometry.translate(0, -HIP_Y, 0);
   parent.add(new THREE.Mesh(geometry, materials.skin));
